@@ -1,0 +1,277 @@
+# Architecture
+
+Armcade has two parts in two repos:
+
+- **`armcade`** (this repo): a Go CLI that installs and configures emulators, recognises games and runs them. It
+  knows nothing about Steam and keeps no list of games.
+- **[`armcade-decky`](https://github.com/armcade-dev/armcade-decky)**: a [Decky](https://decky.xyz/) plugin that
+  provides the UI and everything Steam: the game folders the user picked, shortcuts and artwork.
+
+A Steam shortcut starts a plain process outside Decky, so whatever a game needs at launch lives in one static binary
+that the shortcut calls directly. Without Steam, the same binary works from a terminal, over SSH or from another
+frontend (ES-DE).
+
+Related docs: [CLI](cli.md) · [Emulators, settings and system files](emulators.md) ·
+[RetroAchievements](retroachievements.md).
+
+```text
+┌──────────────────────────── Steam (game mode) ────────────────────────────┐
+│  Plugin frontend (TS/React)  ── UI, translations, SteamClient API,         │
+│          ▲                      shortcuts, SteamGridDB artwork            │
+│          │  callable / events (Decky)                                     │
+│          ▼                                                                │
+│  Plugin backend (Python)     ── runs the CLI, relays progress,            │
+│                                 stores plugin settings (folders, SGDB key) │
+└──────────┬────────────────────────────────────────────────────────────────┘
+           │ armcade <cmd> --json
+           ▼
+┌─────────────── armcade (Go, ~/.local/share/armcade/bin/armcade) ──────────┐
+│  systems (recognise games) · emulators (adapters) · settings              │
+│  system files · retroachievements · run                                   │
+└───────────────────────────────────────────▲───────────────────────────────┘
+                                            │ shortcut: armcade run <path>
+                                     Steam "Play"
+```
+
+## Responsibilities
+
+| | `armcade` (CLI) | Plugin |
+|---|---|---|
+| Emulators | Install, update, rollback, configure | UI |
+| Settings, per-game overrides | Validate, write emulator configs | UI |
+| RetroAchievements | Sign in, write the token into every emulator | Login form |
+| System files | Recognise in `system_files.dir`, point emulators at them, check before running | UI |
+| Games | `games list <dir>`: recognise games and their system in a folder | Which folders; shortcut per game (add, rename, remove) |
+| Run | `run <path>`: check, clean environment, `exec` | Put `run <path>` in the shortcut |
+| Artwork | — | SteamGridDB search, resize, `SetCustomArtworkForApp` |
+| Launch errors | `run --last` | Listen for the game stopping, toast the translated error |
+
+The CLI never produces UI or translated text and never calls Steam. The plugin never decides what a file is, how a
+game starts or what a setting means.
+
+### Plugin UI
+
+Built from Steam's own components (`@decky/ui`), so it looks native and works with the controller:
+
+- Quick access panel: status, **Sync**, update notices, "Open Armcade".
+- Full page (`routerHook.addRoute`) with a Steam-settings-like sidebar (`SidebarNavigation`): Games (folders via the
+  loader's file picker), Emulators (channel, version, settings, system files), RetroAchievements (user + password in
+  a `TextField` with `bIsPassword`), Settings (SteamGridDB key, system files folder).
+- Native controls (`ToggleField`, `SliderField`, `Dropdown`, `Tabs`, `ProgressBar`), dialogs (`showModal`: "Remove
+  Armcade", Dolphin insecure HTTP warning), controller navigation (`Focusable`, `FooterLegend`), `toaster.toast`.
+- Optional "Armcade settings" entry on a game's page (`routerHook.addPatch('/library/app/:appid', …)`): it patches
+  Steam's React tree and can break with Steam updates, so it must degrade to nothing.
+- Event listeners registered in `definePlugin`, not in panel components (events are dropped when nobody listens).
+- To check on the device: the on-screen keyboard when a plugin `TextField` gets focus.
+
+### CLI packages
+
+Planned layout; each package is created with the first feature that needs it.
+
+| Package | Purpose |
+|---|---|
+| `internal/cli` | Cobra commands; JSON / JSON-lines / text output |
+| `internal/state` | Atomic config files, `flock` for writers, `schema_version` and migrations |
+| `internal/systems` | One per system: recognise games and system files by content, clean titles |
+| `internal/emulators` | Sources, download, verification, atomic swap; one adapter per emulator |
+| `internal/setting` | Shared settings vocabulary, specs, layers |
+| `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
+| `internal/retroachievements` | Login, token storage |
+| `internal/run` | `armcade run <path>` |
+
+## Games are paths
+
+A game is its file: `armcade run <path>`, `armcade config set --game <path> …`. There is no game registry, no
+game ID and no discovery state; `games list <dir>` reads a folder on demand and stores nothing.
+
+| Consequence | Accepted because |
+|---|---|
+| Moving or renaming a file makes it a new game for Steam (new shortcut: playtime, collections and Steam Input config stay with the old one) and orphans its overrides | ROM files rarely move once in place |
+| An unplugged disk and a deleted file look the same (`game_missing`) | The plugin knows the path is under `/run/media/…` and can ask "is the card connected?" |
+| The path goes into Steam's launch options | To validate: spaces and apostrophes survive Steam's argument splitting and ArmadaOS' rewrite |
+
+Per-game overrides live in `~/.config/armcade/games/<slug>-<hash>/config.json`: `<slug>` is the file name made
+readable, `<hash>` the first 6 hex chars of the sha256 of the absolute path (a slug alone collides: `a-b/c` and
+`a/b-c`). The file stores the full path, so `doctor` can list overrides whose game no longer exists.
+
+## Contracts
+
+| Between | Mechanism | Rules |
+|---|---|---|
+| Frontend ↔ backend | `callable` + `decky.emit` | Never raise: return the CLI envelope as is (Decky drops Python exception messages). Paginate big lists. |
+| Backend → CLI | Subprocess per call, explicit env (no Decky `LD_LIBRARY_PATH`, `XDG_RUNTIME_DIR=/run/user/<uid>`) | [CLI output](cli.md#output): one envelope, JSON-lines for jobs, error codes from the catalogue. |
+| Backend → frontend progress | Events with `job_id` + `seq` | No delivery or order guarantee: the backend keeps each job's process and last event; the UI asks the backend on mount. |
+| CLI ↔ plugin version | `armcade version --json` → `{version, api}` | Each plugin release bundles one CLI version and checks `api`; error codes are part of the API. |
+| `run` → user | `armcade run --last --json` + exit code | The frontend listens to `SteamClient.GameSessions.RegisterForAppLifetimeNotifications`; when an Armcade app stops, it asks for the last run result and toasts the translated error. |
+
+**Text**: the CLI never produces translated text. JSON carries codes and parameters plus an English `message` for
+logs and as a fallback for unknown codes; plain text output (terminal) is English.
+
+**State and locking**: plain JSON files (see [On disk](#on-disk)); no database. Each file carries its own
+`schema_version`; a writer migrates it under the lock, and a reader that finds a newer schema than it knows fails
+with `state_newer`. The CLI keeps nothing in memory between calls. Writers take an exclusive `flock` on
+`state/.lock` (a separate file: a lock on a file that is renamed is lost with its inode) only for
+read-modify-rename. Writes go to a temp file in the same directory, `fsync`, `rename`, `fsync` of the directory.
+Readers, `run` above all, take no lock: every file is consistent on its own.
+
+## Writes happen when things change
+
+Emulator configs are written as soon as Armcade knows what they must contain, never at `run`:
+
+| Trigger | Written |
+|---|---|
+| Setting changed (global, emulator or game) | Emulator config / its per-game file |
+| RetroAchievements login or logout | Account keys in every emulator that supports it |
+| `system_files.dir` changed | Emulator paths / links to the system files |
+| Emulator installed or updated | Full config re-applied (updates may migrate or reset files) |
+| `doctor` | Full config re-applied (repairs drift, e.g. an emulator clearing its token) |
+
+Known limitation: Armcade does not check whether the emulator is running. ARMSX2 and Dolphin rewrite their config on
+exit, so a change made while the game is open can be lost; the next re-apply restores it.
+
+## Flows
+
+### Sync (plugin)
+
+1. For each folder the user picked: `armcade games list <dir> --json` (JSON-lines progress). Games with
+   `problems` (emulator not installed, system files missing) are shown to the user before their shortcut is added.
+2. List Steam's shortcuts whose exe is Armcade's binary and map them to games by the path in their launch options.
+   Steam is the source of truth for which shortcuts exist; the CLI stores nothing about them.
+3. For each game without a shortcut:
+   1. `AddShortcut(name, exe, startDir, launchOptions)` with **unquoted** paths → appid (Steam ignores the name and
+      quotes paths itself). `launchOptions` = `run <path>`.
+   2. `SetShortcutName`, `SetShortcutExe`, `SetShortcutStartDir`, `SetAppLaunchOptions`.
+4. For shortcuts whose name differs: `SetShortcutName`. For shortcuts whose file is gone: `RemoveShortcut`, only when
+   the folder that held it was listed (an unplugged card must not wipe its shortcuts).
+5. Artwork (below), then `armcade doctor`.
+
+Re-running sync converges: interrupted runs leave nothing to clean up, no Steam restart, no `shortcuts.vdf` editing.
+
+### Artwork (plugin)
+
+| Step | How |
+|---|---|
+| Search the game on SteamGridDB by `title` from `games list`, remember the match (user can correct it) | Frontend, `fetchNoCors` from `@decky/api` |
+| Pick grid (600×900), wide (920×430), hero, logo: static, no NSFW/humor, PNG, user's language first | Frontend |
+| Resize to Steam's sizes, base64 | Frontend (canvas) |
+| `SetCustomArtworkForApp` | Frontend |
+| SteamGridDB key, match per game, sha256 applied per Steam user | Backend, in the plugin's settings directory |
+
+Resizing keeps each transfer to a few hundred KB, sent once per image. Without a key or network, games get text titles
+and art arrives later. To validate: `fetchNoCors` against the SteamGridDB API and CDN.
+
+### Run
+
+Steam runs `~/.local/share/armcade/bin/armcade run <path>`. It only reads and checks:
+
+1. File exists? → else `game_missing`.
+2. Recognise the system by content → else `game_unknown`.
+3. Emulator for that system installed (its `current` version)? → else `emulator_missing`. A version outside the
+   adapter's known range or installed with `--from` is logged, not blocked.
+4. System files the emulator requires for this game? → else `system_files_missing`.
+5. Build the command (arguments + extra environment) from the adapter.
+6. Drop `LD_PRELOAD` / `LD_LIBRARY_PATH` injected by the caller (Steam injects both); add the adapter's environment.
+7. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which
+   resets affinity to its own per-game `cores` setting (all cores by default).
+
+`run`'s only writes are its own: the result (path, timestamp, status, error) and a log line. Any failure, at any step
+including `exec`, is recorded and exits non-zero. `exec` makes the emulator the process the caller tracks (for Steam:
+focus, playtime, quit from Steam's menu).
+
+### Emulators
+
+- `armcade emulators install|update`: download from the emulator's channel (stable / nightly), verify against
+  Armcade's emulator index, install next to previous versions, switch `current`, re-apply config. `emulators use` rolls
+  back. See [sources and channels](emulators.md#sources-channels-and-versions).
+
+### Distribution of the CLI
+
+| Step | How |
+|---|---|
+| Build | Each `armcade` release publishes static binaries; `armcade-linux-arm64` only for now (`amd64` later) |
+| Bundle | The `armcade-decky` CI downloads the CLI release it pins, checks its sha256 and puts it in the plugin zip's `bin/` (no Go build in the plugin, no `remote_binary`: works for every install path) |
+| Install the plugin | Decky › Settings › General › Developer mode, then Developer › "Install Plugin from URL" (release zip) or "Install Plugin from ZIP File"; or unzip into `~/homebrew/plugins/`. Later: Armada Store catalog |
+| Put the CLI in place | On load, the backend copies `bin/armcade-linux-<arch>` to `~/.local/share/armcade/bin/armcade` when the sha256 differs (temp file, `chmod 755`, `os.replace`). The frontend does not sync shortcuts until that file exists |
+| Update | A new plugin release brings a new CLI; the copy above replaces it atomically (running games keep the old inode). A plugin downgrade downgrades the CLI too |
+| Dev mode | The deploy script builds the CLI and copies it into the plugin's `bin/` |
+| Without Decky | Later: copy the binary to the stable path by hand or with an install script |
+
+Shortcuts never point into the plugin folder: Decky deletes or replaces it on uninstall and update.
+Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now)).
+
+## On disk
+
+```text
+~/.config/armcade/                  # 0700
+├── config.json                     # global and per-emulator settings, system_files.dir
+├── secrets.json                    # RetroAchievements token: plain text, 0600
+└── games/<slug>-<hash>/config.json # per-game overrides + the game's path; only for games with overrides
+~/.local/share/armcade/
+├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)
+├── state/
+│   ├── .lock                       # flock for writers; never renamed
+│   ├── emulators.json              # installed versions, current, source, checksum
+│   └── emulators-index.json        # last copy of armcade.dev/api/v1/emulators.json (+ ETag)
+├── emulators/<name>/
+│   ├── <version>.AppImage          # last 2–3 versions kept for rollback
+│   └── current -> <version>.AppImage
+└── logs/                           # run results and job logs: the only trace when the plugin is absent
+```
+
+Emulator configs stay in their usual locations (`~/.config/...`), written only by adapters. The plugin keeps its own
+settings (folders, SteamGridDB key, artwork matches and applied sha256) in its Decky settings directory.
+
+## Guarantees
+
+- Games keep launching if Decky breaks or the plugin is uninstalled: shortcuts depend only on `bin/armcade`.
+- A game's appid never changes while its file stays in place: the shortcut's exe and launch options are fixed (to
+  validate: appid after `SetShortcutName`/`SetShortcutExe` across Steam restarts).
+- Starting an emulator by hand gives the same config as starting it through `run`.
+- Everything works over SSH (`armcade games list <dir>`, `armcade run <path>`).
+- Removing Armcade is an explicit UI action (remove shortcuts, then `armcade self uninstall`): Decky's uninstall hook
+  runs in the backend, which cannot call Steam's API.
+- Armcade never downloads games, BIOS, keys or firmware.
+
+## Validated on device
+
+AYN Thor, ArmadaOS, Steam client `steamrtarm64`, Decky Loader v3.3.1 (official `PluginLoader-arm64` build),
+2026-11-12, through Steam's CEF remote debugging (enabled on that device for development; it is an unauthenticated
+local port and not something Armcade enables):
+
+| Check | Result |
+|---|---|
+| `SteamClient.Apps` shortcut/artwork APIs and `GameSessions.RegisterForAppLifetimeNotifications` | Present |
+| Two `AddShortcut` with the same exe | Distinct appids |
+| `AddShortcut` arguments | Name ignored; paths quoted by Steam. Fixed with the `Set*` calls above. |
+| Shortcut visible in the app store after `AddShortcut` | < 100 ms |
+| `SetCustomArtworkForApp(appid, b64, "png", 0)` | 47 ms for a 2.6 MB PNG; written to `config/grid/<appid>p.png` (asset type 0 = portrait grid) |
+| Persistence without restarting Steam | `shortcuts.vdf` updated immediately (add and remove) |
+| Lifetime events for a launch that fails in < 1 s | `running` and `stopped` received for the same instance |
+| `SteamAppId` / `SteamGameId` in the launched process | `SteamAppId` = the shortcut's appid (e.g. `4134649134`); `SteamGameId` = its 64-bit game ID |
+| Launched process environment | User with supplementary groups, `XDG_RUNTIME_DIR`, session bus, seat; Steam injects `LD_PRELOAD` (overlay) and `LD_LIBRARY_PATH` (runtime) |
+
+RetroAchievements checks: see [RetroAchievements](retroachievements.md#validated).
+
+## Out of scope for now
+
+- Detecting whether an emulator is running; stopping or killing emulators.
+- Mounting external disks (`run` only reports the file missing).
+- Shortcut icons (`SetShortcutIcon` reliability unclear).
+- zsync / delta updates (full AppImage download).
+- Post-run hooks (save backups): would need spawn + wait instead of `exec`.
+- Decky plugin store: submission requires third-party testing on SteamOS (x86 Steam Deck) and a statement that
+  generative AI did not write most of the code.
+- Applying shortcuts without Decky (e.g. Steam Frame, where Decky is experimental). Driving Steam's CEF remote
+  debugging would work but means relying on an unauthenticated local port.
+
+## Open questions
+
+- Game paths in launch options: quoting through Steam's argument splitting and ArmadaOS' rewrite to
+  `armada-game-launch %command% …` (paths with spaces and apostrophes).
+- Environment of a non-root Decky plugin on ArmadaOS (verify with the first `armcade-decky` build).
+- Whether pinning emulators to the big cores helps at all (measure first; on ArmadaOS it would go through its
+  per-game `cores` setting, not `taskset`).
+- Whether Steam's overlay preload matters to any emulator once removed.
+- Steam artwork asset types other than 0 (expected: 1 hero, 2 logo, 3 wide grid) and `SetCustomLogoPositionForApp`
+  on shortcuts.
+- Whether ArmadaOS and SteamOS on Steam Frame auto-mount external disks, and which file systems.

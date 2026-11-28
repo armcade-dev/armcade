@@ -1,0 +1,126 @@
+# CLI
+
+`armcade <noun> <verb>`, built with [cobra](https://github.com/spf13/cobra).
+
+## Commands
+
+**v1** marks the first release; the rest come later. A game is its file path (`<path>`); Armcade keeps no list of
+games (see [architecture](architecture.md#games-are-paths)).
+
+```text
+armcade
+├── version                                   v1  {version, api}
+├── doctor                                    v1  checks everything, re-applies emulator configs, reports problems
+├── device show                               v1  detected page size, controllers, screens, language
+├── config specs|get|set|unset [--emulator <e> | --game <path>]
+│                                             v1  no flag = global; writes emulator configs immediately;
+│                                                 secrets (retroachievements token) never printed by get
+│
+├── games
+│   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  job: recognise games and their system
+│   └── show <path>                           v1  system, emulator, effective settings, what is missing to run
+│
+├── emulators
+│   ├── list                                  v1  every supported emulator: installed or not, current, channel,
+│                                                 problems (missing system files)
+│   ├── show <name>                           v1  version, channel, required system files (present, version, region)
+│   ├── install <name> [--version <v> | --from <url|file>]   v1  job; --from is marked unverified
+│   ├── update [<name>] [--check]             v1  job: latest of the emulator's channel; --check only reports
+│   ├── use <name> <version>                  v1  switch current (rollback)
+│   └── remove <name> [--version <v>]
+│
+├── retroachievements (alias: ra)
+│   ├── login --username <u>                  v1  password from stdin; stores the token only; writes all emulators
+│   ├── status                                v1  user, score, hardcore
+│   └── logout                                v1  removes the account from every emulator
+│
+├── run <path>                                v1  checks, builds the emulator command, exec
+├── run --last                                v1  result of the last run (for the plugin's toast)
+├── logs [--follow]                           v1
+│
+└── self uninstall                            v1  deletes Armcade data, secrets and the accounts it wrote into
+                                                  emulators; shortcuts are removed by the plugin first
+```
+
+Plus cobra's `help` and `completion`.
+
+Global flags: `--json`, `--log-level`. Paths are always the XDG ones (`~/.config/armcade`, `~/.local/share/armcade`);
+tests inject directories in code. Game paths are made absolute and cleaned (`filepath.Abs`) before use.
+
+The CLI knows nothing about Steam: shortcuts, artwork and the folders a user picked belong to the plugin.
+
+Later candidates: `saves backup|restore`, CHD conversion, RetroAchievements hash check in `games show`.
+
+### `games list`
+
+Reads `<dir>` (recursive by default), recognises each game by content, not only by extension (an `.iso` can be PS2,
+GameCube, Wii or PSP), and stores nothing.
+
+```json
+{"path": "/run/media/armada/SD/ROMs/switch/Mario Kart 8 Deluxe.nsp",
+ "system": "switch", "title": "Mario Kart 8 Deluxe", "emulator": "eden",
+ "identity": "switch:0100152000022000", "discs": [], "extras": [],
+ "problems": [{"code": "system_files_missing", "params": {"emulator": "eden", "kinds": ["prod.keys", "firmware"]}}]}
+```
+
+`problems` lists what would make `run` fail today (`emulator_missing`, `system_files_missing`,
+`firmware_outdated`), with the same codes and params as the errors, so the user sees them before playing. Empty
+when the game is ready. `emulators list` reports the same problems per emulator.
+
+| Case | Result |
+|---|---|
+| BIN/CUE | The `.cue`; its `.bin` files are not listed |
+| Multi-disc | The `.m3u` when present, else disc 1 with the others in `discs` |
+| Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` |
+| Region or revision duplicates | Each file is its own game |
+| Unrecognised file | Not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
+| BIOS, keys, firmware | Returned apart in `system_files`, never installed |
+
+`title` is the file name without region, revision and disc tags; the plugin uses it for the shortcut name and the
+artwork search.
+
+## Output
+
+stdout carries the result, stderr carries logs. Exit code 0 on success, 1 on error, 2 on usage error.
+
+With `--json`, every command prints one envelope:
+
+```json
+{"ok": true, "data": {...}}
+{"ok": false, "error": {"code": "game_missing",
+                        "params": {"path": "/run/media/armada/SD/ROMs/gc/F-Zero GX.rvz"},
+                        "message": "Game file not found"}}
+```
+
+Jobs (`games list`, `emulators install|update`) print JSON-lines: progress lines first, the envelope last.
+
+```json
+{"job_id": "…", "seq": 1, "progress": 0.25, "step": "reading", "item": "…"}
+{"ok": true, "data": {...}}
+```
+
+Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--limit` / `--offset`.
+
+- `code` + `params` are the contract: the plugin turns them into text in the user's language.
+- `message` is English, for logs, terminals and as a fallback for codes the plugin does not know.
+- Codes are versioned with `api` in `armcade version --json`.
+- Secrets (passwords, tokens) are read from stdin, never from arguments, and never logged.
+
+## Error codes
+
+| Code | Params | When |
+|---|---|---|
+| `usage` | `detail` | Invalid command, flag or argument |
+| `not_found` | `kind`, `id` | Unknown emulator, version or setting |
+| `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
+| `game_unknown` | `path` | The file is not a game of any supported system |
+| `emulator_missing` | `emulator` | Emulator not installed |
+| `system_files_missing` | `emulator`, `kinds` | BIOS / keys / firmware required and absent |
+| `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
+| `setting_invalid` | `key`, `value`, `allowed` | Value outside the spec |
+| `setting_scope` | `key`, `scope` | Setting not allowed at that scope (e.g. per game) |
+| `download_failed` | `url`, `status` | Network or HTTP error |
+| `checksum_mismatch` | `name`, `expected`, `actual` | Download does not match the emulator index |
+| `auth_failed` | `service` | RetroAchievements rejected the credentials |
+| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
+| `internal` | — | Bug; details in the log |

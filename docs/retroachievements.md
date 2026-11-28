@@ -1,0 +1,83 @@
+# RetroAchievements
+
+One sign-in in Armcade; every emulator that supports [RetroAchievements](https://retroachievements.org/) gets the
+same account. In v1: `armcade retroachievements login|status|logout` (alias `armcade ra …`).
+
+## Credentials
+
+| | Login token ("connect token") | Web API key |
+|---|---|---|
+| Used by | Emulators: sign in and submit achievements | Web API (`API_Get*.php`): profiles, games, progress |
+| Obtained | Signing in with user + password from a client (`dorequest.php`, `r=login2`) | Shown on the user's settings page |
+| In Armcade | Yes: written into each emulator | Not needed (maybe later, to show progress in the UI) |
+
+The login token belongs to the **account**, not to the emulator: any client can sign in with user + token.
+
+```text
+UI › RetroAchievements: user + password (Steam keyboard)
+  → armcade ra login --username <u>          (password from stdin, never in argv)
+  → POST https://retroachievements.org/dorequest.php, body r=login2&u=<u>&p=<p>  → Token
+  → ~/.config/armcade/secrets.json (plain text, 0600, directory 0700); the password is never stored
+  → token written right away into every supporting emulator
+```
+
+| Emulator | Where the account goes |
+|---|---|
+| ARMSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`, `ChallengeMode`; token in `inis/secrets.ini` `[Achievements] Token` |
+| Dolphin | Not supported yet (see [Dolphin](#dolphin)) |
+| Eden | — (RetroAchievements has no Switch sets) |
+
+- One sign-in for all present and future emulators (all use `rcheevos`).
+- `achievements` and `hardcore` are global settings applied to every emulator.
+- A token cleared by an emulator (e.g. after a failed login) is restored by the next re-apply (`doctor`,
+  emulator update).
+- `ra logout` and `self uninstall` remove the account from every emulator.
+- The plugin backend must not log `callable` arguments (the password passes through it on its way to stdin).
+
+## Hardcore
+
+- Hardcore approval is **per emulator**. RetroAchievements identifies the client that submits achievements by its
+  User-Agent (client name, numeric version, `rcheevos` version) and only accepts hardcore unlocks from approved
+  emulators ([ARMSX2 #942](https://github.com/ARMSX2/ARMSX2/pull/942) adds the `rcheevos` clause for that reason).
+- Armcade only signs in and distributes the token; achievements are always submitted by the emulator with its own
+  User-Agent. Armcade does not affect hardcore validity.
+- Approved emulators disable save states, rewind, slow motion and cheats in hardcore. Adapters must respect that,
+  e.g. only `[Gecko_RetroAchievements_Verified]` codes in Dolphin.
+
+## Dolphin
+
+The official Linux AppImage (`master-2609-201`) cannot reach `https://` hosts: its bundled curl (mbedTLS) has no CA
+bundle path ([#13228](https://github.com/dolphin-emu/dolphin/pull/13228) sets it at build time; libcurl ignores
+`CURL_CA_BUNDLE`/`SSL_CERT_FILE`). Login fails with
+`mbedTLS: The certificate is not correctly signed by the trusted CA` and Dolphin then clears `ApiToken`.
+
+**Not supported for now**: Armcade leaves achievements disabled in Dolphin and `ra status` says why.
+
+`[Achievements] HostUrl = http://retroachievements.org` works around it (validated: login, game identification and
+hardcore sessions over plain HTTP; images still fail on `https://media.retroachievements.org`). It is not used:
+the token, which does not rotate, would travel unencrypted on every network the handheld joins, and plain HTTP lets
+anyone on the path alter responses.
+
+Revisit when a Dolphin build ships CA certificates or upstream probes the system CA bundle at runtime in
+`Common/HttpRequest.cpp`.
+
+## Validated
+
+2026-11-12, AYN Thor (ArmadaOS):
+
+| Check | Result |
+|---|---|
+| Password login from a non-emulator client (`r=login2` with user + password, User-Agent `Armcade/0.0.0-dev`) | `Success: true`; returns the same token ARMSX2 already had: a new sign-in does not rotate it, so tokens written into emulators stay valid |
+| Token login from a non-emulator client (`r=login2` with user + token) | `Success: true`; returned token is the stored one |
+| Login response fields | `User`, `Token`, `Score`, `SoftcoreScore`, `AccountType`, `Permissions`, `AvatarUrl`, `AvatarUpdatedAt`, `Messages` |
+| ARMSX2 sign-in from its UI | Works; token (16 chars) in `inis/secrets.ini` |
+| Token copied from ARMSX2 into Dolphin, `HostUrl` over HTTP | Logged in; Super Mario Galaxy 2 (EUR) identified (game 190), hardcore enabled, sets loaded |
+| Same with the default HTTPS host | Login fails (no CA bundle) and Dolphin clears the token |
+| Jak and Daxter USA Rev 1 in ARMSX2 | `Unknown game` (RetroAchievements supports specific dumps) |
+
+## Precedent and open points
+
+- [RetroDECK](https://retrodeck.readthedocs.io/en/latest/wiki_development/api/do-cheevos-login/) does the same:
+  its `cheevos_login` signs in with user + password and uses the result to enable achievements in its emulators.
+- Armcade identifies itself with `User-Agent: Armcade/<version> (+https://armcade.dev)`.
+- Optional before release: ask RetroAchievements' developers whether they want anything else from such clients.
