@@ -76,7 +76,9 @@ when the game is ready. `emulators list` reports the same problems per emulator.
 | Unrecognised file | Not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
 | BIOS, keys, firmware | Returned apart in `system_files`, never installed |
 
-`title` is the file name without region, revision and disc tags; the plugin uses it for the shortcut name and the
+`title` is the file name without region, revision and disc tags, as stores write it: No-Intro's and Redump's
+trailing article back in front and their ` - ` as `: ` (`Legend of Zelda, The - The Wind Waker (Europe)` → `The
+Legend of Zelda: The Wind Waker`); capitals stay as they come. The plugin uses it for the shortcut name and the
 artwork search.
 
 ## Output

@@ -72,7 +72,8 @@ Planned layout; each package is created with the first feature that needs it.
 |---|---|
 | `internal/cli` | Cobra commands; JSON / JSON-lines / text output |
 | `internal/state` | Atomic config files, `flock` for writers, `schema_version` and migrations |
-| `internal/systems` | One per system: recognise games and system files by content, clean titles |
+| `internal/systems` | One per system: recognise games and system files by content |
+| `internal/titles` | Clean game titles from file names: region, revision and disc tags |
 | `internal/emulators` | Sources, download, verification, atomic swap; one adapter per emulator |
 | `internal/setting` | Shared settings vocabulary, specs, layers |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
