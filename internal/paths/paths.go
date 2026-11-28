@@ -1,0 +1,43 @@
+// Package paths locates armcade's directories (XDG base directories).
+package paths
+
+import (
+	"errors"
+	"path/filepath"
+)
+
+// Dirs are armcade's root directories. Everything else is derived from them.
+type Dirs struct {
+	Config string // ~/.config/armcade
+	Data   string // ~/.local/share/armcade
+}
+
+// FromEnv resolves the directories from XDG variables, falling back to home as the XDG spec says.
+func FromEnv(getenv func(string) string, home string) (Dirs, error) {
+	config := xdg(getenv("XDG_CONFIG_HOME"), home, ".config")
+	data := xdg(getenv("XDG_DATA_HOME"), home, ".local/share")
+	if config == "" || data == "" {
+		return Dirs{}, errors.New("cannot locate armcade's directories: no HOME and no XDG variables")
+	}
+	return Dirs{Config: filepath.Join(config, "armcade"), Data: filepath.Join(data, "armcade")}, nil
+}
+
+// xdg returns value when it is absolute (the spec ignores relative paths), else home/fallback.
+func xdg(value, home, fallback string) string {
+	if filepath.IsAbs(value) {
+		return value
+	}
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, fallback)
+}
+
+// State is the directory of files owned by the CLI.
+func (d Dirs) State() string { return filepath.Join(d.Data, "state") }
+
+// Emulators holds the installed AppImages, one folder per emulator.
+func (d Dirs) Emulators() string { return filepath.Join(d.Data, "emulators") }
+
+// Logs holds run results and job logs.
+func (d Dirs) Logs() string { return filepath.Join(d.Data, "logs") }
