@@ -1,0 +1,140 @@
+// Package run starts a game: it checks what the game needs, builds the emulator command and replaces the
+// process with the emulator. Its only writes are its own result and nothing else.
+package run
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/state"
+	"github.com/armcade-dev/armcade/internal/systems"
+)
+
+// Variables a caller injects that must not reach the emulator (Steam adds its overlay and runtime).
+var dropped = []string{"LD_PRELOAD", "LD_LIBRARY_PATH"}
+
+// Runner holds what a run depends on, so tests can replace exec, the emulators and the environment.
+type Runner struct {
+	Systems  []systems.System
+	Emulator func(systems.ID) (emulators.Emulator, bool) // emulators.ForSystem in production
+	Store    emulators.Store
+	Arch     platform.Arch
+	Environ  []string
+	Exec     func(argv0 string, argv, envv []string) error // syscall.Exec in production
+	Now      func() time.Time
+	Logs     string // directory of last-run.json
+}
+
+// Plan is a checked, ready to exec run.
+type Plan struct {
+	Game     systems.File
+	Emulator string
+	Args     []string
+	Env      []string // full environment
+}
+
+// Result is the outcome of the last run, read by the plugin after the game stops.
+type Result struct {
+	Path     string      `json:"path"`
+	Emulator string      `json:"emulator,omitempty"`
+	At       time.Time   `json:"at"`
+	OK       bool        `json:"ok"`
+	Error    *errs.Error `json:"error,omitempty"`
+}
+
+// Plan checks everything the game at path (absolute) needs and builds its command. It only reads.
+func (r Runner) Plan(path string) (Plan, error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return Plan{}, errs.New(errs.GameMissing, errs.Params{"path": path}, "game file not found: "+path)
+	}
+	game, err := systems.Recognise(r.Systems, path)
+	if err != nil {
+		return Plan{}, err
+	}
+	if game.Kind != systems.KindGame {
+		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path, "kind": game.Kind},
+			"not a playable game but "+string(game.Kind)+": "+path)
+	}
+	emu, ok := r.Emulator(game.System)
+	if !ok {
+		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path}, "no emulator for "+string(game.System))
+	}
+	exe, err := r.Store.CurrentExecutable(emu)
+	if err != nil {
+		return Plan{}, err
+	}
+	cmd := emu.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Arch})
+	return Plan{Game: game, Emulator: emu.ID(), Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
+}
+
+// Run plans the game and execs its emulator. It returns only on failure; the result is recorded either way.
+func (r Runner) Run(path string) error {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	plan, err := r.Plan(path)
+	if err != nil {
+		return r.fail(Result{Path: path}, err)
+	}
+	result := Result{Path: path, Emulator: plan.Emulator, At: r.Now().UTC(), OK: true}
+	_ = r.record(result) // a diagnostic: a full disk or a read-only log folder must not stop the game
+	if err := r.Exec(plan.Args[0], plan.Args, plan.Env); err != nil {
+		return r.fail(result, errs.New(errs.ExecFailed, errs.Params{"emulator": plan.Emulator, "errno": errno(err)},
+			"cannot start "+plan.Emulator+": "+err.Error()))
+	}
+	return nil // unreachable after a successful exec
+}
+
+// errno returns the system error number behind err, or 0 when there is none.
+func errno(err error) int {
+	if e, ok := errors.AsType[syscall.Errno](err); ok {
+		return int(e)
+	}
+	return 0
+}
+
+// Last returns the result of the last run.
+func (r Runner) Last() (Result, bool, error) {
+	var res Result
+	found, err := state.Read(r.lastFile(), &res)
+	return res, found, err
+}
+
+func (r Runner) fail(res Result, err error) error {
+	coded, ok := errors.AsType[*errs.Error](err)
+	if !ok {
+		coded = errs.New(errs.Internal, nil, err.Error())
+	}
+	res.OK, res.Error, res.At = false, coded, r.Now().UTC()
+	return errors.Join(err, r.record(res))
+}
+
+func (r Runner) record(res Result) error {
+	return state.Write(r.lastFile(), res, 0o600)
+}
+
+func (r Runner) lastFile() string { return filepath.Join(r.Logs, "last-run.json") }
+
+// environment returns environ without the dropped variables and the ones extra overrides, followed by extra.
+func environment(environ, extra []string) []string {
+	skip := slices.Clone(dropped)
+	for _, kv := range extra {
+		key, _, _ := strings.Cut(kv, "=")
+		skip = append(skip, key)
+	}
+	env := slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		key, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(skip, key)
+	})
+	return append(env, extra...)
+}

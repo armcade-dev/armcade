@@ -1,0 +1,197 @@
+package run
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
+	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
+)
+
+var now = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+
+type execCall struct {
+	argv0      string
+	argv, envv []string
+}
+
+type fixture struct {
+	runner Runner
+	calls  *[]execCall
+	game   string
+}
+
+// newFixture returns a runner over temp dirs with a Switch game on disk; installEden also installs Eden.
+func newFixture(t *testing.T, installEden bool, execErr error) fixture {
+	t.Helper()
+	root := t.TempDir()
+	dirs := paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data")}
+	clock := func() time.Time { return now }
+	store := emulators.Store{Dirs: dirs, Arch: platform.Current(), Now: clock}
+	if installEden {
+		self, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.InstallFile(emulators.Eden{}, self, "v1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	game := filepath.Join(root, "ROMs", "Luigi's Mansion 3 (Europe).nsp")
+	write(t, game, systemstest.SwitchGame("0100DCA0064A6000"))
+
+	calls := &[]execCall{}
+	return fixture{
+		runner: Runner{
+			Systems: systems.All(), Emulator: emulators.ForSystem, Store: store, Arch: platform.Current(),
+			Now: clock, Logs: dirs.Logs(),
+			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
+				"VK_LOADER_DRIVERS_DISABLE=old"},
+			Exec: func(argv0 string, argv, envv []string) error {
+				*calls = append(*calls, execCall{argv0, argv, envv})
+				return execErr
+			},
+		},
+		calls: calls,
+		game:  game,
+	}
+}
+
+func write(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func codeOf(err error) string {
+	if e, ok := errors.AsType[*errs.Error](err); ok {
+		return e.Code
+	}
+	return ""
+}
+
+func TestRunExecsEdenWithACleanEnvironment(t *testing.T) {
+	f := newFixture(t, true, nil)
+	if err := f.runner.Run(f.game); err != nil {
+		t.Fatal(err)
+	}
+	if len(*f.calls) != 1 {
+		t.Fatalf("exec called %d times", len(*f.calls))
+	}
+	call := (*f.calls)[0]
+	exe := f.runner.Store.Executable("eden", "v1")
+	if call.argv0 != exe || !slices.Equal(call.argv, []string{exe, "-f", "-g", f.game}) {
+		t.Errorf("argv0 %q, argv %q", call.argv0, call.argv)
+	}
+	wantEnv := []string{"HOME=/home/armada", "VK_LOADER_DRIVERS_DISABLE=*lvp*", "DISABLE_AUTO_UPDATES=1"}
+	if !slices.Equal(call.envv, wantEnv) {
+		t.Errorf("env %q, want %q", call.envv, wantEnv)
+	}
+
+	last, found, err := f.runner.Last()
+	if err != nil || !found || !last.OK || last.Emulator != "eden" || last.Path != f.game || !last.At.Equal(now) {
+		t.Errorf("last run %+v, found=%v, err=%v", last, found, err)
+	}
+}
+
+func TestRunFailuresAreRecorded(t *testing.T) {
+	tests := []struct {
+		name        string
+		installEden bool
+		execErr     error
+		path        func(f fixture) string
+		code        string
+	}{
+		{"missing file", true, nil, func(f fixture) string { return filepath.Join(filepath.Dir(f.game), "gone.nsp") },
+			errs.GameMissing},
+		{"emulator not installed", false, nil, func(f fixture) string { return f.game }, errs.EmulatorMissing},
+		{"missing file, unknown extension", true, nil, func(f fixture) string { return f.game + ".gone" }, errs.GameMissing},
+		{"exec fails", true, syscall.ENOEXEC, func(f fixture) string { return f.game }, errs.ExecFailed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, tt.installEden, tt.execErr)
+			err := f.runner.Run(tt.path(f))
+			if codeOf(err) != tt.code {
+				t.Fatalf("got %v, want %s", err, tt.code)
+			}
+			last, found, err := f.runner.Last()
+			if err != nil || !found {
+				t.Fatalf("last run: found=%v, err=%v", found, err)
+			}
+			if last.OK || last.Error == nil || last.Error.Code != tt.code {
+				t.Errorf("last run %+v, want failure %s", last, tt.code)
+			}
+		})
+	}
+}
+
+func TestRunRefusesUpdatesAndDLC(t *testing.T) {
+	f := newFixture(t, true, nil)
+	update := filepath.Join(filepath.Dir(f.game), "update.nsp")
+	write(t, update, systemstest.SwitchGame("0100DCA0064A6800"))
+	if err := f.runner.Run(update); codeOf(err) != errs.GameUnknown || len(*f.calls) != 0 {
+		t.Errorf("got %v and %d exec calls", err, len(*f.calls))
+	}
+}
+
+func TestRunRecordsTheAbsolutePathOfARelativeOne(t *testing.T) {
+	f := newFixture(t, true, nil)
+	t.Chdir(filepath.Dir(f.game))
+	if err := f.runner.Run("missing.nsp"); codeOf(err) != errs.GameMissing {
+		t.Fatalf("got %v", err)
+	}
+	last, _, _ := f.runner.Last()
+	if want := filepath.Join(filepath.Dir(f.game), "missing.nsp"); last.Path != want {
+		t.Errorf("recorded %q, want %q", last.Path, want)
+	}
+}
+
+func TestRunStartsEvenIfTheResultCannotBeRecorded(t *testing.T) {
+	f := newFixture(t, true, nil)
+	f.runner.Logs = "/proc/armcade-cannot-write-here"
+	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {
+		t.Errorf("got %v and %d exec calls; want the game started", err, len(*f.calls))
+	}
+}
+
+func TestExecFailureCarriesTheErrno(t *testing.T) {
+	f := newFixture(t, true, syscall.ENOEXEC)
+	err := f.runner.Run(f.game)
+	if e, ok := errors.AsType[*errs.Error](err); !ok || e.Params["errno"] != int(syscall.ENOEXEC) {
+		t.Errorf("got %v, want errno %d", err, int(syscall.ENOEXEC))
+	}
+}
+
+// fakeEmulator proves the runner uses the emulator it is given, not a global choice.
+type fakeEmulator struct{ emulators.Eden }
+
+func (fakeEmulator) ID() string { return "fake" }
+
+func TestRunUsesTheInjectedEmulator(t *testing.T) {
+	f := newFixture(t, false, nil)
+	self, _ := os.Executable()
+	if _, err := f.runner.Store.InstallFile(fakeEmulator{}, self, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	f.runner.Emulator = func(systems.ID) (emulators.Emulator, bool) { return fakeEmulator{}, true }
+	if err := f.runner.Run(f.game); err != nil {
+		t.Fatal(err)
+	}
+	if last, _, _ := f.runner.Last(); last.Emulator != "fake" {
+		t.Errorf("ran with %q, want fake", last.Emulator)
+	}
+}
