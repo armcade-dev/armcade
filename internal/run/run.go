@@ -14,7 +14,6 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
-	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -27,11 +26,23 @@ type Runner struct {
 	Systems  []systems.System
 	Emulator func(systems.ID) (emulators.Emulator, bool) // emulators.ForSystem in production
 	Store    emulators.Store
-	Arch     platform.Arch
 	Environ  []string
 	Exec     func(argv0 string, argv, envv []string) error // syscall.Exec in production
 	Now      func() time.Time
 	Logs     string // directory of last-run.json
+}
+
+// New returns the runner of this process: every system, each system's emulator, the real environment and exec.
+func New(store emulators.Store, logs string) Runner {
+	return Runner{
+		Systems:  systems.All(),
+		Emulator: emulators.ForSystem,
+		Store:    store,
+		Environ:  os.Environ(),
+		Exec:     syscall.Exec,
+		Now:      time.Now,
+		Logs:     logs,
+	}
 }
 
 // Plan is a checked, ready to exec run.
@@ -72,7 +83,7 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := emu.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Arch})
+	cmd := emu.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Store.Arch})
 	return Plan{Game: game, Emulator: emu.ID(), Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
 

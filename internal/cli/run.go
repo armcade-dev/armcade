@@ -2,14 +2,11 @@ package cli
 
 import (
 	"fmt"
-	"os"
-	"syscall"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/run"
-	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
 
@@ -25,16 +22,7 @@ func newRunCmd(env *Env) *cobra.Command {
 			return cobra.ExactArgs(1)(cmd, args)
 		},
 		RunE: func(_ *cobra.Command, args []string) error {
-			runner := run.Runner{
-				Systems:  systems.All(),
-				Emulator: emulators.ForSystem,
-				Store:    emulators.NewStore(env.Dirs, env.Arch),
-				Arch:     env.Arch,
-				Environ:  os.Environ(),
-				Exec:     syscall.Exec,
-				Now:      time.Now,
-				Logs:     env.Dirs.Logs(),
-			}
+			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), env.Dirs.Logs())
 			if !last {
 				return runner.Run(args[0])
 			}
