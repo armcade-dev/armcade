@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/spf13/cobra"
 )
 
@@ -36,7 +37,7 @@ func runWith(t *testing.T, extra func(env *Env) *cobra.Command, args ...string) 
 type decoded struct {
 	OK    bool            `json:"ok"`
 	Data  json.RawMessage `json:"data"`
-	Error *Error          `json:"error"`
+	Error *errs.Error     `json:"error"`
 }
 
 func decode(t *testing.T, s string) decoded {
@@ -72,8 +73,8 @@ func TestUsageErrors(t *testing.T) {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			r := run(t, append([]string{"--json"}, args...)...)
 			d := decode(t, r.stdout)
-			if r.code != ExitUsage || d.OK || d.Error == nil || d.Error.Code != CodeUsage || d.Error.Message == "" {
-				t.Errorf("got code %d, envelope %+v; want exit 2 and code %q", r.code, d, CodeUsage)
+			if r.code != ExitUsage || d.OK || d.Error == nil || d.Error.Code != errs.Usage || d.Error.Message == "" {
+				t.Errorf("got code %d, envelope %+v; want exit 2 and code %q", r.code, d, errs.Usage)
 			}
 		})
 	}
@@ -89,12 +90,12 @@ func TestUsageErrorTextGoesToStderr(t *testing.T) {
 func TestCommandErrorKeepsCodeAndParams(t *testing.T) {
 	failing := func(*Env) *cobra.Command {
 		return &cobra.Command{Use: "fail", RunE: func(*cobra.Command, []string) error {
-			return &Error{Code: "storage_missing", Params: map[string]any{"disk_label": "WD"}, Message: "Disk WD is not connected"}
+			return errs.New(errs.GameMissing, errs.Params{"path": "/x.nsp"}, "Game file not found")
 		}}
 	}
 	r := runWith(t, failing, "--json", "fail")
 	d := decode(t, r.stdout)
-	if r.code != ExitError || d.Error == nil || d.Error.Code != "storage_missing" || d.Error.Params["disk_label"] != "WD" {
+	if r.code != ExitError || d.Error == nil || d.Error.Code != errs.GameMissing || d.Error.Params["path"] != "/x.nsp" {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
@@ -104,7 +105,7 @@ func TestUncodedCommandErrorIsInternal(t *testing.T) {
 		return &cobra.Command{Use: "fail", RunE: func(*cobra.Command, []string) error { return errors.New("boom") }}
 	}
 	r := runWith(t, failing, "--json", "fail")
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != CodeInternal {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.Internal {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }

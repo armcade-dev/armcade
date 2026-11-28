@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/spf13/cobra"
 )
 
@@ -30,9 +31,9 @@ type Output interface {
 
 // envelope is the single JSON shape every command prints with --json.
 type envelope struct {
-	OK    bool   `json:"ok"`
-	Data  any    `json:"data,omitempty"`
-	Error *Error `json:"error,omitempty"`
+	OK    bool        `json:"ok"`
+	Data  any         `json:"data,omitempty"`
+	Error *errs.Error `json:"error,omitempty"`
 }
 
 // Print writes a successful result.
@@ -102,7 +103,7 @@ func wantsJSON(args []string) bool {
 
 // report prints the error as a JSON envelope on stdout with --json, or as text on stderr otherwise.
 // A failed write here has nowhere left to go.
-func report(env *Env, stderr io.Writer, e *Error) {
+func report(env *Env, stderr io.Writer, e *errs.Error) {
 	if env.JSON {
 		_ = json.NewEncoder(env.Stdout).Encode(envelope{OK: false, Error: e})
 		return
