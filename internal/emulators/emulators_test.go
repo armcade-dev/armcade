@@ -1,0 +1,39 @@
+package emulators
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/systems"
+)
+
+func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
+	seen := map[string]bool{}
+	for _, e := range All() {
+		if e.ID() == "" || seen[e.ID()] || len(e.Systems()) == 0 {
+			t.Errorf("emulator %q: empty or duplicate ID, or no systems", e.ID())
+		}
+		seen[e.ID()] = true
+	}
+}
+
+func TestEverySystemHasAnEmulator(t *testing.T) {
+	for _, s := range systems.All() {
+		if _, ok := ForSystem(s.ID()); !ok {
+			t.Errorf("no emulator for system %q", s.ID())
+		}
+	}
+}
+
+func TestEdenCommandKeepsThePathAsOneArgument(t *testing.T) {
+	game := "/run/media/armada/SD/ROMs/switch/Luigi's Mansion 3 (Europe) [v1.0].nsp"
+	for _, arch := range platform.Supported() {
+		cmd := Eden{}.Command(LaunchRequest{Executable: "/data/eden.AppImage", Game: game, Arch: arch})
+		want := []string{"/data/eden.AppImage", "-f", "-g", game}
+		if !slices.Equal(cmd.Args, want) || !slices.Contains(cmd.Env, "VK_LOADER_DRIVERS_DISABLE=*lvp*") ||
+			!slices.Contains(cmd.Env, "DISABLE_AUTO_UPDATES=1") {
+			t.Errorf("%s: got %+v", arch, cmd)
+		}
+	}
+}
