@@ -5,12 +5,13 @@ import (
 	"os"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 )
 
-func emulatorsList(t *testing.T, r result) []EmulatorStatus {
+func emulatorsList(t *testing.T, r result) []emulators.Status {
 	t.Helper()
-	var list []EmulatorStatus
+	var list []emulators.Status
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &list); err != nil {
 		t.Fatal(err)
 	}

@@ -16,16 +16,7 @@ func newEmulatorsCmd(env *Env) *cobra.Command {
 		newEmulatorsListCmd(env), newEmulatorsInstallCmd(env))
 }
 
-// EmulatorStatus is one row of `emulators list`.
-type EmulatorStatus struct {
-	ID        string             `json:"id"`
-	Name      string             `json:"name"`
-	Systems   []systems.ID       `json:"systems"`
-	Installed bool               `json:"installed"`
-	Current   *emulators.Version `json:"current,omitempty"`
-}
-
-type emulatorsListOutput []EmulatorStatus
+type emulatorsListOutput []emulators.Status
 
 func (o emulatorsListOutput) String() string {
 	var b strings.Builder
@@ -55,21 +46,11 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 		Short: "List supported emulators and what is installed",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			store := emulators.NewStore(env.Dirs, env.Arch)
-			var out emulatorsListOutput
-			for _, e := range emulators.All() {
-				status := EmulatorStatus{ID: e.ID(), Name: e.Name(), Systems: e.Systems()}
-				inst, ok, err := store.Installed(e.ID())
-				if err != nil {
-					return err
-				}
-				if ok {
-					status.Installed = true
-					status.Current = inst.CurrentVersion()
-				}
-				out = append(out, status)
+			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(emulators.All())
+			if err != nil {
+				return err
 			}
-			return env.Print(out)
+			return env.Print(emulatorsListOutput(statuses))
 		},
 	}
 }

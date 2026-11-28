@@ -187,3 +187,22 @@ func TestStateFromNewerArmcadeIsRefused(t *testing.T) {
 		t.Errorf("got %v, want %s", err, errs.StateNewer)
 	}
 }
+
+func TestStatuses(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.InstallFile(Eden{}, elfOfThisArch(t), "v1"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Statuses([]Emulator{Eden{}, fakeEmulator{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || !got[0].Installed || got[0].Current.Version != "v1" || got[1].Installed || got[1].Current != nil {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// fakeEmulator is a second, never installed emulator.
+type fakeEmulator struct{ Eden }
+
+func (fakeEmulator) ID() string { return "fake" }

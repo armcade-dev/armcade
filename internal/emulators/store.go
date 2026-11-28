@@ -16,6 +16,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/state"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 const (
@@ -89,6 +90,32 @@ func (s Store) Installed(id string) (Installed, bool, error) {
 		return Installed{}, false, nil
 	}
 	return inst, true, nil
+}
+
+// Status is one emulator and what is installed of it.
+type Status struct {
+	ID        string       `json:"id"`
+	Name      string       `json:"name"`
+	Systems   []systems.ID `json:"systems"`
+	Installed bool         `json:"installed"`
+	Current   *Version     `json:"current,omitempty"`
+}
+
+// Statuses reports each emulator of among, installed or not.
+func (s Store) Statuses(among []Emulator) ([]Status, error) {
+	f, err := s.read()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Status, 0, len(among))
+	for _, e := range among {
+		inst := f.Emulators[e.ID()]
+		out = append(out, Status{
+			ID: e.ID(), Name: e.Name(), Systems: e.Systems(),
+			Installed: inst.Current != "", Current: inst.CurrentVersion(),
+		})
+	}
+	return out, nil
 }
 
 // CurrentExecutable returns the AppImage of the emulator's current version, checking that it is still there.
