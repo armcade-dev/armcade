@@ -31,13 +31,6 @@ func elfOfThisArch(t *testing.T) string {
 	return self
 }
 
-func codeOf(err error) string {
-	if e, ok := errors.AsType[*errs.Error](err); ok {
-		return e.Code
-	}
-	return ""
-}
-
 func TestInstallFileMakesItCurrent(t *testing.T) {
 	s := testStore(t)
 	v, err := s.InstallFile(Eden{}, elfOfThisArch(t), "")
@@ -77,7 +70,7 @@ func TestInstallRejectsOtherArchitecture(t *testing.T) {
 	s := testStore(t)
 	s.Arch = "sparc64"
 	_, err := s.InstallFile(Eden{}, elfOfThisArch(t), "")
-	if codeOf(err) != errs.ArchMismatch {
+	if errs.CodeOf(err) != errs.ArchMismatch {
 		t.Errorf("got %v, want %s", err, errs.ArchMismatch)
 	}
 	if _, ok, _ := s.Installed("eden"); ok {
@@ -97,7 +90,7 @@ func TestInstallRejectsBadFiles(t *testing.T) {
 	}
 	for src, code := range tests {
 		s := testStore(t)
-		if _, err := s.InstallFile(Eden{}, src, ""); codeOf(err) != code {
+		if _, err := s.InstallFile(Eden{}, src, ""); errs.CodeOf(err) != code {
 			t.Errorf("%s: got %v, want %s", filepath.Base(src), err, code)
 		}
 		assertNoLeftovers(t, s)
@@ -115,7 +108,7 @@ func assertNoLeftovers(t *testing.T, s Store) {
 func TestInstallRejectsUnsafeVersionNames(t *testing.T) {
 	for _, version := range []string{"../../escaped", "a/b", ".hidden", "v 1"} {
 		s := testStore(t)
-		if _, err := s.InstallFile(Eden{}, elfOfThisArch(t), version); codeOf(err) != errs.Usage {
+		if _, err := s.InstallFile(Eden{}, elfOfThisArch(t), version); errs.CodeOf(err) != errs.Usage {
 			t.Errorf("%q: got %v, want %s", version, err, errs.Usage)
 		}
 		if entries, _ := os.ReadDir(s.Dirs.Data); len(entries) != 0 {
@@ -141,7 +134,7 @@ func TestInstallSweepsLeftoversOfAnInterruptedInstall(t *testing.T) {
 func TestInstallWithNewerStateTouchesNoFile(t *testing.T) {
 	s := testStore(t)
 	writeState(t, s, `{"schema_version": 99}`)
-	if _, err := s.InstallFile(Eden{}, elfOfThisArch(t), "v2"); codeOf(err) != errs.StateNewer {
+	if _, err := s.InstallFile(Eden{}, elfOfThisArch(t), "v2"); errs.CodeOf(err) != errs.StateNewer {
 		t.Fatalf("got %v, want %s", err, errs.StateNewer)
 	}
 	if _, err := os.Stat(s.Executable("eden", "v2")); !errors.Is(err, os.ErrNotExist) {
@@ -158,7 +151,7 @@ func TestCurrentExecutableWhenTheAppImageWasDeleted(t *testing.T) {
 	if err := os.Remove(s.Executable("eden", "v1")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CurrentExecutable(Eden{}); codeOf(err) != errs.EmulatorMissing {
+	if _, err := s.CurrentExecutable(Eden{}); errs.CodeOf(err) != errs.EmulatorMissing {
 		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
 	}
 }
@@ -182,7 +175,7 @@ func writeState(t *testing.T, s Store, content string) {
 }
 
 func TestCurrentExecutableWhenNotInstalled(t *testing.T) {
-	if _, err := testStore(t).CurrentExecutable(Eden{}); codeOf(err) != errs.EmulatorMissing {
+	if _, err := testStore(t).CurrentExecutable(Eden{}); errs.CodeOf(err) != errs.EmulatorMissing {
 		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
 	}
 }
@@ -190,7 +183,7 @@ func TestCurrentExecutableWhenNotInstalled(t *testing.T) {
 func TestStateFromNewerArmcadeIsRefused(t *testing.T) {
 	s := testStore(t)
 	writeState(t, s, `{"schema_version": 99}`)
-	if _, _, err := s.Installed("eden"); codeOf(err) != errs.StateNewer {
+	if _, _, err := s.Installed("eden"); errs.CodeOf(err) != errs.StateNewer {
 		t.Errorf("got %v, want %s", err, errs.StateNewer)
 	}
 }

@@ -1,7 +1,6 @@
 package games
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -91,7 +90,7 @@ func TestListNotRecursive(t *testing.T) {
 
 func TestListMissingFolder(t *testing.T) {
 	_, err := List(filepath.Join(t.TempDir(), "gone"), Options{Systems: systems.All()})
-	if e, ok := errors.AsType[*errs.Error](err); !ok || e.Code != errs.NotFound {
+	if errs.CodeOf(err) != errs.NotFound {
 		t.Errorf("got %v, want %s", err, errs.NotFound)
 	}
 }

@@ -3,7 +3,6 @@ package games
 
 import (
 	"cmp"
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -98,7 +97,7 @@ func attach(games []Game, extras []systems.File) []Skipped {
 }
 
 func reason(err error) string {
-	if e, ok := errors.AsType[*errs.Error](err); ok && e.Code == errs.GameUnknown {
+	if errs.CodeOf(err) == errs.GameUnknown {
 		return ReasonUnknown
 	}
 	return ReasonUnreadable
@@ -114,10 +113,10 @@ func files(dir string, recursive bool) ([]string, error) {
 	}
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		return nil, notFound(root)
+		return nil, errs.NotFoundOf("dir", root)
 	}
 	if info, err := os.Stat(resolved); err != nil || !info.IsDir() {
-		return nil, notFound(root)
+		return nil, errs.NotFoundOf("dir", root)
 	}
 
 	var paths []string
@@ -151,8 +150,4 @@ func isRegularFile(path string, d fs.DirEntry) bool {
 	}
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular()
-}
-
-func notFound(dir string) error {
-	return errs.New(errs.NotFound, errs.Params{"kind": "dir", "id": dir}, "folder not found: "+dir)
 }

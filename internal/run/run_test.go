@@ -76,13 +76,6 @@ func write(t *testing.T, path string, data []byte) {
 	}
 }
 
-func codeOf(err error) string {
-	if e, ok := errors.AsType[*errs.Error](err); ok {
-		return e.Code
-	}
-	return ""
-}
-
 func TestRunExecsEdenWithACleanEnvironment(t *testing.T) {
 	f := newFixture(t, true, nil)
 	if err := f.runner.Run(f.game); err != nil {
@@ -125,7 +118,7 @@ func TestRunFailuresAreRecorded(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFixture(t, tt.installEden, tt.execErr)
 			err := f.runner.Run(tt.path(f))
-			if codeOf(err) != tt.code {
+			if errs.CodeOf(err) != tt.code {
 				t.Fatalf("got %v, want %s", err, tt.code)
 			}
 			last, found, err := f.runner.Last()
@@ -143,7 +136,7 @@ func TestRunRefusesUpdatesAndDLC(t *testing.T) {
 	f := newFixture(t, true, nil)
 	update := filepath.Join(filepath.Dir(f.game), "update.nsp")
 	write(t, update, systemstest.SwitchGame("0100DCA0064A6800"))
-	if err := f.runner.Run(update); codeOf(err) != errs.GameUnknown || len(*f.calls) != 0 {
+	if err := f.runner.Run(update); errs.CodeOf(err) != errs.GameUnknown || len(*f.calls) != 0 {
 		t.Errorf("got %v and %d exec calls", err, len(*f.calls))
 	}
 }
@@ -151,7 +144,7 @@ func TestRunRefusesUpdatesAndDLC(t *testing.T) {
 func TestRunRecordsTheAbsolutePathOfARelativeOne(t *testing.T) {
 	f := newFixture(t, true, nil)
 	t.Chdir(filepath.Dir(f.game))
-	if err := f.runner.Run("missing.nsp"); codeOf(err) != errs.GameMissing {
+	if err := f.runner.Run("missing.nsp"); errs.CodeOf(err) != errs.GameMissing {
 		t.Fatalf("got %v", err)
 	}
 	last, _, _ := f.runner.Last()

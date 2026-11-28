@@ -112,12 +112,11 @@ func (s Store) CurrentExecutable(e Emulator) (string, error) {
 // "local-<sha256 prefix>". The build is unverified: it did not come from the emulator index.
 func (s Store) InstallFile(e Emulator, src, version string) (Version, error) {
 	if version != "" && !validVersion.MatchString(version) {
-		msg := "invalid version name: " + version
-		return Version{}, errs.New(errs.Usage, errs.Params{"detail": msg}, msg)
+		return Version{}, errs.UsageOf("invalid version name: " + version)
 	}
 	in, err := os.Open(src)
 	if errors.Is(err, fs.ErrNotExist) {
-		return Version{}, errs.New(errs.NotFound, errs.Params{"kind": "file", "id": src}, "file not found: "+src)
+		return Version{}, errs.NotFoundOf("file", src)
 	}
 	if err != nil {
 		return Version{}, err

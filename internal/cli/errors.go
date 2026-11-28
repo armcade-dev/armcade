@@ -12,7 +12,7 @@ func asError(err error, usage bool) *errs.Error {
 		return coded
 	}
 	if usage {
-		return errs.New(errs.Usage, errs.Params{"detail": err.Error()}, err.Error())
+		return errs.UsageOf(err.Error())
 	}
 	return errs.New(errs.Internal, nil, err.Error())
 }

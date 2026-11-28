@@ -121,8 +121,7 @@ func newGroupCmd(use, short string, subs ...*cobra.Command) *cobra.Command {
 		Short: short,
 		Args:  cobra.NoArgs, // "games bogus": an unknown subcommand arrives as an argument
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			msg := "missing subcommand for " + cmd.CommandPath()
-			return errs.New(errs.Usage, errs.Params{"detail": msg}, msg)
+			return errs.UsageOf("missing subcommand for " + cmd.CommandPath())
 		},
 	}
 	cmd.AddCommand(subs...)

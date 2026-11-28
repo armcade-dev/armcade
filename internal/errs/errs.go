@@ -2,6 +2,8 @@
 // English message for logs and terminals. Codes are part of the CLI contract (docs/cli.md#error-codes).
 package errs
 
+import "errors"
+
 // Error codes.
 const (
 	Usage           = "usage"
@@ -31,4 +33,22 @@ func (e *Error) Error() string { return e.Message }
 // New returns a coded error.
 func New(code string, params Params, message string) *Error {
 	return &Error{Code: code, Params: params, Message: message}
+}
+
+// NotFoundOf reports that the kind ("emulator", "system", "dir", "file", "run") named id does not exist.
+func NotFoundOf(kind, id string) *Error {
+	return New(NotFound, Params{"kind": kind, "id": id}, kind+" not found: "+id)
+}
+
+// UsageOf reports invalid input from the caller: a command, flag or argument.
+func UsageOf(detail string) *Error {
+	return New(Usage, Params{"detail": detail}, detail)
+}
+
+// CodeOf returns the code of the first coded error in err's chain, or "" when there is none.
+func CodeOf(err error) string {
+	if e, ok := errors.AsType[*Error](err); ok {
+		return e.Code
+	}
+	return ""
 }

@@ -43,7 +43,7 @@ func newRunCmd(env *Env) *cobra.Command {
 				return err
 			}
 			if !found {
-				return errs.New(errs.NotFound, errs.Params{"kind": "run", "id": "last"}, "no game has been run yet")
+				return errs.NotFoundOf("run", "last")
 			}
 			return env.Print(lastRunOutput(res))
 		},

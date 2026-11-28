@@ -56,7 +56,7 @@ func selectSystems(id string) ([]systems.System, error) {
 			return []systems.System{s}, nil
 		}
 	}
-	return nil, errs.New(errs.NotFound, errs.Params{"kind": "system", "id": id}, "unknown system: "+id)
+	return nil, errs.NotFoundOf("system", id)
 }
 
 type gamesListOutput games.Listing

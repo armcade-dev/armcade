@@ -89,7 +89,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 		RunE: func(_ *cobra.Command, args []string) error {
 			e, ok := emulators.Find(args[0])
 			if !ok {
-				return errs.New(errs.NotFound, errs.Params{"kind": "emulator", "id": args[0]}, "unknown emulator: "+args[0])
+				return errs.NotFoundOf("emulator", args[0])
 			}
 			v, err := emulators.NewStore(env.Dirs, env.Arch).InstallFile(e, from, version)
 			if err != nil {
