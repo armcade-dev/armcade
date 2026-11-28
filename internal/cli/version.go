@@ -1,9 +1,9 @@
 package cli
 
 import (
-	"runtime"
 	"runtime/debug"
 
+	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/spf13/cobra"
 )
 
@@ -15,10 +15,10 @@ const apiVersion = 1
 
 // VersionInfo is the output of `armcade version`.
 type VersionInfo struct {
-	Version  string `json:"version"`
-	API      int    `json:"api"`
-	Revision string `json:"revision,omitempty"`
-	Platform string `json:"platform"`
+	Version  string        `json:"version"`
+	API      int           `json:"api"`
+	Revision string        `json:"revision,omitempty"`
+	Arch     platform.Arch `json:"arch"`
 }
 
 func (v VersionInfo) String() string {
@@ -26,7 +26,7 @@ func (v VersionInfo) String() string {
 	if v.Revision != "" && v.Revision != v.Version {
 		s += " (" + v.Revision + ")"
 	}
-	return s + " " + v.Platform
+	return s + " " + string(v.Arch)
 }
 
 func newVersionCmd(env *Env) *cobra.Command {
@@ -35,13 +35,13 @@ func newVersionCmd(env *Env) *cobra.Command {
 		Short: "Print the armcade version",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return env.Print(currentVersion())
+			return env.Print(currentVersion(env.Arch))
 		},
 	}
 }
 
-func currentVersion() VersionInfo {
-	info := VersionInfo{Version: version, API: apiVersion, Platform: runtime.GOOS + "/" + runtime.GOARCH}
+func currentVersion(arch platform.Arch) VersionInfo {
+	info := VersionInfo{Version: version, API: apiVersion, Arch: arch}
 	if build, ok := debug.ReadBuildInfo(); ok {
 		for _, s := range build.Settings {
 			if s.Key == "vcs.revision" && len(s.Value) >= 7 {

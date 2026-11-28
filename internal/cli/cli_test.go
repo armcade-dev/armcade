@@ -80,7 +80,7 @@ func TestVersionJSON(t *testing.T) {
 	if err := json.Unmarshal(d.Data, &v); err != nil {
 		t.Fatal(err)
 	}
-	if r.code != ExitOK || !d.OK || v.Version != "dev" || v.API != apiVersion || v.Platform == "" {
+	if r.code != ExitOK || !d.OK || v.Version != "dev" || v.API != apiVersion || v.Arch != platform.Current() {
 		t.Errorf("got code %d, envelope ok=%v, data %+v", r.code, d.OK, v)
 	}
 }

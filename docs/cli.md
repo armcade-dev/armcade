@@ -9,7 +9,7 @@ games (see [architecture](architecture.md#games-are-paths)).
 
 ```text
 armcade
-├── version                                   v1  {version, api}
+├── version                                   v1  {version, api, arch}
 ├── doctor                                    v1  checks everything, re-applies emulator configs, reports problems
 ├── device show                               v1  detected page size, controllers, screens, language
 ├── config specs|get|set|unset [--emulator <e> | --game <path>]
