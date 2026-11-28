@@ -3,6 +3,7 @@ package systems
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -29,22 +30,22 @@ const (
 	xciMagicOffset = 0x100
 )
 
-// A title ID in brackets, as dump tools name files: "Game [0100152000022000][v0].nsp".
 var bracketTitleID = regexp.MustCompile(`\[(0100[0-9A-Fa-f]{12})\]`)
 
 func (Switch) ID() ID { return SwitchID }
 
 func (Switch) Extensions() []string { return []string{".nsp", ".xci"} }
 
-func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
-	var titleID string
+func (Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
+	var titleID uint64
+	var known bool
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".nsp":
 		names, ok, err := pfs0Names(r, size)
-		if err != nil || !ok {
+		if !ok {
 			return File{}, false, err
 		}
-		titleID = ticketTitleID(names)
+		titleID, known = ticketTitleID(names)
 	case ".xci":
 		magic := make([]byte, 4)
 		if ok, err := readAt(r, magic, xciMagicOffset); !ok || string(magic) != "HEAD" {
@@ -53,31 +54,35 @@ func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error
 	default:
 		return File{}, false, nil
 	}
-	if titleID == "" {
-		titleID = fileNameTitleID(path)
+	if !known {
+		titleID, known = fileNameTitleID(path)
 	}
-	return s.file(path, titleID), true, nil
+
+	f := File{Path: path, System: SwitchID, Kind: KindGame}
+	if known {
+		kind, base := titleKind(titleID)
+		f.Kind, f.Identity = kind, switchIdentity(titleID)
+		if kind != KindGame {
+			f.Base = switchIdentity(base)
+		}
+	}
+	return f, true, nil
 }
 
-// file builds the File for a title ID ("" when unknown: treated as a game without identity).
-func (s Switch) file(path, titleID string) File {
-	f := File{Path: path, System: s.ID(), Kind: KindGame}
-	id, err := strconv.ParseUint(titleID, 16, 64)
-	if titleID == "" || err != nil {
-		return f
+// titleKind tells a title ID's role and, for an update or DLC, the title ID of its game.
+func titleKind(id uint64) (kind Kind, base uint64) {
+	switch id & 0xFFF {
+	case 0:
+		return KindGame, id
+	case 0x800:
+		return KindUpdate, id &^ 0x800
+	default:
+		return KindDLC, id&^0xFFF - 0x1000
 	}
-	f.Identity = s.identity(id)
-	switch low := id & 0xFFF; {
-	case low == 0x800:
-		f.Kind, f.Base = KindUpdate, s.identity(id&^0x800)
-	case low != 0:
-		f.Kind, f.Base = KindDLC, s.identity(id&^0xFFF-0x1000)
-	}
-	return f
 }
 
-func (s Switch) identity(titleID uint64) string {
-	return fmt.Sprintf("%s:%016X", s.ID(), titleID)
+func switchIdentity(titleID uint64) string {
+	return fmt.Sprintf("%s:%016X", SwitchID, titleID)
 }
 
 // pfs0Names returns the file names inside a PFS0 container, or ok=false when r is not one.
@@ -122,35 +127,32 @@ func readAt(r io.ReaderAt, buf []byte, off int64) (ok bool, err error) {
 	return false, err
 }
 
-// ticketTitleID reads the title ID from the tickets' names: a rights ID is the title ID (16 hex) + key
-// generation. In a bundle (game + update + DLC) the base game's ticket wins.
-func ticketTitleID(names []string) string {
-	first := ""
+// ticketTitleID reads the title ID from the tickets' names: a ticket is named after its rights ID, the title ID
+// (8 bytes) followed by the key generation (8 bytes), in hex. In a bundle (game + update + DLC) the game wins.
+func ticketTitleID(names []string) (id uint64, ok bool) {
 	for _, n := range names {
-		rightsID, ok := strings.CutSuffix(strings.ToLower(n), ".tik")
-		if !ok || len(rightsID) != 32 || !isHex(rightsID) {
+		name, isTicket := strings.CutSuffix(strings.ToLower(n), ".tik")
+		rightsID, err := hex.DecodeString(name)
+		if !isTicket || err != nil || len(rightsID) != 16 {
 			continue
 		}
-		id := strings.ToUpper(rightsID[:16])
-		if strings.HasSuffix(id, "000") {
-			return id
+		titleID := binary.BigEndian.Uint64(rightsID)
+		if kind, _ := titleKind(titleID); kind == KindGame {
+			return titleID, true
 		}
-		if first == "" {
-			first = id
+		if !ok {
+			id, ok = titleID, true
 		}
 	}
-	return first
+	return id, ok
 }
 
-func fileNameTitleID(path string) string {
+// fileNameTitleID reads a title ID in brackets, as dump tools name files: "Game [0100152000022000][v0].nsp".
+func fileNameTitleID(path string) (uint64, bool) {
 	m := bracketTitleID.FindStringSubmatch(filepath.Base(path))
 	if m == nil {
-		return ""
+		return 0, false
 	}
-	return strings.ToUpper(m[1])
-}
-
-// isHex reports whether s holds only lowercase hex digits.
-func isHex(s string) bool {
-	return strings.Trim(s, "0123456789abcdef") == ""
+	id, err := strconv.ParseUint(m[1], 16, 64)
+	return id, err == nil
 }

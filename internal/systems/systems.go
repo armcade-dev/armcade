@@ -5,8 +5,10 @@ package systems
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -47,24 +49,18 @@ func All() []System {
 	return []System{Switch{}}
 }
 
-// Recognise identifies the game file at path among systems.
-func Recognise(systems []System, path string) (File, error) {
+// Recognise identifies the game file at path among the given systems.
+func Recognise(among []System, path string) (File, error) {
 	ext := strings.ToLower(filepath.Ext(path))
-	var candidates []System
-	for _, s := range systems {
-		for _, e := range s.Extensions() {
-			if e == ext {
-				candidates = append(candidates, s)
-				break
-			}
-		}
-	}
+	candidates := slices.DeleteFunc(slices.Clone(among), func(s System) bool {
+		return !slices.Contains(s.Extensions(), ext)
+	})
 	if len(candidates) == 0 {
 		return File{}, unknown(path)
 	}
 
 	f, err := os.Open(path)
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return File{}, errs.New(errs.GameMissing, errs.Params{"path": path}, "game file not found: "+path)
 	}
 	if err != nil {
