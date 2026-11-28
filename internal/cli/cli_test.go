@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
+	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/spf13/cobra"
 )
 
@@ -16,20 +19,34 @@ type result struct {
 	stdout, stderr string
 }
 
-func run(t *testing.T, args ...string) result {
+// testDirs returns armcade directories inside a test's temporary folder.
+func testDirs(t *testing.T) paths.Dirs {
 	t.Helper()
-	var out, errOut bytes.Buffer
-	code := Run(args, &out, &errOut)
-	return result{code, out.String(), errOut.String()}
+	root := t.TempDir()
+	return paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data")}
 }
 
-// runWith runs a tree extended with an extra command, to test error reporting without real commands.
-func runWith(t *testing.T, extra func(env *Env) *cobra.Command, args ...string) result {
+func run(t *testing.T, args ...string) result {
+	t.Helper()
+	return runIn(t, testDirs(t), args...)
+}
+
+// runIn runs armcade against dirs, so a test can run several commands on the same state.
+func runIn(t *testing.T, dirs paths.Dirs, args ...string) result {
+	t.Helper()
+	return runWith(t, dirs, nil, args...)
+}
+
+// runWith runs a tree extended with an extra command (when not nil), to test error reporting without real
+// commands.
+func runWith(t *testing.T, dirs paths.Dirs, extra func(env *Env) *cobra.Command, args ...string) result {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	env := &Env{Stdout: &out}
+	env := &Env{Stdout: &out, Dirs: dirs, Arch: platform.Current()}
 	root := NewRootCmd(env)
-	root.AddCommand(extra(env))
+	if extra != nil {
+		root.AddCommand(extra(env))
+	}
 	code := execute(root, env, args, &errOut)
 	return result{code, out.String(), errOut.String()}
 }
@@ -93,7 +110,7 @@ func TestCommandErrorKeepsCodeAndParams(t *testing.T) {
 			return errs.New(errs.GameMissing, errs.Params{"path": "/x.nsp"}, "Game file not found")
 		}}
 	}
-	r := runWith(t, failing, "--json", "fail")
+	r := runWith(t, testDirs(t), failing, "--json", "fail")
 	d := decode(t, r.stdout)
 	if r.code != ExitError || d.Error == nil || d.Error.Code != errs.GameMissing || d.Error.Params["path"] != "/x.nsp" {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
@@ -104,8 +121,19 @@ func TestUncodedCommandErrorIsInternal(t *testing.T) {
 	failing := func(*Env) *cobra.Command {
 		return &cobra.Command{Use: "fail", RunE: func(*cobra.Command, []string) error { return errors.New("boom") }}
 	}
-	r := runWith(t, failing, "--json", "fail")
+	r := runWith(t, testDirs(t), failing, "--json", "fail")
 	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.Internal {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+}
+
+func TestRunWithoutHomeFailsWithJSON(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	var out, errOut bytes.Buffer
+	code := Run([]string{"--json", "version"}, &out, &errOut)
+	if d := decode(t, out.String()); code != ExitError || d.Error == nil || d.Error.Code != errs.Internal {
+		t.Errorf("got code %d, envelope %+v", code, d)
 	}
 }

@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
+	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/spf13/cobra"
 )
 
@@ -18,10 +21,13 @@ const (
 	ExitUsage = 2
 )
 
-// Env carries global flags and output to every command; injected so tests can capture output.
+// Env carries global flags, output and directories to every command; injected so tests can capture output
+// and never touch the real home.
 type Env struct {
 	JSON   bool
 	Stdout io.Writer
+	Dirs   paths.Dirs
+	Arch   platform.Arch // resolved once here; packages get it passed down
 }
 
 // Output is a command result: JSON with --json, its String() form otherwise.
@@ -60,7 +66,15 @@ func NewRootCmd(env *Env) *cobra.Command {
 
 // Run executes armcade with args and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	env := &Env{Stdout: stdout}
+	env := &Env{Stdout: stdout, Arch: platform.Current()}
+	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters
+	dirs, err := paths.FromEnv(os.Getenv, home)
+	if err != nil {
+		env.JSON = wantsJSON(args)
+		report(env, stderr, asError(err, false))
+		return ExitError
+	}
+	env.Dirs = dirs
 	return execute(NewRootCmd(env), env, args, stderr)
 }
 
