@@ -113,10 +113,12 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | Code | Params | When |
 |---|---|---|
 | `usage` | `detail` | Invalid command, flag or argument |
-| `not_found` | `kind`, `id` | Unknown emulator, version or setting |
+| `not_found` | `kind`, `id` | Unknown emulator, version, setting or file |
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `emulator_missing` | `emulator` | Emulator not installed |
+| `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
+| `invalid_file` | `emulator` | The file to install is not an AppImage (ELF executable) |
 | `system_files_missing` | `emulator`, `kinds` | BIOS / keys / firmware required and absent |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `allowed` | Value outside the spec |
@@ -125,4 +127,5 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `checksum_mismatch` | `name`, `expected`, `actual` | Download does not match the emulator index |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
+| `state_newer` | `file` | A state file written by a newer armcade (downgrade) |
 | `internal` | — | Bug; details in the log |

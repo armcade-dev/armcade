@@ -10,6 +10,9 @@ const (
 	GameMissing     = "game_missing"
 	GameUnknown     = "game_unknown"
 	EmulatorMissing = "emulator_missing"
+	ArchMismatch    = "arch_mismatch"
+	InvalidFile     = "invalid_file"
+	StateNewer      = "state_newer"
 	ExecFailed      = "exec_failed"
 )
 
