@@ -3,8 +3,6 @@
 package cli
 
 import (
-	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 
@@ -28,27 +26,6 @@ type Env struct {
 	Stdout io.Writer
 	Dirs   paths.Dirs
 	Arch   platform.Arch // resolved once here; packages get it passed down
-}
-
-// Output is a command result: JSON with --json, its String() form otherwise.
-type Output interface {
-	fmt.Stringer
-}
-
-// envelope is the single JSON shape every command prints with --json.
-type envelope struct {
-	OK    bool        `json:"ok"`
-	Data  any         `json:"data,omitempty"`
-	Error *errs.Error `json:"error,omitempty"`
-}
-
-// Print writes a successful result.
-func (e *Env) Print(v Output) error {
-	if e.JSON {
-		return json.NewEncoder(e.Stdout).Encode(envelope{OK: true, Data: v})
-	}
-	_, err := fmt.Fprintln(e.Stdout, v.String())
-	return err
 }
 
 // NewRootCmd builds the full command tree around env.
@@ -126,27 +103,4 @@ func newGroupCmd(use, short string, subs ...*cobra.Command) *cobra.Command {
 	}
 	cmd.AddCommand(subs...)
 	return cmd
-}
-
-// wantsJSON reports whether --json appears among the flags (before a "--" terminator).
-func wantsJSON(args []string) bool {
-	for _, a := range args {
-		switch a {
-		case "--":
-			return false
-		case "--json", "--json=true":
-			return true
-		}
-	}
-	return false
-}
-
-// report prints the error as a JSON envelope on stdout with --json, or as text on stderr otherwise.
-// A failed write here has nowhere left to go.
-func report(env *Env, stderr io.Writer, e *errs.Error) {
-	if env.JSON {
-		_ = json.NewEncoder(env.Stdout).Encode(envelope{OK: false, Error: e})
-		return
-	}
-	_, _ = fmt.Fprintln(stderr, "armcade:", e.Message)
 }
