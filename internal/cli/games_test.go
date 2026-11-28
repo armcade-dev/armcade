@@ -29,7 +29,7 @@ func gameDir(t *testing.T) string {
 
 func TestGamesListJSON(t *testing.T) {
 	dir := gameDir(t)
-	r := run(t, "--json", "games", "ls", dir)
+	r := armcade(t, "--json", "games", "ls", dir)
 	d := decode(t, r.stdout)
 	var l games.Listing
 	if err := json.Unmarshal(d.Data, &l); err != nil {
@@ -41,14 +41,14 @@ func TestGamesListJSON(t *testing.T) {
 }
 
 func TestGamesListAllShowsSkipped(t *testing.T) {
-	r := run(t, "games", "list", "--all", gameDir(t))
+	r := armcade(t, "games", "list", "--all", gameDir(t))
 	if r.code != ExitOK || !strings.Contains(r.stdout, "Mario Kart 8 Deluxe") || !strings.Contains(r.stdout, "skipped: unknown") {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
 	}
 }
 
 func TestGamesListUnknownSystem(t *testing.T) {
-	r := run(t, "--json", "games", "list", "--system", "dreamcast", gameDir(t))
+	r := armcade(t, "--json", "games", "list", "--system", "dreamcast", gameDir(t))
 	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.NotFound {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
@@ -56,14 +56,14 @@ func TestGamesListUnknownSystem(t *testing.T) {
 
 // TestGamesListEmptyFolderJSON pins the raw JSON: the plugin iterates data.games, so it must be [] and not null.
 func TestGamesListEmptyFolderJSON(t *testing.T) {
-	r := run(t, "--json", "games", "list", t.TempDir())
+	r := armcade(t, "--json", "games", "list", t.TempDir())
 	if want := `{"ok":true,"data":{"games":[]}}` + "\n"; r.code != ExitOK || r.stdout != want {
 		t.Errorf("got code %d, stdout %q; want %q", r.code, r.stdout, want)
 	}
 }
 
 func TestGamesListEmptyFolder(t *testing.T) {
-	r := run(t, "games", "list", t.TempDir())
+	r := armcade(t, "games", "list", t.TempDir())
 	if r.code != ExitOK || r.stdout != "no games found\n" {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
 	}

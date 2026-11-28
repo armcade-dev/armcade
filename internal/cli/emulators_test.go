@@ -40,14 +40,14 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 }
 
 func TestEmulatorsInstallUnknownEmulator(t *testing.T) {
-	r := run(t, "--json", "emulators", "install", "cemu", "--from", "/x.AppImage")
+	r := armcade(t, "--json", "emulators", "install", "cemu", "--from", "/x.AppImage")
 	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.NotFound {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
 
 func TestEmulatorsInstallRequiresFrom(t *testing.T) {
-	if r := run(t, "emulators", "install", "eden"); r.code != ExitUsage {
+	if r := armcade(t, "emulators", "install", "eden"); r.code != ExitUsage {
 		t.Errorf("got code %d, want %d", r.code, ExitUsage)
 	}
 }

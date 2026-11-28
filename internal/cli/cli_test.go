@@ -26,7 +26,7 @@ func testDirs(t *testing.T) paths.Dirs {
 	return paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data")}
 }
 
-func run(t *testing.T, args ...string) result {
+func armcade(t *testing.T, args ...string) result {
 	t.Helper()
 	return runIn(t, testDirs(t), args...)
 }
@@ -67,14 +67,14 @@ func decode(t *testing.T, s string) decoded {
 }
 
 func TestVersionText(t *testing.T) {
-	r := run(t, "version")
+	r := armcade(t, "version")
 	if r.code != ExitOK || !strings.HasPrefix(r.stdout, "armcade dev") {
 		t.Fatalf("got code %d, stdout %q; want 0 and prefix %q", r.code, r.stdout, "armcade dev")
 	}
 }
 
 func TestVersionJSON(t *testing.T) {
-	r := run(t, "--json", "version")
+	r := armcade(t, "--json", "version")
 	d := decode(t, r.stdout)
 	var v VersionInfo
 	if err := json.Unmarshal(d.Data, &v); err != nil {
@@ -88,7 +88,7 @@ func TestVersionJSON(t *testing.T) {
 func TestUsageErrors(t *testing.T) {
 	for _, args := range [][]string{{"nope"}, {"version", "extra"}, {"--bogus"}, {"games"}, {"games", "bogus"}, {"emulators", "bogus"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			r := run(t, append([]string{"--json"}, args...)...)
+			r := armcade(t, append([]string{"--json"}, args...)...)
 			d := decode(t, r.stdout)
 			if r.code != ExitUsage || d.OK || d.Error == nil || d.Error.Code != errs.Usage || d.Error.Message == "" {
 				t.Errorf("got code %d, envelope %+v; want exit 2 and code %q", r.code, d, errs.Usage)
@@ -98,7 +98,7 @@ func TestUsageErrors(t *testing.T) {
 }
 
 func TestUsageErrorTextGoesToStderr(t *testing.T) {
-	r := run(t, "nope")
+	r := armcade(t, "nope")
 	if r.code != ExitUsage || r.stdout != "" || !strings.HasPrefix(r.stderr, "armcade: ") {
 		t.Errorf("got code %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
 	}
