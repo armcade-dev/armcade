@@ -167,7 +167,7 @@ schema version; other resources (e.g. `systems.json`) can be added under it late
 
 | Piece | How |
 |---|---|
-| Client | `emulators update --check` fetches the index with `If-None-Match`, keeps the last copy in `state/emulators-index.json`, compares installed versions and picks the build by `arch` (aarch64 now, x86_64 later) and, where it matters, `page_size`. No API rate limits, no asset-name parsing on devices |
+| Client | `emulators update --check` fetches the index with `If-None-Match`, keeps the last copy in `state/emulators-index.json`, compares installed versions and picks the build by `arch` (aarch64 and x86_64, from `internal/platform`) and, where it matters, `page_size`. No API rate limits, no asset-name parsing on devices |
 | Offline | `emulators list` and `update --check` use the cached copy and say it may be stale. Nothing is embedded in the binary: without network no emulator could be downloaded anyway |
 | Compatibility | The CLI ignores versions whose `min_api` is above its own `api`, so updating the index never breaks devices with an older CLI. What the binary carries is code: adapters and the version range each one knows |
 | Downloads | From the upstream URL (GitHub release assets come from its CDN, outside the API rate limit; Dolphin's `dl.dolphin-emu.org` build URLs download directly, only its web pages block automated clients), verified against the sha256 |

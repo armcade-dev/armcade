@@ -76,9 +76,23 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
 | `internal/emulators` | Sources, download, verification, atomic swap; one adapter per emulator |
 | `internal/setting` | Shared settings vocabulary, specs, layers |
+| `internal/platform` | CPU architecture of the device and of executables |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
 | `internal/retroachievements` | Login, token storage |
 | `internal/run` | `armcade run <path>` |
+
+## CPU architecture
+
+The CPU architecture is an axis of the whole tool, not a detail of one feature: aarch64 first, x86_64 next.
+`internal/platform` names it (`aarch64`, `x86_64`, as AppImages do) and every arch-dependent decision goes through it:
+
+| Where | Depends on the architecture |
+|---|---|
+| Release | One static CLI binary per architecture; the plugin bundles all and copies the one for the device |
+| Emulator index | Builds per `arch` (and `page_size` where it matters on aarch64) |
+| `emulators install --from` | The AppImage's ELF architecture must match the device's |
+| Adapters | Arch-specific arguments or environment come from `platform`, never from scattered checks |
+| `games list` | Not at all: game files are the same on every architecture |
 
 ## Games are paths
 
@@ -189,7 +203,7 @@ focus, playtime, quit from Steam's menu).
 
 | Step | How |
 |---|---|
-| Build | Each `armcade` release publishes static binaries; `armcade-linux-arm64` only for now (`amd64` later) |
+| Build | Each `armcade` release publishes static binaries for every supported architecture (`make release`): `armcade-linux-arm64`, `armcade-linux-amd64` |
 | Bundle | The `armcade-decky` CI downloads the CLI release it pins, checks its sha256 and puts it in the plugin zip's `bin/` (no Go build in the plugin, no `remote_binary`: works for every install path) |
 | Install the plugin | Decky › Settings › General › Developer mode, then Developer › "Install Plugin from URL" (release zip) or "Install Plugin from ZIP File"; or unzip into `~/homebrew/plugins/`. Later: Armada Store catalog |
 | Put the CLI in place | On load, the backend copies `bin/armcade-linux-<arch>` to `~/.local/share/armcade/bin/armcade` when the sha256 differs (temp file, `chmod 755`, `os.replace`). The frontend does not sync shortcuts until that file exists |
