@@ -1,0 +1,12 @@
+version: "2"
+
+linters:
+  enable:
+    - errorlint # errors.Is/As instead of == and type assertions on wrapped errors
+    - gocritic
+    - revive
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: true # internal packages only; doc comments where they help, not on every symbol

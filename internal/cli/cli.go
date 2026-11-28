@@ -1,0 +1,111 @@
+// Package cli defines armcade's command line. The command tree is built per call (no globals, no init),
+// so every test gets a fresh tree.
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/spf13/cobra"
+)
+
+// Exit codes (docs/cli.md#output).
+const (
+	ExitOK    = 0
+	ExitError = 1
+	ExitUsage = 2
+)
+
+// Env carries global flags and output to every command; injected so tests can capture output.
+type Env struct {
+	JSON   bool
+	Stdout io.Writer
+}
+
+// Output is a command result: JSON with --json, its String() form otherwise.
+type Output interface {
+	fmt.Stringer
+}
+
+// envelope is the single JSON shape every command prints with --json.
+type envelope struct {
+	OK    bool   `json:"ok"`
+	Data  any    `json:"data,omitempty"`
+	Error *Error `json:"error,omitempty"`
+}
+
+// Print writes a successful result.
+func (e *Env) Print(v Output) error {
+	if e.JSON {
+		return json.NewEncoder(e.Stdout).Encode(envelope{OK: true, Data: v})
+	}
+	_, err := fmt.Fprintln(e.Stdout, v.String())
+	return err
+}
+
+// NewRootCmd builds the full command tree around env.
+func NewRootCmd(env *Env) *cobra.Command {
+	root := &cobra.Command{
+		Use:           "armcade",
+		Short:         "Retro games in the Steam library of SteamOS-like ARM handhelds.",
+		SilenceUsage:  true, // errors are reported once, by Run
+		SilenceErrors: true,
+	}
+	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
+	root.AddCommand(newVersionCmd(env))
+	return root
+}
+
+// Run executes armcade with args and returns the process exit code.
+func Run(args []string, stdout, stderr io.Writer) int {
+	env := &Env{Stdout: stdout}
+	return execute(NewRootCmd(env), env, args, stderr)
+}
+
+// execute runs root and reports errors per the contract. Errors raised before a command starts running
+// (unknown command, bad flag, wrong arguments) are usage errors.
+func execute(root *cobra.Command, env *Env, args []string, stderr io.Writer) int {
+	started := false
+	root.PersistentPreRun = func(*cobra.Command, []string) { started = true }
+	root.SetArgs(args)
+	root.SetOut(env.Stdout)
+	root.SetErr(stderr)
+
+	err := root.Execute()
+	if err == nil {
+		return ExitOK
+	}
+	usage := !started
+	if usage && !env.JSON {
+		env.JSON = wantsJSON(args) // cobra rejects unknown commands before parsing flags
+	}
+	report(env, stderr, asError(err, usage))
+	if usage {
+		return ExitUsage
+	}
+	return ExitError
+}
+
+// wantsJSON reports whether --json appears among the flags (before a "--" terminator).
+func wantsJSON(args []string) bool {
+	for _, a := range args {
+		switch a {
+		case "--":
+			return false
+		case "--json", "--json=true":
+			return true
+		}
+	}
+	return false
+}
+
+// report prints the error as a JSON envelope on stdout with --json, or as text on stderr otherwise.
+// A failed write here has nowhere left to go.
+func report(env *Env, stderr io.Writer, e *Error) {
+	if env.JSON {
+		_ = json.NewEncoder(env.Stdout).Encode(envelope{OK: false, Error: e})
+		return
+	}
+	_, _ = fmt.Fprintln(stderr, "armcade:", e.Message)
+}

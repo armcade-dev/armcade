@@ -1,0 +1,110 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+)
+
+type result struct {
+	code           int
+	stdout, stderr string
+}
+
+func run(t *testing.T, args ...string) result {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	code := Run(args, &out, &errOut)
+	return result{code, out.String(), errOut.String()}
+}
+
+// runWith runs a tree extended with an extra command, to test error reporting without real commands.
+func runWith(t *testing.T, extra func(env *Env) *cobra.Command, args ...string) result {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	env := &Env{Stdout: &out}
+	root := NewRootCmd(env)
+	root.AddCommand(extra(env))
+	code := execute(root, env, args, &errOut)
+	return result{code, out.String(), errOut.String()}
+}
+
+type decoded struct {
+	OK    bool            `json:"ok"`
+	Data  json.RawMessage `json:"data"`
+	Error *Error          `json:"error"`
+}
+
+func decode(t *testing.T, s string) decoded {
+	t.Helper()
+	var d decoded
+	if err := json.Unmarshal([]byte(s), &d); err != nil {
+		t.Fatalf("stdout is not a JSON envelope: %v (%q)", err, s)
+	}
+	return d
+}
+
+func TestVersionText(t *testing.T) {
+	r := run(t, "version")
+	if r.code != ExitOK || !strings.HasPrefix(r.stdout, "armcade dev") {
+		t.Fatalf("got code %d, stdout %q; want 0 and prefix %q", r.code, r.stdout, "armcade dev")
+	}
+}
+
+func TestVersionJSON(t *testing.T) {
+	r := run(t, "--json", "version")
+	d := decode(t, r.stdout)
+	var v VersionInfo
+	if err := json.Unmarshal(d.Data, &v); err != nil {
+		t.Fatal(err)
+	}
+	if r.code != ExitOK || !d.OK || v.Version != "dev" || v.API != apiVersion || v.Platform == "" {
+		t.Errorf("got code %d, envelope ok=%v, data %+v", r.code, d.OK, v)
+	}
+}
+
+func TestUsageErrors(t *testing.T) {
+	for _, args := range [][]string{{"nope"}, {"version", "extra"}, {"--bogus"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			r := run(t, append([]string{"--json"}, args...)...)
+			d := decode(t, r.stdout)
+			if r.code != ExitUsage || d.OK || d.Error == nil || d.Error.Code != CodeUsage || d.Error.Message == "" {
+				t.Errorf("got code %d, envelope %+v; want exit 2 and code %q", r.code, d, CodeUsage)
+			}
+		})
+	}
+}
+
+func TestUsageErrorTextGoesToStderr(t *testing.T) {
+	r := run(t, "nope")
+	if r.code != ExitUsage || r.stdout != "" || !strings.HasPrefix(r.stderr, "armcade: ") {
+		t.Errorf("got code %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+}
+
+func TestCommandErrorKeepsCodeAndParams(t *testing.T) {
+	failing := func(*Env) *cobra.Command {
+		return &cobra.Command{Use: "fail", RunE: func(*cobra.Command, []string) error {
+			return &Error{Code: "storage_missing", Params: map[string]any{"disk_label": "WD"}, Message: "Disk WD is not connected"}
+		}}
+	}
+	r := runWith(t, failing, "--json", "fail")
+	d := decode(t, r.stdout)
+	if r.code != ExitError || d.Error == nil || d.Error.Code != "storage_missing" || d.Error.Params["disk_label"] != "WD" {
+		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+}
+
+func TestUncodedCommandErrorIsInternal(t *testing.T) {
+	failing := func(*Env) *cobra.Command {
+		return &cobra.Command{Use: "fail", RunE: func(*cobra.Command, []string) error { return errors.New("boom") }}
+	}
+	r := runWith(t, failing, "--json", "fail")
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != CodeInternal {
+		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+}
