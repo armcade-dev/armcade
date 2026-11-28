@@ -69,7 +69,7 @@ func TestVersionJSON(t *testing.T) {
 }
 
 func TestUsageErrors(t *testing.T) {
-	for _, args := range [][]string{{"nope"}, {"version", "extra"}, {"--bogus"}} {
+	for _, args := range [][]string{{"nope"}, {"version", "extra"}, {"--bogus"}, {"games"}, {"games", "bogus"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			r := run(t, append([]string{"--json"}, args...)...)
 			d := decode(t, r.stdout)

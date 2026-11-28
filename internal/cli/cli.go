@@ -54,7 +54,7 @@ func NewRootCmd(env *Env) *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
-	root.AddCommand(newVersionCmd(env))
+	root.AddCommand(newVersionCmd(env), newGamesCmd(env))
 	return root
 }
 
@@ -81,11 +81,28 @@ func execute(root *cobra.Command, env *Env, args []string, stderr io.Writer) int
 	if usage && !env.JSON {
 		env.JSON = wantsJSON(args) // cobra rejects unknown commands before parsing flags
 	}
-	report(env, stderr, asError(err, usage))
-	if usage {
+	coded := asError(err, usage)
+	report(env, stderr, coded)
+	if coded.Code == errs.Usage {
 		return ExitUsage
 	}
 	return ExitError
+}
+
+// newGroupCmd returns a command that only groups subcommands. Cobra prints help and succeeds for a group run
+// alone or with an unknown subcommand; that is reported as a usage error instead, so --json stays a contract.
+func newGroupCmd(use, short string, subs ...*cobra.Command) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  cobra.NoArgs, // "games bogus": an unknown subcommand arrives as an argument
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			msg := "missing subcommand for " + cmd.CommandPath()
+			return errs.New(errs.Usage, errs.Params{"detail": msg}, msg)
+		},
+	}
+	cmd.AddCommand(subs...)
+	return cmd
 }
 
 // wantsJSON reports whether --json appears among the flags (before a "--" terminator).
