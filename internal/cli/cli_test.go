@@ -137,3 +137,16 @@ func TestRunWithoutHomeFailsWithJSON(t *testing.T) {
 		t.Errorf("got code %d, envelope %+v", code, d)
 	}
 }
+
+func TestMissingRequiredFlagIsUsage(t *testing.T) {
+	withRequired := func(*Env) *cobra.Command {
+		cmd := &cobra.Command{Use: "needs", RunE: func(*cobra.Command, []string) error { return nil }}
+		cmd.Flags().String("from", "", "")
+		_ = cmd.MarkFlagRequired("from")
+		return cmd
+	}
+	r := runWith(t, testDirs(t), withRequired, "--json", "needs")
+	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.Usage {
+		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+}

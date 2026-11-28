@@ -82,7 +82,17 @@ func Run(args []string, stdout, stderr io.Writer) int {
 // (unknown command, bad flag, wrong arguments) are usage errors.
 func execute(root *cobra.Command, env *Env, args []string, stderr io.Writer) int {
 	started := false
-	root.PersistentPreRun = func(*cobra.Command, []string) { started = true }
+	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		// cobra validates required flags and flag groups after this hook; do it first so they count as usage.
+		if err := cmd.ValidateRequiredFlags(); err != nil {
+			return err
+		}
+		if err := cmd.ValidateFlagGroups(); err != nil {
+			return err
+		}
+		started = true
+		return nil
+	}
 	root.SetArgs(args)
 	root.SetOut(env.Stdout)
 	root.SetErr(stderr)
