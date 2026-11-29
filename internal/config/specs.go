@@ -47,6 +47,7 @@ const (
 	Language    = "language"
 	Region      = "region"
 	RenderScale = "render_scale"
+	Controller  = "controller"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -71,6 +72,8 @@ func Specs() []Spec {
 		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{Emulator},
 			Options: []string{"1", "2", "3", "4", "5", "6", "7", "8"},
 			Help:    "internal resolution, as a multiple of the console's"},
+		{Key: Controller, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: []string{"steam"},
+			Help: "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches"},
 	}
 }
 

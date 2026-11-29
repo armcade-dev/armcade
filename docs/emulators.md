@@ -115,6 +115,7 @@ one has, `not_found`.
 |---|---|
 | `updates.dir`, `language`, `region` | Emulator |
 | `render_scale` | Emulator, game |
+| `controller` | Emulator |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
@@ -252,6 +253,11 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Config: `~/.config/eden/qt-config.ini` (Qt INI: string values are written quoted, so commas and non-ASCII
   survive); keys and firmware under `~/.local/share/eden/`.
 - Own setting: `console_mode` (`docked`, `handheld`) → `[System] use_docked_mode`.
+- `controller steam` binds player 1 (`[Controls] player_0_*`) to Steam's virtual gamepad, the pad games launched
+  from Steam receive with the player's Steam Input layout: an Xbox 360 pad (`28de:11ff`), keyed by Eden as SDL GUID
+  `03000000de280000ff11000001000000` (SDL's, with the name CRC zeroed). Face buttons by position, as on a Switch (A
+  is the east button). `unset` gives player 1 back to Eden's defaults (the keyboard). Validated on an AYN Odin 3
+  Portal under ArmadaOS.
 - Settings: `language` → `[System] language_index`, `region` → `region_index`, `render_scale` →
   `[Renderer] resolution_setup` (Eden's enum indexes, each with `\default=false`, which Eden needs to read a stored
   value; `unset` removes both). Its fractional and experimental scales are not offered.

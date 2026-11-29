@@ -3,7 +3,9 @@ package emulators
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -63,10 +65,12 @@ var edenEnums = []edenEnum{
 
 const edenConfig = "qt-config.ini"
 
-// Settings: the updates folder and Eden's enums, console_mode being Eden's own.
+// Settings: the updates folder, player 1's pad and Eden's enums, console_mode being Eden's own.
 func (Eden) Settings() []config.Setting {
-	updates := vocabulary(config.UpdatesDir)
-	out := []config.Setting{{Spec: updates, Native: edenConfig + " [UI] " + edenContentDirs}}
+	out := []config.Setting{
+		{Spec: vocabulary(config.UpdatesDir), Native: edenConfig + " [UI] " + edenContentDirs},
+		{Spec: vocabulary(config.Controller), Native: edenConfig + " [Controls] player_0_*"},
+	}
 	for _, e := range edenEnums {
 		spec := e.spec()
 		spec.Options, spec.Default = e.options(), e.def
@@ -114,6 +118,9 @@ func (Eden) ReadSettings(userConfig string) (map[string]string, error) {
 			values[config.UpdatesDir] = qtUnquote(dir)
 		}
 	}
+	if a, _ := f.Get("Controls", "player_0_button_a"); strings.Contains(qtUnquote(a), "guid:"+steamPadGUID) {
+		values[config.Controller] = "steam"
+	}
 	for _, e := range edenEnums {
 		raw, ok := f.Get(e.section, e.key)
 		if def, _ := f.Get(e.section, e.key+`\default`); ok && def == "true" {
@@ -141,12 +148,55 @@ func (Eden) ApplySettings(userConfig string, values map[string]string) error {
 		if dir, ok := values[config.UpdatesDir]; ok {
 			setContentDir(f, dir)
 		}
+		if pad, ok := values[config.Controller]; ok {
+			setPlayer1Pad(f, pad)
+		}
 		for _, e := range edenEnums {
 			if value, ok := values[e.setting]; ok {
 				setQt(f, e, value)
 			}
 		}
 	})
+}
+
+// steamPadGUID is Steam's virtual gamepad (an Xbox 360 pad, 28de:11ff) as Eden keys SDL pads: SDL's GUID with the
+// name's CRC zeroed. Games launched from Steam see this pad, with the player's Steam Input layout, whatever the
+// handheld's own controls are.
+const steamPadGUID = "03000000de280000ff11000001000000"
+
+// steamPadBinds maps Eden's player 1 inputs to the Steam pad's SDL buttons and axes. Face buttons go by position,
+// as on a Switch: A is the east button (the Xbox pad's B).
+func steamPadBinds() map[string]string {
+	pad := "engine:sdl,port:0,guid:" + steamPadGUID
+	button := func(n int) string { return pad + ",button:" + strconv.Itoa(n) }
+	stick := func(x, y int) string {
+		return fmt.Sprintf("%s,axis_x:%d,axis_y:%d,offset_x:0.000000,offset_y:0.000000,invert_x:+,invert_y:+,"+
+			"deadzone:0.150000,range:0.950000", pad, x, y)
+	}
+	return map[string]string{
+		"button_a": button(1), "button_b": button(0), "button_x": button(3), "button_y": button(2),
+		"button_l": button(4), "button_r": button(5), "button_minus": button(6), "button_plus": button(7),
+		"button_home": button(8), "button_lstick": button(9), "button_rstick": button(10),
+		"button_zl": pad + ",axis:2,threshold:0.500000,invert:+", "button_zr": pad + ",axis:5,threshold:0.500000,invert:+",
+		"button_dup": pad + ",hat:0,direction:up", "button_ddown": pad + ",hat:0,direction:down",
+		"button_dleft": pad + ",hat:0,direction:left", "button_dright": pad + ",hat:0,direction:right",
+		"lstick": stick(0, 1), "rstick": stick(3, 4),
+	}
+}
+
+// setPlayer1Pad binds player 1 to pad ("steam"), or with "" gives the inputs back to Eden's defaults (the
+// keyboard).
+func setPlayer1Pad(f *ini.File, pad string) {
+	binds := steamPadBinds()
+	for _, input := range slices.Sorted(maps.Keys(binds)) {
+		key, bind := "player_0_"+input, binds[input]
+		if pad == "" {
+			f.DeleteFunc("Controls", func(k string) bool { return k == key || k == key+`\default` })
+			continue
+		}
+		f.Set("Controls", key+`\default`, "false")
+		f.Set("Controls", key, qtString(bind))
+	}
 }
 
 // setContentDir makes dir Eden's only external content folder; "" leaves none.

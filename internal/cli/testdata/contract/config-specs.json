@@ -14,6 +14,19 @@
         "value": ""
       },
       {
+        "key": "controller",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "steam"
+        ],
+        "help": "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches",
+        "native": "qt-config.ini [Controls] player_0_*",
+        "value": ""
+      },
+      {
         "key": "language",
         "kind": "enum",
         "scopes": [

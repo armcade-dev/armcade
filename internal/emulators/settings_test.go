@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
@@ -95,7 +96,7 @@ func TestEdenDeclaresItsSettings(t *testing.T) {
 		language.Native != "qt-config.ini [System] language_index" {
 		t.Errorf("language: %+v", language)
 	}
-	if _, ok := got[config.UpdatesDir]; !ok || len(got) != 1+len(edenEnums) {
+	if _, ok := got[config.UpdatesDir]; !ok || len(got) != 2+len(edenEnums) {
 		t.Errorf("got %v", slices.Sorted(maps.Keys(got)))
 	}
 }
@@ -135,7 +136,7 @@ func TestEdenReadsBackWhatItWrote(t *testing.T) {
 	userConfig := t.TempDir()
 	want := map[string]string{
 		config.UpdatesDir: `/sd/Updates, "new"`, config.Language: "es-419", config.Region: "japan", config.RenderScale: "3",
-		"console_mode": "handheld",
+		"console_mode": "handheld", config.Controller: "steam",
 	}
 	if err := (Eden{}).ApplySettings(userConfig, want); err != nil {
 		t.Fatal(err)
@@ -156,5 +157,25 @@ func TestEdenReadsItsDefaults(t *testing.T) {
 	}
 	if got, err := (Eden{}).ReadSettings(t.TempDir()); err != nil || len(got) != 0 {
 		t.Errorf("no config: got %v, %v", got, err)
+	}
+}
+
+func TestEdenBindsPlayer1ToSteamsPad(t *testing.T) {
+	userConfig := t.TempDir()
+	path := filepath.Join(userConfig, "eden", "qt-config.ini")
+	writeFile(t, path, "[Controls]\nplayer_0_button_a\\default=true\nplayer_0_button_a=\"engine:keyboard,code:67,toggle:0\"\n")
+	if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.Controller: "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	want := `player_0_button_a="engine:sdl,port:0,guid:03000000de280000ff11000001000000,button:1"`
+	if !strings.Contains(string(data), want) || !strings.Contains(string(data), "player_0_button_a\\default=false") {
+		t.Errorf("A is not the Steam pad's east button:\n%s", data)
+	}
+	if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.Controller: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "player_0_") {
+		t.Errorf("unset left bindings:\n%s", data)
 	}
 }
