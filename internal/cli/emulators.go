@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"text/tabwriter"
@@ -9,6 +10,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
 )
 
@@ -72,15 +74,22 @@ func (o installOutput) String() string {
 func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 	var from, version string
 	cmd := &cobra.Command{
-		Use:   "install <name> --from <file>",
-		Short: "Install an emulator from a local AppImage",
+		Use:   "install <name> [--version <v>] [--from <file>]",
+		Short: "Install an emulator: its latest stable release, a given version, or a local AppImage",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			e, ok := emulators.Find(args[0])
 			if !ok {
 				return errs.NotFoundOf("emulator", args[0])
 			}
-			v, err := emulators.NewStore(env.Dirs, env.Arch).InstallFile(e, from, version)
+			store := emulators.NewStore(env.Dirs, env.Arch)
+			var v emulators.Version
+			var err error
+			if from != "" {
+				v, err = store.InstallFile(e, from, version)
+			} else {
+				v, err = installRelease(cmd.Context(), env, store, e, version)
+			}
 			if err != nil {
 				return err
 			}
@@ -90,8 +99,41 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			return env.Print(installOutput(v))
 		},
 	}
-	cmd.Flags().StringVar(&from, "from", "", "local AppImage to install")
-	cmd.Flags().StringVar(&version, "version", "", "version name (default: local-<sha256 prefix>)")
-	_ = cmd.MarkFlagRequired("from") // until the emulator index exists
+	cmd.Flags().StringVar(&from, "from", "", "local AppImage to install instead of downloading one")
+	cmd.Flags().StringVar(&version, "version", "",
+		"release to download (default: latest stable); with --from, the name to give it (default: local-<sha256>)")
 	return cmd
+}
+
+// installRelease downloads e's build for this device from upstream, unless it is already the current version.
+func installRelease(ctx context.Context, env *Env, store emulators.Store, e emulators.Emulator,
+	version string) (emulators.Version, error) {
+	cat, err := env.Catalog.Load(ctx)
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	entry, ok := cat.Emulators[e.ID()]
+	if !ok {
+		return emulators.Version{}, errs.New(errs.BuildUnavailable, errs.Params{"emulator": e.ID(), "arch": env.Arch},
+			e.Name()+" has no download source")
+	}
+	build, err := upstream.Resolve(ctx, env.HTTP, e.ID(), entry, env.Arch, version)
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	inst, _, err := store.Installed(e.ID())
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	if current := inst.CurrentVersion(); current != nil && current.Version == build.Version {
+		if _, err := store.CurrentExecutable(e); err == nil {
+			return *current, nil
+		}
+	}
+	body, err := upstream.Download(ctx, env.HTTP, build.URL)
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	defer func() { _ = body.Close() }() // read only
+	return store.Install(e, body, emulators.Version{Version: build.Version, Source: build.URL})
 }

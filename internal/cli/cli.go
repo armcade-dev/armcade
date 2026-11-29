@@ -3,9 +3,14 @@
 package cli
 
 import (
+	"context"
 	"io"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -13,6 +18,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
 )
 
@@ -23,13 +29,15 @@ const (
 	ExitUsage = 2
 )
 
-// Env carries global flags, output and directories to every command; injected so tests can capture output
-// and never touch the real home.
+// Env carries global flags, output, directories and network access to every command; injected so tests can
+// capture output and never touch the real home or the network.
 type Env struct {
-	JSON   bool
-	Stdout io.Writer
-	Dirs   paths.Dirs
-	Arch   platform.Arch // resolved once here; packages get it passed down
+	JSON    bool
+	Stdout  io.Writer
+	Dirs    paths.Dirs
+	Arch    platform.Arch // resolved once here; packages get it passed down
+	Catalog catalog.Source
+	HTTP    *http.Client
 }
 
 // checker returns a checker of what stops emulators and games from running, for one command.
@@ -52,7 +60,7 @@ func NewRootCmd(env *Env) *cobra.Command {
 
 // Run executes armcade with args and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	env := &Env{Stdout: stdout, Arch: platform.Current()}
+	env := &Env{Stdout: stdout, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient()}
 	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters
 	dirs, err := paths.FromEnv(os.Getenv, home)
 	if err != nil {
@@ -61,7 +69,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return ExitError
 	}
 	env.Dirs = dirs
-	return execute(NewRootCmd(env), env, args, stderr)
+	// Commands stop on Ctrl-C or SIGTERM: a download in progress is cancelled and its partial file removed.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	root := NewRootCmd(env)
+	root.SetContext(ctx)
+	return execute(root, env, args, stderr)
 }
 
 // execute runs root and reports errors per the contract. Errors raised before a command starts running

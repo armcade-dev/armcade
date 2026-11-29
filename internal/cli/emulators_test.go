@@ -1,12 +1,20 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"regexp"
+	"sync/atomic"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/platform"
 )
 
 func emulatorsList(t *testing.T, r result) []emulators.Status {
@@ -50,8 +58,73 @@ func TestEmulatorsInstallUnknownEmulator(t *testing.T) {
 	}
 }
 
-func TestEmulatorsInstallRequiresFrom(t *testing.T) {
-	if r := armcade(t, "emulators", "install", "eden"); r.code != ExitUsage {
-		t.Errorf("got code %d, want %d", r.code, ExitUsage)
+func TestEmulatorsInstallOffline(t *testing.T) {
+	r := armcade(t, "--json", "emulators", "install", "eden")
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.DownloadFailed {
+		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+}
+
+type fixedCatalog catalog.Catalog
+
+func (c fixedCatalog) Load(context.Context) (catalog.Catalog, error) { return catalog.Catalog(c), nil }
+
+// edenForge serves a Forgejo with one Eden release, v0.2.1, whose build for this machine is this test binary.
+// It counts the downloads of the build.
+func edenForge(t *testing.T) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	self, err := os.Executable() // an ELF for this machine's architecture
+	if err != nil {
+		t.Fatal(err)
+	}
+	var downloads atomic.Int32
+	mux := http.NewServeMux()
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	mux.HandleFunc("GET /api/v1/repos/eden-emu/eden/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"tag_name": "v0.2.1", "assets": [{"name": "Eden.AppImage", "browser_download_url": %q}]}`,
+			srv.URL+"/Eden.AppImage")
+	})
+	mux.HandleFunc("GET /Eden.AppImage", func(w http.ResponseWriter, r *http.Request) {
+		downloads.Add(1)
+		http.ServeFile(w, r, self)
+	})
+	return srv, &downloads
+}
+
+func edenEnv(t *testing.T, srv *httptest.Server) *Env {
+	t.Helper()
+	env := testEnv(testDirs(t))
+	env.HTTP = srv.Client()
+	env.Catalog = fixedCatalog{SchemaVersion: 1, Emulators: map[string]catalog.Entry{"eden": {
+		Upstream: catalog.Upstream{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden"},
+		Assets:   map[platform.Arch]*regexp.Regexp{env.Arch: regexp.MustCompile(`^Eden\.AppImage$`)},
+	}}}
+	return env
+}
+
+func TestEmulatorsInstallLatestRelease(t *testing.T) {
+	srv, downloads := edenForge(t)
+	env := edenEnv(t, srv)
+	for range 2 {
+		r := runEnv(t, env, nil, "--json", "emulators", "install", "eden")
+		var v emulators.Version
+		if err := json.Unmarshal(decode(t, r.stdout).Data, &v); err != nil || r.code != ExitOK {
+			t.Fatalf("code %d, stdout %q", r.code, r.stdout)
+		}
+		if v.Version != "v0.2.1" || v.Source != srv.URL+"/Eden.AppImage" {
+			t.Errorf("got %+v", v)
+		}
+	}
+	if n := downloads.Load(); n != 1 {
+		t.Errorf("downloaded %d times, want once: the second install has it already", n)
+	}
+}
+
+func TestEmulatorsInstallUnknownVersion(t *testing.T) {
+	srv, _ := edenForge(t)
+	r := runEnv(t, edenEnv(t, srv), nil, "--json", "emulators", "install", "eden", "--version", "v9")
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.NotFound {
+		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }

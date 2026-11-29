@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -44,8 +46,23 @@ func runIn(t *testing.T, dirs paths.Dirs, args ...string) result {
 // commands.
 func runWith(t *testing.T, dirs paths.Dirs, extra func(env *Env) *cobra.Command, args ...string) result {
 	t.Helper()
+	return runEnv(t, testEnv(dirs), extra, args...)
+}
+
+// testEnv returns an environment on dirs with the embedded catalog and no network.
+func testEnv(dirs paths.Dirs) *Env {
+	return &Env{Dirs: dirs, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: &http.Client{Transport: offline{}}}
+}
+
+type offline struct{}
+
+func (offline) RoundTrip(*http.Request) (*http.Response, error) { return nil, errors.New("offline") }
+
+// runEnv runs armcade in env, so a test can change what commands download.
+func runEnv(t *testing.T, env *Env, extra func(env *Env) *cobra.Command, args ...string) result {
+	t.Helper()
 	var out, errOut bytes.Buffer
-	env := &Env{Stdout: &out, Dirs: dirs, Arch: platform.Current()}
+	env.Stdout = &out
 	root := NewRootCmd(env)
 	if extra != nil {
 		root.AddCommand(extra(env))
