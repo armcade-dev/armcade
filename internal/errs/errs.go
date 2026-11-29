@@ -19,6 +19,8 @@ const (
 	SettingInvalid     = "setting_invalid"
 	SettingScope       = "setting_scope"
 	ExecFailed         = "exec_failed"
+	DownloadFailed     = "download_failed"
+	BuildUnavailable   = "build_unavailable"
 )
 
 // Params are the values the plugin interpolates into its translated text.

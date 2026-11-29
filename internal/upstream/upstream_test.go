@@ -1,0 +1,126 @@
+package upstream
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/errs"
+)
+
+const v021 = `{"tag_name": "v0.2.1", "prerelease": false, "assets": [
+  {"name": "Eden-Linux-aarch64-clang-pgo.AppImage.zsync", "browser_download_url": "https://dl/x.zsync"},
+  {"name": "Eden-Linux-v0.2.1-aarch64-clang-pgo.AppImage", "browser_download_url": "https://dl/x.AppImage"}]}`
+
+const nightly = `{"tag_name": "v1795995219.ef22d01ad2", "assets": [], "body": "Nightly build.\n\n` +
+	`- [aarch64](https://nightly.eden-emu.dev/v1795995219.ef22d01ad2/Eden-Linux-ef22d01ad2-aarch64-gcc-standard.AppImage)\n` +
+	`- [zsync](https://nightly.eden-emu.dev/v1795995219.ef22d01ad2/Eden-Linux-aarch64-gcc-standard.AppImage.zsync)"}`
+
+// forge serves the Forgejo API of eden-emu/eden with one release, v0.2.1, and a file.
+func forge(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	for _, path := range []string{"releases/latest", "releases/tags/v0.2.1"} {
+		mux.HandleFunc("GET /api/v1/repos/eden-emu/eden/"+path, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, v021)
+		})
+	}
+	mux.HandleFunc("GET /api/v1/repos/eden-ci/nightly/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, nightly)
+	})
+	mux.HandleFunc("GET /api/v1/repos/broken/repo/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	})
+	mux.HandleFunc("GET /file", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "bytes") })
+	mux.HandleFunc("GET /cut", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = io.WriteString(w, "only part")
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func releases(t *testing.T, srv *httptest.Server, repo string) Releases {
+	t.Helper()
+	r, err := For(catalog.Upstream{Type: "forgejo", URL: srv.URL, Repo: repo}, srv.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestForgejoRelease(t *testing.T) {
+	srv := forge(t)
+	for _, version := range []string{"", "v0.2.1"} {
+		r, err := releases(t, srv, "eden-emu/eden").Release(t.Context(), version)
+		if err != nil {
+			t.Fatalf("%q: %v", version, err)
+		}
+		a, ok := r.Find(regexp.MustCompile(`aarch64-clang-pgo\.AppImage$`))
+		if r.Version != "v0.2.1" || !ok || a.URL != "https://dl/x.AppImage" {
+			t.Errorf("%q: got %+v, asset %+v", version, r, a)
+		}
+	}
+}
+
+func TestForgejoReleaseLinkingItsBuilds(t *testing.T) {
+	r, err := releases(t, forge(t), "eden-ci/nightly").Release(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := r.Find(regexp.MustCompile(`^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\.AppImage$`))
+	want := "https://nightly.eden-emu.dev/v1795995219.ef22d01ad2/Eden-Linux-ef22d01ad2-aarch64-gcc-standard.AppImage"
+	if r.Version != "v1795995219.ef22d01ad2" || !ok || a.URL != want {
+		t.Errorf("got %+v, asset %+v", r, a)
+	}
+}
+
+func TestForgejoErrors(t *testing.T) {
+	srv := forge(t)
+	tests := map[string]struct {
+		repo, version, code string
+	}{
+		"unknown version": {"eden-emu/eden", "v9", errs.NotFound},
+		"no release":      {"other/repo", "", errs.NotFound},
+		"server error":    {"broken/repo", "", errs.DownloadFailed},
+	}
+	for name, tt := range tests {
+		_, err := releases(t, srv, tt.repo).Release(t.Context(), tt.version)
+		if errs.CodeOf(err) != tt.code {
+			t.Errorf("%s: got %v, want %s", name, err, tt.code)
+		}
+	}
+}
+
+func TestUnsupportedUpstream(t *testing.T) {
+	if _, err := For(catalog.Upstream{Type: "gitlab"}, http.DefaultClient); err == nil {
+		t.Error("want an error")
+	}
+}
+
+func TestDownload(t *testing.T) {
+	srv := forge(t)
+	body, err := Download(t.Context(), srv.Client(), srv.URL+"/file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = body.Close() }()
+	if b, _ := io.ReadAll(body); string(b) != "bytes" {
+		t.Errorf("got %q", b)
+	}
+	if _, err := Download(t.Context(), srv.Client(), srv.URL+"/gone"); errs.CodeOf(err) != errs.DownloadFailed {
+		t.Errorf("missing file: got %v, want %s", err, errs.DownloadFailed)
+	}
+	cut, err := Download(t.Context(), srv.Client(), srv.URL+"/cut")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cut.Close() }()
+	if _, err := io.ReadAll(cut); errs.CodeOf(err) != errs.DownloadFailed {
+		t.Errorf("cut connection: got %v, want %s", err, errs.DownloadFailed)
+	}
+}
