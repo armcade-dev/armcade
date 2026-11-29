@@ -135,7 +135,8 @@ Readers, `run` above all, take no lock: every file is consistent on its own.
 
 ## Writes happen when things change
 
-Emulator configs are written as soon as Armcade knows what they must contain, never at `run`:
+Emulator configs are written as soon as Armcade knows what they must contain, never at `run`, and only into
+installed emulators (installing one writes everything into it):
 
 | Trigger | Written |
 |---|---|

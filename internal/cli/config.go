@@ -17,13 +17,24 @@ func newConfigCmd(env *Env) *cobra.Command {
 		newConfigSpecsCmd(env), newConfigGetCmd(env), newConfigSetCmd(env), newConfigUnsetCmd(env))
 }
 
-// applySetting re-applies what depends on key to the emulators target affects (all of them for a global value).
-// unset resets the key in emulators that no other layer gives a value to.
+// applySetting re-applies what depends on key to the installed emulators target affects (all of them for a global
+// value); installing an emulator applies everything to it. unset resets the key in emulators that no other layer
+// gives a value to.
 func applySetting(env *Env, t config.Target, key string, unset bool) error {
-	affected := emulators.All()
+	among := emulators.All()
 	if t.Scope == config.Emulator {
 		e, _ := emulators.Find(t.ID)
-		affected = []emulators.Emulator{e}
+		among = []emulators.Emulator{e}
+	}
+	statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(among)
+	if err != nil {
+		return err
+	}
+	var affected []emulators.Emulator
+	for i, s := range statuses {
+		if s.Installed {
+			affected = append(affected, among[i])
+		}
 	}
 	if key == config.SystemFilesDir {
 		return apply.SystemFiles(env.checker(), env.Dirs, affected...)

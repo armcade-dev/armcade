@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
 )
 
 func configValue(t *testing.T, r result) config.Value {
@@ -64,6 +67,7 @@ func TestConfigSpecsText(t *testing.T) {
 
 func TestConfigUpdatesDirReachesEden(t *testing.T) {
 	dirs := testDirs(t)
+	installEden(t, dirs)
 	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
 	steps := []struct {
 		args []string
@@ -82,27 +86,34 @@ func TestConfigUpdatesDirReachesEden(t *testing.T) {
 	}
 }
 
-func TestInstallReappliesSettings(t *testing.T) {
+func TestSettingsReachOnlyInstalledEmulators(t *testing.T) {
 	dirs := testDirs(t)
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	runIn(t, dirs, "config", "set", "updates.dir", "/sd/updates")
 	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
-	if err := os.Remove(eden); err != nil { // as a new Eden version resetting its config would
-		t.Fatal(err)
+	runIn(t, dirs, "config", "set", "updates.dir", "/sd/updates")
+	if _, err := os.Stat(eden); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Eden's config written with Eden not installed: %v", err)
 	}
-	if r := runIn(t, dirs, "emulators", "install", "eden", "--from", self); r.code != ExitOK {
-		t.Fatalf("install: %q", r.stderr)
-	}
+	installEden(t, dirs)
 	if got, _ := os.ReadFile(eden); !strings.Contains(string(got), `"/sd/updates"`) {
 		t.Errorf("Eden's config after install:\n%s", got)
 	}
 }
 
+// installEden installs the test binary as Eden.
+func installEden(t *testing.T, dirs paths.Dirs) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := runIn(t, dirs, "emulators", "install", "eden", "--from", self); r.code != ExitOK {
+		t.Fatalf("install: %q", r.stderr)
+	}
+}
+
 func TestApplyKeepsWhatTheUserSetInTheEmulator(t *testing.T) {
 	dirs := testDirs(t)
+	installEden(t, dirs)
 	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
 	chosenInEden := "[Renderer]\nresolution_setup\\default=false\nresolution_setup=7\n"
 	write(t, eden, chosenInEden)
