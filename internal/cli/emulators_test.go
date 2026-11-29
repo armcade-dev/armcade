@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -106,19 +107,51 @@ func edenEnv(t *testing.T, srv *httptest.Server) *Env {
 func TestEmulatorsInstallLatestRelease(t *testing.T) {
 	srv, downloads := edenForge(t)
 	env := edenEnv(t, srv)
-	for range 2 {
+	for i := range 2 {
 		r := runEnv(t, env, nil, "--json", "emulators", "install", "eden")
+		progress, envelope := job(t, r.stdout)
 		var v emulators.Version
-		if err := json.Unmarshal(decode(t, r.stdout).Data, &v); err != nil || r.code != ExitOK {
+		if err := json.Unmarshal(envelope.Data, &v); err != nil || r.code != ExitOK {
 			t.Fatalf("code %d, stdout %q", r.code, r.stdout)
 		}
 		if v.Version != "v0.2.1" || v.Source != srv.URL+"/Eden.AppImage" {
 			t.Errorf("got %+v", v)
 		}
+		if downloaded := i == 0; downloaded != (len(progress) == 101) {
+			t.Errorf("install %d: %d progress lines, want one per percent only when downloading", i, len(progress))
+		}
 	}
 	if n := downloads.Load(); n != 1 {
 		t.Errorf("downloaded %d times, want once: the second install has it already", n)
 	}
+}
+
+func TestEmulatorsInstallReportsProgressAsText(t *testing.T) {
+	srv, _ := edenForge(t)
+	r := runEnv(t, edenEnv(t, srv), nil, "emulators", "install", "eden")
+	lines := strings.Split(strings.TrimSpace(r.stderr), "\n")
+	if r.code != ExitOK || len(lines) != 11 || lines[0] != "downloading Eden v0.2.1: 0%" ||
+		lines[10] != "downloading Eden v0.2.1: 100%" {
+		t.Errorf("code %d, stderr %q", r.code, r.stderr)
+	}
+}
+
+// job splits a job's --json output into its progress lines and its final envelope.
+func job(t *testing.T, stdout string) ([]progressLine, decoded) {
+	t.Helper()
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	var progress []progressLine
+	for i, l := range lines[:len(lines)-1] {
+		var p progressLine
+		if err := json.Unmarshal([]byte(l), &p); err != nil || p.Step != "download" || p.Item != "eden" {
+			t.Fatalf("line %d is not a progress line: %q", i, l)
+		}
+		if i > 0 && p.Progress <= progress[i-1].Progress {
+			t.Errorf("progress went from %v to %v", progress[i-1].Progress, p.Progress)
+		}
+		progress = append(progress, p)
+	}
+	return progress, decode(t, lines[len(lines)-1])
 }
 
 func TestEmulatorsInstallUnknownVersion(t *testing.T) {

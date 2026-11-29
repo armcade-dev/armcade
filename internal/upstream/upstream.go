@@ -60,14 +60,14 @@ func NewClient() *http.Client {
 	return &http.Client{Transport: t}
 }
 
-// Download opens the file at url; the caller reads and closes it. A connection lost while reading is
-// download_failed too.
-func Download(ctx context.Context, client *http.Client, url string) (io.ReadCloser, error) {
+// Download opens the file at url and returns its size (-1 when the server does not tell); the caller reads and
+// closes it. A connection lost while reading is download_failed too.
+func Download(ctx context.Context, client *http.Client, url string) (io.ReadCloser, int64, error) {
 	resp, err := get(ctx, client, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return body{resp.Body, url}, nil
+	return body{resp.Body, url}, resp.ContentLength, nil
 }
 
 type body struct {

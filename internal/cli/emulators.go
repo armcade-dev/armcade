@@ -138,10 +138,11 @@ func downloadRelease(ctx context.Context, env *Env, e emulators.Emulator, versio
 			return *current, nil
 		}
 	}
-	body, err := upstream.Download(ctx, env.HTTP, build.URL)
+	body, size, err := upstream.Download(ctx, env.HTTP, build.URL)
 	if err != nil {
 		return emulators.Version{}, err
 	}
 	defer func() { _ = body.Close() }() // read only
-	return store.Install(e, body, emulators.Version{Version: build.Version, Source: build.URL})
+	p := newProgress(env, "download", e.ID(), fmt.Sprintf("downloading %s %s", e.Name(), build.Version), size)
+	return store.Install(e, p.reader(body), emulators.Version{Version: build.Version, Source: build.URL})
 }

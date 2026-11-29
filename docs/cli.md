@@ -102,9 +102,14 @@ With `--json`, every command prints one envelope:
 Jobs (`games list`, `emulators install|update`) print JSON-lines: progress lines first, the envelope last.
 
 ```json
-{"job_id": "…", "seq": 1, "progress": 0.25, "step": "reading", "item": "…"}
+{"step": "download", "item": "eden", "progress": 0.25}
 {"ok": true, "data": {...}}
 ```
+
+- One line per whole percent; `progress` stays 0 when the size is unknown. The plugin backend adds its own job ID
+  and sequence when relaying them to the frontend (one process per job).
+- Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
+  `run` that installs a missing emulator shows it too. Steps today: `download`.
 
 Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--limit` / `--offset`.
 

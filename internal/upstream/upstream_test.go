@@ -105,18 +105,18 @@ func TestUnsupportedUpstream(t *testing.T) {
 
 func TestDownload(t *testing.T) {
 	srv := forge(t)
-	body, err := Download(t.Context(), srv.Client(), srv.URL+"/file")
-	if err != nil {
-		t.Fatal(err)
+	body, size, err := Download(t.Context(), srv.Client(), srv.URL+"/file")
+	if err != nil || size != int64(len("bytes")) {
+		t.Fatalf("size %d, err %v", size, err)
 	}
 	defer func() { _ = body.Close() }()
 	if b, _ := io.ReadAll(body); string(b) != "bytes" {
 		t.Errorf("got %q", b)
 	}
-	if _, err := Download(t.Context(), srv.Client(), srv.URL+"/gone"); errs.CodeOf(err) != errs.DownloadFailed {
+	if _, _, err := Download(t.Context(), srv.Client(), srv.URL+"/gone"); errs.CodeOf(err) != errs.DownloadFailed {
 		t.Errorf("missing file: got %v, want %s", err, errs.DownloadFailed)
 	}
-	cut, err := Download(t.Context(), srv.Client(), srv.URL+"/cut")
+	cut, _, err := Download(t.Context(), srv.Client(), srv.URL+"/cut")
 	if err != nil {
 		t.Fatal(err)
 	}

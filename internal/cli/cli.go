@@ -34,6 +34,7 @@ const (
 type Env struct {
 	JSON    bool
 	Stdout  io.Writer
+	Stderr  io.Writer // progress and logs
 	Dirs    paths.Dirs
 	Arch    platform.Arch // resolved once here; packages get it passed down
 	Catalog catalog.Source
@@ -60,7 +61,7 @@ func NewRootCmd(env *Env) *cobra.Command {
 
 // Run executes armcade with args and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	env := &Env{Stdout: stdout, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient()}
+	env := &Env{Stdout: stdout, Stderr: stderr, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient()}
 	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters
 	dirs, err := paths.FromEnv(os.Getenv, home)
 	if err != nil {

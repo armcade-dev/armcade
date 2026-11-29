@@ -62,7 +62,7 @@ func (offline) RoundTrip(*http.Request) (*http.Response, error) { return nil, er
 func runEnv(t *testing.T, env *Env, extra func(env *Env) *cobra.Command, args ...string) result {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	env.Stdout = &out
+	env.Stdout, env.Stderr = &out, &errOut
 	root := NewRootCmd(env)
 	if extra != nil {
 		root.AddCommand(extra(env))
