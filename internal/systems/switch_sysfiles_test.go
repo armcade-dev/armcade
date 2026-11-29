@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 const (
@@ -84,6 +86,37 @@ func TestSwitchFindSystemFilesFollowsLinks(t *testing.T) {
 	}
 	if !slices.Equal(found, want) {
 		t.Errorf("got %v\nwant %v", found, want)
+	}
+}
+
+func writeZip(t *testing.T, path string, files map[string]string) {
+	t.Helper()
+	if err := os.WriteFile(path, systemstest.Zip(files), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSwitchFindsFirmwareZips(t *testing.T) {
+	root := t.TempDir()
+	writeZip(t, filepath.Join(root, "Firmware.21.2.0.zip"), systemstest.Firmware("", minFirmwareFiles))
+	writeZip(t, filepath.Join(root, "saves.zip"), map[string]string{"a.nca": "x", "save.bin": "x"})
+	if err := os.WriteFile(filepath.Join(root, "broken.zip"), []byte("not a zip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	found, err := FindSystemFiles(All(), root)
+	want := []SystemFile{{SwitchID, SwitchFirmware, filepath.Join(root, "Firmware.21.2.0.zip")}}
+	if err != nil || !slices.Equal(found, want) {
+		t.Errorf("got %v, %v; want %v", found, err, want)
+	}
+}
+
+func TestSwitchPrefersAFirmwareFolderToAZip(t *testing.T) {
+	root := writeTree(t, systemstest.Firmware("firmware/", minFirmwareFiles))
+	writeZip(t, filepath.Join(root, "Firmware.zip"), systemstest.Firmware("", minFirmwareFiles))
+	found, err := FindSystemFiles(All(), root)
+	want := []SystemFile{{SwitchID, SwitchFirmware, filepath.Join(root, "firmware")}}
+	if err != nil || !slices.Equal(found, want) {
+		t.Errorf("got %v, %v; want %v", found, err, want)
 	}
 }
 

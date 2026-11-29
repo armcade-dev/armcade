@@ -42,3 +42,6 @@ func (d Dirs) Emulators() string { return filepath.Join(d.Data, "emulators") }
 
 // Logs holds run results and job logs.
 func (d Dirs) Logs() string { return filepath.Join(d.Data, "logs") }
+
+// SystemFiles holds system files armcade extracted from archives (a firmware zip), for emulators to link to.
+func (d Dirs) SystemFiles() string { return filepath.Join(d.Data, "system-files") }

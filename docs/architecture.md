@@ -234,6 +234,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 ├── emulators/<name>/
 │   ├── <version>.AppImage          # last 2–3 versions kept for rollback
 │   └── current -> <version>.AppImage
+├── system-files/<kind>-<id>/       # system file archives (firmware zip) extracted once, for emulators to link
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
 ```
 

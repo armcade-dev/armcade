@@ -87,7 +87,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			if from != "" {
 				v, err = emulators.NewStore(env.Dirs, env.Arch).InstallFile(e, from, version)
 				if err == nil {
-					err = apply.SystemFiles(env.checker(), env.Dirs.UserData, e)
+					err = apply.SystemFiles(env.checker(), env.Dirs, e)
 				}
 			} else {
 				v, err = installRelease(cmd.Context(), env, e, version)
@@ -111,7 +111,7 @@ func installRelease(ctx context.Context, env *Env, e emulators.Emulator, version
 	if err != nil {
 		return emulators.Version{}, err
 	}
-	return v, apply.SystemFiles(env.checker(), env.Dirs.UserData, e)
+	return v, apply.SystemFiles(env.checker(), env.Dirs, e)
 }
 
 func downloadRelease(ctx context.Context, env *Env, e emulators.Emulator, version string) (emulators.Version, error) {

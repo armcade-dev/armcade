@@ -119,11 +119,15 @@ emulator at them.
 | Eden | `prod.keys`, `title.keys`, firmware (`.nca`) | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | Yes; keys must match or be newer than firmware |
 
 The user keeps them in one folder (`armcade config set system_files.dir <dir>`; per emulator with `--emulator`).
+Symbolic links in it are followed (a BIOS folder often links to dumps kept elsewhere); hidden entries are skipped.
 
 1. **Identify by content**, never by name alone (dumps get renamed):
    - `prod.keys`: only `name = hex` lines, including `header_key`; `title.keys`: only `<32 hex> = <32 hex>` lines.
-   - Firmware: a folder with at least 20 `.nca` files (a dump holds hundreds; a game folder a handful). NCA names
-     carry no version: it stays "unknown" unless a known-hash table gives it, and `firmware_outdated` is only
+   - Firmware: a folder with at least 20 `.nca` files (a dump holds hundreds; a game folder a handful), or a `.zip`
+     listing as many, as firmware is usually shared (only its central directory is read; a folder wins over a zip).
+     A zip is extracted once, flat, into `~/.local/share/armcade/system-files/<kind>-<id>/` (`id` from its path, size
+     and modification time; a newer dump replaces the older extraction) and linked from there. NCA names carry no
+     version: it stays "unknown" unless a known-hash table gives it, and `firmware_outdated` is only
      raised with both versions known.
    - PS2 BIOS (later): its ROMDIR / `ROMVER` entry (version, region).
 2. **Point** each emulator at them when the folder changes or an emulator is installed (later also `doctor`),
@@ -131,7 +135,7 @@ The user keeps them in one folder (`armcade config set system_files.dir <dir>`; 
    it is fixed. Eden: `keys/prod.keys` and `keys/title.keys` link to the found files, and one link per firmware NCA
    in `nand/system/Contents/registered/`. Armcade owns the symlinks there and replaces or removes them to match the
    folder; emulators write regular files, which are never removed (one in the way of a link is kept as `.bak`).
-   To validate on a device: Eden reading firmware NCAs through symlinks.
+   Eden reads firmware NCAs through these links (validated on x86_64 with firmware 21.2.0).
 3. **Check** in `emulators list|show`, `games show` and before each `run` (read only) → `system_files_missing` /
    `firmware_outdated`. Requirements can depend on the game (a DSi BIOS only for DSi games).
 

@@ -1,6 +1,7 @@
 package systems
 
 import (
+	"archive/zip"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,25 +26,52 @@ var (
 	titleKeyLine = regexp.MustCompile(`^[0-9a-fA-F]{32} *= *[0-9a-fA-F]{32}$`)
 )
 
-// FindSystemFiles finds prod.keys and title.keys (by content) and firmware folders (by their many NCAs).
+// FindSystemFiles finds prod.keys and title.keys (by content) and firmware (by its many NCAs): a folder, or a zip
+// as firmware dumps are often shared. Zips count only when there is no folder, which needs no extracting.
 func (Switch) FindSystemFiles(dir string) ([]SystemFile, error) {
-	var found []SystemFile
+	var found, zips []SystemFile
 	ncas := map[string]int{} // folder → number of NCA files
 	err := walkFiles(dir, func(path string, info fs.FileInfo) {
-		if strings.EqualFold(filepath.Ext(path), ".nca") {
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".nca":
 			ncas[filepath.Dir(path)]++
-			return
-		}
-		if kind, ok := keysKind(path, info); ok {
-			found = append(found, SystemFile{System: SwitchID, Kind: kind, Path: path})
+		case ".zip":
+			if isFirmwareZip(path) {
+				zips = append(zips, SystemFile{System: SwitchID, Kind: SwitchFirmware, Path: path})
+			}
+		default:
+			if kind, ok := keysKind(path, info); ok {
+				found = append(found, SystemFile{System: SwitchID, Kind: kind, Path: path})
+			}
 		}
 	})
+	folders := 0
 	for folder, n := range ncas {
 		if n >= minFirmwareFiles {
 			found = append(found, SystemFile{System: SwitchID, Kind: SwitchFirmware, Path: folder})
+			folders++
 		}
 	}
+	if folders == 0 {
+		found = append(found, zips...)
+	}
 	return found, err
+}
+
+// isFirmwareZip tells whether a zip holds a firmware dump. Only its central directory is read.
+func isFirmwareZip(path string) bool {
+	r, err := zip.OpenReader(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = r.Close() }() // read only
+	n := 0
+	for _, f := range r.File {
+		if strings.EqualFold(filepath.Ext(f.Name), ".nca") {
+			n++
+		}
+	}
+	return n >= minFirmwareFiles
 }
 
 // keysKind tells whether the file is a prod.keys ("name = hex" lines, with the header key every dump has) or a

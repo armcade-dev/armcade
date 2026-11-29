@@ -6,10 +6,12 @@ package apply
 import (
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/paths"
 )
 
-// SystemFiles links the system files c finds for each emulator where that emulator reads them.
-func SystemFiles(c *check.Checker, userData string, among ...emulators.Emulator) error {
+// SystemFiles links the system files c finds for each emulator where that emulator reads them. Archives are
+// extracted first, once each, under dirs.SystemFiles().
+func SystemFiles(c *check.Checker, dirs paths.Dirs, among ...emulators.Emulator) error {
 	for _, e := range among {
 		linker, ok := e.(emulators.SystemFilesLinker)
 		if !ok {
@@ -19,7 +21,10 @@ func SystemFiles(c *check.Checker, userData string, among ...emulators.Emulator)
 		if err != nil {
 			return err
 		}
-		if err := linker.LinkSystemFiles(userData, files); err != nil {
+		if files, err = unpack(files, dirs.SystemFiles()); err != nil {
+			return err
+		}
+		if err := linker.LinkSystemFiles(dirs.UserData, files); err != nil {
 			return err
 		}
 	}

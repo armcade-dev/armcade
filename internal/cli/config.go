@@ -27,7 +27,7 @@ func applySetting(env *Env, t config.Target, key string) error {
 		e, _ := emulators.Find(t.ID)
 		affected = []emulators.Emulator{e}
 	}
-	return apply.SystemFiles(env.checker(), env.Dirs.UserData, affected...)
+	return apply.SystemFiles(env.checker(), env.Dirs, affected...)
 }
 
 // targetFlag adds --emulator to cmd and returns a function resolving the layer it selects.
