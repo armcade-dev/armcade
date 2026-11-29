@@ -44,8 +44,11 @@ type Launcher interface {
 }
 
 type SystemFilesUser interface { // not implemented by emulators without system files (Dolphin)
-	Requirements(sys systems.ID) []Requirement // kind, optional, cross-checks (Eden: keys ≥ firmware)
-	Link(ctx context.Context, files []systems.SystemFile) error // config path, symlink or copy
+	Requirements() []Requirement // kind, optional; later cross-checks (Eden: keys ≥ firmware)
+}
+
+type SystemFilesLinker interface { // emulators that read system files from fixed places of their own
+	LinkSystemFiles(userData string, files []systems.SystemFile) error
 }
 
 type ApplyRequest struct {
@@ -117,13 +120,18 @@ emulator at them.
 
 The user keeps them in one folder (`armcade config set system_files.dir <dir>`; per emulator with `--emulator`).
 
-1. **Identify by content**: PS2 BIOS by its ROMDIR / `ROMVER` entry (version, region); keys by their `name = hex`
-   format and highest key revision. Firmware `.nca` files carry no version in their names: the version is
-   "unknown" unless a known-hash table or the archive name gives it, and `firmware_outdated` is only raised with
-   both versions known.
-2. **Point** each emulator at them when the folder changes, an emulator is installed or `doctor` runs, idempotently:
-   through its config where the path is configurable (ARMSX2 `[Folders] Bios`), with symlinks where it is fixed
-   (Eden keys), with a copy only where a link does not work (Eden firmware into its NAND, only when it changed).
+1. **Identify by content**, never by name alone (dumps get renamed):
+   - `prod.keys`: only `name = hex` lines, including `header_key`; `title.keys`: only `<32 hex> = <32 hex>` lines.
+   - Firmware: a folder with at least 20 `.nca` files (a dump holds hundreds; a game folder a handful). NCA names
+     carry no version: it stays "unknown" unless a known-hash table gives it, and `firmware_outdated` is only
+     raised with both versions known.
+   - PS2 BIOS (later): its ROMDIR / `ROMVER` entry (version, region).
+2. **Point** each emulator at them when the folder changes or an emulator is installed (later also `doctor`),
+   idempotently: through its config where the path is configurable (ARMSX2 `[Folders] Bios`), with symlinks where
+   it is fixed. Eden: `keys/prod.keys` and `keys/title.keys` link to the found files, and one link per firmware NCA
+   in `nand/system/Contents/registered/`. Armcade owns the symlinks there and replaces or removes them to match the
+   folder; emulators write regular files, which are never removed (one in the way of a link is kept as `.bak`).
+   To validate on a device: Eden reading firmware NCAs through symlinks.
 3. **Check** in `emulators list|show`, `games show` and before each `run` (read only) → `system_files_missing` /
    `firmware_outdated`. Requirements can depend on the game (a DSi BIOS only for DSi games).
 

@@ -12,9 +12,10 @@ armcade
 ├── version                                   v1  {version, api, arch}
 ├── doctor                                    v1  checks everything, re-applies emulator configs, reports problems
 ├── device show                               v1  detected page size, controllers, screens, language
-├── config specs|get|set|unset [--emulator <e> | --game <path>]
-│                                             v1  no flag = global; writes emulator configs immediately;
-│                                                 secrets (retroachievements token) never printed by get
+├── config specs|get [<key>]|set <key> <value>|unset <key> [--emulator <e>]
+│                                             v1  no flag = global; set/unset re-apply what depends on the key
+│                                                 (system_files.dir: links). --game <path> comes with the first
+│                                                 per-game setting; secrets are never printed by get
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  job: recognise games and their system
