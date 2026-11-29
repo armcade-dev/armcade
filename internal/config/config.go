@@ -1,9 +1,7 @@
 package config
 
 import (
-	"fmt"
 	"path/filepath"
-	"slices"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -24,7 +22,8 @@ var GlobalTarget = Target{Scope: Global}
 // EmulatorTarget is the layer of emulator id.
 func EmulatorTarget(id string) Target { return Target{Scope: Emulator, ID: id} }
 
-// Value is a setting's effective value and the layer it comes from ("default" when nothing was set).
+// Value is a setting's effective value and the layer it comes from ("default", with no value, when nothing was
+// set).
 type Value struct {
 	Key    string `json:"key"`
 	Value  string `json:"value"`
@@ -47,83 +46,24 @@ type Store struct {
 
 func (s Store) path() string { return filepath.Join(s.Dirs.Config, "config.json") }
 
-// Get returns the effective value of key at target: the target's own value, else the global one, else the
-// default.
+// Get returns the effective value of key at target: the target's own value, else the global one, else "" from
+// the default layer. Keys are not checked: package settings validates them.
 func (s Store) Get(t Target, key string) (Value, error) {
-	spec, err := s.spec(t, key)
-	if err != nil {
-		return Value{}, err
-	}
 	f, err := s.read()
 	if err != nil {
 		return Value{}, err
 	}
-	return f.resolve(t, spec), nil
+	return f.resolve(t, key), nil
 }
 
-// All returns the effective value of every setting that applies at target.
-func (s Store) All(t Target) ([]Value, error) {
-	f, err := s.read()
-	if err != nil {
-		return nil, err
-	}
-	var out []Value
-	for _, spec := range Specs() {
-		if slices.Contains(spec.Scopes, t.Scope) {
-			out = append(out, f.resolve(t, spec))
-		}
-	}
-	return out, nil
-}
-
-// Values returns the effective value of every setting for emulator id, global-only ones included: what is
-// written into that emulator's config. An empty value is not set.
-func (s Store) Values(id string) (map[string]string, error) {
-	f, err := s.read()
-	if err != nil {
-		return nil, err
-	}
-	values := map[string]string{}
-	for _, spec := range Specs() {
-		values[spec.Key] = f.resolve(EmulatorTarget(id), spec).Value
-	}
-	return values, nil
-}
-
-// Set validates raw and stores it at target.
-func (s Store) Set(t Target, key, raw string) (Value, error) {
-	spec, err := s.spec(t, key)
-	if err != nil {
-		return Value{}, err
-	}
-	v, ok := spec.normalise(raw)
-	if !ok {
-		return Value{}, errs.New(errs.SettingInvalid,
-			errs.Params{"key": key, "value": raw, "allowed": spec.allowed()},
-			fmt.Sprintf("invalid value %q for %s (allowed: %v)", raw, key, spec.allowed()))
-	}
-	return Value{Key: key, Value: v, Source: t.Scope}, s.update(func(f *file) { f.layer(t)[key] = v })
+// Set stores value, already validated and normalised, at target.
+func (s Store) Set(t Target, key, value string) error {
+	return s.update(func(f *file) { f.layer(t)[key] = value })
 }
 
 // Unset removes key from target, so the next layer applies again.
 func (s Store) Unset(t Target, key string) error {
-	if _, err := s.spec(t, key); err != nil {
-		return err
-	}
 	return s.update(func(f *file) { delete(f.layer(t), key) })
-}
-
-// spec returns key's spec, checking it can be set at target.
-func (s Store) spec(t Target, key string) (Spec, error) {
-	spec, ok := FindSpec(key)
-	if !ok {
-		return Spec{}, errs.NotFoundOf("setting", key)
-	}
-	if !slices.Contains(spec.Scopes, t.Scope) {
-		return Spec{}, errs.New(errs.SettingScope, errs.Params{"key": key, "scope": t.Scope},
-			fmt.Sprintf("%s cannot be set per %s", key, t.Scope))
-	}
-	return spec, nil
 }
 
 func (s Store) update(change func(*file)) error {
@@ -153,16 +93,16 @@ func (s Store) read() (file, error) {
 	return f, nil
 }
 
-func (f file) resolve(t Target, spec Spec) Value {
+func (f file) resolve(t Target, key string) Value {
 	if t.Scope == Emulator {
-		if v, ok := f.Emulators[t.ID][spec.Key]; ok {
-			return Value{Key: spec.Key, Value: v, Source: Emulator}
+		if v, ok := f.Emulators[t.ID][key]; ok {
+			return Value{Key: key, Value: v, Source: Emulator}
 		}
 	}
-	if v, ok := f.Global[spec.Key]; ok {
-		return Value{Key: spec.Key, Value: v, Source: Global}
+	if v, ok := f.Global[key]; ok {
+		return Value{Key: key, Value: v, Source: Global}
 	}
-	return Value{Key: spec.Key, Value: spec.Default, Source: SourceDefault}
+	return Value{Key: key, Source: SourceDefault}
 }
 
 // layer returns the writable map of target, creating it.

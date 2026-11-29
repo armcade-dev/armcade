@@ -63,7 +63,7 @@ func (f fixture) installEden(t *testing.T) {
 
 func (f fixture) setDir(t *testing.T, dir string) {
 	t.Helper()
-	if _, err := f.config.Set(config.GlobalTarget, config.SystemFilesDir, dir); err != nil {
+	if err := f.config.Set(config.GlobalTarget, config.SystemFilesDir, dir); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -112,7 +112,7 @@ func TestEmulatorProblems(t *testing.T) {
 func TestSystemFilesPerEmulatorFolderWins(t *testing.T) {
 	f := newFixture(t)
 	f.setDir(t, t.TempDir()) // global folder: empty
-	if _, err := f.config.Set(config.EmulatorTarget("eden"), config.SystemFilesDir, f.bios); err != nil {
+	if err := f.config.Set(config.EmulatorTarget("eden"), config.SystemFilesDir, f.bios); err != nil {
 		t.Fatal(err)
 	}
 	found, err := New(f.store, f.config, systems.All()).SystemFiles(emulators.Eden{})

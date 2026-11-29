@@ -5,13 +5,11 @@
 package apply
 
 import (
-	"maps"
-	"slices"
-
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/paths"
+	"github.com/armcade-dev/armcade/internal/settings"
 )
 
 // SystemFiles links the system files c finds for each emulator where that emulator reads them. Archives are
@@ -45,11 +43,15 @@ func Settings(cfg config.Store, dirs paths.Dirs, reset []string, among ...emulat
 		if !ok {
 			continue
 		}
-		values, err := cfg.Values(e.ID())
+		values, err := settings.Values(cfg, e)
 		if err != nil {
 			return err
 		}
-		maps.DeleteFunc(values, func(key, v string) bool { return v == "" && !slices.Contains(reset, key) })
+		for _, key := range reset {
+			if _, ok := values[key]; !ok {
+				values[key] = ""
+			}
+		}
 		if err := c.ApplySettings(dirs.UserConfig, values); err != nil {
 			return err
 		}

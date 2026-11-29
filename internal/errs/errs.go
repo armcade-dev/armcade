@@ -18,6 +18,7 @@ const (
 	StateNewer         = "state_newer"
 	SettingInvalid     = "setting_invalid"
 	SettingScope       = "setting_scope"
+	SettingUnsupported = "setting_unsupported"
 	ExecFailed         = "exec_failed"
 	DownloadFailed     = "download_failed"
 	BuildUnavailable   = "build_unavailable"

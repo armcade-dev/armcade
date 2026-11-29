@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,5 +127,31 @@ func TestApplyKeepsWhatTheUserSetInTheEmulator(t *testing.T) {
 	runIn(t, dirs, "config", "unset", "--emulator", "eden", "render_scale")
 	if got, _ := os.ReadFile(eden); strings.Contains(string(got), "resolution_setup") {
 		t.Errorf("unset should give Eden its default back:\n%s", got)
+	}
+}
+
+func TestConfigSpecsPerTarget(t *testing.T) {
+	var global, eden []config.Setting
+	for _, s := range []struct {
+		args []string
+		out  *[]config.Setting
+	}{
+		{[]string{"--json", "config", "specs"}, &global},
+		{[]string{"--json", "config", "specs", "--emulator", "eden"}, &eden},
+	} {
+		if err := json.Unmarshal(decode(t, armcade(t, s.args...).stdout).Data, s.out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	has := func(list []config.Setting, key string) bool {
+		return slices.ContainsFunc(list, func(s config.Setting) bool { return s.Key == key })
+	}
+	if has(global, config.RenderScale) || !has(eden, config.RenderScale) {
+		t.Errorf("render_scale is set per emulator: global %v, eden %v", has(global, config.RenderScale),
+			has(eden, config.RenderScale))
+	}
+	i := slices.IndexFunc(eden, func(s config.Setting) bool { return s.Key == config.Language })
+	if i < 0 || eden[i].Default != "en-US" || eden[i].Native == "" {
+		t.Errorf("eden's language: %+v", eden)
 	}
 }

@@ -79,7 +79,8 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/catalog` | Where each emulator's builds come from: forge and release asset per arch |
 | `internal/upstream` | Forge release APIs (Forgejo), build per arch, downloads |
 | `internal/ini` | Edits emulator INI files, keeping the lines Armcade does not manage |
-| `internal/setting` | Shared settings vocabulary, specs, layers |
+| `internal/config` | Settings vocabulary and layered store (`config.json`) |
+| `internal/settings` | What each layer offers and accepts, joining the vocabulary with what each emulator declares |
 | `internal/platform` | CPU architecture of the device and of executables |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
 | `internal/retroachievements` | Login, token storage |

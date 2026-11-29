@@ -13,10 +13,10 @@ armcade
 ├── doctor                                    v1  checks everything, re-applies emulator configs, reports problems
 ├── device show                               v1  detected page size, controllers, screens, language
 ├── config specs|get [<key>]|set <key> <value>|unset <key> [--emulator <e>]
-│                                             v1  no flag = global; set/unset re-apply what depends on the key
-│                                                 (system_files.dir: links; updates.dir: emulator configs).
-│                                                 --game <path> comes with the first
-│                                                 per-game setting; secrets are never printed by get
+│                                             v1  no flag = global; specs: what that layer takes and the values;
+│                                                 get: also what each emulator takes; set/unset re-apply what
+│                                                 depends on the key (links, emulator configs). --game <path> comes
+│                                                 with per-game settings; secrets are never printed by get
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  job: recognise games and their system
@@ -133,8 +133,9 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `invalid_file` | `emulator` | The file to install is not an AppImage (ELF executable) |
 | `system_files_missing` | `emulator`, `kinds` | BIOS / keys / firmware required and absent |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
-| `setting_invalid` | `key`, `value`, `allowed` | Value outside the spec (`allowed`: the options of an enum, else the kind) |
-| `setting_scope` | `key`, `scope` | Setting not allowed at that scope (e.g. per game) |
+| `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |
+| `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
+| `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. `render_scale` globally) |
 | `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
 | `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |

@@ -35,8 +35,8 @@ type Emulator interface {
 }
 
 type Configurable interface {
-	Specs(q SpecQuery) []setting.Spec               // q: system, optional game, device
-	Apply(ctx context.Context, r ApplyRequest) error // writes managed keys only; preserves everything else
+	Settings() []config.Setting                                       // what it takes, see Settings
+	ApplySettings(userConfig string, values map[string]string) error // only the keys given; "" resets one
 }
 
 type Launcher interface {
@@ -71,31 +71,47 @@ device defaults (proposed by Armcade for the hardware)
       < game (only settings whose scope allows it, only when the user overrides them)
 ```
 
+Keys come from a small **vocabulary** (`internal/config`): concepts at least two emulators share, or armcade's own,
+with every value any emulator may take. Each emulator **declares** what it takes (`Configurable.Settings`): the
+vocabulary keys it supports, narrowed to its own values, default and native key, one entry per group of systems
+whose values differ (Dolphin's GameCube and Wii languages); and keys only it has, unprefixed, set at its own layer.
+`internal/settings` joins both:
+
 ```go
-type Spec struct {
-	Key      setting.Key  // shared ("render_scale") or adapter-prefixed ("dolphin.gecko_60fps")
-	Kind     Kind         // Bool, Int, Enum
-	Min, Max int
-	Options  []string
-	Default  any
-	Scope    Scope        // Global, Emulator, EmulatorOrGame, GameOnly
-	Systems  []systems.ID // limited to some of the emulator's systems (empty = all)
+type Setting struct { // config.Setting
+	Spec                       // Key, Kind (path, enum), Scopes, Options, Default, Help
+	Systems []systems.ID       // empty: all of the emulator's systems
+	Native  string             // for people: "qt-config.ini [System] language_index"
 }
 ```
 
-| Setting | Scope |
+| Layer | Offered (`config specs [--emulator <e>]`) | A value is validated against |
+|---|---|---|
+| Global | The vocabulary's global keys | The vocabulary's values |
+| Emulator | What the emulator declares at its layer | Its own values, exactly |
+| Game (next) | What the game's emulator takes on its system | Same, for that system |
+
+A key another layer takes is `setting_scope`; a vocabulary key the emulator lacks, `setting_unsupported`; a key no
+one has, `not_found`. A value set above an emulator reaches it as its **closest** option (`config.Closest`, one
+rule for every adapter): the value itself, or for a language one with the same base (`es-419` → `es-ES`); with none
+close the emulator keeps its own. `config get` reports what each emulator takes:
+
+```json
+{"key": "language", "value": "es-419", "source": "global",
+ "applied": [{"emulator": "eden", "value": "es-419", "exact": true},
+             {"emulator": "dolphin", "systems": ["gc"], "value": "es-ES", "exact": false}]}
+```
+
+| Setting | Layers |
 |---|---|
-| `language`, `region`, `achievements`, `hardcore`, `emulator.<system>` | Global |
-| Controller base mapping, `channel` | Emulator |
-| `render_scale` | Emulator or game |
-| `widescreen` | Emulator or game; offered for a game only where a patch exists (`Specs` gets the game) |
-| `controls` (Wii Remote profile) | Emulator or game, Wii only |
-| `dolphin.gecko_*` | Game only |
+| `system_files.dir`, `updates.dir`, `language`, `region` | Global, emulator |
+| `render_scale` | Emulator, game |
+| `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
+| `achievements`, `hardcore`, `emulator.<system>` (later) | Global |
 
 Rules:
 
-- A key is shared only when at least two emulators have the concept; anything else is adapter-prefixed.
-- No raw emulator keys in v1.
+- No raw emulator keys yet; when they come (`eden:Section/key`), one clashing with a key armcade writes is refused.
 - Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a whole multiple (`1`–`8`).
   A setting armcade holds no value for is never written, so what the user picks in the emulator's own UI stays;
@@ -108,8 +124,8 @@ Rules:
   allows it (Dolphin `-C`); otherwise it is not offered per game.
 - `unset` removes the override from the per-game file (and the file when it becomes empty).
 - INI editing preserves unmanaged keys, comments and order.
-- A managed key changed inside the emulator's own UI is overwritten at the next re-apply; the UI says which
-  settings Armcade controls.
+- A key armcade holds a value for and the user changes inside the emulator's own UI is overwritten at the next
+  re-apply; `config get` says which settings Armcade controls. Armcade assumes the emulator is closed when it writes.
 
 ## System files (BIOS, keys, firmware)
 

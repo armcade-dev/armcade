@@ -73,16 +73,30 @@ func TestEdenApplySettingsCreatesTheConfig(t *testing.T) {
 	}
 }
 
-func TestEdenMapsEveryOptionOfItsSettings(t *testing.T) {
+func TestEdenTakesOnlyValuesOfTheVocabulary(t *testing.T) {
 	for _, e := range edenEnums {
-		spec, ok := config.FindSpec(e.setting)
-		if !ok {
-			t.Fatalf("%s: no such setting", e.setting)
-		}
 		mapped := slices.Sorted(maps.Keys(e.values))
-		if options := slices.Sorted(slices.Values(spec.Options)); !slices.Equal(mapped, options) {
-			t.Errorf("%s: Eden maps %v, the setting offers %v", e.setting, mapped, options)
+		if options := slices.Sorted(slices.Values(e.options())); !slices.Equal(mapped, options) {
+			t.Errorf("%s: Eden maps %v, the vocabulary has only %v of them", e.setting, mapped, options)
 		}
+		if !slices.Contains(e.options(), e.def) {
+			t.Errorf("%s: default %q is not an option", e.setting, e.def)
+		}
+	}
+}
+
+func TestEdenDeclaresItsSettings(t *testing.T) {
+	got := map[string]config.Setting{}
+	for _, s := range (Eden{}).Settings() {
+		got[s.Key] = s
+	}
+	language := got[config.Language]
+	if len(language.Options) != len(config.Languages) || language.Default != "en-US" ||
+		language.Native != "qt-config.ini [System] language_index" {
+		t.Errorf("language: %+v", language)
+	}
+	if _, ok := got[config.UpdatesDir]; !ok || len(got) != 1+len(edenEnums) {
+		t.Errorf("got %v", slices.Sorted(maps.Keys(got)))
 	}
 }
 
