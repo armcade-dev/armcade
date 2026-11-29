@@ -21,9 +21,12 @@ type Game struct {
 	Title    string     `json:"title"`
 	Identity string     `json:"identity,omitempty"`
 	Extras   []string   `json:"extras"`
-	// Emulator and Problems are filled by the caller (see package check): listing only reads the folder.
-	Emulator string        `json:"emulator,omitempty"`
-	Problems []*errs.Error `json:"problems"`
+	// Emulator, its version and choice, and Problems are filled by the caller (packages choices and check):
+	// listing only reads the folder.
+	Emulator        string        `json:"emulator,omitempty"`
+	EmulatorVersion string        `json:"emulator_version,omitempty"` // chosen for the game; "" runs the current one
+	EmulatorChoice  string        `json:"emulator_choice,omitempty"`  // game, system or default
+	Problems        []*errs.Error `json:"problems"`
 }
 
 // Skipped is a file that is not listed as a game, and why.

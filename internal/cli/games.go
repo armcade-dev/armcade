@@ -6,7 +6,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/check"
-	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -40,7 +40,7 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if !all {
 				listing.Skipped = nil
 			}
-			if err := annotate(listing.Games, env.checker(), env.Arch); err != nil {
+			if err := annotate(listing.Games, env.checker(), choices.Store{Dirs: env.Dirs}, env.Arch); err != nil {
 				return err
 			}
 			return env.Print(gamesListOutput(listing))
@@ -65,18 +65,22 @@ func selectSystems(id string) ([]systems.System, error) {
 	return nil, errs.NotFoundOf("system", id)
 }
 
-// annotate fills each game's emulator and what stops it from running.
-func annotate(list []games.Game, checker *check.Checker, arch platform.Arch) error {
+// annotate fills each game's emulator, as chosen, and what stops it from running.
+func annotate(list []games.Game, checker *check.Checker, chosen choices.Store, arch platform.Arch) error {
 	for i, g := range list {
-		e, ok := emulators.ForSystem(g.System, arch)
-		if !ok {
-			continue
-		}
-		problems, err := checker.Emulator(e)
+		pick, ok, err := chosen.Pick(g.System, g.Identity, arch)
 		if err != nil {
 			return err
 		}
-		list[i].Emulator, list[i].Problems = e.ID(), problems
+		if !ok {
+			continue
+		}
+		problems, err := checker.Emulator(pick.Emulator)
+		if err != nil {
+			return err
+		}
+		list[i].Emulator, list[i].EmulatorVersion, list[i].EmulatorChoice = pick.Emulator.ID(), pick.Version, pick.Source
+		list[i].Problems = problems
 	}
 	return nil
 }

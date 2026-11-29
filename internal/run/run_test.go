@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -52,7 +53,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	calls := &[]execCall{}
 	return fixture{
 		runner: Runner{
-			Systems: systems.All(), Emulator: func(s systems.ID) (emulators.Emulator, bool) { return emulators.ForSystem(s, store.Arch) },
+			Systems: systems.All(), Pick: choices.Store{Dirs: dirs}.PickFor(store.Arch),
 			Check: noProblems, Store: store,
 			Now: clock, Logs: dirs.Logs(),
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
@@ -183,7 +184,9 @@ func TestRunUsesTheInjectedEmulator(t *testing.T) {
 	if _, err := f.runner.Store.InstallFile(fakeEmulator{}, self, "v1"); err != nil {
 		t.Fatal(err)
 	}
-	f.runner.Emulator = func(systems.ID) (emulators.Emulator, bool) { return fakeEmulator{}, true }
+	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) {
+		return choices.Pick{Emulator: fakeEmulator{}}, true, nil
+	}
 	if err := f.runner.Run(f.game); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +208,7 @@ func TestRunInstallsAMissingEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
 	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
 	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
-	f.runner.Install = func(e emulators.Emulator) error {
+	f.runner.Install = func(e emulators.Emulator, _ string) error {
 		self, _ := os.Executable()
 		_, err := f.runner.Store.InstallFile(e, self, "v1")
 		return err
@@ -224,7 +227,7 @@ func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 		}, nil
 	}
 	installs := 0
-	f.runner.Install = func(emulators.Emulator) error { installs++; return nil }
+	f.runner.Install = func(emulators.Emulator, string) error { installs++; return nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.SystemFilesMissing || installs != 0 {
 		t.Errorf("got %v after %d installs; want %s and none", err, installs, errs.SystemFilesMissing)
 	}
@@ -236,5 +239,30 @@ func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
 	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.EmulatorMissing {
 		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
+	}
+}
+
+func TestRunUsesAndInstallsTheVersionChosenForTheGame(t *testing.T) {
+	f := newFixture(t, true, nil) // v1 current
+	game, err := systems.Recognise(systems.All(), f.game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chosen := choices.Store{Dirs: f.runner.Store.Dirs}
+	if err := chosen.UseForGame(game.Identity, choices.Choice{Emulator: "eden", Version: "v2"}); err != nil {
+		t.Fatal(err)
+	}
+	var installed []string
+	f.runner.Install = func(e emulators.Emulator, version string) error {
+		installed = append(installed, version)
+		self, _ := os.Executable()
+		_, err := f.runner.Store.InstallFile(e, self, version)
+		return err
+	}
+	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {
+		t.Fatalf("got %v and %d exec calls", err, len(*f.calls))
+	}
+	if want := f.runner.Store.Executable("eden", "v2"); (*f.calls)[0].argv0 != want || !slices.Equal(installed, []string{"v2"}) {
+		t.Errorf("ran %q after installing %v; want %q after installing v2", (*f.calls)[0].argv0, installed, want)
 	}
 }

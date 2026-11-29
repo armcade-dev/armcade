@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/state"
@@ -23,30 +24,32 @@ var dropped = []string{"LD_PRELOAD", "LD_LIBRARY_PATH"}
 
 // Runner holds what a run depends on, so tests can replace exec, the emulators and the environment.
 type Runner struct {
-	Systems  []systems.System
-	Emulator func(systems.ID) (emulators.Emulator, bool)     // emulators.ForSystem on the store's arch in production
-	Check    func(emulators.Emulator) ([]*errs.Error, error) // what stops it from running (package check)
-	Install  func(emulators.Emulator) error                  // installs a missing emulator; nil reports it instead
-	Store    emulators.Store
-	Environ  []string
-	Exec     func(argv0 string, argv, envv []string) error // syscall.Exec in production
-	Now      func() time.Time
-	Logs     string // directory of last-run.json
+	Systems []systems.System
+	Pick    func(game systems.File) (choices.Pick, bool, error) // what runs the game (package choices)
+	Check   func(emulators.Emulator) ([]*errs.Error, error)     // what stops it from running (package check)
+	// Install installs a missing emulator, or version of it ("" for its latest); nil reports it instead.
+	Install func(e emulators.Emulator, version string) error
+	Store   emulators.Store
+	Environ []string
+	Exec    func(argv0 string, argv, envv []string) error // syscall.Exec in production
+	Now     func() time.Time
+	Logs    string // directory of last-run.json
 }
 
-// New returns the runner of this process: every system, each system's emulator, the real environment and exec.
-func New(store emulators.Store, check func(emulators.Emulator) ([]*errs.Error, error),
-	install func(emulators.Emulator) error, logs string) Runner {
+// New returns the runner of this process: every system, the emulators chosen for them, the real environment and
+// exec.
+func New(store emulators.Store, chosen choices.Store, check func(emulators.Emulator) ([]*errs.Error, error),
+	install func(emulators.Emulator, string) error, logs string) Runner {
 	return Runner{
-		Systems:  systems.All(),
-		Emulator: func(s systems.ID) (emulators.Emulator, bool) { return emulators.ForSystem(s, store.Arch) },
-		Check:    check,
-		Install:  install,
-		Store:    store,
-		Environ:  os.Environ(),
-		Exec:     syscall.Exec,
-		Now:      time.Now,
-		Logs:     logs,
+		Systems: systems.All(),
+		Pick:    chosen.PickFor(store.Arch),
+		Check:   check,
+		Install: install,
+		Store:   store,
+		Environ: os.Environ(),
+		Exec:    syscall.Exec,
+		Now:     time.Now,
+		Logs:    logs,
 	}
 }
 
@@ -81,10 +84,14 @@ func (r Runner) Plan(path string) (Plan, error) {
 		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path, "kind": game.Kind},
 			"not a playable game but "+string(game.Kind)+": "+path)
 	}
-	emu, ok := r.Emulator(game.System)
+	pick, ok, err := r.Pick(game)
+	if err != nil {
+		return Plan{}, err
+	}
 	if !ok {
 		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path}, "no emulator for "+string(game.System))
 	}
+	emu := pick.Emulator
 	problems, err := r.Check(emu)
 	if err != nil {
 		return Plan{}, err
@@ -95,17 +102,31 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if len(blocking) > 0 {
 		return Plan{}, blocking[0]
 	}
-	if len(problems) > 0 {
-		if err := r.Install(emu); err != nil {
+	exe, err := r.executable(pick)
+	if errs.CodeOf(err) == errs.EmulatorMissing && r.Install != nil {
+		if err := r.Install(emu, pick.Version); err != nil {
 			return Plan{}, err
 		}
+		exe, err = r.executable(pick)
 	}
-	exe, err := r.Store.CurrentExecutable(emu)
 	if err != nil {
 		return Plan{}, err
 	}
 	cmd := emu.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Store.Arch})
 	return Plan{Game: game, Emulator: emu.ID(), Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
+}
+
+// executable returns the AppImage of the picked version, the current one when none is picked.
+func (r Runner) executable(p choices.Pick) (string, error) {
+	if p.Version == "" {
+		return r.Store.CurrentExecutable(p.Emulator)
+	}
+	exe := r.Store.Executable(p.Emulator.ID(), p.Version)
+	if _, err := os.Stat(exe); err != nil {
+		return "", errs.New(errs.EmulatorMissing, errs.Params{"emulator": p.Emulator.ID(), "version": p.Version},
+			p.Emulator.Name()+" "+p.Version+" is not installed")
+	}
+	return exe, nil
 }
 
 // Run plans the game and execs its emulator. It returns only on failure; the result is recorded either way.

@@ -125,6 +125,23 @@ func applyEmulator(env *Env, e emulators.Emulator) error {
 	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, nil, e)
 }
 
+// installAside installs version of e for the games chosen to run it, keeping its current version current.
+func installAside(ctx context.Context, env *Env, e emulators.Emulator, version string) error {
+	store := emulators.NewStore(env.Dirs, env.Arch)
+	before, _, err := store.Installed(e.ID())
+	if err != nil {
+		return err
+	}
+	if _, err := installRelease(ctx, env, e, version); err != nil {
+		return err
+	}
+	if before.Current == "" || before.Current == version {
+		return nil
+	}
+	_, err = store.Use(e, before.Current)
+	return err
+}
+
 // resolveBuild finds e's build for this device in its upstream releases: version's, or the latest stable one's.
 func resolveBuild(ctx context.Context, env *Env, e emulators.Emulator, version string) (upstream.Build, error) {
 	cat, err := env.Catalog.Load(ctx)

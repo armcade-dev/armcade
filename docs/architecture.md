@@ -102,18 +102,16 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 
 ## Games are paths
 
-A game is its file: `armcade run <path>`, `armcade config set --game <path> …`. There is no game registry, no
-game ID and no discovery state; `games list <dir>` reads a folder on demand and stores nothing.
+A game is its file: `armcade run <path>`, `armcade games use <path> …`. There is no game registry and no discovery
+state; `games list <dir>` reads a folder on demand and stores nothing. What armcade stores about a game (the
+emulator chosen for it, later its settings) is keyed by its **identity**, read from its content (Switch title ID),
+so it survives moves and renames, and duplicates of one game share it.
 
 | Consequence | Accepted because |
 |---|---|
-| Moving or renaming a file makes it a new game for Steam (new shortcut: playtime, collections and Steam Input config stay with the old one) and orphans its overrides | ROM files rarely move once in place |
+| Moving or renaming a file makes it a new game for Steam (new shortcut: playtime, collections and Steam Input config stay with the old one) | ROM files rarely move once in place |
 | An unplugged disk and a deleted file look the same (`game_missing`) | The plugin knows the path is under `/run/media/…` and can ask "is the card connected?" |
 | The path goes into Steam's launch options | To validate: spaces and apostrophes survive Steam's argument splitting and ArmadaOS' rewrite |
-
-Per-game overrides live in `~/.config/armcade/games/<slug>-<hash>/config.json`: `<slug>` is the file name made
-readable, `<hash>` the first 6 hex chars of the sha256 of the absolute path (a slug alone collides: `a-b/c` and
-`a/b-c`). The file stores the full path, so `doctor` can list overrides whose game no longer exists.
 
 ## Contracts
 
@@ -189,14 +187,17 @@ emulator:
 
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
-3. System files the emulator requires for this game? → else `system_files_missing`.
-4. Emulator for that system installed (its `current` version)? → else its latest release is installed first, so a
-   game runs on first use; a failed download is `download_failed`. Checked after the system files: nothing is
+3. Pick the emulator (`games.json`): the one chosen for the game (and its version), else the one chosen for its
+   system, else the system's first emulator available on the device's arch.
+4. System files the emulator requires for this game? → else `system_files_missing`.
+5. Picked version installed (the `current` one unless the game chose another)? → else it is installed first (the
+   latest release, or the chosen version without changing `current`), so a game runs on first use; a failed
+   download is `download_failed`. Checked after the system files: nothing is
    downloaded for a game that cannot run. A version outside the adapter's known range or installed with `--from` is
    logged, not blocked.
-5. Build the command (arguments + extra environment) from the adapter.
-6. Drop `LD_PRELOAD` / `LD_LIBRARY_PATH` injected by the caller (Steam injects both); add the adapter's environment.
-7. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which
+6. Build the command (arguments + extra environment) from the adapter.
+7. Drop `LD_PRELOAD` / `LD_LIBRARY_PATH` injected by the caller (Steam injects both); add the adapter's environment.
+8. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which
    resets affinity to its own per-game `cores` setting (all cores by default).
 
 `run`'s only writes are its own: the result (path, timestamp, status, error) and a log line. Any failure, at any step
@@ -229,8 +230,8 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 ```text
 ~/.config/armcade/                  # 0700
 ├── config.json                     # global and per-emulator settings (system_files.dir, updates.dir)
-├── secrets.json                    # RetroAchievements token: plain text, 0600
-└── games/<slug>-<hash>/config.json # per-game overrides + the game's path; only for games with overrides
+├── games.json                      # emulator chosen per system and per game (by identity), version per game
+└── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)
 ├── state/

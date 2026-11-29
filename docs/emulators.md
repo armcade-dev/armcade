@@ -207,7 +207,7 @@ that publishes the releases and, per `arch`, which release asset is the AppImage
 | Rollback | Versions installed side by side (`emulators/<name>/<version>.AppImage`) with a `current` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
 | Config format changes | Each adapter declares the version range it knows; outside it, it applies what it can and `doctor`/the UI warn that some settings may not apply |
 | Build not upstream | `emulators install <name> --from <file> [--version <name>]`: sha256 computed locally |
-| Version per game | Later: a game-scope `emulator.version` setting `run` would use to pick the AppImage |
+| Version per game | `games use <path> <emulator> <version>`: `run` uses (and installs if needed) that AppImage for the game, `current` stays as it is |
 
 ## Emulators
 

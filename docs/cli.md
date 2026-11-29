@@ -64,12 +64,14 @@ GameCube, Wii or PSP), and stores nothing.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/switch/Mario Kart 8 Deluxe.nsp",
- "system": "switch", "title": "Mario Kart 8 Deluxe", "emulator": "eden",
+ "system": "switch", "title": "Mario Kart 8 Deluxe", "emulator": "eden", "emulator_choice": "default",
  "identity": "switch:0100152000022000", "discs": [], "extras": [],
  "problems": [{"code": "system_files_missing", "params": {"emulator": "eden", "kinds": ["prod.keys", "firmware"]}}]}
 ```
 
-`problems` lists what `run` would have to solve or fail on today (`emulator_missing`, which `run` installs;
+`emulator` is what `run` would use: `emulator_choice` says why (`game`, `system` or `default`, see `games use`) and
+`emulator_version` is set when the game runs a version other than the current one. `problems` lists what `run` would
+have to solve or fail on today (`emulator_missing`, which `run` installs;
 `system_files_missing`, `firmware_outdated`), with the same codes and params as the errors, so the user sees them
 before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator.
