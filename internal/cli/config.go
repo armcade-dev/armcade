@@ -18,19 +18,21 @@ func newConfigCmd(env *Env) *cobra.Command {
 }
 
 // applySetting re-applies what depends on key to the emulators target affects (all of them for a global value).
-func applySetting(env *Env, t config.Target, key string) error {
+// unset resets the key in emulators that no other layer gives a value to.
+func applySetting(env *Env, t config.Target, key string, unset bool) error {
 	affected := emulators.All()
 	if t.Scope == config.Emulator {
 		e, _ := emulators.Find(t.ID)
 		affected = []emulators.Emulator{e}
 	}
-	switch key {
-	case config.SystemFilesDir:
+	if key == config.SystemFilesDir {
 		return apply.SystemFiles(env.checker(), env.Dirs, affected...)
-	case config.UpdatesDir:
-		return apply.Updates(config.Store{Dirs: env.Dirs}, env.Dirs, affected...)
 	}
-	return nil
+	var reset []string
+	if unset {
+		reset = []string{key}
+	}
+	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, reset, affected...)
 }
 
 // targetFlag adds --emulator to cmd and returns a function resolving the layer it selects.
@@ -104,7 +106,7 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if err := applySetting(env, t, args[0]); err != nil {
+		if err := applySetting(env, t, args[0], false); err != nil {
 			return err
 		}
 		return env.Print(valueOutput(v))
@@ -128,7 +130,7 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 		if err := store.Unset(t, args[0]); err != nil {
 			return err
 		}
-		if err := applySetting(env, t, args[0]); err != nil {
+		if err := applySetting(env, t, args[0], true); err != nil {
 			return err
 		}
 		v, err := store.Get(t, args[0])

@@ -1,10 +1,13 @@
-// Package apply writes into emulators what armcade knows they need: links to their system files and the folder
-// of game updates they load. It is
+// Package apply writes into emulators what armcade knows they need: links to their system files and their
+// settings. It is
 // idempotent and runs whenever its inputs change (docs/architecture.md#writes-happen-when-things-change), never
 // at run.
 package apply
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -33,18 +36,21 @@ func SystemFiles(c *check.Checker, dirs paths.Dirs, among ...emulators.Emulator)
 	return nil
 }
 
-// Updates points each emulator that loads game updates and DLC at its updates.dir.
-func Updates(cfg config.Store, dirs paths.Dirs, among ...emulators.Emulator) error {
+// Settings writes the settings armcade holds a value for into each configurable emulator's own config, and resets
+// the keys in reset (just unset) to the emulator's default when no other layer gives them a value. Keys armcade has
+// no value for are left as the user set them in the emulator.
+func Settings(cfg config.Store, dirs paths.Dirs, reset []string, among ...emulators.Emulator) error {
 	for _, e := range among {
-		loader, ok := e.(emulators.UpdatesLoader)
+		c, ok := e.(emulators.Configurable)
 		if !ok {
 			continue
 		}
-		dir, err := cfg.Get(config.EmulatorTarget(e.ID()), config.UpdatesDir)
+		values, err := cfg.Values(e.ID())
 		if err != nil {
 			return err
 		}
-		if err := loader.SetUpdatesDir(dirs.UserConfig, dir.Value); err != nil {
+		maps.DeleteFunc(values, func(key, v string) bool { return v == "" && !slices.Contains(reset, key) })
+		if err := c.ApplySettings(dirs.UserConfig, values); err != nil {
 			return err
 		}
 	}

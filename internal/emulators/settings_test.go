@@ -4,9 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/armcade-dev/armcade/internal/config"
 )
 
-func TestEdenSetUpdatesDir(t *testing.T) {
+func TestEdenAppliesTheUpdatesDir(t *testing.T) {
 	userConfig := t.TempDir()
 	path := filepath.Join(userConfig, "eden", "qt-config.ini")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -43,7 +45,7 @@ volume=100
 	}
 	for _, s := range steps {
 		for range 2 { // idempotent
-			if err := (Eden{}).SetUpdatesDir(userConfig, s.dir); err != nil {
+			if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.UpdatesDir: s.dir}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -57,9 +59,9 @@ volume=100
 	}
 }
 
-func TestEdenSetUpdatesDirCreatesTheConfig(t *testing.T) {
+func TestEdenApplySettingsCreatesTheConfig(t *testing.T) {
 	userConfig := t.TempDir()
-	if err := (Eden{}).SetUpdatesDir(userConfig, "/sd/updates"); err != nil {
+	if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.UpdatesDir: "/sd/updates"}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(userConfig, "eden", "qt-config.ini"))

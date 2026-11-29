@@ -88,3 +88,18 @@ func TestAllListsTheSettingsOfAScope(t *testing.T) {
 		t.Errorf("got %+v, %v", values, err)
 	}
 }
+
+func TestValuesResolveEveryLayer(t *testing.T) {
+	s := testStore(t)
+	mustSet(t, s, GlobalTarget, "/sd/BIOS")
+	if _, err := s.Set(EmulatorTarget("eden"), UpdatesDir, "/sd/updates"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Values("eden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[SystemFilesDir] != "/sd/BIOS" || got[UpdatesDir] != "/sd/updates" || len(got) != len(Specs()) {
+		t.Errorf("got %v", got)
+	}
+}

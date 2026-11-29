@@ -7,6 +7,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/apply"
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -88,7 +89,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			if from != "" {
 				v, err = emulators.NewStore(env.Dirs, env.Arch).InstallFile(e, from, version)
 				if err == nil {
-					err = apply.SystemFiles(env.checker(), env.Dirs, e)
+					err = applyEmulator(env, e)
 				}
 			} else {
 				v, err = installRelease(cmd.Context(), env, e, version)
@@ -106,13 +107,22 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 }
 
 // installRelease makes e's build for this device current, downloading it from upstream unless that version is
-// still installed, and links its system files.
+// still installed, and applies its system files and settings.
 func installRelease(ctx context.Context, env *Env, e emulators.Emulator, version string) (emulators.Version, error) {
 	build, err := resolveBuild(ctx, env, e, version)
 	if err != nil {
 		return emulators.Version{}, err
 	}
 	return installBuild(ctx, env, e, build)
+}
+
+// applyEmulator writes everything armcade manages into a freshly installed emulator: a new version may have
+// reset or migrated its config.
+func applyEmulator(env *Env, e emulators.Emulator) error {
+	if err := apply.SystemFiles(env.checker(), env.Dirs, e); err != nil {
+		return err
+	}
+	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, nil, e)
 }
 
 // resolveBuild finds e's build for this device in its upstream releases: version's, or the latest stable one's.
@@ -134,7 +144,7 @@ func installBuild(ctx context.Context, env *Env, e emulators.Emulator, build ups
 	if err != nil {
 		return emulators.Version{}, err
 	}
-	return v, apply.SystemFiles(env.checker(), env.Dirs, e)
+	return v, applyEmulator(env, e)
 }
 
 func downloadBuild(ctx context.Context, env *Env, e emulators.Emulator, build upstream.Build) (emulators.Version, error) {

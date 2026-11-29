@@ -81,3 +81,22 @@ func TestConfigUpdatesDirReachesEden(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallReappliesSettings(t *testing.T) {
+	dirs := testDirs(t)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runIn(t, dirs, "config", "set", "updates.dir", "/sd/updates")
+	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
+	if err := os.Remove(eden); err != nil { // as a new Eden version resetting its config would
+		t.Fatal(err)
+	}
+	if r := runIn(t, dirs, "emulators", "install", "eden", "--from", self); r.code != ExitOK {
+		t.Fatalf("install: %q", r.stderr)
+	}
+	if got, _ := os.ReadFile(eden); !strings.Contains(string(got), `"/sd/updates"`) {
+		t.Errorf("Eden's config after install:\n%s", got)
+	}
+}

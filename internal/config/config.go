@@ -76,6 +76,20 @@ func (s Store) All(t Target) ([]Value, error) {
 	return out, nil
 }
 
+// Values returns the effective value of every setting for emulator id, global-only ones included: what is
+// written into that emulator's config. An empty value is not set.
+func (s Store) Values(id string) (map[string]string, error) {
+	f, err := s.read()
+	if err != nil {
+		return nil, err
+	}
+	values := map[string]string{}
+	for _, spec := range Specs() {
+		values[spec.Key] = f.resolve(EmulatorTarget(id), spec).Value
+	}
+	return values, nil
+}
+
 // Set validates raw and stores it at target.
 func (s Store) Set(t Target, key, raw string) (Value, error) {
 	spec, err := s.spec(t, key)
