@@ -1,6 +1,12 @@
 package emulators
 
-import "github.com/armcade-dev/armcade/internal/systems"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/armcade-dev/armcade/internal/systems"
+)
 
 // Eden is the Nintendo Switch emulator (https://git.eden-emu.dev/eden-emu/eden).
 type Eden struct{}
@@ -31,4 +37,40 @@ func (Eden) Requirements() []Requirement {
 		{Kind: systems.SwitchFirmware},
 		{Kind: systems.SwitchTitleKeys, Optional: true},
 	}
+}
+
+// LinkSystemFiles links the keys into ~/.local/share/eden/keys and the firmware NCAs into Eden's NAND, where it
+// looks for an installed firmware.
+func (Eden) LinkSystemFiles(userData string, files []systems.SystemFile) error {
+	root := filepath.Join(userData, "eden")
+	keys := filepath.Join(root, "keys")
+	if err := linkFile(filepath.Join(keys, "prod.keys"), firstOf(files, systems.SwitchProdKeys)); err != nil {
+		return err
+	}
+	if err := linkFile(filepath.Join(keys, "title.keys"), firstOf(files, systems.SwitchTitleKeys)); err != nil {
+		return err
+	}
+	ncas, err := ncaFiles(firstOf(files, systems.SwitchFirmware))
+	if err != nil {
+		return err
+	}
+	return linkDir(filepath.Join(root, "nand", "system", "Contents", "registered"), ncas)
+}
+
+// ncaFiles returns the NCA files of a firmware folder ("" holds none).
+func ncaFiles(dir string) ([]string, error) {
+	if dir == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var ncas []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && strings.EqualFold(filepath.Ext(e.Name()), ".nca") {
+			ncas = append(ncas, filepath.Join(dir, e.Name()))
+		}
+	}
+	return ncas, nil
 }
