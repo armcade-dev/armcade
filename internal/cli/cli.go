@@ -12,6 +12,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/check"
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -39,6 +40,36 @@ type Env struct {
 	HTTP    *http.Client
 }
 
+// builds returns the emulators the catalog lists.
+func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
+	c, err := e.Catalog.Load(ctx)
+	if err != nil {
+		return emulators.Builds{}, err
+	}
+	return emulators.NewBuilds(c), nil
+}
+
+// choices returns the store of what the user chose to run each game and system.
+func (e *Env) choices(builds emulators.Builds) choices.Store {
+	return choices.Store{Games: e.Dirs.Games(), Systems: e.Dirs.Systems(), Builds: builds, Arch: e.Arch}
+}
+
+// adapter returns the adapter named id, or the one running the emulator named id: settings and system files belong
+// to the program, shared by all its builds.
+func (e *Env) adapter(ctx context.Context, id string) (emulators.Emulator, error) {
+	if a, ok := emulators.Find(id); ok {
+		return a, nil
+	}
+	builds, err := e.builds(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if b, ok := builds.Find(id); ok {
+		return b.Emulator, nil
+	}
+	return nil, errs.NotFoundOf("emulator", id)
+}
+
 // checker returns a checker of what stops emulators and games from running, for one command.
 func (e *Env) checker() *check.Checker {
 	return check.New(emulators.NewStore(e.Dirs, e.Arch), e.Dirs.UserData)
@@ -53,7 +84,8 @@ func NewRootCmd(env *Env) *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
-	root.AddCommand(newVersionCmd(env), newGamesCmd(env), newEmulatorsCmd(env), newConfigCmd(env), newRunCmd(env))
+	root.AddCommand(newVersionCmd(env), newGamesCmd(env), newSystemsCmd(env), newEmulatorsCmd(env), newConfigCmd(env),
+		newRunCmd(env))
 	return root
 }
 

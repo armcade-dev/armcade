@@ -148,7 +148,7 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
-func TestGamesUseAndEmulatorsUse(t *testing.T) {
+func TestGamesUse(t *testing.T) {
 	dirs := testDirs(t)
 	roms := gameDir(t)
 	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
@@ -167,13 +167,11 @@ func TestGamesUseAndEmulatorsUse(t *testing.T) {
 		choice, version string // what games list says afterwards
 	}{
 		{nil, "", "default", ""},
-		{[]string{"emulators", "use", "eden"}, "", "system", ""},
-		{[]string{"emulators", "use", "eden", "--system", "gc"}, errs.Usage, "system", ""},
 		{[]string{"games", "use", mk8, "eden", "v0.3.0-nightly"}, "", "game", "v0.3.0-nightly"},
 		{[]string{"games", "use", mk8, "cemu"}, errs.NotFound, "game", "v0.3.0-nightly"},
 		{[]string{"games", "use", mk8, "eden", "../x"}, errs.Usage, "game", "v0.3.0-nightly"},
 		{[]string{"games", "use", filepath.Join(roms, "notes.txt"), "eden"}, errs.GameUnknown, "game", "v0.3.0-nightly"},
-		{[]string{"games", "use", mk8, "--default"}, "", "system", ""},
+		{[]string{"games", "use", mk8, "--default"}, "", "default", ""},
 	}
 	for _, s := range steps {
 		if s.args != nil {

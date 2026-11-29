@@ -95,6 +95,7 @@ func (s Store) Installed(id string) (Installed, bool, error) {
 type Status struct {
 	ID        string        `json:"id"`
 	Name      string        `json:"name"`
+	Adapter   string        `json:"adapter"` // the program it is a build of: builds sharing one share its config
 	Systems   []systems.ID  `json:"systems"`
 	Installed bool          `json:"installed"`
 	Current   *Version      `json:"current,omitempty"`
@@ -102,16 +103,16 @@ type Status struct {
 }
 
 // Statuses reports each emulator of among, installed or not.
-func (s Store) Statuses(among []Emulator) ([]Status, error) {
+func (s Store) Statuses(among []Build) ([]Status, error) {
 	f, err := s.read()
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Status, 0, len(among))
-	for _, e := range among {
-		inst := f.Emulators[e.ID()]
+	for _, b := range among {
+		inst := f.Emulators[b.ID]
 		out = append(out, Status{
-			ID: e.ID(), Name: e.Name(), Systems: e.Systems(),
+			ID: b.ID, Name: b.Name, Adapter: b.Emulator.ID(), Systems: b.Emulator.Systems(),
 			Installed: inst.Current != "", Current: inst.CurrentVersion(),
 		})
 	}
@@ -119,16 +120,16 @@ func (s Store) Statuses(among []Emulator) ([]Status, error) {
 }
 
 // CurrentExecutable returns the AppImage of the emulator's current version, checking that it is still there.
-func (s Store) CurrentExecutable(e Emulator) (string, error) {
-	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": e.ID()}, e.Name()+" is not installed")
-	inst, ok, err := s.Installed(e.ID())
+func (s Store) CurrentExecutable(b Build) (string, error) {
+	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
+	inst, ok, err := s.Installed(b.ID)
 	if err != nil {
 		return "", err
 	}
 	if !ok {
 		return "", missing
 	}
-	exe := s.Executable(e.ID(), inst.Current)
+	exe := s.Executable(b.ID, inst.Current)
 	if _, err := os.Stat(exe); errors.Is(err, fs.ErrNotExist) {
 		return "", missing
 	}
@@ -137,7 +138,7 @@ func (s Store) CurrentExecutable(e Emulator) (string, error) {
 
 // InstallFile installs the AppImage at src as version of e and makes it current. An empty version becomes
 // "local-<sha256 prefix>".
-func (s Store) InstallFile(e Emulator, src, version string) (Version, error) {
+func (s Store) InstallFile(b Build, src, version string) (Version, error) {
 	in, err := os.Open(src)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Version{}, errs.NotFoundOf("file", src)
@@ -147,7 +148,7 @@ func (s Store) InstallFile(e Emulator, src, version string) (Version, error) {
 	}
 	defer func() { _ = in.Close() }()
 
-	return s.Install(e, in, Version{Version: version, Source: src})
+	return s.Install(b, in, Version{Version: version, Source: src})
 }
 
 // CheckVersion refuses a version name that cannot name a file safely.
@@ -162,32 +163,32 @@ func CheckVersion(version string) error {
 // architecture, sha256 and install time; v.Version and v.Source come from the caller. It holds the emulator's
 // lock throughout, so concurrent installs of one emulator queue up and leftovers of an interrupted install can
 // be swept safely.
-func (s Store) Install(e Emulator, r io.Reader, v Version) (Version, error) {
+func (s Store) Install(b Build, r io.Reader, v Version) (Version, error) {
 	if err := CheckVersion(v.Version); err != nil {
 		return Version{}, err
 	}
-	if err := os.MkdirAll(s.dir(e.ID()), 0o755); err != nil {
+	if err := os.MkdirAll(s.dir(b.ID), 0o755); err != nil {
 		return Version{}, err
 	}
-	err := s.locked(e.ID(), func() error {
+	err := s.locked(b.ID, func() error {
 		var err error
-		v, err = s.install(e, r, v)
+		v, err = s.install(b, r, v)
 		return err
 	})
 	return v, err
 }
 
 // install is Install under the emulator's lock.
-func (s Store) install(e Emulator, r io.Reader, v Version) (Version, error) {
-	s.sweep(e.ID())
+func (s Store) install(b Build, r io.Reader, v Version) (Version, error) {
+	s.sweep(b.ID)
 
-	staged, sum, err := s.stage(e.ID(), r)
+	staged, sum, err := s.stage(b.ID, r)
 	if err != nil {
 		return Version{}, err
 	}
 	defer func() { _ = os.Remove(staged) }() // no-op once renamed
 
-	arch, err := s.checkArch(e, staged)
+	arch, err := s.checkArch(b, staged)
 	if err != nil {
 		return Version{}, err
 	}
@@ -195,7 +196,7 @@ func (s Store) install(e Emulator, r io.Reader, v Version) (Version, error) {
 	if v.Version == "" {
 		v.Version = "local-" + sum[:12]
 	}
-	return v, s.commit(e.ID(), staged, v)
+	return v, s.commit(b.ID, staged, v)
 }
 
 // sweep removes staged files an interrupted install left behind. Callers hold the emulator's lock.
@@ -224,16 +225,16 @@ func (s Store) stage(id string, r io.Reader) (path, sum string, err error) {
 }
 
 // checkArch maps the staged file's architecture to the store's errors.
-func (s Store) checkArch(e Emulator, path string) (platform.Arch, error) {
+func (s Store) checkArch(b Build, path string) (platform.Arch, error) {
 	arch, err := platform.ExecutableArch(path)
 	switch {
 	case errors.Is(err, platform.ErrNotExecutable):
-		return "", errs.New(errs.InvalidFile, errs.Params{"emulator": e.ID()}, "not an AppImage (ELF executable)")
+		return "", errs.New(errs.InvalidFile, errs.Params{"emulator": b.ID}, "not an AppImage (ELF executable)")
 	case err != nil && !errors.Is(err, platform.ErrUnsupportedArch):
 		return "", err
 	case arch != s.Arch:
 		return "", errs.New(errs.ArchMismatch,
-			errs.Params{"emulator": e.ID(), "expected": s.Arch, "actual": arch},
+			errs.Params{"emulator": b.ID, "expected": s.Arch, "actual": arch},
 			"the AppImage is for "+string(arch)+", this device is "+string(s.Arch))
 	}
 	return arch, nil
@@ -253,13 +254,13 @@ func (s Store) commit(id, staged string, v Version) error {
 }
 
 // Use makes the installed version of e current.
-func (s Store) Use(e Emulator, version string) (Version, error) {
+func (s Store) Use(b Build, version string) (Version, error) {
 	var used Version
-	err := s.locked(e.ID(), func() error {
-		return s.change(e.ID(), func(inst *Installed) error {
+	err := s.locked(b.ID, func() error {
+		return s.change(b.ID, func(inst *Installed) error {
 			i := slices.IndexFunc(inst.Versions, func(v Version) bool { return v.Version == version })
-			if i < 0 || !exists(s.Executable(e.ID(), version)) {
-				return errs.NotFoundOf("version", e.ID()+" "+version)
+			if i < 0 || !exists(s.Executable(b.ID, version)) {
+				return errs.NotFoundOf("version", b.ID+" "+version)
 			}
 			inst.Current, used = version, inst.Versions[i]
 			return nil
@@ -270,22 +271,22 @@ func (s Store) Use(e Emulator, version string) (Version, error) {
 
 // Remove deletes version of e, or every version when version is "". The current version only goes with all the
 // others: alone, it would leave e installed without a current version.
-func (s Store) Remove(e Emulator, version string) error {
-	return s.locked(e.ID(), func() error {
-		return s.change(e.ID(), func(inst *Installed) error {
+func (s Store) Remove(b Build, version string) error {
+	return s.locked(b.ID, func() error {
+		return s.change(b.ID, func(inst *Installed) error {
 			switch {
 			case inst.Current == "":
-				return errs.New(errs.EmulatorMissing, errs.Params{"emulator": e.ID()}, e.Name()+" is not installed")
+				return errs.New(errs.EmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
 			case version == "":
 				*inst = Installed{}
 			case version == inst.Current:
-				return errs.UsageOf(version + " is the current version of " + e.ID() +
+				return errs.UsageOf(version + " is the current version of " + b.ID +
 					": switch to another one first, or remove them all")
 			default:
 				n := len(inst.Versions)
 				inst.Versions = slices.DeleteFunc(inst.Versions, func(v Version) bool { return v.Version == version })
 				if len(inst.Versions) == n {
-					return errs.NotFoundOf("version", e.ID()+" "+version)
+					return errs.NotFoundOf("version", b.ID+" "+version)
 				}
 			}
 			return nil

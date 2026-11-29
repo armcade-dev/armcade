@@ -14,7 +14,8 @@ armcade
 ├── device show                               v1  detected page size, controllers, screens, language
 ├── config specs|get [<key>]|set <key> <value>|unset <key> --emulator <e>
 │                                             v1  an emulator's settings, read from and written to its own config
-│                                                 (armcade stores none); specs: what it takes and the values.
+│                                                 (armcade stores none), shared by every build of its program
+│                                                 (eden-nightly's are eden's); specs: what it takes and the values.
 │                                                 --game <path> comes with per-game settings
 │
 ├── games
@@ -24,18 +25,25 @@ armcade
 │   │                                             run when missing, current unchanged); --default forgets it
 │   └── show <path>                           v1  system, emulator, effective settings, what is missing to run
 │
+├── systems
+│   ├── list                                  v1  each system and the emulator its games run with (system's choice
+│   │                                             or the catalog's default for the device)
+│   └── use <system> <emulator> | use <system> --default
+│                                             v1  run the system's games with an emulator unless a game has its own
+│                                                 choice; --default forgets it
+│
 ├── emulators
-│   ├── list                                  v1  every supported emulator: installed or not, current, channel,
-│                                                 problems (missing system files)
-│   ├── show <name>                           v1  version, channel, required system files (present, version, region)
-│   ├── install <name> [--version <v>] [--from <file>]   v1  latest stable upstream release, the one tagged
-│                                                 <v>, or a local AppImage
-│   ├── update [<name>] [--check]             v1  job: latest of the emulator's channel; --check only reports
-│                                                 (no name: every installed emulator; older versions are kept)
+│   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
+│                                                 its adapter: installed versions, current, problems
+│   ├── show <name>                           v1  version, required system files (present, version, region)
+│   ├── install <name> [--version <v>] [--from <file>]   v1  latest upstream release of that emulator, the one
+│                                                 tagged <v>, or a local AppImage
+│   ├── update [<name>] [--check]             v1  job: latest release of each emulator's own source, so a nightly
+│                                                 stays a nightly; --check only reports (no name: every installed
+│                                                 emulator; older versions are kept)
 │   ├── files list <name>                     v1  system files it reads (key, required, accepts) and where it has them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
-│   ├── use <name> [<version>] [--system <s>] v1  run its systems' games with it (one system with --system);
-│                                                 with <version>, also switch current (rollback)
+│   ├── use <name> <version>                  v1  switch current (rollback); games chosen to run a version keep it
 │   └── remove <name> [--version <v>]         v1  one version (not the current one) or all; the
 │                                                 emulator's config and saves stay
 │
@@ -74,7 +82,8 @@ GameCube, Wii or PSP), and stores nothing.
  "problems": [{"code": "system_files_missing", "params": {"emulator": "eden", "keys": ["prod_keys", "firmware"]}}]}
 ```
 
-`emulator` is what `run` would use: `emulator_choice` says why (`game`, `system` or `default`, see `games use`) and
+`emulator` is what `run` would use: `emulator_choice` says why (`game`, `system` or `default`, see `games use` and
+`systems use`) and
 `emulator_version` is set when the game runs a version other than the current one. `problems` lists what `run` would
 have to solve or fail on today (`emulator_missing`, which `run` installs;
 `system_files_missing`, `firmware_outdated`), with the same codes and params as the errors, so the user sees them

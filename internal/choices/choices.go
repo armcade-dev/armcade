@@ -1,23 +1,23 @@
-// Package choices stores which emulator runs which games, as the user chose: a default per system and overrides
-// per game, by the game's identity so they survive moves and renames. Without a choice, the system's first
-// emulator available on the device runs it.
+// Package choices stores which emulator runs a game, when the user chose one: for the game itself, or for its whole
+// system. One small file per choice under ~/.config/armcade: games/<path>.json, named after the game's path (dashes
+// doubled, slashes made dashes), and systems/<system>.json. Without either, the catalog's default for the system runs
+// the game.
 package choices
 
 import (
+	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
-	"slices"
+	"strings"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
-	"github.com/armcade-dev/armcade/internal/errs"
-	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-const schemaVersion = 1
-
-// Choice is an emulator, and for a game optionally one of its versions ("" runs the current one).
+// Choice is an emulator and optionally one of its versions ("" runs the current one).
 type Choice struct {
 	Emulator string `json:"emulator"`
 	Version  string `json:"version,omitempty"`
@@ -26,113 +26,92 @@ type Choice struct {
 // Where a pick comes from.
 const (
 	FromGame    = "game"    // the game's own choice
-	FromSystem  = "system"  // the default chosen for its system
-	FromDefault = "default" // nothing chosen: the system's first available emulator
+	FromSystem  = "system"  // its system's choice
+	FromDefault = "default" // nothing chosen: the catalog's default for the system
 )
 
 // Pick is what runs a game.
 type Pick struct {
-	Emulator emulators.Emulator
-	Version  string // "" runs the current version
-	Source   string
+	Build   emulators.Build
+	Version string // "" runs the current version
+	Source  string
 }
 
-type file struct {
-	SchemaVersion int                   `json:"schema_version"`
-	Systems       map[systems.ID]Choice `json:"systems,omitempty"`
-	Games         map[string]Choice     `json:"games,omitempty"` // by identity
-}
-
-// Store reads and writes games.json in armcade's config folder.
+// Store reads and writes the choices, for builds that run on Arch.
 type Store struct {
-	Dirs paths.Dirs
+	Games   string // ~/.config/armcade/games
+	Systems string // ~/.config/armcade/systems
+	Builds  emulators.Builds
+	Arch    platform.Arch
 }
 
-func (s Store) path() string { return filepath.Join(s.Dirs.Config, "games.json") }
+// gameFile returns where the choice of the game at path (absolute) is kept: dashes doubled, then slashes made
+// dashes, so "/sd/ROMs/Mario-Kart.nsp" → "-sd-ROMs-Mario--Kart.nsp.json" and "a-b/c" and "a/b-c" stay apart.
+func (s Store) gameFile(path string) string {
+	return filepath.Join(s.Games, strings.ReplaceAll(strings.ReplaceAll(path, "-", "--"), "/", "-")+".json")
+}
 
-// Pick returns what runs a game of system with identity ("" when it has none) on arch. A choice that no longer
-// fits (its emulator is gone, or not built for arch) is skipped.
-func (s Store) Pick(system systems.ID, identity string, arch platform.Arch) (Pick, bool, error) {
-	f, err := s.read()
-	if err != nil {
+func (s Store) systemFile(system systems.ID) string {
+	return filepath.Join(s.Systems, string(system)+".json")
+}
+
+// Pick returns what runs the game at path, of system: its own choice, else its system's. A choice that no longer
+// fits (its emulator is gone, not built for the device, or does not run the system) is skipped.
+func (s Store) Pick(path string, system systems.ID) (Pick, bool, error) {
+	p, ok, err := s.read(s.gameFile(path), system, FromGame)
+	if err != nil || ok {
+		return p, ok, err
+	}
+	return s.SystemPick(system)
+}
+
+// PickFor returns what runs a game, as a function of the game file.
+func (s Store) PickFor() func(systems.File) (Pick, bool, error) {
+	return func(g systems.File) (Pick, bool, error) { return s.Pick(g.Path, g.System) }
+}
+
+// SystemPick returns what runs games of system that have no choice of their own: its choice, else the default.
+func (s Store) SystemPick(system systems.ID) (Pick, bool, error) {
+	p, ok, err := s.read(s.systemFile(system), system, FromSystem)
+	if err != nil || ok {
+		return p, ok, err
+	}
+	b, ok := s.Builds.Default(system, s.Arch)
+	return Pick{Build: b, Source: FromDefault}, ok, nil
+}
+
+func (s Store) read(file string, system systems.ID, source string) (Pick, bool, error) {
+	var c Choice
+	found, err := state.Read(file, &c)
+	if err != nil || !found {
 		return Pick{}, false, err
 	}
-	if c, ok := f.Games[identity]; ok && identity != "" {
-		if e, ok := runs(c.Emulator, system, arch); ok {
-			return Pick{Emulator: e, Version: c.Version, Source: FromGame}, true, nil
-		}
+	b, ok := s.Builds.Find(c.Emulator)
+	if !ok || !b.RunsOn(s.Arch) || !b.Runs(system) {
+		return Pick{}, false, nil
 	}
-	if c, ok := f.Systems[system]; ok {
-		if e, ok := runs(c.Emulator, system, arch); ok {
-			return Pick{Emulator: e, Source: FromSystem}, true, nil
-		}
-	}
-	e, ok := emulators.ForSystem(system, arch)
-	return Pick{Emulator: e, Source: FromDefault}, ok, nil
+	return Pick{Build: b, Version: c.Version, Source: source}, true, nil
 }
 
-// PickFor returns what runs a game on arch, as a function of the game file.
-func (s Store) PickFor(arch platform.Arch) func(systems.File) (Pick, bool, error) {
-	return func(g systems.File) (Pick, bool, error) { return s.Pick(g.System, g.Identity, arch) }
+// UseForGame makes c run the game at path.
+func (s Store) UseForGame(path string, c Choice) error {
+	return state.Write(s.gameFile(path), c, 0o600)
 }
 
-// runs returns emulator id when it runs games of system on arch.
-func runs(id string, system systems.ID, arch platform.Arch) (emulators.Emulator, bool) {
-	for _, e := range emulators.Available(arch) {
-		if e.ID() == id && slices.Contains(e.Systems(), system) {
-			return e, true
-		}
-	}
-	return nil, false
+// ForgetGame removes the game's choice, so its system's runs it again.
+func (s Store) ForgetGame(path string) error { return remove(s.gameFile(path)) }
+
+// UseForSystem makes c run the games of system that have no choice of their own.
+func (s Store) UseForSystem(system systems.ID, c Choice) error {
+	return state.Write(s.systemFile(system), c, 0o600)
 }
 
-// UseForSystem makes e the default emulator of system.
-func (s Store) UseForSystem(system systems.ID, e emulators.Emulator) error {
-	return s.update(func(f *file) {
-		if f.Systems == nil {
-			f.Systems = map[systems.ID]Choice{}
-		}
-		f.Systems[system] = Choice{Emulator: e.ID()}
-	})
-}
+// ForgetSystem removes the system's choice, so the catalog's default runs its games again.
+func (s Store) ForgetSystem(system systems.ID) error { return remove(s.systemFile(system)) }
 
-// UseForGame makes c run the game with identity.
-func (s Store) UseForGame(identity string, c Choice) error {
-	return s.update(func(f *file) {
-		if f.Games == nil {
-			f.Games = map[string]Choice{}
-		}
-		f.Games[identity] = c
-	})
-}
-
-// ForgetGame removes the game's choice, so its system's default runs it again.
-func (s Store) ForgetGame(identity string) error {
-	return s.update(func(f *file) { delete(f.Games, identity) })
-}
-
-func (s Store) update(change func(*file)) error {
-	unlock, err := state.Lock(s.Dirs.Config)
-	if err != nil {
+func remove(file string) error {
+	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	defer unlock()
-	f, err := s.read()
-	if err != nil {
-		return err
-	}
-	change(&f)
-	return state.Write(s.path(), f, 0o600)
-}
-
-func (s Store) read() (file, error) {
-	f := file{SchemaVersion: schemaVersion}
-	if _, err := state.Read(s.path(), &f); err != nil {
-		return file{}, err
-	}
-	if f.SchemaVersion > schemaVersion {
-		return file{}, errs.New(errs.StateNewer, errs.Params{"file": s.path()},
-			"games.json written by a newer armcade: "+s.path())
-	}
-	return f, nil
+	return nil
 }

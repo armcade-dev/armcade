@@ -76,7 +76,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
-| `internal/catalog` | Where each emulator's builds come from: forge and release asset per arch |
+| `internal/catalog` | The emulators: adapter, forge and release asset per arch of each, default per system and arch |
 | `internal/upstream` | Forge release APIs (Forgejo), build per arch, downloads |
 | `internal/ini` | Edits emulator INI files, keeping the lines Armcade does not manage |
 | `internal/config` | Settings vocabulary |
@@ -97,21 +97,25 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 | Emulator catalog | Release asset per `arch` (and `page_size` where it matters on aarch64) |
 | `emulators install --from` | The AppImage's ELF architecture must match the device's |
 | Adapters | Arch-specific arguments or environment come from `platform`, never from scattered checks |
-| Which emulator | One built for some architectures only declares them (`emulators.ArchLimited`); the others are offered for the device's arch only, so a system can have its own emulator per arch (ARMSX2 on aarch64, PCSX2 on x86_64) |
+| Which emulator | An emulator is offered when the catalog has an asset for the device's arch, and each system's default is per arch, so a system can have its own emulator per arch (ARMSX2 on aarch64, PCSX2 on x86_64) |
 | `games list` | Not at all: game files are the same on every architecture |
 
 ## Games are paths
 
 A game is its file: `armcade run <path>`, `armcade games use <path> …`. There is no game registry and no discovery
-state; `games list <dir>` reads a folder on demand and stores nothing. What armcade stores about a game (the
-emulator chosen for it, later its settings) is keyed by its **identity**, read from its content (Switch title ID:
-from the NSP's ticket or its plain-text content metadata, else a `[0100…]` in the file name), so it survives moves
-and renames, and duplicates of one game share it. A game without one (some NSPs carry neither) cannot keep a
-choice; reading it from the encrypted NCA header with the user's keys would cover those.
+state; `games list <dir>` reads a folder on demand and stores nothing. The only thing armcade keeps about a game is
+the emulator or version the user chose for it, in one file named after its path, like Claude Code's project
+folders (dashes doubled, then slashes made dashes), written by `games use` and removed by `games use --default`.
+A system's choice (`systems use`) is one file per system the same way:
+
+```text
+/run/media/armada/SD/ROMs/switch/Mario-Kart.nsp
+~/.config/armcade/games/-run-media-armada-SD-ROMs-switch-Mario--Kart.nsp.json
+```
 
 | Consequence | Accepted because |
 |---|---|
-| Moving or renaming a file makes it a new game for Steam (new shortcut: playtime, collections and Steam Input config stay with the old one) | ROM files rarely move once in place |
+| Moving or renaming a file makes it a new game for Steam (new shortcut: playtime, collections and Steam Input config stay with the old one) and drops its choice | ROM files rarely move once in place |
 | An unplugged disk and a deleted file look the same (`game_missing`) | The plugin knows the path is under `/run/media/…` and can ask "is the card connected?" |
 | The path goes into Steam's launch options | To validate: spaces and apostrophes survive Steam's argument splitting and ArmadaOS' rewrite |
 
@@ -194,8 +198,8 @@ emulator:
 
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
-3. Pick the emulator (`games.json`): the one chosen for the game (and its version), else the one chosen for its
-   system, else the system's first emulator available on the device's arch.
+3. Pick the emulator: the one chosen for the game (and its version), else the system's first emulator available on
+   the device's arch.
 4. System files the emulator requires for this game? → else `system_files_missing`.
 5. Picked version installed (the `current` one unless the game chose another)? → else it is installed first (the
    latest release, or the chosen version without changing `current`), so a game runs on first use; a failed
@@ -236,7 +240,8 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── games.json                      # emulator chosen per system and per game (by identity), version per game
+├── games/<path: - as --, / as ->.json # emulator and version chosen for one game; only for games with a choice
+├── systems/<system>.json           # emulator chosen for a system's games; only for systems with a choice
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)

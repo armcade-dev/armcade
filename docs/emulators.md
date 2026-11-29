@@ -12,8 +12,28 @@ interfaces. Each emulator adapter translates that vocabulary into its own config
 | Which system files are required, where they go | Emulator | ARMSX2 needs a BIOS; Dolphin needs none |
 | Config keys, launch arguments | Emulator | ARMSX2: `upscale_multiplier`, `-nogui -batch` |
 
-Adding a second emulator for a system means a new adapter, not new knowledge about BIOS or game files. Which one
-runs a system's games, or one game, is the user's choice (`emulators use`, `games use`), not a setting.
+Adding a second emulator for a system means a new adapter, not new knowledge about BIOS or game files.
+
+## Emulators are builds
+
+What the user picks is one name, an emulator: a **build** of a program (`eden`, `eden-gcc`, `eden-nightly`,
+`eden-nightly-gcc`, later `dolphin` and `dolphin-dev`). One decision, never a program plus a channel. Each build is
+a catalog entry naming the **adapter** that runs it, the Go code of its program:
+
+| Belongs to the build (what is picked) | Belongs to the adapter (what its builds share) |
+|---|---|
+| Install, update, use, remove; its versions on disk | Config files, per-game files, saves |
+| Where releases come from, per arch; `update` follows only that source, so it never moves to another channel | System files and where they go |
+| What `games use` and `systems use` choose | Launch command, settings it takes, systems it runs |
+
+So a new build (a nightly, another compiler) is catalog data; only a new program needs an adapter. `config` and
+`emulators files` take a build or an adapter name and answer for the adapter (`"emulator": "eden"`): setting the
+language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`.
+
+What runs a game: its own choice (`games use <path> <emulator> [<version>]`), else its system's
+(`systems use <system> <emulator>`), else the catalog's default for the system on the device's arch
+(`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice whose emulator is gone or not
+built for the device is skipped.
 
 ## Interfaces
 
@@ -160,30 +180,39 @@ emulator's business.
 ## Sources and versions
 
 Armcade stores no list of versions: they are read from each emulator's own releases when installing. The
-**catalog** (`internal/catalog/catalog.json`, embedded in the binary) only says where builds come from: the forge
-that publishes the releases and, per `arch`, which release asset is the AppImage.
+**catalog** (`internal/catalog/catalog.json`, embedded in the binary) lists the emulators: the adapter of each, the
+forge that publishes its releases and, per `arch`, which release asset is the AppImage; and the default emulator of
+each system per `arch`. An emulator is available on the device when it has an asset for its `arch`.
 
 ```json
-"eden": {
-  "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden"},
-  "assets": {
-    "aarch64": "^Eden-Linux-.+-aarch64-clang-pgo\\.AppImage$",
-    "x86_64": "^Eden-Linux-.+-amd64-clang-pgo\\.AppImage$"
+"emulators": {
+  "eden-nightly-gcc": {
+    "adapter": "eden",
+    "name": "Eden nightly (GCC)",
+    "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly"},
+    "assets": {
+      "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
+      "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
+    }
   }
-}
+},
+"defaults": {"switch": {"aarch64": "eden", "x86_64": "eden"}}
 ```
+
+Builds are never removed from the catalog, only added: an installed one must keep finding its adapter. An entry whose
+adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 
 | Piece | How |
 |---|---|
-| Install | `emulators install <name>` asks the forge API for the latest stable release (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch`, downloads it from upstream, checks it is an ELF for that `arch` and records its sha256. When that version is still installed, it becomes current again without a download |
+| Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch` and installs it as `emulators/<name>/<version>.AppImage`. When that version is still installed, it becomes current again without a download |
 | Forges | One `upstream.Releases` implementation per `type`: `forgejo` today; `github` with the first emulator released there. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy in `state/`) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
-| Offline | Only installing reads the catalog and the network; `list` and `run` never do |
+| Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
 
 | Need | Design |
 |---|---|
-| Channel | Latest stable release only. Later, a `channel` emulator setting (`stable` / `nightly`) for emulators whose nightlies matter |
+| Channel | One emulator per channel and compiler (`eden`, `eden-gcc`, `eden-nightly`, `eden-nightly-gcc`), each with its own source; there is no channel setting |
 | Specific version | `emulators install <name> --version <tag>` |
 | Rollback | Versions installed side by side (`emulators/<name>/<version>.AppImage`, read-only so no self-updating AppImage can change one) with a `current` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
 | Config format changes | Each adapter declares the version range it knows; outside it, it applies what it can and `doctor`/the UI warn that some settings may not apply |

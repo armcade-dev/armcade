@@ -64,10 +64,10 @@ func newFilesListCmd(env *Env) *cobra.Command {
 		Use:   "list <name>",
 		Short: "List the system files an emulator reads: their keys, which are required and which it has",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
-			e, ok := emulators.Find(args[0])
-			if !ok {
-				return errs.NotFoundOf("emulator", args[0])
+		RunE: func(cmd *cobra.Command, args []string) error {
+			e, err := env.adapter(cmd.Context(), args[0])
+			if err != nil {
+				return err
 			}
 			out, err := files(env, e)
 			if err != nil {
@@ -83,10 +83,10 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 		Use:   "add <name> <key>=<path>...",
 		Short: "Install copies of system files where an emulator reads them, each under its key (see files list)",
 		Args:  cobra.MinimumNArgs(2),
-		RunE: func(_ *cobra.Command, args []string) error {
-			e, ok := emulators.Find(args[0])
-			if !ok {
-				return errs.NotFoundOf("emulator", args[0])
+		RunE: func(cmd *cobra.Command, args []string) error {
+			e, err := env.adapter(cmd.Context(), args[0])
+			if err != nil {
+				return err
 			}
 			picked, err := parseFiles(e, args[1:])
 			if err != nil {

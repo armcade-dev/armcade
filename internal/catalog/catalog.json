@@ -2,11 +2,43 @@
   "schema_version": 1,
   "emulators": {
     "eden": {
+      "adapter": "eden",
+      "name": "Eden",
       "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden"},
       "assets": {
         "aarch64": "^Eden-Linux-.+-aarch64-clang-pgo\\.AppImage$",
         "x86_64": "^Eden-Linux-.+-amd64-clang-pgo\\.AppImage$"
       }
+    },
+    "eden-gcc": {
+      "adapter": "eden",
+      "name": "Eden (GCC)",
+      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden"},
+      "assets": {
+        "aarch64": "^Eden-Linux-.+-aarch64-gcc-standard\\.AppImage$",
+        "x86_64": "^Eden-Linux-.+-amd64-gcc-standard\\.AppImage$"
+      }
+    },
+    "eden-nightly": {
+      "adapter": "eden",
+      "name": "Eden nightly",
+      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly"},
+      "assets": {
+        "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-clang-pgo\\.AppImage$",
+        "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-clang-pgo\\.AppImage$"
+      }
+    },
+    "eden-nightly-gcc": {
+      "adapter": "eden",
+      "name": "Eden nightly (GCC)",
+      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly"},
+      "assets": {
+        "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
+        "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
+      }
     }
+  },
+  "defaults": {
+    "switch": {"aarch64": "eden", "x86_64": "eden"}
   }
 }

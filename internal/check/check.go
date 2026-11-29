@@ -15,7 +15,7 @@ import (
 type Checker struct {
 	store    emulators.Store
 	userData string                   // where emulators keep their data (~/.local/share)
-	problems map[string][]*errs.Error // emulator ID → problems
+	problems map[string][]*errs.Error // build ID → problems
 }
 
 // New returns a checker over the installed emulators and the data in userData.
@@ -23,31 +23,31 @@ func New(store emulators.Store, userData string) *Checker {
 	return &Checker{store: store, userData: userData, problems: map[string][]*errs.Error{}}
 }
 
-// Emulator returns what stops e from running games; empty when it is ready.
-func (c *Checker) Emulator(e emulators.Emulator) ([]*errs.Error, error) {
-	if problems, ok := c.problems[e.ID()]; ok {
+// Emulator returns what stops b from running games; empty when it is ready.
+func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
+	if problems, ok := c.problems[b.ID]; ok {
 		return problems, nil
 	}
 	problems := []*errs.Error{}
-	if _, err := c.store.CurrentExecutable(e); err != nil {
+	if _, err := c.store.CurrentExecutable(b); err != nil {
 		coded, ok := errors.AsType[*errs.Error](err)
 		if !ok || coded.Code != errs.EmulatorMissing {
 			return nil, err
 		}
 		problems = append(problems, coded)
 	}
-	installed, err := c.SystemFiles(e)
+	installed, err := c.SystemFiles(b.Emulator)
 	if err != nil {
 		return nil, err
 	}
-	if missing := emulators.MissingSystemFiles(e, installed); missing != nil {
+	if missing := emulators.MissingSystemFiles(b.Emulator, installed); missing != nil {
 		problems = append(problems, missing)
 	}
-	c.problems[e.ID()] = problems
+	c.problems[b.ID] = problems
 	return problems, nil
 }
 
-// SystemFiles returns where e reads each system file installed in its own folders, by key.
+// SystemFiles returns where the adapter e reads each system file installed in its own folders, by key.
 func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
 	user, ok := e.(emulators.SystemFilesUser)
 	if !ok {

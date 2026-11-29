@@ -26,9 +26,9 @@ var dropped = []string{"LD_PRELOAD", "LD_LIBRARY_PATH"}
 type Runner struct {
 	Systems []systems.System
 	Pick    func(game systems.File) (choices.Pick, bool, error) // what runs the game (package choices)
-	Check   func(emulators.Emulator) ([]*errs.Error, error)     // what stops it from running (package check)
+	Check   func(emulators.Build) ([]*errs.Error, error)        // what stops it from running (package check)
 	// Install installs a missing emulator, or version of it ("" for its latest); nil reports it instead.
-	Install func(e emulators.Emulator, version string) error
+	Install func(b emulators.Build, version string) error
 	Store   emulators.Store
 	Environ []string
 	Exec    func(argv0 string, argv, envv []string) error // syscall.Exec in production
@@ -38,11 +38,11 @@ type Runner struct {
 
 // New returns the runner of this process: every system, the emulators chosen for them, the real environment and
 // exec.
-func New(store emulators.Store, chosen choices.Store, check func(emulators.Emulator) ([]*errs.Error, error),
-	install func(emulators.Emulator, string) error, logs string) Runner {
+func New(store emulators.Store, chosen choices.Store, check func(emulators.Build) ([]*errs.Error, error),
+	install func(emulators.Build, string) error, logs string) Runner {
 	return Runner{
 		Systems: systems.All(),
-		Pick:    chosen.PickFor(store.Arch),
+		Pick:    chosen.PickFor(),
 		Check:   check,
 		Install: install,
 		Store:   store,
@@ -91,8 +91,8 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if !ok {
 		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path}, "no emulator for "+string(game.System))
 	}
-	emu := pick.Emulator
-	problems, err := r.Check(emu)
+	build := pick.Build
+	problems, err := r.Check(build)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -104,7 +104,7 @@ func (r Runner) Plan(path string) (Plan, error) {
 	}
 	exe, err := r.executable(pick)
 	if errs.CodeOf(err) == errs.EmulatorMissing && r.Install != nil {
-		if err := r.Install(emu, pick.Version); err != nil {
+		if err := r.Install(build, pick.Version); err != nil {
 			return Plan{}, err
 		}
 		exe, err = r.executable(pick)
@@ -112,19 +112,19 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := emu.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Store.Arch})
-	return Plan{Game: game, Emulator: emu.ID(), Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
+	cmd := build.Emulator.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Store.Arch})
+	return Plan{Game: game, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
 
 // executable returns the AppImage of the picked version, the current one when none is picked.
 func (r Runner) executable(p choices.Pick) (string, error) {
 	if p.Version == "" {
-		return r.Store.CurrentExecutable(p.Emulator)
+		return r.Store.CurrentExecutable(p.Build)
 	}
-	exe := r.Store.Executable(p.Emulator.ID(), p.Version)
+	exe := r.Store.Executable(p.Build.ID, p.Version)
 	if _, err := os.Stat(exe); err != nil {
-		return "", errs.New(errs.EmulatorMissing, errs.Params{"emulator": p.Emulator.ID(), "version": p.Version},
-			p.Emulator.Name()+" "+p.Version+" is not installed")
+		return "", errs.New(errs.EmulatorMissing, errs.Params{"emulator": p.Build.ID, "version": p.Version},
+			p.Build.Name+" "+p.Version+" is not installed")
 	}
 	return exe, nil
 }

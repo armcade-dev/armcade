@@ -49,13 +49,16 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
+// eden is the Eden build the fixtures install.
+var eden = emulators.Build{ID: "eden", Name: "Eden", Emulator: emulators.Eden{}}
+
 func (f fixture) installEden(t *testing.T) {
 	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.InstallFile(emulators.Eden{}, self, "v1"); err != nil {
+	if _, err := f.store.InstallFile(eden, self, "v1"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -73,7 +76,7 @@ func (f fixture) installFiles(t *testing.T) {
 
 func codes(t *testing.T, f fixture) []string {
 	t.Helper()
-	problems, err := New(f.store, f.userData).Emulator(emulators.Eden{})
+	problems, err := New(f.store, f.userData).Emulator(eden)
 	if err != nil {
 		t.Fatal(err)
 	}

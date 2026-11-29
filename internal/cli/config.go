@@ -6,8 +6,6 @@ import (
 	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/config"
-	"github.com/armcade-dev/armcade/internal/emulators"
-	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/settings"
 	"github.com/spf13/cobra"
 )
@@ -17,16 +15,18 @@ func newConfigCmd(env *Env) *cobra.Command {
 		newConfigSpecsCmd(env), newConfigGetCmd(env), newConfigSetCmd(env), newConfigUnsetCmd(env))
 }
 
-// targetFlag adds the required --emulator to cmd and returns a function resolving the layer it selects.
-func targetFlag(cmd *cobra.Command) func() (config.Target, error) {
+// targetFlag adds the required --emulator to cmd and returns a function resolving the layer it selects: the
+// emulator's adapter, as every build of a program shares its config.
+func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 	var emulator string
-	cmd.Flags().StringVar(&emulator, "emulator", "", "the emulator whose settings these are")
+	cmd.Flags().StringVar(&emulator, "emulator", "", "the emulator whose settings these are (shared by all its builds)")
 	_ = cmd.MarkFlagRequired("emulator") // the flag exists: cannot fail
 	return func() (config.Target, error) {
-		if _, ok := emulators.Find(emulator); !ok {
-			return config.Target{}, errs.NotFoundOf("emulator", emulator)
+		e, err := env.adapter(cmd.Context(), emulator)
+		if err != nil {
+			return config.Target{}, err
 		}
-		return config.EmulatorTarget(emulator), nil
+		return config.EmulatorTarget(e.ID()), nil
 	}
 }
 
@@ -36,7 +36,7 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		Short: "List the settings an emulator takes and their values",
 		Args:  cobra.NoArgs,
 	}
-	target := targetFlag(cmd)
+	target := targetFlag(cmd, env)
 	cmd.RunE = func(*cobra.Command, []string) error {
 		t, err := target()
 		if err != nil {
@@ -57,7 +57,7 @@ func newConfigGetCmd(env *Env) *cobra.Command {
 		Short: "Show the value of an emulator's setting, or of all of them",
 		Args:  cobra.MaximumNArgs(1),
 	}
-	target := targetFlag(cmd)
+	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
 		t, err := target()
 		if err != nil {
@@ -85,7 +85,7 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 		Short: "Set a setting",
 		Args:  cobra.ExactArgs(2),
 	}
-	target := targetFlag(cmd)
+	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
 		t, err := target()
 		if err != nil {
@@ -106,7 +106,7 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 		Short: "Remove a setting, so the emulator's own default applies again",
 		Args:  cobra.ExactArgs(1),
 	}
-	target := targetFlag(cmd)
+	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
 		t, err := target()
 		if err != nil {

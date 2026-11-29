@@ -4,11 +4,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -27,9 +29,15 @@ type execCall struct {
 
 type fixture struct {
 	runner Runner
+	chosen choices.Store
 	calls  *[]execCall
 	game   string
 }
+
+// eden is the one emulator of the fixtures, built for this machine and Switch's default.
+var eden = emulators.Build{ID: "eden", Name: "Eden", Emulator: emulators.Eden{}, Source: catalog.Entry{
+	Adapter: "eden", Assets: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")},
+}}
 
 // newFixture returns a runner over temp dirs with a Switch game on disk; installEden also installs Eden.
 func newFixture(t *testing.T, installEden bool, execErr error) fixture {
@@ -43,17 +51,23 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.InstallFile(emulators.Eden{}, self, "v1"); err != nil {
+		if _, err := store.InstallFile(eden, self, "v1"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	game := filepath.Join(root, "ROMs", "Luigi's Mansion 3 (Europe).nsp")
 	write(t, game, systemstest.SwitchGame("0100DCA0064A6000"))
 
+	builds := emulators.NewBuilds(catalog.Catalog{
+		Emulators: map[string]catalog.Entry{"eden": eden.Source},
+		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
+	})
+	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch}
 	calls := &[]execCall{}
 	return fixture{
+		chosen: chosen,
 		runner: Runner{
-			Systems: systems.All(), Pick: choices.Store{Dirs: dirs}.PickFor(store.Arch),
+			Systems: systems.All(), Pick: chosen.PickFor(),
 			Check: noProblems, Store: store,
 			Now: clock, Logs: dirs.Logs(),
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
@@ -68,7 +82,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	}
 }
 
-func noProblems(emulators.Emulator) ([]*errs.Error, error) { return nil, nil }
+func noProblems(emulators.Build) ([]*errs.Error, error) { return nil, nil }
 
 func write(t *testing.T, path string, data []byte) {
 	t.Helper()
@@ -173,19 +187,17 @@ func TestExecFailureCarriesTheErrno(t *testing.T) {
 	}
 }
 
-// fakeEmulator proves the runner uses the emulator it is given, not a global choice.
-type fakeEmulator struct{ emulators.Eden }
-
-func (fakeEmulator) ID() string { return "fake" }
+// fake proves the runner uses the emulator it is given, not a global choice.
+var fake = emulators.Build{ID: "fake", Name: "Fake", Emulator: emulators.Eden{}}
 
 func TestRunUsesTheInjectedEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
 	self, _ := os.Executable()
-	if _, err := f.runner.Store.InstallFile(fakeEmulator{}, self, "v1"); err != nil {
+	if _, err := f.runner.Store.InstallFile(fake, self, "v1"); err != nil {
 		t.Fatal(err)
 	}
 	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) {
-		return choices.Pick{Emulator: fakeEmulator{}}, true, nil
+		return choices.Pick{Build: fake}, true, nil
 	}
 	if err := f.runner.Run(f.game); err != nil {
 		t.Fatal(err)
@@ -198,7 +210,7 @@ func TestRunUsesTheInjectedEmulator(t *testing.T) {
 func TestRunStopsAtTheFirstProblem(t *testing.T) {
 	f := newFixture(t, true, nil)
 	missing := errs.New(errs.SystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files")
-	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.SystemFilesMissing || len(*f.calls) != 0 {
 		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.SystemFilesMissing)
 	}
@@ -207,10 +219,10 @@ func TestRunStopsAtTheFirstProblem(t *testing.T) {
 func TestRunInstallsAMissingEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
 	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
-	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
-	f.runner.Install = func(e emulators.Emulator, _ string) error {
+	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.Install = func(b emulators.Build, _ string) error {
 		self, _ := os.Executable()
-		_, err := f.runner.Store.InstallFile(e, self, "v1")
+		_, err := f.runner.Store.InstallFile(b, self, "v1")
 		return err
 	}
 	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {
@@ -220,14 +232,14 @@ func TestRunInstallsAMissingEmulator(t *testing.T) {
 
 func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 	f := newFixture(t, false, nil)
-	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) {
+	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) {
 		return []*errs.Error{
 			errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed"),
 			errs.New(errs.SystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files"),
 		}, nil
 	}
 	installs := 0
-	f.runner.Install = func(emulators.Emulator, string) error { installs++; return nil }
+	f.runner.Install = func(emulators.Build, string) error { installs++; return nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.SystemFilesMissing || installs != 0 {
 		t.Errorf("got %v after %d installs; want %s and none", err, installs, errs.SystemFilesMissing)
 	}
@@ -236,7 +248,7 @@ func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
 	f := newFixture(t, false, nil)
 	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
-	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.EmulatorMissing {
 		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
 	}
@@ -248,15 +260,14 @@ func TestRunUsesAndInstallsTheVersionChosenForTheGame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chosen := choices.Store{Dirs: f.runner.Store.Dirs}
-	if err := chosen.UseForGame(game.Identity, choices.Choice{Emulator: "eden", Version: "v2"}); err != nil {
+	if err := f.chosen.UseForGame(game.Path, choices.Choice{Emulator: "eden", Version: "v2"}); err != nil {
 		t.Fatal(err)
 	}
 	var installed []string
-	f.runner.Install = func(e emulators.Emulator, version string) error {
+	f.runner.Install = func(b emulators.Build, version string) error {
 		installed = append(installed, version)
 		self, _ := os.Executable()
-		_, err := f.runner.Store.InstallFile(e, self, version)
+		_, err := f.runner.Store.InstallFile(b, self, version)
 		return err
 	}
 	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {

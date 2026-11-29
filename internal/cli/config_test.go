@@ -128,3 +128,11 @@ func TestConfigSpecsOfAnEmulator(t *testing.T) {
 		t.Errorf("eden's language: %+v", eden)
 	}
 }
+
+func TestConfigIsSharedByEveryBuildOfAnEmulator(t *testing.T) {
+	dirs := testDirs(t)
+	runIn(t, dirs, "config", "set", "--emulator", "eden-nightly-gcc", "language", "es-ES")
+	if v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "language")); v.Value != "es-ES" {
+		t.Errorf("eden reads %q, want what eden-nightly-gcc set: both are Eden", v.Value)
+	}
+}

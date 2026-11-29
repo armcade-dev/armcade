@@ -1,19 +1,18 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
-	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
@@ -33,7 +32,7 @@ func newGamesListCmd(env *Env) *cobra.Command {
 		Aliases: []string{"ls"},
 		Short:   "List the games in a folder and their system",
 		Args:    cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			selected, err := selectSystems(system)
 			if err != nil {
 				return err
@@ -45,7 +44,11 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if !all {
 				listing.Skipped = nil
 			}
-			if err := annotate(listing.Games, env.checker(), choices.Store{Dirs: env.Dirs}, env.Arch); err != nil {
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if err := annotate(listing.Games, env.checker(), env.choices(builds)); err != nil {
 				return err
 			}
 			return env.Print(gamesListOutput(listing))
@@ -62,29 +65,28 @@ func selectSystems(id string) ([]systems.System, error) {
 	if id == "" {
 		return systems.All(), nil
 	}
-	for _, s := range systems.All() {
-		if string(s.ID()) == id {
-			return []systems.System{s}, nil
-		}
+	s, err := findSystem(id)
+	if err != nil {
+		return nil, err
 	}
-	return nil, errs.NotFoundOf("system", id)
+	return []systems.System{s}, nil
 }
 
 // annotate fills each game's emulator, as chosen, and what stops it from running.
-func annotate(list []games.Game, checker *check.Checker, chosen choices.Store, arch platform.Arch) error {
+func annotate(list []games.Game, checker *check.Checker, chosen choices.Store) error {
 	for i, g := range list {
-		pick, ok, err := chosen.Pick(g.System, g.Identity, arch)
+		pick, ok, err := chosen.Pick(g.Path, g.System)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			continue
 		}
-		problems, err := checker.Emulator(pick.Emulator)
+		problems, err := checker.Emulator(pick.Build)
 		if err != nil {
 			return err
 		}
-		list[i].Emulator, list[i].EmulatorVersion, list[i].EmulatorChoice = pick.Emulator.ID(), pick.Version, pick.Source
+		list[i].Emulator, list[i].EmulatorVersion, list[i].EmulatorChoice = pick.Build.ID, pick.Version, pick.Source
 		list[i].Problems = problems
 	}
 	return nil
@@ -113,7 +115,6 @@ func (o gamesListOutput) String() string {
 // gameUseOutput is what now runs a game.
 type gameUseOutput struct {
 	Path     string `json:"path"`
-	Identity string `json:"identity"`
 	Emulator string `json:"emulator"`
 	Version  string `json:"version,omitempty"` // "" runs the current one
 	Choice   string `json:"choice"`            // game, system or default
@@ -124,46 +125,50 @@ func (o gameUseOutput) String() string {
 	if version == "" {
 		version = "its current version"
 	}
-	return fmt.Sprintf("%s runs with %s, %s (%s choice)", o.Path, o.Emulator, version, o.Choice)
+	return fmt.Sprintf("%s runs with %s, %s (%s)", o.Path, o.Emulator, version, o.Choice)
 }
 
 func newGamesUseCmd(env *Env) *cobra.Command {
 	var reset bool
 	cmd := &cobra.Command{
 		Use:   "use <path> <emulator> [<version>] | use <path> --default",
-		Short: "Run a game with an emulator, or one of its versions, instead of its system's default",
+		Short: "Run a game with an emulator, or one of its versions, instead of its system's",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if reset {
 				return cobra.ExactArgs(1)(cmd, args)
 			}
 			return cobra.RangeArgs(2, 3)(cmd, args)
 		},
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			game, err := gameToChoose(args[0])
 			if err != nil {
 				return err
 			}
-			chosen := choices.Store{Dirs: env.Dirs}
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			chosen := env.choices(builds)
 			if reset {
-				err = chosen.ForgetGame(game.Identity)
+				err = chosen.ForgetGame(game.Path)
 			} else {
-				err = useForGame(env, chosen, game, args[1:])
+				err = useForGame(cmd.Context(), env, chosen, game, args[1:])
 			}
 			if err != nil {
 				return err
 			}
-			pick, _, err := chosen.Pick(game.System, game.Identity, env.Arch)
+			pick, _, err := chosen.Pick(game.Path, game.System)
 			if err != nil {
 				return err
 			}
-			return env.Print(gameUseOutput{game.Path, game.Identity, pick.Emulator.ID(), pick.Version, pick.Source})
+			return env.Print(gameUseOutput{game.Path, pick.Build.ID, pick.Version, pick.Source})
 		},
 	}
-	cmd.Flags().BoolVar(&reset, "default", false, "forget the game's choice: its system's default runs it again")
+	cmd.Flags().BoolVar(&reset, "default", false, "forget the game's choice: its system's runs it again")
 	return cmd
 }
 
-// gameToChoose recognises the game at path, which needs an identity to keep a choice.
+// gameToChoose recognises the game at path.
 func gameToChoose(path string) (systems.File, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -176,28 +181,36 @@ func gameToChoose(path string) (systems.File, error) {
 	if err != nil {
 		return systems.File{}, err
 	}
-	if game.Kind != systems.KindGame || game.Identity == "" {
-		return systems.File{}, errs.New(errs.GameUnknown, errs.Params{"path": abs},
-			"not a game whose identity can be read: "+abs)
+	if game.Kind != systems.KindGame {
+		return systems.File{}, errs.New(errs.GameUnknown, errs.Params{"path": abs}, "not a playable game: "+abs)
 	}
 	return game, nil
 }
 
 // useForGame records args (emulator, optional version) as the game's choice.
-func useForGame(env *Env, chosen choices.Store, game systems.File, args []string) error {
-	e, err := availableEmulator(env, args[0])
+func useForGame(ctx context.Context, env *Env, chosen choices.Store, game systems.File, args []string) error {
+	b, err := buildFor(ctx, env, args[0], game.System)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(e.Systems(), game.System) {
-		return errs.UsageOf(fmt.Sprintf("%s does not run %s games", e.Name(), game.System))
-	}
-	c := choices.Choice{Emulator: e.ID()}
+	c := choices.Choice{Emulator: b.ID}
 	if len(args) == 2 {
 		if err := emulators.CheckVersion(args[1]); err != nil {
 			return err
 		}
 		c.Version = args[1]
 	}
-	return chosen.UseForGame(game.Identity, c)
+	return chosen.UseForGame(game.Path, c)
+}
+
+// buildFor returns the emulator named id when it is built for the device and runs games of system.
+func buildFor(ctx context.Context, env *Env, id string, system systems.ID) (emulators.Build, error) {
+	b, err := availableBuild(ctx, env, id)
+	if err != nil {
+		return emulators.Build{}, err
+	}
+	if !b.Runs(system) {
+		return emulators.Build{}, errs.UsageOf(fmt.Sprintf("%s does not run %s games", b.Name, system))
+	}
+	return b, nil
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/run"
@@ -23,14 +22,18 @@ func newRunCmd(env *Env) *cobra.Command {
 			return cobra.ExactArgs(1)(cmd, args)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			install := func(e emulators.Emulator, version string) error { // on first use
+			install := func(b emulators.Build, version string) error { // on first use
 				if version == "" {
-					_, err := installRelease(cmd.Context(), env, e, "")
+					_, err := installRelease(cmd.Context(), env, b, "")
 					return err
 				}
-				return installAside(cmd.Context(), env, e, version)
+				return installAside(cmd.Context(), env, b, version)
 			}
-			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), choices.Store{Dirs: env.Dirs},
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), env.choices(builds),
 				env.checker().Emulator, install, env.Dirs.Logs())
 			if !last {
 				return runner.Run(args[0])

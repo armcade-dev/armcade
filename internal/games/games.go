@@ -25,7 +25,7 @@ type Game struct {
 	// listing only reads the folder.
 	Emulator        string        `json:"emulator,omitempty"`
 	EmulatorVersion string        `json:"emulator_version,omitempty"` // chosen for the game; "" runs the current one
-	EmulatorChoice  string        `json:"emulator_choice,omitempty"`  // game, system or default
+	EmulatorChoice  string        `json:"emulator_choice,omitempty"`  // game or default
 	Problems        []*errs.Error `json:"problems"`
 }
 

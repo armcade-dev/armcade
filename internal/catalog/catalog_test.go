@@ -3,51 +3,36 @@ package catalog
 import (
 	"testing"
 
-	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/platform"
 )
-
-func TestEmbeddedCoversEveryEmulatorAndArch(t *testing.T) {
-	c, err := Embedded{}.Load(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range emulators.All() {
-		entry, ok := c.Emulators[e.ID()]
-		if !ok {
-			t.Errorf("%s: no catalog entry", e.ID())
-			continue
-		}
-		for _, arch := range platform.Supported() {
-			if entry.Assets[arch] == nil {
-				t.Errorf("%s: no asset for %s", e.ID(), arch)
-			}
-		}
-	}
-}
 
 func TestEdenAssetPatterns(t *testing.T) {
 	c, err := Embedded{}.Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	assets := c.Emulators["eden"].Assets
 	tests := []struct {
-		arch  platform.Arch
-		name  string
-		match bool
+		emulator string
+		arch     platform.Arch
+		name     string
+		match    bool
 	}{
-		{platform.ARM64, "Eden-Linux-v0.2.1-aarch64-clang-pgo.AppImage", true},
-		{platform.ARM64, "Eden-Linux-v0.2.0-rc1-aarch64-clang-pgo.AppImage", true},
-		{platform.ARM64, "Eden-Linux-v0.2.1-aarch64-gcc-standard.AppImage", false},
-		{platform.ARM64, "Eden-Linux-aarch64-clang-pgo.AppImage.zsync", false},
-		{platform.ARM64, "Eden-Linux-v0.2.1-amd64-clang-pgo.AppImage", false},
-		{platform.AMD64, "Eden-Linux-v0.2.1-amd64-clang-pgo.AppImage", true},
-		{platform.AMD64, "Eden-Linux-v0.2.1-steamdeck-clang-pgo.AppImage", false},
+		{"eden", platform.ARM64, "Eden-Linux-v0.2.1-aarch64-clang-pgo.AppImage", true},
+		{"eden", platform.ARM64, "Eden-Linux-v0.2.0-rc1-aarch64-clang-pgo.AppImage", true},
+		{"eden", platform.ARM64, "Eden-Linux-v0.2.1-aarch64-gcc-standard.AppImage", false},
+		{"eden", platform.ARM64, "Eden-Linux-aarch64-clang-pgo.AppImage.zsync", false},
+		{"eden", platform.ARM64, "Eden-Linux-v0.2.1-amd64-clang-pgo.AppImage", false},
+		{"eden", platform.AMD64, "Eden-Linux-v0.2.1-amd64-clang-pgo.AppImage", true},
+		{"eden", platform.AMD64, "Eden-Linux-v0.2.1-steamdeck-clang-pgo.AppImage", false},
+		{"eden-gcc", platform.ARM64, "Eden-Linux-v0.2.1-aarch64-gcc-standard.AppImage", true},
+		{"eden-gcc", platform.ARM64, "Eden-Linux-v0.2.1-aarch64-clang-pgo.AppImage", false},
+		{"eden-nightly-gcc", platform.ARM64, "Eden-Linux-ef22d01ad2-aarch64-gcc-standard.AppImage", true},
+		{"eden-nightly-gcc", platform.ARM64, "Eden-Linux-aarch64-gcc-standard.AppImage", false}, // unversioned copy
+		{"eden-nightly", platform.AMD64, "Eden-Linux-ef22d01ad2-amd64-clang-pgo.AppImage", true},
 	}
 	for _, tt := range tests {
-		if got := assets[tt.arch].MatchString(tt.name); got != tt.match {
-			t.Errorf("%s %s: match = %v, want %v", tt.arch, tt.name, got, tt.match)
+		if got := c.Emulators[tt.emulator].Assets[tt.arch].MatchString(tt.name); got != tt.match {
+			t.Errorf("%s %s %s: match = %v, want %v", tt.emulator, tt.arch, tt.name, got, tt.match)
 		}
 	}
 }

@@ -1,6 +1,8 @@
-// Package catalog says where each emulator's builds come from: the upstream project that publishes releases and,
-// per CPU architecture, which release asset is the AppImage to install. Versions are not listed: they are read
-// from upstream when installing. The catalog is data behind Source, embedded today and fetchable later.
+// Package catalog lists the emulators armcade installs, each a build of a program (eden, eden-nightly-gcc): the
+// adapter that runs it, the upstream project that publishes its releases and, per CPU architecture, which release
+// asset is the AppImage to install, and the emulator each system runs by default. Versions are not listed: they are
+// read from upstream when installing. The catalog is data behind Source, embedded today and fetchable later; builds
+// are never removed from it, as installed ones must keep finding their adapter.
 package catalog
 
 import (
@@ -19,14 +21,17 @@ const SchemaVersion = 1
 //go:embed catalog.json
 var embedded []byte
 
-// Catalog is every emulator armcade can download, by emulator ID.
+// Catalog is every emulator armcade can download, by ID, and the one each system runs by default, per arch.
 type Catalog struct {
-	SchemaVersion int              `json:"schema_version"`
-	Emulators     map[string]Entry `json:"emulators"`
+	SchemaVersion int                                 `json:"schema_version"`
+	Emulators     map[string]Entry                    `json:"emulators"`
+	Defaults      map[string]map[platform.Arch]string `json:"defaults"` // system → arch → emulator ID
 }
 
-// Entry is where one emulator's builds come from.
+// Entry is one emulator: a build of a program, and where its releases come from.
 type Entry struct {
+	Adapter  string                           `json:"adapter"` // the code that runs it: "eden" for every Eden build
+	Name     string                           `json:"name"`
 	Upstream Upstream                         `json:"upstream"`
 	Assets   map[platform.Arch]*regexp.Regexp `json:"assets"` // release asset name of the AppImage per arch
 }

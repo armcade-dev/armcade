@@ -1,0 +1,128 @@
+package cli
+
+import (
+	"github.com/armcade-dev/armcade/internal/choices"
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/spf13/cobra"
+)
+
+func newSystemsCmd(env *Env) *cobra.Command {
+	return newGroupCmd("systems", "See and choose the emulator each system's games run with",
+		newSystemsListCmd(env), newSystemsUseCmd(env))
+}
+
+// systemPick is the emulator a system's games run with, when they have no choice of their own.
+type systemPick struct {
+	System   systems.ID `json:"system"`
+	Emulator string     `json:"emulator,omitempty"` // "" when none is built for the device
+	Choice   string     `json:"choice"`             // system or default
+}
+
+type systemsOutput struct {
+	Systems []systemPick `json:"systems"`
+}
+
+func (o systemsOutput) String() string {
+	rows := make([][]string, len(o.Systems))
+	for i, s := range o.Systems {
+		rows[i] = []string{string(s.System), s.Emulator, s.Choice}
+	}
+	return table([]string{"SYSTEM", "EMULATOR", "CHOICE"}, rows)
+}
+
+func pickOf(chosen choices.Store, system systems.ID) (systemPick, error) {
+	p, ok, err := chosen.SystemPick(system)
+	if err != nil || !ok {
+		return systemPick{System: system, Choice: choices.FromDefault}, err
+	}
+	return systemPick{System: system, Emulator: p.Build.ID, Choice: p.Source}, nil
+}
+
+func newSystemsListCmd(env *Env) *cobra.Command {
+	return &cobra.Command{
+		Use:   "list",
+		Short: "List each system and the emulator its games run with",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			out := systemsOutput{Systems: []systemPick{}}
+			for _, s := range systems.All() {
+				p, err := pickOf(env.choices(builds), s.ID())
+				if err != nil {
+					return err
+				}
+				out.Systems = append(out.Systems, p)
+			}
+			return env.Print(out)
+		},
+	}
+}
+
+type systemUseOutput systemPick
+
+func (o systemUseOutput) String() string {
+	return string(o.System) + " games run with " + o.Emulator + " (" + o.Choice + ")"
+}
+
+func newSystemsUseCmd(env *Env) *cobra.Command {
+	var reset bool
+	cmd := &cobra.Command{
+		Use:   "use <system> <emulator> | use <system> --default",
+		Short: "Run a system's games with an emulator, unless a game has its own choice",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if reset {
+				return cobra.ExactArgs(1)(cmd, args)
+			}
+			return cobra.ExactArgs(2)(cmd, args)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := findSystem(args[0])
+			if err != nil {
+				return err
+			}
+			system := s.ID()
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			chosen := env.choices(builds)
+			if reset {
+				err = chosen.ForgetSystem(system)
+			} else {
+				err = useForSystem(cmd, env, chosen, system, args[1])
+			}
+			if err != nil {
+				return err
+			}
+			p, err := pickOf(chosen, system)
+			if err != nil {
+				return err
+			}
+			return env.Print(systemUseOutput(p))
+		},
+	}
+	cmd.Flags().BoolVar(&reset, "default", false, "forget the system's choice: the catalog's default runs its games again")
+	return cmd
+}
+
+func useForSystem(cmd *cobra.Command, env *Env, chosen choices.Store, system systems.ID, id string) error {
+	b, err := buildFor(cmd.Context(), env, id, system)
+	if err != nil {
+		return err
+	}
+	return chosen.UseForSystem(system, choices.Choice{Emulator: b.ID})
+}
+
+// findSystem returns the system named id.
+func findSystem(id string) (systems.System, error) {
+	for _, s := range systems.All() {
+		if string(s.ID()) == id {
+			return s, nil
+		}
+	}
+	return nil, errs.NotFoundOf("system", id)
+}

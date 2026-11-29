@@ -1,8 +1,11 @@
 package emulators
 
 import (
+	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/armcade-dev/armcade/internal/catalog"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 
@@ -21,12 +24,56 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 }
 
 func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
+	c, err := catalog.Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	builds := NewBuilds(c)
 	for _, arch := range platform.Supported() {
 		for _, s := range systems.All() {
-			if _, ok := ForSystem(s.ID(), arch); !ok {
+			if _, ok := builds.Default(s.ID(), arch); !ok {
 				t.Errorf("no emulator for system %q on %s", s.ID(), arch)
 			}
 		}
+	}
+}
+
+func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
+	c, err := catalog.Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	builds := NewBuilds(c)
+	if len(builds.All()) != len(c.Emulators) {
+		t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
+	}
+	for _, e := range All() {
+		for _, arch := range platform.Supported() {
+			if !slices.ContainsFunc(builds.Available(arch), func(b Build) bool { return b.Emulator.ID() == e.ID() }) {
+				t.Errorf("%s: no build for %s", e.ID(), arch)
+			}
+		}
+	}
+}
+
+func TestDefaults(t *testing.T) {
+	c := catalog.Catalog{
+		Emulators: map[string]catalog.Entry{
+			"eden":     {Adapter: "eden", Assets: map[platform.Arch]*regexp.Regexp{platform.ARM64: regexp.MustCompile("x")}},
+			"eden-gcc": {Adapter: "eden", Assets: map[platform.Arch]*regexp.Regexp{platform.ARM64: regexp.MustCompile("x")}},
+			"cemu":     {Adapter: "cemu"}, // an adapter this armcade lacks
+		},
+		Defaults: map[string]map[platform.Arch]string{"switch": {platform.ARM64: "eden-gcc", platform.AMD64: "eden-gcc"}},
+	}
+	builds := NewBuilds(c)
+	if _, ok := builds.Find("cemu"); ok {
+		t.Error("a build of an unknown adapter was kept")
+	}
+	if b, ok := builds.Default(systems.SwitchID, platform.ARM64); !ok || b.ID != "eden-gcc" {
+		t.Errorf("aarch64: got %+v", b)
+	}
+	if b, ok := builds.Default(systems.SwitchID, platform.AMD64); ok { // eden-gcc has no x86_64 build
+		t.Errorf("x86_64: got %+v, want none", b)
 	}
 }
 

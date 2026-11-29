@@ -35,8 +35,8 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 	}
 
 	before := emulatorsList(t, runIn(t, dirs, "--json", "emulators", "list"))
-	if len(before) != 1 || before[0].ID != "eden" || before[0].Installed {
-		t.Fatalf("before install: %+v", before)
+	if len(before) != 4 || before[0].ID != "eden" || before[0].Adapter != "eden" || before[0].Installed {
+		t.Fatalf("before install, want the catalog's four Eden builds: %+v", before)
 	}
 
 	if r := runIn(t, dirs, "emulators", "install", "eden", "--from", self, "--version", "v0.2.1"); r.code != ExitOK {
@@ -98,6 +98,7 @@ func edenEnv(t *testing.T, srv *httptest.Server) *Env {
 	env := testEnv(testDirs(t))
 	env.HTTP = srv.Client()
 	env.Catalog = fixedCatalog{SchemaVersion: 1, Emulators: map[string]catalog.Entry{"eden": {
+		Adapter: "eden", Name: "Eden",
 		Upstream: catalog.Upstream{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden"},
 		Assets:   map[platform.Arch]*regexp.Regexp{env.Arch: regexp.MustCompile(`^Eden\.AppImage$`)},
 	}}}
