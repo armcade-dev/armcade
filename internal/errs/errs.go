@@ -6,18 +6,19 @@ import "errors"
 
 // Error codes.
 const (
-	Usage           = "usage"
-	Internal        = "internal"
-	NotFound        = "not_found"
-	GameMissing     = "game_missing"
-	GameUnknown     = "game_unknown"
-	EmulatorMissing = "emulator_missing"
-	ArchMismatch    = "arch_mismatch"
-	InvalidFile     = "invalid_file"
-	StateNewer      = "state_newer"
-	SettingInvalid  = "setting_invalid"
-	SettingScope    = "setting_scope"
-	ExecFailed      = "exec_failed"
+	Usage              = "usage"
+	Internal           = "internal"
+	NotFound           = "not_found"
+	GameMissing        = "game_missing"
+	GameUnknown        = "game_unknown"
+	EmulatorMissing    = "emulator_missing"
+	SystemFilesMissing = "system_files_missing"
+	ArchMismatch       = "arch_mismatch"
+	InvalidFile        = "invalid_file"
+	StateNewer         = "state_newer"
+	SettingInvalid     = "setting_invalid"
+	SettingScope       = "setting_scope"
+	ExecFailed         = "exec_failed"
 )
 
 // Params are the values the plugin interpolates into its translated text.

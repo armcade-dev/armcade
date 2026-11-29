@@ -23,3 +23,12 @@ func (Eden) Command(r LaunchRequest) Command {
 		},
 	}
 }
+
+// Requirements: the console's keys and firmware; title keys only for some dumps.
+func (Eden) Requirements() []Requirement {
+	return []Requirement{
+		{Kind: systems.SwitchProdKeys},
+		{Kind: systems.SwitchFirmware},
+		{Kind: systems.SwitchTitleKeys, Optional: true},
+	}
+}

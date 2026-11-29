@@ -2,7 +2,10 @@
 package emulators
 
 import (
+	"fmt"
 	"slices"
+
+	"github.com/armcade-dev/armcade/internal/errs"
 
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -55,4 +58,35 @@ func ForSystem(system systems.ID) (Emulator, bool) {
 		}
 	}
 	return nil, false
+}
+
+// Requirement is a system file an emulator needs.
+type Requirement struct {
+	Kind     systems.FileKind
+	Optional bool
+}
+
+// SystemFilesUser is an emulator that needs system files (BIOS, keys, firmware) to run games.
+type SystemFilesUser interface {
+	Requirements() []Requirement
+}
+
+// MissingSystemFiles returns a system_files_missing problem when found lacks a file e requires, else nil.
+func MissingSystemFiles(e Emulator, found []systems.SystemFile) *errs.Error {
+	user, ok := e.(SystemFilesUser)
+	if !ok {
+		return nil
+	}
+	var missing []systems.FileKind
+	for _, req := range user.Requirements() {
+		has := slices.ContainsFunc(found, func(f systems.SystemFile) bool { return f.Kind == req.Kind })
+		if !req.Optional && !has {
+			missing = append(missing, req.Kind)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return errs.New(errs.SystemFilesMissing, errs.Params{"emulator": e.ID(), "kinds": missing},
+		fmt.Sprintf("%s needs system files: %v", e.Name(), missing))
 }

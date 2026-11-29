@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/errs"
+
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -34,6 +36,32 @@ func TestEdenCommandKeepsThePathAsOneArgument(t *testing.T) {
 		if !slices.Equal(cmd.Args, want) || !slices.Contains(cmd.Env, "VK_LOADER_DRIVERS_DISABLE=*lvp*") ||
 			!slices.Contains(cmd.Env, "DISABLE_AUTO_UPDATES=1") {
 			t.Errorf("%s: got %+v", arch, cmd)
+		}
+	}
+}
+
+func TestMissingSystemFiles(t *testing.T) {
+	keys := systems.SystemFile{Kind: systems.SwitchProdKeys, Path: "/sd/prod.keys"}
+	firmware := systems.SystemFile{Kind: systems.SwitchFirmware, Path: "/sd/firmware"}
+	tests := map[string]struct {
+		found []systems.SystemFile
+		want  []systems.FileKind
+	}{
+		"nothing":      {nil, []systems.FileKind{systems.SwitchProdKeys, systems.SwitchFirmware}},
+		"keys only":    {[]systems.SystemFile{keys}, []systems.FileKind{systems.SwitchFirmware}},
+		"all required": {[]systems.SystemFile{keys, firmware}, nil},
+	}
+	for name, tt := range tests {
+		problem := MissingSystemFiles(Eden{}, tt.found)
+		if tt.want == nil {
+			if problem != nil {
+				t.Errorf("%s: got %v, want no problem", name, problem)
+			}
+			continue
+		}
+		if problem == nil || problem.Code != errs.SystemFilesMissing ||
+			!slices.Equal(problem.Params["kinds"].([]systems.FileKind), tt.want) {
+			t.Errorf("%s: got %+v, want missing %v", name, problem, tt.want)
 		}
 	}
 }
