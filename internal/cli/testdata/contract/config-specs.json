@@ -84,6 +84,21 @@
         "help": "internal resolution, as a multiple of the console's",
         "native": "qt-config.ini [Renderer] resolution_setup",
         "value": ""
+      },
+      {
+        "key": "console_mode",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "docked",
+          "handheld"
+        ],
+        "default": "docked",
+        "help": "run games as on a Switch docked to a TV (higher resolution) or handheld",
+        "native": "qt-config.ini [System] use_docked_mode",
+        "value": ""
       }
     ]
   }

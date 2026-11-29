@@ -38,7 +38,8 @@ const edenContentDirs = `Paths\external_content_dirs`
 type edenEnum struct {
 	setting, section, key string
 	values                map[string]int
-	def                   string // Eden's default, in armcade's values
+	def                   string       // Eden's default, in armcade's values
+	own                   *config.Spec // for a setting only Eden has; nil for one of the vocabulary
 }
 
 var edenEnums = []edenEnum{
@@ -46,32 +47,45 @@ var edenEnums = []edenEnum{
 		"ja": 0, "en-US": 1, "fr-FR": 2, "de-DE": 3, "it-IT": 4, "es-ES": 5, "ko-KR": 7, "nl-NL": 8, "pt-PT": 9,
 		"ru-RU": 10, "en-GB": 12, "fr-CA": 13, "es-419": 14, "zh-CN": 15, "zh-TW": 16, "pt-BR": 17, "pl-PL": 18,
 		"th-TH": 19,
-	}, "en-US"},
+	}, "en-US", nil},
 	{config.Region, "System", "region_index", map[string]int{
 		"japan": 0, "usa": 1, "europe": 2, "australia": 3, "china": 4, "korea": 5, "taiwan": 6,
-	}, "usa"},
+	}, "usa", nil},
 	{config.RenderScale, "Renderer", "resolution_setup", map[string]int{ // Res1X … Res8X; fractions left out
 		"1": 3, "2": 6, "3": 7, "4": 8, "5": 9, "6": 10, "7": 11, "8": 12,
-	}, "1"},
+	}, "1", nil},
+	{"console_mode", "System", "use_docked_mode", map[string]int{"handheld": 0, "docked": 1}, "docked", &config.Spec{
+		Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator},
+		Options: []string{"docked", "handheld"},
+		Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld",
+	}},
 }
 
 const edenConfig = "qt-config.ini"
 
-// Settings: the updates folder and Eden's enums.
+// Settings: the updates folder and Eden's enums, console_mode being Eden's own.
 func (Eden) Settings() []config.Setting {
 	updates := vocabulary(config.UpdatesDir)
 	out := []config.Setting{{Spec: updates, Native: edenConfig + " [UI] " + edenContentDirs}}
 	for _, e := range edenEnums {
-		spec := vocabulary(e.setting)
+		spec := e.spec()
 		spec.Options, spec.Default = e.options(), e.def
 		out = append(out, config.Setting{Spec: spec, Native: edenConfig + " [" + e.section + "] " + e.key})
 	}
 	return out
 }
 
-// options returns the vocabulary's values Eden takes, in the vocabulary's order.
+// spec returns the setting's spec: Eden's own, or the vocabulary's.
+func (e edenEnum) spec() config.Spec {
+	if e.own != nil {
+		return *e.own
+	}
+	return vocabulary(e.setting)
+}
+
+// options returns the values Eden takes, in the spec's order.
 func (e edenEnum) options() []string {
-	return slices.DeleteFunc(slices.Clone(vocabulary(e.setting).Options), func(o string) bool {
+	return slices.DeleteFunc(slices.Clone(e.spec().Options), func(o string) bool {
 		_, ok := e.values[o]
 		return !ok
 	})

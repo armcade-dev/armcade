@@ -135,6 +135,7 @@ func TestEdenReadsBackWhatItWrote(t *testing.T) {
 	userConfig := t.TempDir()
 	want := map[string]string{
 		config.UpdatesDir: `/sd/Updates, "new"`, config.Language: "es-419", config.Region: "japan", config.RenderScale: "3",
+		"console_mode": "handheld",
 	}
 	if err := (Eden{}).ApplySettings(userConfig, want); err != nil {
 		t.Fatal(err)

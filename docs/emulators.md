@@ -251,6 +251,7 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   `stable.eden-emu.dev`, `clang-pgo` variant (upstream's recommendation), `.zsync` per variant.
 - Config: `~/.config/eden/qt-config.ini` (Qt INI: string values are written quoted, so commas and non-ASCII
   survive); keys and firmware under `~/.local/share/eden/`.
+- Own setting: `console_mode` (`docked`, `handheld`) → `[System] use_docked_mode`.
 - Settings: `language` → `[System] language_index`, `region` → `region_index`, `render_scale` →
   `[Renderer] resolution_setup` (Eden's enum indexes, each with `\default=false`, which Eden needs to read a stored
   value; `unset` removes both). Its fractional and experimental scales are not offered.
