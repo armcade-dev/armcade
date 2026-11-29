@@ -5,6 +5,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/armcade-dev/armcade/internal/check"
+	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -37,6 +39,9 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if !all {
 				listing.Skipped = nil
 			}
+			if err := annotate(listing.Games, env.checker()); err != nil {
+				return err
+			}
 			return env.Print(gamesListOutput(listing))
 		},
 	}
@@ -59,6 +64,22 @@ func selectSystems(id string) ([]systems.System, error) {
 	return nil, errs.NotFoundOf("system", id)
 }
 
+// annotate fills each game's emulator and what stops it from running.
+func annotate(list []games.Game, checker *check.Checker) error {
+	for i, g := range list {
+		e, ok := emulators.ForSystem(g.System)
+		if !ok {
+			continue
+		}
+		problems, err := checker.Emulator(e)
+		if err != nil {
+			return err
+		}
+		list[i].Emulator, list[i].Problems = e.ID(), problems
+	}
+	return nil
+}
+
 type gamesListOutput games.Listing
 
 func (o gamesListOutput) String() string {
@@ -69,7 +90,7 @@ func (o gamesListOutput) String() string {
 		if n := len(g.Extras); n > 0 {
 			extras = fmt.Sprintf("+%d extras", n)
 		}
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", g.Title, g.System, extras, g.Path)
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", g.Title, g.System, extras, problemsText(g.Problems), g.Path)
 	}
 	for _, s := range o.Skipped {
 		_, _ = fmt.Fprintf(w, "-\tskipped: %s\t\t%s\n", s.Reason, s.Path)

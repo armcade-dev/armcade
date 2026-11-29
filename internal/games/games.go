@@ -21,6 +21,9 @@ type Game struct {
 	Title    string     `json:"title"`
 	Identity string     `json:"identity,omitempty"`
 	Extras   []string   `json:"extras"`
+	// Emulator and Problems are filled by the caller (see package check): listing only reads the folder.
+	Emulator string        `json:"emulator,omitempty"`
+	Problems []*errs.Error `json:"problems"`
 }
 
 // Skipped is a file that is not listed as a game, and why.
@@ -64,7 +67,8 @@ func List(dir string, opts Options) (Listing, error) {
 			listing.Skipped = append(listing.Skipped, Skipped{path, reason(err)})
 		case f.Kind == systems.KindGame:
 			listing.Games = append(listing.Games, Game{
-				Path: f.Path, System: f.System, Title: titles.Clean(f.Path), Identity: f.Identity, Extras: []string{},
+				Path: f.Path, System: f.System, Title: titles.Clean(f.Path), Identity: f.Identity,
+				Extras: []string{}, Problems: []*errs.Error{},
 			})
 		default:
 			extras = append(extras, f)

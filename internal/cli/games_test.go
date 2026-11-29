@@ -68,3 +68,16 @@ func TestGamesListEmptyFolder(t *testing.T) {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
 	}
 }
+
+func TestGamesListReportsTheEmulatorAndItsProblems(t *testing.T) {
+	r := armcade(t, "--json", "games", "ls", gameDir(t))
+	var l games.Listing
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &l); err != nil {
+		t.Fatal(err)
+	}
+	g := l.Games[0]
+	if g.Emulator != "eden" || len(g.Problems) != 2 ||
+		g.Problems[0].Code != errs.EmulatorMissing || g.Problems[1].Code != errs.SystemFilesMissing {
+		t.Errorf("got emulator %q, problems %+v", g.Emulator, g.Problems)
+	}
+}

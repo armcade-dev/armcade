@@ -26,7 +26,7 @@ func (o emulatorsListOutput) String() string {
 		if e.Current != nil {
 			version = e.Current.Version
 		}
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\n", e.ID, version, joinIDs(e.Systems))
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", e.ID, version, joinIDs(e.Systems), problemsText(e.Problems))
 	}
 	_ = w.Flush()
 	return strings.TrimSuffix(b.String(), "\n")
@@ -49,6 +49,13 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(emulators.All())
 			if err != nil {
 				return err
+			}
+			checker := env.checker()
+			for i, s := range statuses {
+				e, _ := emulators.Find(s.ID)
+				if statuses[i].Problems, err = checker.Emulator(e); err != nil {
+					return err
+				}
 			}
 			return env.Print(emulatorsListOutput(statuses))
 		},

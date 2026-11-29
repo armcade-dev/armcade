@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 )
@@ -23,6 +24,18 @@ func (e *Env) Print(v fmt.Stringer) error {
 	}
 	_, err := fmt.Fprintln(e.Stdout, v.String())
 	return err
+}
+
+// problemsText summarises problems for a table cell: "ready", or their messages.
+func problemsText(problems []*errs.Error) string {
+	if len(problems) == 0 {
+		return "ready"
+	}
+	messages := make([]string, len(problems))
+	for i, p := range problems {
+		messages[i] = p.Message
+	}
+	return strings.Join(messages, "; ")
 }
 
 // report prints the error as a JSON envelope on stdout with --json, or as text on stderr otherwise.

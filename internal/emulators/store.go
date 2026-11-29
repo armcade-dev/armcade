@@ -94,11 +94,12 @@ func (s Store) Installed(id string) (Installed, bool, error) {
 
 // Status is one emulator and what is installed of it.
 type Status struct {
-	ID        string       `json:"id"`
-	Name      string       `json:"name"`
-	Systems   []systems.ID `json:"systems"`
-	Installed bool         `json:"installed"`
-	Current   *Version     `json:"current,omitempty"`
+	ID        string        `json:"id"`
+	Name      string        `json:"name"`
+	Systems   []systems.ID  `json:"systems"`
+	Installed bool          `json:"installed"`
+	Current   *Version      `json:"current,omitempty"`
+	Problems  []*errs.Error `json:"problems"` // filled by the caller: see package check
 }
 
 // Statuses reports each emulator of among, installed or not.

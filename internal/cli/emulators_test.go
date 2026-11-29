@@ -38,6 +38,9 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 	if !after[0].Installed || after[0].Current == nil || after[0].Current.Version != "v0.2.1" {
 		t.Errorf("after install: %+v", after)
 	}
+	if p := after[0].Problems; len(p) != 1 || p[0].Code != errs.SystemFilesMissing {
+		t.Errorf("after install, want only system files missing: %+v", p)
+	}
 }
 
 func TestEmulatorsInstallUnknownEmulator(t *testing.T) {
