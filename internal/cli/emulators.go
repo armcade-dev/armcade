@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -20,21 +19,20 @@ func newEmulatorsCmd(env *Env) *cobra.Command {
 		newEmulatorsUseCmd(env), newEmulatorsFilesCmd(env), newEmulatorsRemoveCmd(env))
 }
 
-type emulatorsListOutput []emulators.Status
+type emulatorsListOutput struct {
+	Emulators []emulators.Status `json:"emulators"`
+}
 
 func (o emulatorsListOutput) String() string {
-	var b strings.Builder
-	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-	for _, e := range o {
-		version := "not installed"
+	rows := make([][]string, len(o.Emulators))
+	for i, e := range o.Emulators {
+		current := ""
 		if e.Current != nil {
-			version = e.Current.Version
+			current = e.Current.Version
 		}
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", e.ID, e.Adapter, version, joinIDs(e.Systems),
-			problemsText(e.Problems))
+		rows[i] = []string{e.ID, e.Adapter, current, joinIDs(e.Systems), problemsText(e.Problems)}
 	}
-	_ = w.Flush()
-	return strings.TrimSuffix(b.String(), "\n")
+	return table([]string{"EMULATOR", "ADAPTER", "CURRENT", "SYSTEMS", "STATUS"}, rows)
 }
 
 func joinIDs(ids []systems.ID) string {
@@ -66,7 +64,7 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 					return err
 				}
 			}
-			return env.Print(emulatorsListOutput(statuses))
+			return env.Print(emulatorsListOutput{statuses})
 		},
 	}
 }
@@ -233,21 +231,26 @@ func newEmulatorsRemoveCmd(env *Env) *cobra.Command {
 
 // updateResult is what update did, or with --check would do, to one installed emulator.
 type updateResult struct {
-	Emulator string `json:"emulator"`
-	Current  string `json:"current"` // before updating
-	Latest   string `json:"latest"`  // latest release of its upstream
-	Updated  bool   `json:"updated"`
+	Emulator string      `json:"emulator"`
+	Current  string      `json:"current"`          // before updating
+	Latest   string      `json:"latest,omitempty"` // latest release of its upstream
+	Updated  bool        `json:"updated"`
+	Error    *errs.Error `json:"error,omitempty"` // why this one could not be checked or updated
 }
 
-type updateOutput []updateResult
+type updateOutput struct {
+	Emulators []updateResult `json:"emulators"`
+}
 
 func (o updateOutput) String() string {
-	if len(o) == 0 {
+	if len(o.Emulators) == 0 {
 		return "no emulator installed"
 	}
-	lines := make([]string, len(o))
-	for i, r := range o {
+	lines := make([]string, len(o.Emulators))
+	for i, r := range o.Emulators {
 		switch {
+		case r.Error != nil:
+			lines[i] = fmt.Sprintf("%s: %s", r.Emulator, r.Error.Message)
 		case r.Updated:
 			lines[i] = fmt.Sprintf("%s: %s → %s", r.Emulator, r.Current, r.Latest)
 		case r.Current == r.Latest:
@@ -270,13 +273,16 @@ func newEmulatorsUpdateCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out := updateOutput{}
+			out := updateOutput{Emulators: []updateResult{}}
 			for _, t := range targets {
 				r, err := update(cmd.Context(), env, t, check)
-				if err != nil {
+				if err != nil && len(args) == 1 {
 					return err
 				}
-				out = append(out, r)
+				if err != nil { // one failing must not hide what happened to the others
+					r = updateResult{Emulator: t.build.ID, Current: t.current, Error: asError(err, false)}
+				}
+				out.Emulators = append(out.Emulators, r)
 			}
 			return env.Print(out)
 		},

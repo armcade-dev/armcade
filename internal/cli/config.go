@@ -2,8 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/settings"
@@ -33,7 +33,7 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 func newConfigSpecsCmd(env *Env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "specs",
-		Short: "List the settings an emulator takes and their values",
+		Short: "List the settings an emulator takes, the values each accepts and the one it has",
 		Args:  cobra.NoArgs,
 	}
 	target := targetFlag(cmd, env)
@@ -46,29 +46,31 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return env.Print(specsOutput(offered))
+		values, err := settings.All(env.Dirs.UserConfig, t)
+		if err != nil {
+			return err
+		}
+		out := specsOutput{Emulator: t.ID, Settings: []specValue{}}
+		for _, s := range offered {
+			i := slices.IndexFunc(values, func(v config.Value) bool { return v.Key == s.Key })
+			out.Settings = append(out.Settings, specValue{Setting: s, Value: values[i].Value})
+		}
+		return env.Print(out)
 	}
 	return cmd
 }
 
 func newConfigGetCmd(env *Env) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "get [<key>]",
-		Short: "Show the value of an emulator's setting, or of all of them",
-		Args:  cobra.MaximumNArgs(1),
+		Use:   "get <key>",
+		Short: "Show the value of an emulator's setting (config specs shows all of them)",
+		Args:  cobra.ExactArgs(1),
 	}
 	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
 		t, err := target()
 		if err != nil {
 			return err
-		}
-		if len(args) == 0 {
-			values, err := settings.All(env.Dirs.UserConfig, t)
-			if err != nil {
-				return err
-			}
-			return env.Print(valuesOutput(values))
 		}
 		v, err := settings.Get(env.Dirs.UserConfig, t, args[0])
 		if err != nil {
@@ -120,28 +122,32 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 	return cmd
 }
 
-type specsOutput []config.Setting
+// specsOutput is what an emulator takes, with the value it has: everything a settings screen needs.
+type specsOutput struct {
+	Emulator string      `json:"emulator"`
+	Settings []specValue `json:"settings"`
+}
+
+// specValue is a setting and its value in the emulator's config; "" when at the emulator's default.
+type specValue struct {
+	config.Setting
+	Value string `json:"value"`
+}
 
 func (o specsOutput) String() string {
-	var b strings.Builder
-	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-	for _, s := range o {
+	rows := make([][]string, len(o.Settings))
+	for i, s := range o.Settings {
 		key := s.Key
 		if len(s.Systems) > 0 {
 			key += " (" + joinIDs(s.Systems) + ")"
 		}
-		scopes := make([]string, len(s.Scopes))
-		for i, sc := range s.Scopes {
-			scopes[i] = string(sc)
-		}
-		kind := string(s.Kind)
+		accepts := string(s.Kind)
 		if len(s.Options) > 0 {
-			kind += ": " + strings.Join(s.Options, " ")
+			accepts = strings.Join(s.Options, " ")
 		}
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", key, strings.Join(scopes, ", "), s.Help, kind)
+		rows[i] = []string{key, s.Value, s.Help, accepts}
 	}
-	_ = w.Flush()
-	return strings.TrimSuffix(b.String(), "\n")
+	return table([]string{"KEY", "VALUE", "DESCRIPTION", "ACCEPTS"}, rows)
 }
 
 type valueOutput config.Value
@@ -152,14 +158,4 @@ func (o valueOutput) String() string {
 		value = "(emulator's default)"
 	}
 	return fmt.Sprintf("%s = %s", o.Key, value)
-}
-
-type valuesOutput []config.Value
-
-func (o valuesOutput) String() string {
-	lines := make([]string, len(o))
-	for i, v := range o {
-		lines[i] = valueOutput(v).String()
-	}
-	return strings.Join(lines, "\n")
 }

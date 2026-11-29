@@ -20,11 +20,11 @@ import (
 
 func emulatorsList(t *testing.T, r result) []emulators.Status {
 	t.Helper()
-	var list []emulators.Status
+	var list emulatorsListOutput
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &list); err != nil {
 		t.Fatal(err)
 	}
-	return list
+	return list.Emulators
 }
 
 func TestEmulatorsInstallFromFileThenList(t *testing.T) {
@@ -234,15 +234,16 @@ func TestEmulatorsUpdate(t *testing.T) {
 		args []string
 		want updateResult
 	}{
-		{[]string{"--check"}, updateResult{"eden", "v0.2.0", "v0.2.1", false}},
-		{nil, updateResult{"eden", "v0.2.0", "v0.2.1", true}},
-		{[]string{"eden"}, updateResult{"eden", "v0.2.1", "v0.2.1", false}},
+		{[]string{"--check"}, updateResult{Emulator: "eden", Current: "v0.2.0", Latest: "v0.2.1"}},
+		{nil, updateResult{Emulator: "eden", Current: "v0.2.0", Latest: "v0.2.1", Updated: true}},
+		{[]string{"eden"}, updateResult{Emulator: "eden", Current: "v0.2.1", Latest: "v0.2.1"}},
 	}
 	for _, s := range steps {
 		r := runEnv(t, env, nil, append([]string{"--json", "emulators", "update"}, s.args...)...)
 		_, envelope := job(t, r.stdout)
-		var got []updateResult
-		if err := json.Unmarshal(envelope.Data, &got); err != nil || len(got) != 1 || got[0] != s.want {
+		var got updateOutput
+		if err := json.Unmarshal(envelope.Data, &got); err != nil || len(got.Emulators) != 1 ||
+			got.Emulators[0] != s.want {
 			t.Errorf("update %v: got %+v (%v), want %+v", s.args, got, err, s.want)
 		}
 	}

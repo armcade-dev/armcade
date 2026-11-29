@@ -44,7 +44,7 @@ func TestConfigErrors(t *testing.T) {
 		code string
 	}{
 		"unknown key":      {[]string{"config", "get", "--emulator", "eden", "nope"}, errs.NotFound},
-		"unknown emulator": {[]string{"config", "get", "--emulator", "cemu"}, errs.NotFound},
+		"unknown emulator": {[]string{"config", "get", "--emulator", "cemu", "language"}, errs.NotFound},
 		"no emulator":      {[]string{"config", "get", "language"}, errs.Usage},
 		"invalid value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir", ""}, errs.SettingInvalid},
 		"missing value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir"}, errs.Usage},
@@ -118,13 +118,17 @@ func TestConfigSharesEdensOwnConfig(t *testing.T) {
 }
 
 func TestConfigSpecsOfAnEmulator(t *testing.T) {
-	var eden []config.Setting
-	if err := json.Unmarshal(decode(t, armcade(t, "--json", "config", "specs", "--emulator", "eden").stdout).Data,
-		&eden); err != nil {
+	dirs := testDirs(t)
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "language", "ja")
+	var out specsOutput
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "config", "specs", "--emulator", "eden").stdout).Data,
+		&out); err != nil {
 		t.Fatal(err)
 	}
-	i := slices.IndexFunc(eden, func(s config.Setting) bool { return s.Key == config.Language })
-	if i < 0 || eden[i].Default != "en-US" || eden[i].Native == "" || len(eden[i].Options) != len(config.Languages) {
+	eden := out.Settings
+	i := slices.IndexFunc(eden, func(s specValue) bool { return s.Key == config.Language })
+	if out.Emulator != "eden" || i < 0 || eden[i].Default != "en-US" || eden[i].Native == "" ||
+		len(eden[i].Options) != len(config.Languages) || eden[i].Value != "ja" {
 		t.Errorf("eden's language: %+v", eden)
 	}
 }

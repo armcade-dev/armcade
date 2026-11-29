@@ -131,6 +131,7 @@ type Status struct {
 	Systems   []systems.ID  `json:"systems"`
 	Installed bool          `json:"installed"`
 	Current   *Version      `json:"current,omitempty"`
+	Versions  []Version     `json:"versions"` // every installed version, oldest first
 	Problems  []*errs.Error `json:"problems"` // filled by the caller: see package check
 }
 
@@ -144,7 +145,7 @@ func (s Store) Statuses(among []Build) ([]Status, error) {
 		}
 		out = append(out, Status{
 			ID: b.ID, Name: b.Name, Adapter: b.Emulator.ID(), Systems: b.Emulator.Systems(), Installed: found,
-			Current: inst.CurrentVersion(),
+			Current: inst.CurrentVersion(), Versions: append([]Version{}, inst.Versions...),
 		})
 	}
 	return out, nil

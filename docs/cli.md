@@ -12,10 +12,11 @@ armcade
 ├── version                                   v1  {version, api, arch}
 ├── doctor                                    v1  checks everything and reports problems
 ├── device show                               v1  detected page size, controllers, screens, language
-├── config specs|get [<key>]|set <key> <value>|unset <key> --emulator <e>
+├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e>
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program
-│                                                 (eden-nightly's are eden's); specs: what it takes and the values.
+│                                                 (eden-nightly's are eden's); specs: what it takes, the values each
+│                                                 accepts and the one it has (one call for a settings screen).
 │                                                 --game <path> comes with per-game settings
 │
 ├── games
@@ -131,7 +132,10 @@ Jobs (`games list`, `emulators install|update`) print JSON-lines: progress lines
 
 Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--limit` / `--offset`.
 
-- `code` + `params` are the contract: the plugin turns them into text in the user's language.
+- `data` is always an object, lists inside a named field (`{"emulators": […]}`), so a result can grow without
+  breaking the plugin.
+- `code` + `params` are the contract: the plugin turns them into text in the user's language. So are setting keys
+  and option values; `help` and `message` are English for terminals and logs.
 - `message` is English, for logs, terminals and as a fallback for codes the plugin does not know.
 - Codes are versioned with `api` in `armcade version --json`.
 - Secrets (passwords, tokens) are read from stdin, never from arguments, and never logged.
