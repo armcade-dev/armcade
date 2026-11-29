@@ -5,6 +5,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/armcade-dev/armcade/internal/apply"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -81,6 +82,9 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			}
 			v, err := emulators.NewStore(env.Dirs, env.Arch).InstallFile(e, from, version)
 			if err != nil {
+				return err
+			}
+			if err := apply.SystemFiles(env.checker(), env.Dirs.UserData, e); err != nil {
 				return err
 			}
 			return env.Print(installOutput(v))

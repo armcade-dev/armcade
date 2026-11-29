@@ -5,6 +5,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/armcade-dev/armcade/internal/apply"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -14,6 +15,19 @@ import (
 func newConfigCmd(env *Env) *cobra.Command {
 	return newGroupCmd("config", "Read and change settings, globally or per emulator",
 		newConfigSpecsCmd(env), newConfigGetCmd(env), newConfigSetCmd(env), newConfigUnsetCmd(env))
+}
+
+// applySetting re-applies what depends on key to the emulators target affects (all of them for a global value).
+func applySetting(env *Env, t config.Target, key string) error {
+	if key != config.SystemFilesDir {
+		return nil
+	}
+	affected := emulators.All()
+	if t.Scope == config.Emulator {
+		e, _ := emulators.Find(t.ID)
+		affected = []emulators.Emulator{e}
+	}
+	return apply.SystemFiles(env.checker(), env.Dirs.UserData, affected...)
 }
 
 // targetFlag adds --emulator to cmd and returns a function resolving the layer it selects.
@@ -87,6 +101,9 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
+		if err := applySetting(env, t, args[0]); err != nil {
+			return err
+		}
 		return env.Print(valueOutput(v))
 	}
 	return cmd
@@ -106,6 +123,9 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 		}
 		store := config.Store{Dirs: env.Dirs}
 		if err := store.Unset(t, args[0]); err != nil {
+			return err
+		}
+		if err := applySetting(env, t, args[0]); err != nil {
 			return err
 		}
 		v, err := store.Get(t, args[0])

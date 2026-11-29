@@ -23,7 +23,10 @@ type result struct {
 func testDirs(t *testing.T) paths.Dirs {
 	t.Helper()
 	root := t.TempDir()
-	return paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data")}
+	return paths.Dirs{
+		Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data", "armcade"),
+		UserData: filepath.Join(root, "data"),
+	}
 }
 
 func armcade(t *testing.T, args ...string) result {

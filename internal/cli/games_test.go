@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -79,5 +80,49 @@ func TestGamesListReportsTheEmulatorAndItsProblems(t *testing.T) {
 	if g.Emulator != "eden" || len(g.Problems) != 2 ||
 		g.Problems[0].Code != errs.EmulatorMissing || g.Problems[1].Code != errs.SystemFilesMissing {
 		t.Errorf("got emulator %q, problems %+v", g.Emulator, g.Problems)
+	}
+}
+
+// TestSwitchSetupEndToEnd follows a new user: install Eden, point armcade at the dumps, see the game ready.
+func TestSwitchSetupEndToEnd(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	bios := t.TempDir()
+	keys := "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n"
+	if err := os.WriteFile(filepath.Join(bios, "prod.keys"), []byte(keys), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(bios, "firmware"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 30 {
+		if err := os.WriteFile(filepath.Join(bios, "firmware", fmt.Sprintf("%02d.nca", i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, args := range [][]string{
+		{"emulators", "install", "eden", "--from", self},
+		{"config", "set", "system_files.dir", bios},
+	} {
+		if r := runIn(t, dirs, args...); r.code != ExitOK {
+			t.Fatalf("%v: code %d, stderr %q", args, r.code, r.stderr)
+		}
+	}
+
+	link := filepath.Join(dirs.UserData, "eden", "keys", "prod.keys")
+	if target, _ := os.Readlink(link); target != filepath.Join(bios, "prod.keys") {
+		t.Errorf("prod.keys -> %q", target)
+	}
+	var l games.Listing
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", roms).stdout).Data, &l); err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Games) != 1 || len(l.Games[0].Problems) != 0 {
+		t.Errorf("want the game ready, got %+v", l.Games)
 	}
 }
