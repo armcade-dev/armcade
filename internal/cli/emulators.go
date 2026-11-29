@@ -3,10 +3,12 @@ package cli
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/apply"
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -178,27 +180,68 @@ func downloadBuild(ctx context.Context, env *Env, e emulators.Emulator, build up
 	return store.Install(e, p.reader(body), emulators.Version{Version: build.Version, Source: build.URL})
 }
 
-type useOutput emulators.Version
+type useOutput struct {
+	Emulator string       `json:"emulator"`
+	Systems  []systems.ID `json:"systems"`           // it runs their games unless a game chose another
+	Current  string       `json:"current,omitempty"` // the version just made current
+}
 
-func (o useOutput) String() string { return "using " + o.Version }
+func (o useOutput) String() string {
+	s := fmt.Sprintf("%s runs %s games", o.Emulator, joinIDs(o.Systems))
+	if o.Current != "" {
+		s += ", " + o.Current + " current"
+	}
+	return s
+}
 
 func newEmulatorsUseCmd(env *Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "use <name> <version>",
-		Short: "Switch an emulator to another installed version",
-		Args:  cobra.ExactArgs(2),
+	var system string
+	cmd := &cobra.Command{
+		Use:   "use <name> [<version>] [--system <s>]",
+		Short: "Run its systems' games with an emulator (one of them with --system), and switch it to an installed version",
+		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(_ *cobra.Command, args []string) error {
-			e, ok := emulators.Find(args[0])
-			if !ok {
-				return errs.NotFoundOf("emulator", args[0])
-			}
-			v, err := emulators.NewStore(env.Dirs, env.Arch).Use(e, args[1])
+			e, err := availableEmulator(env, args[0])
 			if err != nil {
 				return err
 			}
-			return env.Print(useOutput(v))
+			out := useOutput{Emulator: e.ID(), Systems: e.Systems()}
+			if system != "" {
+				if !slices.Contains(e.Systems(), systems.ID(system)) {
+					return errs.UsageOf(fmt.Sprintf("%s does not run %s games", e.Name(), system))
+				}
+				out.Systems = []systems.ID{systems.ID(system)}
+			}
+			if len(args) == 2 {
+				v, err := emulators.NewStore(env.Dirs, env.Arch).Use(e, args[1])
+				if err != nil {
+					return err
+				}
+				out.Current = v.Version
+			}
+			chosen := choices.Store{Dirs: env.Dirs}
+			for _, s := range out.Systems {
+				if err := chosen.UseForSystem(s, e); err != nil {
+					return err
+				}
+			}
+			return env.Print(out)
 		},
 	}
+	cmd.Flags().StringVar(&system, "system", "", "only for this system's games (default: all it runs)")
+	return cmd
+}
+
+// availableEmulator returns the emulator named id when it runs on the device.
+func availableEmulator(env *Env, id string) (emulators.Emulator, error) {
+	e, ok := emulators.Find(id)
+	if !ok {
+		return nil, errs.NotFoundOf("emulator", id)
+	}
+	if !slices.Contains(emulators.Available(env.Arch), e) {
+		return nil, errs.UsageOf(fmt.Sprintf("%s does not run on %s", e.Name(), env.Arch))
+	}
+	return e, nil
 }
 
 type removeOutput struct {

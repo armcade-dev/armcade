@@ -20,6 +20,9 @@ armcade
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  job: recognise games and their system
+│   ├── use <path> <emulator> [<version>] | use <path> --default
+│   │                                         v1  run this game with another emulator or version (installed by
+│   │                                             run when missing, current unchanged); --default forgets it
 │   └── show <path>                           v1  system, emulator, effective settings, what is missing to run
 │
 ├── emulators
@@ -30,7 +33,8 @@ armcade
 │                                                 <v>, or a local AppImage
 │   ├── update [<name>] [--check]             v1  job: latest of the emulator's channel; --check only reports
 │                                                 (no name: every installed emulator; older versions are kept)
-│   ├── use <name> <version>                  v1  switch current (rollback)
+│   ├── use <name> [<version>] [--system <s>] v1  run its systems' games with it (one system with --system);
+│                                                 with <version>, also switch current (rollback)
 │   └── remove <name> [--version <v>]         v1  one version (not the current one) or all; the
 │                                                 emulator's config and saves stay
 │

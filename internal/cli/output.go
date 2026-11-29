@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 )
@@ -24,6 +26,22 @@ func (e *Env) Print(v fmt.Stringer) error {
 	}
 	_, err := fmt.Fprintln(e.Stdout, v.String())
 	return err
+}
+
+// table lays rows out under an upper-case header, every table the same way: columns two spaces apart, "-" in an
+// empty cell.
+func table(header []string, rows [][]string) string {
+	var b strings.Builder
+	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
+	for _, row := range append([][]string{header}, rows...) {
+		cells := make([]string, len(row))
+		for i, c := range row {
+			cells[i] = cmp.Or(c, "-")
+		}
+		_, _ = fmt.Fprintln(w, strings.Join(cells, "\t"))
+	}
+	_ = w.Flush()
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 // problemsText summarises problems for a table cell: "ready", or their messages.

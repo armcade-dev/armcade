@@ -150,7 +150,8 @@ func (s Store) InstallFile(e Emulator, src, version string) (Version, error) {
 	return s.Install(e, in, Version{Version: version, Source: src})
 }
 
-func checkVersion(version string) error {
+// CheckVersion refuses a version name that cannot name a file safely.
+func CheckVersion(version string) error {
 	if version != "" && !validVersion.MatchString(version) {
 		return errs.UsageOf("invalid version name: " + version)
 	}
@@ -162,7 +163,7 @@ func checkVersion(version string) error {
 // lock throughout, so concurrent installs of one emulator queue up and leftovers of an interrupted install can
 // be swept safely.
 func (s Store) Install(e Emulator, r io.Reader, v Version) (Version, error) {
-	if err := checkVersion(v.Version); err != nil {
+	if err := CheckVersion(v.Version); err != nil {
 		return Version{}, err
 	}
 	if err := os.MkdirAll(s.dir(e.ID()), 0o755); err != nil {

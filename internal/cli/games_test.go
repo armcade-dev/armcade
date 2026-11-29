@@ -145,3 +145,43 @@ func write(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestGamesUseAndEmulatorsUse(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	listed := func() games.Game {
+		t.Helper()
+		var l games.Listing
+		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", roms).stdout).Data, &l); err != nil {
+			t.Fatal(err)
+		}
+		return l.Games[0]
+	}
+
+	steps := []struct {
+		args            []string
+		code            string // "" when it succeeds
+		choice, version string // what games list says afterwards
+	}{
+		{nil, "", "default", ""},
+		{[]string{"emulators", "use", "eden"}, "", "system", ""},
+		{[]string{"emulators", "use", "eden", "--system", "gc"}, errs.Usage, "system", ""},
+		{[]string{"games", "use", mk8, "eden", "v0.3.0-nightly"}, "", "game", "v0.3.0-nightly"},
+		{[]string{"games", "use", mk8, "cemu"}, errs.NotFound, "game", "v0.3.0-nightly"},
+		{[]string{"games", "use", mk8, "eden", "../x"}, errs.Usage, "game", "v0.3.0-nightly"},
+		{[]string{"games", "use", filepath.Join(roms, "notes.txt"), "eden"}, errs.GameUnknown, "game", "v0.3.0-nightly"},
+		{[]string{"games", "use", mk8, "--default"}, "", "system", ""},
+	}
+	for _, s := range steps {
+		if s.args != nil {
+			r := runIn(t, dirs, append([]string{"--json"}, s.args...)...)
+			if d := decode(t, r.stdout); (s.code == "" && !d.OK) || (s.code != "" && (d.Error == nil || d.Error.Code != s.code)) {
+				t.Errorf("%v: got %+v, want code %q", s.args, d, s.code)
+			}
+		}
+		if g := listed(); g.Emulator != "eden" || g.EmulatorChoice != s.choice || g.EmulatorVersion != s.version {
+			t.Errorf("after %v: games list says %s %q (%s)", s.args, g.Emulator, g.EmulatorVersion, g.EmulatorChoice)
+		}
+	}
+}
