@@ -51,9 +51,9 @@ func TestSwitchFindSystemFiles(t *testing.T) {
 	}
 	slices.SortFunc(found, func(a, b SystemFile) int { return strings.Compare(string(a.Kind), string(b.Kind)) })
 	want := []SystemFile{
-		{SwitchFirmware, filepath.Join(root, "switch/firmware")},
-		{SwitchProdKeys, filepath.Join(root, "switch/my-keys.txt")},
-		{SwitchTitleKeys, filepath.Join(root, "switch/title.keys")},
+		{SwitchID, SwitchFirmware, filepath.Join(root, "switch/firmware")},
+		{SwitchID, SwitchProdKeys, filepath.Join(root, "switch/my-keys.txt")},
+		{SwitchID, SwitchTitleKeys, filepath.Join(root, "switch/title.keys")},
 	}
 	if !slices.Equal(found, want) {
 		t.Errorf("got %v\nwant %v", found, want)
@@ -79,8 +79,8 @@ func TestSwitchFindSystemFilesFollowsLinks(t *testing.T) {
 	}
 	slices.SortFunc(found, func(a, b SystemFile) int { return strings.Compare(string(a.Kind), string(b.Kind)) })
 	want := []SystemFile{
-		{SwitchProdKeys, filepath.Join(bios, "keys/prod.keys")},
-		{SwitchTitleKeys, filepath.Join(bios, "title.keys")},
+		{SwitchID, SwitchProdKeys, filepath.Join(bios, "keys/prod.keys")},
+		{SwitchID, SwitchTitleKeys, filepath.Join(bios, "title.keys")},
 	}
 	if !slices.Equal(found, want) {
 		t.Errorf("got %v\nwant %v", found, want)

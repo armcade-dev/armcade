@@ -12,8 +12,9 @@ type FileKind string
 
 // SystemFile is a system file found on disk. Path is a file, or a folder for firmware made of many files.
 type SystemFile struct {
-	Kind FileKind `json:"kind"`
-	Path string   `json:"path"`
+	System ID       `json:"system"`
+	Kind   FileKind `json:"kind"`
+	Path   string   `json:"path"`
 }
 
 // SystemFileFinder is a system with system files. It recognises them by content, never by name alone: dumps are

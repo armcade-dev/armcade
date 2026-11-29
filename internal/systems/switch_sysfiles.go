@@ -35,12 +35,12 @@ func (Switch) FindSystemFiles(dir string) ([]SystemFile, error) {
 			return
 		}
 		if kind, ok := keysKind(path, info); ok {
-			found = append(found, SystemFile{Kind: kind, Path: path})
+			found = append(found, SystemFile{System: SwitchID, Kind: kind, Path: path})
 		}
 	})
 	for folder, n := range ncas {
 		if n >= minFirmwareFiles {
-			found = append(found, SystemFile{Kind: SwitchFirmware, Path: folder})
+			found = append(found, SystemFile{System: SwitchID, Kind: SwitchFirmware, Path: folder})
 		}
 	}
 	return found, err
