@@ -9,6 +9,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/platform"
 )
 
 const v021 = `{"tag_name": "v0.2.1", "prerelease": false, "assets": [
@@ -122,5 +123,26 @@ func TestDownload(t *testing.T) {
 	defer func() { _ = cut.Close() }()
 	if _, err := io.ReadAll(cut); errs.CodeOf(err) != errs.DownloadFailed {
 		t.Errorf("cut connection: got %v, want %s", err, errs.DownloadFailed)
+	}
+}
+
+func TestResolve(t *testing.T) {
+	srv := forge(t)
+	entry := catalog.Entry{
+		Upstream: catalog.Upstream{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden"},
+		Assets: map[platform.Arch]*regexp.Regexp{
+			platform.ARM64: regexp.MustCompile(`aarch64-clang-pgo\.AppImage$`),
+			platform.AMD64: regexp.MustCompile(`amd64-clang-pgo\.AppImage$`), // not in the release
+		},
+	}
+	b, err := Resolve(t.Context(), srv.Client(), "eden", entry, platform.ARM64, "")
+	if err != nil || b != (Build{Version: "v0.2.1", URL: "https://dl/x.AppImage"}) {
+		t.Errorf("aarch64: got %+v, %v", b, err)
+	}
+	if _, err := Resolve(t.Context(), srv.Client(), "eden", entry, platform.AMD64, ""); errs.CodeOf(err) != errs.BuildUnavailable {
+		t.Errorf("x86_64: got %v, want %s", err, errs.BuildUnavailable)
+	}
+	if _, err := Resolve(t.Context(), srv.Client(), "eden", entry, "riscv64", ""); errs.CodeOf(err) != errs.BuildUnavailable {
+		t.Errorf("riscv64: got %v, want %s", err, errs.BuildUnavailable)
 	}
 }

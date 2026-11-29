@@ -13,6 +13,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/platform"
 )
 
 // Release is one published version of an emulator.
@@ -103,4 +104,37 @@ func get(ctx context.Context, client *http.Client, url string, notFound *errs.Er
 	}
 	return nil, errs.New(errs.DownloadFailed, errs.Params{"url": url, "status": resp.StatusCode},
 		fmt.Sprintf("GET %s: %s", url, resp.Status))
+}
+
+// Build is the AppImage of one emulator version for one architecture.
+type Build struct {
+	Version string
+	URL     string
+}
+
+// Resolve finds the build of emulator id for arch in its upstream releases: version's, or the latest stable
+// one's when version is "".
+func Resolve(ctx context.Context, client *http.Client, id string, entry catalog.Entry, arch platform.Arch,
+	version string) (Build, error) {
+	unavailable := func(version string) error {
+		return errs.New(errs.BuildUnavailable, errs.Params{"emulator": id, "version": version, "arch": arch},
+			fmt.Sprintf("no %s build of %s %s", arch, id, version))
+	}
+	pattern, ok := entry.Assets[arch]
+	if !ok {
+		return Build{}, unavailable(version)
+	}
+	releases, err := For(entry.Upstream, client)
+	if err != nil {
+		return Build{}, err
+	}
+	r, err := releases.Release(ctx, version)
+	if err != nil {
+		return Build{}, err
+	}
+	asset, ok := r.Find(pattern)
+	if !ok {
+		return Build{}, unavailable(r.Version)
+	}
+	return Build{Version: r.Version, URL: asset.URL}, nil
 }
