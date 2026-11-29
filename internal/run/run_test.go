@@ -52,7 +52,8 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	calls := &[]execCall{}
 	return fixture{
 		runner: Runner{
-			Systems: systems.All(), Emulator: emulators.ForSystem, Check: noProblems, Store: store,
+			Systems: systems.All(), Emulator: func(s systems.ID) (emulators.Emulator, bool) { return emulators.ForSystem(s, store.Arch) },
+			Check: noProblems, Store: store,
 			Now: clock, Logs: dirs.Logs(),
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
 				"VK_LOADER_DRIVERS_DISABLE=old"},

@@ -97,6 +97,7 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 | Emulator catalog | Release asset per `arch` (and `page_size` where it matters on aarch64) |
 | `emulators install --from` | The AppImage's ELF architecture must match the device's |
 | Adapters | Arch-specific arguments or environment come from `platform`, never from scattered checks |
+| Which emulator | One built for some architectures only declares them (`emulators.ArchLimited`); the others are offered for the device's arch only, so a system can have its own emulator per arch (ARMSX2 on aarch64, PCSX2 on x86_64) |
 | `games list` | Not at all: game files are the same on every architecture |
 
 ## Games are paths

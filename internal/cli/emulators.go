@@ -51,7 +51,7 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 		Short: "List supported emulators and what is installed",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(emulators.All())
+			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(emulators.Available(env.Arch))
 			if err != nil {
 				return err
 			}
@@ -279,7 +279,7 @@ type updateTarget struct {
 
 // updateTargets returns the emulator named in args, which must be installed, or every installed one.
 func updateTargets(env *Env, args []string) ([]updateTarget, error) {
-	among := emulators.All()
+	among := emulators.Available(env.Arch)
 	if len(args) == 1 {
 		e, ok := emulators.Find(args[0])
 		if !ok {

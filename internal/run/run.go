@@ -24,7 +24,7 @@ var dropped = []string{"LD_PRELOAD", "LD_LIBRARY_PATH"}
 // Runner holds what a run depends on, so tests can replace exec, the emulators and the environment.
 type Runner struct {
 	Systems  []systems.System
-	Emulator func(systems.ID) (emulators.Emulator, bool)     // emulators.ForSystem in production
+	Emulator func(systems.ID) (emulators.Emulator, bool)     // emulators.ForSystem on the store's arch in production
 	Check    func(emulators.Emulator) ([]*errs.Error, error) // what stops it from running (package check)
 	Install  func(emulators.Emulator) error                  // installs a missing emulator; nil reports it instead
 	Store    emulators.Store
@@ -39,7 +39,7 @@ func New(store emulators.Store, check func(emulators.Emulator) ([]*errs.Error, e
 	install func(emulators.Emulator) error, logs string) Runner {
 	return Runner{
 		Systems:  systems.All(),
-		Emulator: emulators.ForSystem,
+		Emulator: func(s systems.ID) (emulators.Emulator, bool) { return emulators.ForSystem(s, store.Arch) },
 		Check:    check,
 		Install:  install,
 		Store:    store,

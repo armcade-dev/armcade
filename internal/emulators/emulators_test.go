@@ -20,10 +20,12 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 	}
 }
 
-func TestEverySystemHasAnEmulator(t *testing.T) {
-	for _, s := range systems.All() {
-		if _, ok := ForSystem(s.ID()); !ok {
-			t.Errorf("no emulator for system %q", s.ID())
+func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
+	for _, arch := range platform.Supported() {
+		for _, s := range systems.All() {
+			if _, ok := ForSystem(s.ID(), arch); !ok {
+				t.Errorf("no emulator for system %q on %s", s.ID(), arch)
+			}
 		}
 	}
 }

@@ -49,10 +49,27 @@ func Find(id string) (Emulator, bool) {
 	return nil, false
 }
 
-// ForSystem returns the emulator that runs games of system: the first one supporting it, until a per-system
-// setting chooses among several.
-func ForSystem(system systems.ID) (Emulator, bool) {
-	for _, e := range All() {
+// ArchLimited is an emulator built only for some CPU architectures; the others run on every one armcade does.
+type ArchLimited interface {
+	Archs() []platform.Arch
+}
+
+// Available returns the emulators that run on arch.
+func Available(arch platform.Arch) []Emulator {
+	return runsOn(All(), arch)
+}
+
+func runsOn(among []Emulator, arch platform.Arch) []Emulator {
+	return slices.DeleteFunc(slices.Clone(among), func(e Emulator) bool {
+		limited, ok := e.(ArchLimited)
+		return ok && !slices.Contains(limited.Archs(), arch)
+	})
+}
+
+// ForSystem returns the emulator that runs games of system on arch: the first available one supporting it, until
+// a per-system setting chooses among several.
+func ForSystem(system systems.ID, arch platform.Arch) (Emulator, bool) {
+	for _, e := range Available(arch) {
 		if slices.Contains(e.Systems(), system) {
 			return e, true
 		}

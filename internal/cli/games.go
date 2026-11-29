@@ -9,6 +9,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
+	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
@@ -39,7 +40,7 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if !all {
 				listing.Skipped = nil
 			}
-			if err := annotate(listing.Games, env.checker()); err != nil {
+			if err := annotate(listing.Games, env.checker(), env.Arch); err != nil {
 				return err
 			}
 			return env.Print(gamesListOutput(listing))
@@ -65,9 +66,9 @@ func selectSystems(id string) ([]systems.System, error) {
 }
 
 // annotate fills each game's emulator and what stops it from running.
-func annotate(list []games.Game, checker *check.Checker) error {
+func annotate(list []games.Game, checker *check.Checker, arch platform.Arch) error {
 	for i, g := range list {
-		e, ok := emulators.ForSystem(g.System)
+		e, ok := emulators.ForSystem(g.System, arch)
 		if !ok {
 			continue
 		}
