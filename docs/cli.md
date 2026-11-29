@@ -32,6 +32,8 @@ armcade
 │                                                 <v>, or a local AppImage
 │   ├── update [<name>] [--check]             v1  job: latest of the emulator's channel; --check only reports
 │                                                 (no name: every installed emulator; older versions are kept)
+│   ├── files list <name>                     v1  system files it reads (key, required, accepts) and where it has them
+│   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
 │   ├── use <name> [<version>] [--system <s>] v1  run its systems' games with it (one system with --system);
 │                                                 with <version>, also switch current (rollback)
 │   └── remove <name> [--version <v>]         v1  one version (not the current one) or all; the
@@ -69,7 +71,7 @@ GameCube, Wii or PSP), and stores nothing.
 {"path": "/run/media/armada/SD/ROMs/switch/Mario Kart 8 Deluxe.nsp",
  "system": "switch", "title": "Mario Kart 8 Deluxe", "emulator": "eden", "emulator_choice": "default",
  "identity": "switch:0100152000022000", "discs": [], "extras": [],
- "problems": [{"code": "system_files_missing", "params": {"emulator": "eden", "kinds": ["prod.keys", "firmware"]}}]}
+ "problems": [{"code": "system_files_missing", "params": {"emulator": "eden", "keys": ["prod_keys", "firmware"]}}]}
 ```
 
 `emulator` is what `run` would use: `emulator_choice` says why (`game`, `system` or `default`, see `games use`) and
@@ -135,8 +137,9 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `emulator_missing` | `emulator` | Emulator not installed |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
-| `invalid_file` | `emulator` | The file to install is not an AppImage (ELF executable) |
-| `system_files_missing` | `emulator`, `kinds` | BIOS / keys / firmware required and absent |
+| `invalid_file` | `emulator`, or `key` and `path` | The file to install is not an AppImage (ELF executable), or not what its system file key says |
+| `system_files_missing` | `emulator`, `keys` | BIOS / keys / firmware required and absent |
+| `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |
 | `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |

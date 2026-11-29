@@ -23,8 +23,7 @@ Sketch; each interface is created with the first adapter that needs it.
 // internal/systems — one per system
 type System interface {
 	ID() ID                                   // "ps2", "gc", "wii", "switch"
-	Match(path string) (GameFile, error)      // ErrNoMatch when the file is not a game of this system
-	Identify(path string) (SystemFile, error) // kind, version (when knowable), region; by content
+	Match(path string) (GameFile, error) // ErrNoMatch when the file is not a game of this system
 }
 
 // internal/emulators — one per emulator
@@ -44,11 +43,9 @@ type Launcher interface {
 }
 
 type SystemFilesUser interface { // not implemented by emulators without system files (Dolphin)
-	Requirements() []Requirement // kind, optional; later cross-checks (Eden: keys ≥ firmware)
-}
-
-type SystemFilesLinker interface { // emulators that read system files from fixed places of their own
-	LinkSystemFiles(userData string, files []systems.SystemFile) error
+	SystemFiles() []SystemFile                                       // key, required, help
+	InstalledSystemFiles(userData string) (map[string]string, error) // key → where it reads it
+	InstallSystemFile(userData, key, path string) error              // copies; a firmware may be a zip
 }
 
 type ApplyRequest struct {
@@ -93,7 +90,7 @@ one has, `not_found`.
 
 | Setting | Layers |
 |---|---|
-| `system_files.dir`, `updates.dir`, `language`, `region` | Emulator |
+| `updates.dir`, `language`, `region` | Emulator |
 | `render_scale` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
@@ -120,40 +117,31 @@ Rules:
 
 ## System files (BIOS, keys, firmware)
 
-Armcade never downloads them. It identifies the ones the user dumped from their own console and points each
-emulator at them.
+Armcade never downloads them. The user picks the files they dumped from their own console (in the plugin, a file
+browser, one per file the emulator reads) and armcade **installs copies** where the emulator reads them:
+`armcade emulators files add <e> <key>=<path>...`.
+Copies keep working when the originals move or their card is out; the user's originals are never modified.
 
-| Emulator | Files | Used from | Required |
+| Emulator | Keys | Installed into | Required |
 |---|---|---|---|
-| ARMSX2 | PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder (`[Folders] Bios` is configurable) + `[Filenames] BIOS` | Yes |
+| ARMSX2 | `bios`: PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder + `[Filenames] BIOS` | Yes |
 | Dolphin | — (GameCube IPL optional) | — | No |
-| Eden | `prod.keys`, `title.keys`, firmware (`.nca`) | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | Yes; keys must match or be newer than firmware |
+| Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
 
-The user points each emulator at a folder with them (`armcade config set --emulator <e> system_files.dir <dir>`; a
-`BIOS/` folder for every console works for all, as files are told apart by content).
-Symbolic links in it are followed (a BIOS folder often links to dumps kept elsewhere); hidden entries are skipped.
+1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
+   key, required, what it accepts) and the user says which path is which. A key the emulator does not read is
+   `system_file_unknown`; a path that cannot be what its key says (a folder as `prod_keys`, a firmware without NCAs)
+   is `invalid_file`. NCA names carry no version: a firmware's stays "unknown" unless a known-hash table gives it,
+   and `firmware_outdated` is only raised with both versions known.
+2. **Install** through the emulator (`SystemFilesUser`), replacing what it had under that key. Eden: the keys
+   are copied as `keys/prod.keys` and `keys/title.keys`; the firmware's NCAs (from a folder, or extracted from a zip:
+   flat, by base name, at most 4 GiB) replace `nand/system/Contents/registered/`, built aside and swapped in, so a
+   failed install leaves the old firmware.
+3. **Check** what the emulator has in its own folders, which is what it reads (`emulators files list <e>`,
+   `emulators list`, `games list`, before each `run`) → `system_files_missing` / `firmware_outdated`. Requirements
+   can depend on the game (a DSi BIOS only for DSi games).
 
-1. **Identify by content**, never by name alone (dumps get renamed):
-   - `prod.keys`: only `name = hex` lines, including `header_key`; `title.keys`: only `<32 hex> = <32 hex>` lines.
-   - Firmware: a folder with at least 20 `.nca` files (a dump holds hundreds; a game folder a handful), or a `.zip`
-     listing as many, as firmware is usually shared (only its central directory is read; a folder wins over a zip).
-     A zip is extracted once, flat, into `~/.local/share/armcade/system-files/<kind>-<id>/` (`id` from its path, size
-     and modification time; a newer dump replaces the older extraction) and linked from there. NCA names carry no
-     version: it stays "unknown" unless a known-hash table gives it, and `firmware_outdated` is only
-     raised with both versions known.
-   - PS2 BIOS (later): its ROMDIR / `ROMVER` entry (version, region).
-2. **Point** each emulator at them when the folder changes or an emulator is installed (later also `doctor`),
-   idempotently: through its config where the path is configurable (ARMSX2 `[Folders] Bios`), with symlinks where
-   it is fixed. Eden: `keys/prod.keys` and `keys/title.keys` link to the found files, and one link per firmware NCA
-   in `nand/system/Contents/registered/`. Armcade owns the symlinks there and replaces or removes them to match the
-   folder; emulators write regular files, which are never removed (one in the way of a link is kept as `.bak`).
-   Eden reads firmware NCAs through these links (validated on x86_64 with firmware 21.2.0).
-3. **Check** in `emulators list|show`, `games show` and before each `run` (read only) → `system_files_missing` /
-   `firmware_outdated`. Requirements can depend on the game (a DSi BIOS only for DSi games).
-
-`games list` reports system files it sees in a game folder, so the plugin can suggest that folder.
-
-Never logged, never uploaded; the user's originals are never modified.
+Never logged, never uploaded.
 
 ## Game updates and DLC
 

@@ -29,7 +29,7 @@ func offeredKeys(t *testing.T, target config.Target) []string {
 
 func TestOffered(t *testing.T) {
 	if got := offeredKeys(t, eden); !slices.Contains(got, config.RenderScale) ||
-		!slices.Contains(got, config.SystemFilesDir) || !slices.Contains(got, config.Language) {
+		!slices.Contains(got, config.UpdatesDir) || !slices.Contains(got, config.Language) {
 		t.Errorf("eden: %v", got)
 	}
 	if _, err := Offered(config.EmulatorTarget("cemu")); errs.CodeOf(err) != errs.NotFound {
@@ -46,7 +46,7 @@ func TestSetValidatesWithTheEmulatorsValues(t *testing.T) {
 		{config.Language, "klingon", errs.SettingInvalid},
 		{config.RenderScale, "2", ""},
 		{config.RenderScale, "9", errs.SettingInvalid},
-		{config.SystemFilesDir, "", errs.SettingInvalid},
+		{config.UpdatesDir, "", errs.SettingInvalid},
 		{"docked_mode", "true", errs.NotFound},
 	}
 	for _, tt := range tests {

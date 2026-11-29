@@ -20,7 +20,7 @@ import (
 func newEmulatorsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("emulators", "Install and inspect emulators",
 		newEmulatorsListCmd(env), newEmulatorsInstallCmd(env), newEmulatorsUpdateCmd(env),
-		newEmulatorsUseCmd(env), newEmulatorsRemoveCmd(env))
+		newEmulatorsUseCmd(env), newEmulatorsFilesCmd(env), newEmulatorsRemoveCmd(env))
 }
 
 type emulatorsListOutput []emulators.Status
@@ -118,12 +118,9 @@ func installRelease(ctx context.Context, env *Env, e emulators.Emulator, version
 	return installBuild(ctx, env, e, build)
 }
 
-// applyEmulator writes everything armcade manages into a freshly installed emulator: a new version may have
-// reset or migrated its config.
+// applyEmulator writes the emulator's settings into a freshly installed emulator: a new version may have reset or
+// migrated its config.
 func applyEmulator(env *Env, e emulators.Emulator) error {
-	if err := apply.SystemFiles(env.checker(), env.Dirs, e); err != nil {
-		return err
-	}
 	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, nil, e)
 }
 

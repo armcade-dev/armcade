@@ -1,10 +1,14 @@
 package emulators
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -30,47 +34,59 @@ func (Eden) Command(r LaunchRequest) Command {
 	}
 }
 
-// Requirements: the console's keys and firmware; title keys only for some dumps.
-func (Eden) Requirements() []Requirement {
-	return []Requirement{
-		{Kind: systems.SwitchProdKeys},
-		{Kind: systems.SwitchFirmware},
-		{Kind: systems.SwitchTitleKeys, Optional: true},
+// SystemFiles: the console's keys and firmware; title keys only for games dumped without their ticket.
+func (Eden) SystemFiles() []SystemFile {
+	return []SystemFile{
+		{Key: "prod_keys", Required: true, Help: "prod.keys dumped from a Switch"},
+		{Key: "firmware", Required: true, Help: "Switch firmware: a folder of NCA files, or a zip of one"},
+		{Key: "title_keys", Help: "title.keys, for games dumped without their ticket"},
 	}
 }
 
-// LinkSystemFiles links the keys into ~/.local/share/eden/keys and the firmware NCAs into Eden's NAND, where it
-// looks for an installed firmware.
-func (Eden) LinkSystemFiles(userData string, files []systems.SystemFile) error {
-	root := filepath.Join(userData, "eden")
-	keys := filepath.Join(root, "keys")
-	if err := linkFile(filepath.Join(keys, "prod.keys"), firstOf(files, systems.SwitchProdKeys)); err != nil {
-		return err
-	}
-	if err := linkFile(filepath.Join(keys, "title.keys"), firstOf(files, systems.SwitchTitleKeys)); err != nil {
-		return err
-	}
-	ncas, err := ncaFiles(firstOf(files, systems.SwitchFirmware))
-	if err != nil {
-		return err
-	}
-	return linkDir(filepath.Join(root, "nand", "system", "Contents", "registered"), ncas)
+// Where Eden reads system files, under ~/.local/share/eden.
+func edenKeys(userData string) string { return filepath.Join(userData, "eden", "keys") }
+
+func edenFirmware(userData string) string {
+	return filepath.Join(userData, "eden", "nand", "system", "Contents", "registered")
 }
 
-// ncaFiles returns the NCA files of a firmware folder ("" holds none).
-func ncaFiles(dir string) ([]string, error) {
-	if dir == "" {
-		return nil, nil
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var ncas []string
-	for _, e := range entries {
-		if e.Type().IsRegular() && strings.EqualFold(filepath.Ext(e.Name()), ".nca") {
-			ncas = append(ncas, filepath.Join(dir, e.Name()))
+// edenKeyFiles are the names Eden reads each key file under.
+var edenKeyFiles = map[string]string{"prod_keys": "prod.keys", "title_keys": "title.keys"}
+
+// InstalledSystemFiles returns the key files in Eden's keys folder and its firmware, when its NAND has one.
+func (Eden) InstalledSystemFiles(userData string) (map[string]string, error) {
+	installed := map[string]string{}
+	for key, name := range edenKeyFiles {
+		path := filepath.Join(edenKeys(userData), name)
+		_, err := os.Stat(path)
+		switch {
+		case err == nil:
+			installed[key] = path
+		case !errors.Is(err, fs.ErrNotExist):
+			return nil, err
 		}
 	}
-	return ncas, nil
+	entries, err := os.ReadDir(edenFirmware(userData))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return isNCA(e.Name()) }) {
+		installed["firmware"] = edenFirmware(userData)
+	}
+	return installed, nil
+}
+
+// InstallSystemFile copies a key file into Eden's keys folder, under the name it reads, or a firmware's NCAs into
+// its system NAND, replacing the firmware there.
+func (Eden) InstallSystemFile(userData, key, path string) error {
+	if name, ok := edenKeyFiles[key]; ok {
+		if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
+			return errs.New(errs.InvalidFile, errs.Params{"key": key, "path": path}, key+" must be a file: "+path)
+		}
+		return copyFile(path, filepath.Join(edenKeys(userData), name))
+	}
+	if key == "firmware" {
+		return replaceDir(edenFirmware(userData), func(dir string) error { return copyNCAs(path, dir) })
+	}
+	return fmt.Errorf("eden reads no %s", key)
 }

@@ -8,35 +8,34 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
-	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 const prodKeys = "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n"
 
 type fixture struct {
-	store  emulators.Store
-	config config.Store
-	bios   string // a folder with Switch keys and firmware
+	store    emulators.Store
+	userData string
+	bios     string // a folder with Switch keys and firmware
 }
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	root := t.TempDir()
-	dirs := paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data")}
+	dirs := paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data", "armcade"),
+		UserData: filepath.Join(root, "data")}
 	bios := filepath.Join(root, "BIOS")
 	write(t, filepath.Join(bios, "prod.keys"), prodKeys)
 	for i := range 30 {
 		write(t, filepath.Join(bios, "firmware", fmt.Sprintf("%02d.nca", i)), "x")
 	}
 	return fixture{
-		store:  emulators.Store{Dirs: dirs, Arch: platform.Current(), Now: time.Now},
-		config: config.Store{Dirs: dirs},
-		bios:   bios,
+		store:    emulators.Store{Dirs: dirs, Arch: platform.Current(), Now: time.Now},
+		userData: dirs.UserData,
+		bios:     bios,
 	}
 }
 
@@ -61,16 +60,20 @@ func (f fixture) installEden(t *testing.T) {
 	}
 }
 
-func (f fixture) setDir(t *testing.T, dir string) {
+// installFiles installs the keys and firmware in f.bios into Eden's folders.
+func (f fixture) installFiles(t *testing.T) {
 	t.Helper()
-	if err := f.config.Set(config.EmulatorTarget("eden"), config.SystemFilesDir, dir); err != nil {
-		t.Fatal(err)
+	for key, path := range map[string]string{"prod_keys": filepath.Join(f.bios, "prod.keys"),
+		"firmware": filepath.Join(f.bios, "firmware")} {
+		if err := (emulators.Eden{}).InstallSystemFile(f.userData, key, path); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
 func codes(t *testing.T, f fixture) []string {
 	t.Helper()
-	problems, err := New(f.store, f.config, systems.All()).Emulator(emulators.Eden{})
+	problems, err := New(f.store, f.userData).Emulator(emulators.Eden{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,15 +86,13 @@ func codes(t *testing.T, f fixture) []string {
 
 func TestEmulatorProblems(t *testing.T) {
 	tests := map[string]struct {
-		install bool
-		dir     func(f fixture) string // nil leaves system_files.dir unset
-		want    []string
+		install, files bool
+		want           []string
 	}{
-		"nothing done":             {false, nil, []string{errs.EmulatorMissing, errs.SystemFilesMissing}},
-		"installed, no folder set": {true, nil, []string{errs.SystemFilesMissing}},
-		"folder unplugged": {true, func(f fixture) string { return filepath.Join(f.bios, "gone") },
-			[]string{errs.SystemFilesMissing}},
-		"ready": {true, func(f fixture) string { return f.bios }, []string{}},
+		"nothing done":           {false, false, []string{errs.EmulatorMissing, errs.SystemFilesMissing}},
+		"installed, no files":    {true, false, []string{errs.SystemFilesMissing}},
+		"files, not installed":   {false, true, []string{errs.EmulatorMissing}},
+		"installed, files there": {true, true, []string{}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -99,8 +100,8 @@ func TestEmulatorProblems(t *testing.T) {
 			if tt.install {
 				f.installEden(t)
 			}
-			if tt.dir != nil {
-				f.setDir(t, tt.dir(f))
+			if tt.files {
+				f.installFiles(t)
 			}
 			if got := codes(t, f); !slices.Equal(got, tt.want) {
 				t.Errorf("got %v, want %v", got, tt.want)

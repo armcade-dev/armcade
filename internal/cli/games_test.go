@@ -85,24 +85,27 @@ func TestGamesListReportsTheEmulatorAndItsProblems(t *testing.T) {
 // TestSwitchSetupEndToEnd follows a new user: install Eden, point armcade at the dumps, see the game ready.
 func TestSwitchSetupEndToEnd(t *testing.T) {
 	firmware := systemstest.Firmware("", 30)
-	tests := map[string]func(t *testing.T, bios string){
-		"firmware folder": func(t *testing.T, bios string) {
+	tests := map[string]func(t *testing.T, bios string) string{ // writes a firmware dump, returns what to pick
+		"firmware folder": func(t *testing.T, bios string) string {
 			for name, content := range firmware {
 				write(t, filepath.Join(bios, "firmware", name), content)
 			}
+			return filepath.Join(bios, "firmware")
 		},
-		"firmware zip": func(t *testing.T, bios string) {
-			write(t, filepath.Join(bios, "Firmware.21.2.0.zip"), string(systemstest.Zip(firmware)))
+		"firmware zip": func(t *testing.T, bios string) string {
+			path := filepath.Join(bios, "Firmware.21.2.0.zip")
+			write(t, path, string(systemstest.Zip(firmware)))
+			return path
 		},
 	}
-	for name, addFirmware := range tests {
+	for name, dumpFirmware := range tests {
 		t.Run(name, func(t *testing.T) {
 			dirs := testDirs(t)
 			roms := gameDir(t)
 			bios := t.TempDir()
-			write(t, filepath.Join(bios, "prod.keys"),
-				"header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
-			addFirmware(t, bios)
+			keys := filepath.Join(bios, "my-keys.txt")
+			write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
+			fw := dumpFirmware(t, bios)
 			self, err := os.Executable()
 			if err != nil {
 				t.Fatal(err)
@@ -110,20 +113,19 @@ func TestSwitchSetupEndToEnd(t *testing.T) {
 
 			for _, args := range [][]string{
 				{"emulators", "install", "eden", "--from", self},
-				{"config", "set", "--emulator", "eden", "system_files.dir", bios},
+				{"emulators", "files", "add", "eden", "prod_keys=" + keys, "firmware=" + fw},
 			} {
 				if r := runIn(t, dirs, args...); r.code != ExitOK {
 					t.Fatalf("%v: code %d, stderr %q", args, r.code, r.stderr)
 				}
 			}
 
-			link := filepath.Join(dirs.UserData, "eden", "keys", "prod.keys")
-			if target, _ := os.Readlink(link); target != filepath.Join(bios, "prod.keys") {
-				t.Errorf("prod.keys -> %q", target)
+			if data, _ := os.ReadFile(filepath.Join(dirs.UserData, "eden", "keys", "prod.keys")); len(data) == 0 {
+				t.Error("prod.keys not copied")
 			}
 			registered := filepath.Join(dirs.UserData, "eden", "nand", "system", "Contents", "registered")
 			if entries, _ := os.ReadDir(registered); len(entries) != len(firmware) {
-				t.Errorf("%d firmware files linked, want %d", len(entries), len(firmware))
+				t.Errorf("%d firmware files copied, want %d", len(entries), len(firmware))
 			}
 			var l games.Listing
 			if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", roms).stdout).Data, &l); err != nil {
@@ -182,6 +184,35 @@ func TestGamesUseAndEmulatorsUse(t *testing.T) {
 		}
 		if g := listed(); g.Emulator != "eden" || g.EmulatorChoice != s.choice || g.EmulatorVersion != s.version {
 			t.Errorf("after %v: games list says %s %q (%s)", s.args, g.Emulator, g.EmulatorVersion, g.EmulatorChoice)
+		}
+	}
+}
+
+func TestEmulatorsFilesAddErrors(t *testing.T) {
+	dir := t.TempDir()
+	notes := filepath.Join(dir, "notes.txt")
+	write(t, notes, "hi")
+	keys := filepath.Join(dir, "a.keys")
+	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
+	tests := map[string]struct {
+		args []string
+		code string
+	}{
+		"unknown key":      {[]string{"bios=" + keys}, errs.SystemFileUnknown},
+		"no key":           {[]string{keys}, errs.Usage},
+		"key twice":        {[]string{"prod_keys=" + keys, "prod_keys=" + keys}, errs.Usage},
+		"no such file":     {[]string{"prod_keys=" + filepath.Join(dir, "nope")}, errs.NotFound},
+		"not a firmware":   {[]string{"firmware=" + notes}, errs.InvalidFile},
+		"unknown emulator": {nil, errs.NotFound},
+	}
+	for name, tt := range tests {
+		emulator := "eden"
+		if tt.args == nil {
+			emulator, tt.args = "cemu", []string{"prod_keys=" + keys}
+		}
+		args := append([]string{"--json", "emulators", "files", "add", emulator}, tt.args...)
+		if d := decode(t, armcade(t, args...).stdout); d.Error == nil || d.Error.Code != tt.code {
+			t.Errorf("%s: got %+v, want %s", name, d, tt.code)
 		}
 	}
 }

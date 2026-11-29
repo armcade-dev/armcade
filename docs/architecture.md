@@ -40,7 +40,7 @@ Related docs: [CLI](cli.md) · [Emulators, settings and system files](emulators.
 | Emulators | Install, update, rollback, configure | UI |
 | Settings, per-game overrides | Validate, write emulator configs | UI |
 | RetroAchievements | Sign in, write the token into every emulator | Login form |
-| System files | Recognise in `system_files.dir`, point emulators at them, check before running | UI |
+| System files | Recognise the files the user picks, install copies where each emulator reads them, check before running | File browser |
 | Game updates, DLC | Point emulators at `updates.dir` | UI |
 | Games | `games list <dir>`: recognise games and their system in a folder | Which folders; shortcut per game (add, rename, remove) |
 | Run | `run <path>`: check, clean environment, `exec` | Put `run <path>` in the shortcut |
@@ -73,7 +73,7 @@ Planned layout; each package is created with the first feature that needs it.
 |---|---|
 | `internal/cli` | Cobra commands; JSON / JSON-lines / text output |
 | `internal/state` | Atomic config files, `flock` for writers, `schema_version` and migrations |
-| `internal/systems` | One per system: recognise games and system files by content |
+| `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
 | `internal/catalog` | Where each emulator's builds come from: forge and release asset per arch |
@@ -144,7 +144,7 @@ installed emulators (installing one writes everything into it):
 |---|---|
 | Setting changed (emulator or game) | Emulator config / its per-game file |
 | RetroAchievements login or logout | Account keys in every emulator that supports it |
-| `system_files.dir` changed | Emulator paths / links to the system files |
+| System files added | Copies in the emulator's folders |
 | Emulator installed or updated | Full config re-applied (updates may migrate or reset files) |
 | `doctor` | Full config re-applied (repairs drift, e.g. an emulator clearing its token) |
 
@@ -238,7 +238,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── config.json                     # settings per emulator (system_files.dir, updates.dir, language…)
+├── config.json                     # settings per emulator (updates.dir, language…)
 ├── games.json                      # emulator chosen per system and per game (by identity), version per game
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
@@ -249,7 +249,6 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 ├── emulators/<name>/
 │   ├── <version>.AppImage          # last 2–3 versions kept for rollback
 │   └── current -> <version>.AppImage
-├── system-files/<kind>-<id>/       # system file archives (firmware zip) extracted once, for emulators to link
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
 ```
 

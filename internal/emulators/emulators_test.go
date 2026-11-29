@@ -43,18 +43,16 @@ func TestEdenCommandKeepsThePathAsOneArgument(t *testing.T) {
 }
 
 func TestMissingSystemFiles(t *testing.T) {
-	keys := systems.SystemFile{Kind: systems.SwitchProdKeys, Path: "/sd/prod.keys"}
-	firmware := systems.SystemFile{Kind: systems.SwitchFirmware, Path: "/sd/firmware"}
 	tests := map[string]struct {
-		found []systems.SystemFile
-		want  []systems.FileKind
+		installed map[string]string
+		want      []string
 	}{
-		"nothing":      {nil, []systems.FileKind{systems.SwitchProdKeys, systems.SwitchFirmware}},
-		"keys only":    {[]systems.SystemFile{keys}, []systems.FileKind{systems.SwitchFirmware}},
-		"all required": {[]systems.SystemFile{keys, firmware}, nil},
+		"nothing":      {nil, []string{"prod_keys", "firmware"}},
+		"keys only":    {map[string]string{"prod_keys": "/k"}, []string{"firmware"}},
+		"all required": {map[string]string{"prod_keys": "/k", "firmware": "/fw"}, nil},
 	}
 	for name, tt := range tests {
-		problem := MissingSystemFiles(Eden{}, tt.found)
+		problem := MissingSystemFiles(Eden{}, tt.installed)
 		if tt.want == nil {
 			if problem != nil {
 				t.Errorf("%s: got %v, want no problem", name, problem)
@@ -62,7 +60,7 @@ func TestMissingSystemFiles(t *testing.T) {
 			continue
 		}
 		if problem == nil || problem.Code != errs.SystemFilesMissing ||
-			!slices.Equal(problem.Params["kinds"].([]systems.FileKind), tt.want) {
+			!slices.Equal(problem.Params["keys"].([]string), tt.want) {
 			t.Errorf("%s: got %+v, want missing %v", name, problem, tt.want)
 		}
 	}

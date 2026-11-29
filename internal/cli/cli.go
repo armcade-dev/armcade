@@ -12,12 +12,10 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/check"
-	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
-	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
 )
@@ -43,7 +41,7 @@ type Env struct {
 
 // checker returns a checker of what stops emulators and games from running, for one command.
 func (e *Env) checker() *check.Checker {
-	return check.New(emulators.NewStore(e.Dirs, e.Arch), config.Store{Dirs: e.Dirs}, systems.All())
+	return check.New(emulators.NewStore(e.Dirs, e.Arch), e.Dirs.UserData)
 }
 
 // NewRootCmd builds the full command tree around env.

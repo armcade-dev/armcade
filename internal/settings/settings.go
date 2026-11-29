@@ -23,18 +23,12 @@ func Offered(t config.Target) ([]config.Setting, error) {
 	}), nil
 }
 
-// Supported returns every setting e takes, whatever the layer it is set at: system_files.dir when it needs system
-// files, and what it declares.
+// Supported returns every setting e takes, whatever the layer it is set at.
 func Supported(e emulators.Emulator) []config.Setting {
-	var out []config.Setting
-	if _, ok := e.(emulators.SystemFilesUser); ok {
-		spec, _ := config.FindSpec(config.SystemFilesDir)
-		out = append(out, config.Setting{Spec: spec})
-	}
 	if c, ok := e.(emulators.Configurable); ok {
-		out = append(out, c.Settings()...)
+		return c.Settings()
 	}
-	return out
+	return nil
 }
 
 // Set validates raw for key at t and stores it.

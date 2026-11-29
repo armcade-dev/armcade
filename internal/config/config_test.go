@@ -18,7 +18,7 @@ func TestStore(t *testing.T) {
 	eden := EmulatorTarget("eden")
 	get := func(target Target) Value {
 		t.Helper()
-		v, err := s.Get(target, SystemFilesDir)
+		v, err := s.Get(target, UpdatesDir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -26,7 +26,7 @@ func TestStore(t *testing.T) {
 	}
 	set := func(target Target, value string) {
 		t.Helper()
-		if err := s.Set(target, SystemFilesDir, value); err != nil {
+		if err := s.Set(target, UpdatesDir, value); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -41,7 +41,7 @@ func TestStore(t *testing.T) {
 	if v := get(EmulatorTarget("dolphin")); v.Value != "" {
 		t.Errorf("another emulator: got %+v", v)
 	}
-	if err := s.Unset(eden, SystemFilesDir); err != nil {
+	if err := s.Unset(eden, UpdatesDir); err != nil {
 		t.Fatal(err)
 	}
 	if v := get(eden); v.Source != SourceDefault {

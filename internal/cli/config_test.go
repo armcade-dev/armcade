@@ -29,12 +29,12 @@ func configValue(t *testing.T, r result) config.Value {
 
 func TestConfigSetGetUnset(t *testing.T) {
 	dirs := testDirs(t)
-	runIn(t, dirs, "config", "set", "--emulator", "eden", "system_files.dir", "/sd/keys")
-	v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "system_files.dir"))
-	if v.Value != "/sd/keys" || v.Source != config.Emulator {
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", "/sd/updates")
+	v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "updates.dir"))
+	if v.Value != "/sd/updates" || v.Source != config.Emulator {
 		t.Errorf("eden: %+v", v)
 	}
-	v = configValue(t, runIn(t, dirs, "--json", "config", "unset", "--emulator", "eden", "system_files.dir"))
+	v = configValue(t, runIn(t, dirs, "--json", "config", "unset", "--emulator", "eden", "updates.dir"))
 	if v.Value != "" || v.Source != config.SourceDefault {
 		t.Errorf("after unset: %+v", v)
 	}
@@ -48,8 +48,8 @@ func TestConfigErrors(t *testing.T) {
 		"unknown key":      {[]string{"config", "get", "--emulator", "eden", "nope"}, errs.NotFound},
 		"unknown emulator": {[]string{"config", "get", "--emulator", "cemu"}, errs.NotFound},
 		"no emulator":      {[]string{"config", "get", "language"}, errs.Usage},
-		"invalid value":    {[]string{"config", "set", "--emulator", "eden", "system_files.dir", ""}, errs.SettingInvalid},
-		"missing value":    {[]string{"config", "set", "--emulator", "eden", "system_files.dir"}, errs.Usage},
+		"invalid value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir", ""}, errs.SettingInvalid},
+		"missing value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir"}, errs.Usage},
 	}
 	for name, tt := range tests {
 		r := armcade(t, append([]string{"--json"}, tt.args...)...)

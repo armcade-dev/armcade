@@ -4,9 +4,9 @@ package emulators
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
-
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -77,33 +77,40 @@ func ForSystem(system systems.ID, arch platform.Arch) (Emulator, bool) {
 	return nil, false
 }
 
-// Requirement is a system file an emulator needs.
-type Requirement struct {
-	Kind     systems.FileKind
-	Optional bool
+// SystemFile is a system file (BIOS, keys, firmware) an emulator reads, named by the key the user installs it with:
+// the user says what each file is, so armcade never guesses it from a name or its content.
+type SystemFile struct {
+	Key      string `json:"key"`
+	Required bool   `json:"required"`
+	Help     string `json:"help"` // what to give it: a file, a folder, a zip
 }
 
-// SystemFilesUser is an emulator that needs system files (BIOS, keys, firmware) to run games.
+// SystemFilesUser is an emulator that reads system files from folders of its own: armcade copies the user's dumps
+// there, so they keep working when the originals move or their card is out.
 type SystemFilesUser interface {
-	Requirements() []Requirement
+	// SystemFiles returns the files it reads.
+	SystemFiles() []SystemFile
+	// InstalledSystemFiles returns where it reads each installed file, by key.
+	InstalledSystemFiles(userData string) (map[string]string, error)
+	// InstallSystemFile copies the file or folder at path where it reads key, replacing what is there.
+	InstallSystemFile(userData, key, path string) error
 }
 
-// MissingSystemFiles returns a system_files_missing problem when found lacks a file e requires, else nil.
-func MissingSystemFiles(e Emulator, found []systems.SystemFile) *errs.Error {
+// MissingSystemFiles returns a system_files_missing problem when installed lacks a file e requires, else nil.
+func MissingSystemFiles(e Emulator, installed map[string]string) *errs.Error {
 	user, ok := e.(SystemFilesUser)
 	if !ok {
 		return nil
 	}
-	var missing []systems.FileKind
-	for _, req := range user.Requirements() {
-		has := slices.ContainsFunc(found, func(f systems.SystemFile) bool { return f.Kind == req.Kind })
-		if !req.Optional && !has {
-			missing = append(missing, req.Kind)
+	var missing []string
+	for _, f := range user.SystemFiles() {
+		if f.Required && installed[f.Key] == "" {
+			missing = append(missing, f.Key)
 		}
 	}
 	if len(missing) == 0 {
 		return nil
 	}
-	return errs.New(errs.SystemFilesMissing, errs.Params{"emulator": e.ID(), "kinds": missing},
-		fmt.Sprintf("%s needs system files: %v", e.Name(), missing))
+	return errs.New(errs.SystemFilesMissing, errs.Params{"emulator": e.ID(), "keys": missing},
+		fmt.Sprintf("%s needs system files: %s", e.Name(), strings.Join(missing, ", ")))
 }

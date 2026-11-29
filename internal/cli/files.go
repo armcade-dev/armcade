@@ -1,0 +1,143 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/spf13/cobra"
+)
+
+func newEmulatorsFilesCmd(env *Env) *cobra.Command {
+	return newGroupCmd("files", "List and install the system files (BIOS, keys, firmware) an emulator reads",
+		newFilesListCmd(env), newFilesAddCmd(env))
+}
+
+// systemFile is one system file an emulator reads, and where it has it when installed.
+type systemFile struct {
+	emulators.SystemFile
+	Path string `json:"path,omitempty"` // where the emulator reads it; "" when missing
+}
+
+type filesOutput struct {
+	Emulator string       `json:"emulator"`
+	Files    []systemFile `json:"files"`
+}
+
+func (o filesOutput) String() string {
+	rows := make([][]string, len(o.Files))
+	for i, f := range o.Files {
+		required := "no"
+		if f.Required {
+			required = "yes"
+		}
+		rows[i] = []string{f.Key, required, f.Path, f.Help}
+	}
+	return table([]string{"KEY", "REQUIRED", "INSTALLED", "ACCEPTS"}, rows)
+}
+
+// files reports the system files e reads and which are installed.
+func files(env *Env, e emulators.Emulator) (filesOutput, error) {
+	out := filesOutput{Emulator: e.ID(), Files: []systemFile{}}
+	user, ok := e.(emulators.SystemFilesUser)
+	if !ok {
+		return out, nil
+	}
+	installed, err := env.checker().SystemFiles(e)
+	if err != nil {
+		return filesOutput{}, err
+	}
+	for _, f := range user.SystemFiles() {
+		out.Files = append(out.Files, systemFile{SystemFile: f, Path: installed[f.Key]})
+	}
+	return out, nil
+}
+
+func newFilesListCmd(env *Env) *cobra.Command {
+	return &cobra.Command{
+		Use:   "list <name>",
+		Short: "List the system files an emulator reads: their keys, which are required and which it has",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			e, ok := emulators.Find(args[0])
+			if !ok {
+				return errs.NotFoundOf("emulator", args[0])
+			}
+			out, err := files(env, e)
+			if err != nil {
+				return err
+			}
+			return env.Print(out)
+		},
+	}
+}
+
+func newFilesAddCmd(env *Env) *cobra.Command {
+	return &cobra.Command{
+		Use:   "add <name> <key>=<path>...",
+		Short: "Install copies of system files where an emulator reads them, each under its key (see files list)",
+		Args:  cobra.MinimumNArgs(2),
+		RunE: func(_ *cobra.Command, args []string) error {
+			e, ok := emulators.Find(args[0])
+			if !ok {
+				return errs.NotFoundOf("emulator", args[0])
+			}
+			picked, err := parseFiles(e, args[1:])
+			if err != nil {
+				return err
+			}
+			user := e.(emulators.SystemFilesUser) // parseFiles accepts no key otherwise
+			for _, p := range picked {
+				if err := user.InstallSystemFile(env.Dirs.UserData, p.key, p.path); err != nil {
+					return err
+				}
+			}
+			out, err := files(env, e)
+			if err != nil {
+				return err
+			}
+			return env.Print(out)
+		},
+	}
+}
+
+type pickedFile struct{ key, path string }
+
+// parseFiles reads key=path arguments: every key one e reads, given once, and every path there.
+func parseFiles(e emulators.Emulator, args []string) ([]pickedFile, error) {
+	var keys []string
+	if user, ok := e.(emulators.SystemFilesUser); ok {
+		for _, f := range user.SystemFiles() {
+			keys = append(keys, f.Key)
+		}
+	}
+	var picked []pickedFile
+	for _, arg := range args {
+		key, path, ok := strings.Cut(arg, "=")
+		if !ok || path == "" {
+			return nil, errs.UsageOf("want <key>=<path>, got " + arg)
+		}
+		if !slices.Contains(keys, key) {
+			return nil, errs.New(errs.SystemFileUnknown, errs.Params{"emulator": e.ID(), "key": key, "keys": keys},
+				fmt.Sprintf("%s reads no %s (it reads: %s)", e.Name(), key, strings.Join(keys, ", ")))
+		}
+		if slices.ContainsFunc(picked, func(p pickedFile) bool { return p.key == key }) {
+			return nil, errs.UsageOf(key + " given twice")
+		}
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := os.Stat(abs); errors.Is(err, fs.ErrNotExist) {
+			return nil, errs.NotFoundOf("file", abs)
+		}
+		picked = append(picked, pickedFile{key, abs})
+	}
+	return picked, nil
+}

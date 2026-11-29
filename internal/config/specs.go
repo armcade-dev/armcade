@@ -43,11 +43,10 @@ type Setting struct {
 
 // Setting keys of the vocabulary: concepts at least two emulators share, or armcade's own.
 const (
-	SystemFilesDir = "system_files.dir"
-	UpdatesDir     = "updates.dir"
-	Language       = "language"
-	Region         = "region"
-	RenderScale    = "render_scale"
+	UpdatesDir  = "updates.dir"
+	Language    = "language"
+	Region      = "region"
+	RenderScale = "render_scale"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -63,8 +62,6 @@ var Regions = []string{"japan", "usa", "europe", "australia", "china", "korea", 
 // and values mean the same in every emulator, so the plugin shows them alike.
 func Specs() []Spec {
 	return []Spec{
-		{Key: SystemFilesDir, Kind: KindPath, Scopes: []Scope{Emulator},
-			Help: "folder with the BIOS, keys or firmware dumps the emulator needs"},
 		{Key: UpdatesDir, Kind: KindPath, Scopes: []Scope{Emulator},
 			Help: "folder with your game updates and DLC, loaded without installing them"},
 		{Key: Language, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: Languages,

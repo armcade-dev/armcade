@@ -26,9 +26,6 @@ func applySetting(env *Env, t config.Target, key string, unset bool) error {
 	if err != nil || !installed {
 		return err
 	}
-	if key == config.SystemFilesDir {
-		return apply.SystemFiles(env.checker(), env.Dirs, e)
-	}
 	var reset []string
 	if unset {
 		reset = []string{key}

@@ -7,7 +7,7 @@ import (
 
 func TestNormalise(t *testing.T) {
 	abs, _ := filepath.Abs("bios")
-	path, _ := FindSpec(SystemFilesDir)
+	path, _ := FindSpec(UpdatesDir)
 	language, _ := FindSpec(Language)
 	tests := []struct {
 		spec      Spec
