@@ -1,0 +1,60 @@
+package cli
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/errs"
+)
+
+func configValue(t *testing.T, r result) config.Value {
+	t.Helper()
+	if r.code != ExitOK {
+		t.Fatalf("code %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+	var v config.Value
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestConfigSetGetUnsetPerEmulator(t *testing.T) {
+	dirs := testDirs(t)
+	runIn(t, dirs, "config", "set", "system_files.dir", "/sd/BIOS")
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "system_files.dir", "/sd/keys")
+
+	v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "system_files.dir"))
+	if v.Value != "/sd/keys" || v.Source != config.Emulator {
+		t.Errorf("eden: %+v", v)
+	}
+	v = configValue(t, runIn(t, dirs, "--json", "config", "unset", "--emulator", "eden", "system_files.dir"))
+	if v.Value != "/sd/BIOS" || v.Source != config.Global {
+		t.Errorf("after unset: %+v", v)
+	}
+}
+
+func TestConfigErrors(t *testing.T) {
+	tests := map[string]struct {
+		args []string
+		code string
+	}{
+		"unknown key":      {[]string{"config", "get", "nope"}, errs.NotFound},
+		"unknown emulator": {[]string{"config", "get", "--emulator", "cemu"}, errs.NotFound},
+		"invalid value":    {[]string{"config", "set", "system_files.dir", ""}, errs.SettingInvalid},
+		"missing value":    {[]string{"config", "set", "system_files.dir"}, errs.Usage},
+	}
+	for name, tt := range tests {
+		r := armcade(t, append([]string{"--json"}, tt.args...)...)
+		if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != tt.code {
+			t.Errorf("%s: got code %d, envelope %+v; want %s", name, r.code, d, tt.code)
+		}
+	}
+}
+
+func TestConfigSpecsText(t *testing.T) {
+	if r := armcade(t, "config", "specs"); r.code != ExitOK || r.stdout == "" {
+		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
+	}
+}
