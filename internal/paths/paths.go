@@ -8,9 +8,10 @@ import (
 
 // Dirs are armcade's root directories. Everything else is derived from them.
 type Dirs struct {
-	Config   string // ~/.config/armcade
-	Data     string // ~/.local/share/armcade
-	UserData string // ~/.local/share: where emulators keep their own data (keys, NAND)
+	Config     string // ~/.config/armcade
+	Data       string // ~/.local/share/armcade
+	UserConfig string // ~/.config: where emulators keep their own config
+	UserData   string // ~/.local/share: where emulators keep their own data (keys, NAND)
 }
 
 // FromEnv resolves the directories from XDG variables, falling back to home as the XDG spec says.
@@ -20,7 +21,10 @@ func FromEnv(getenv func(string) string, home string) (Dirs, error) {
 	if config == "" || data == "" {
 		return Dirs{}, errors.New("cannot locate armcade's directories: no HOME and no XDG variables")
 	}
-	return Dirs{Config: filepath.Join(config, "armcade"), Data: filepath.Join(data, "armcade"), UserData: data}, nil
+	return Dirs{
+		Config: filepath.Join(config, "armcade"), Data: filepath.Join(data, "armcade"),
+		UserConfig: config, UserData: data,
+	}, nil
 }
 
 // xdg returns value when it is absolute (the spec ignores relative paths), else home/fallback.

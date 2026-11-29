@@ -14,7 +14,8 @@ armcade
 ├── device show                               v1  detected page size, controllers, screens, language
 ├── config specs|get [<key>]|set <key> <value>|unset <key> [--emulator <e>]
 │                                             v1  no flag = global; set/unset re-apply what depends on the key
-│                                                 (system_files.dir: links). --game <path> comes with the first
+│                                                 (system_files.dir: links; updates.dir: emulator configs).
+│                                                 --game <path> comes with the first
 │                                                 per-game setting; secrets are never printed by get
 │
 ├── games

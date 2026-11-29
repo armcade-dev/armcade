@@ -19,15 +19,18 @@ func newConfigCmd(env *Env) *cobra.Command {
 
 // applySetting re-applies what depends on key to the emulators target affects (all of them for a global value).
 func applySetting(env *Env, t config.Target, key string) error {
-	if key != config.SystemFilesDir {
-		return nil
-	}
 	affected := emulators.All()
 	if t.Scope == config.Emulator {
 		e, _ := emulators.Find(t.ID)
 		affected = []emulators.Emulator{e}
 	}
-	return apply.SystemFiles(env.checker(), env.Dirs, affected...)
+	switch key {
+	case config.SystemFilesDir:
+		return apply.SystemFiles(env.checker(), env.Dirs, affected...)
+	case config.UpdatesDir:
+		return apply.Updates(config.Store{Dirs: env.Dirs}, env.Dirs, affected...)
+	}
+	return nil
 }
 
 // targetFlag adds --emulator to cmd and returns a function resolving the layer it selects.

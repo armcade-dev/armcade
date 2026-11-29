@@ -26,8 +26,8 @@ func testDirs(t *testing.T) paths.Dirs {
 	t.Helper()
 	root := t.TempDir()
 	return paths.Dirs{
-		Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data", "armcade"),
-		UserData: filepath.Join(root, "data"),
+		Config: filepath.Join(root, "config", "armcade"), Data: filepath.Join(root, "data", "armcade"),
+		UserConfig: filepath.Join(root, "config"), UserData: filepath.Join(root, "data"),
 	}
 }
 

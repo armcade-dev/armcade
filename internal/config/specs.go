@@ -31,13 +31,18 @@ type Spec struct {
 }
 
 // Setting keys.
-const SystemFilesDir = "system_files.dir"
+const (
+	SystemFilesDir = "system_files.dir"
+	UpdatesDir     = "updates.dir"
+)
 
 // Specs returns every setting armcade knows.
 func Specs() []Spec {
 	return []Spec{
 		{Key: SystemFilesDir, Kind: KindPath, Scopes: []Scope{Global, Emulator},
 			Help: "folder with your BIOS, keys and firmware dumps"},
+		{Key: UpdatesDir, Kind: KindPath, Scopes: []Scope{Global, Emulator},
+			Help: "folder with your game updates and DLC, loaded without installing them"},
 	}
 }
 

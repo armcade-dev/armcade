@@ -143,6 +143,19 @@ Symbolic links in it are followed (a BIOS folder often links to dumps kept elsew
 
 Never logged, never uploaded; the user's originals are never modified.
 
+## Game updates and DLC
+
+Armcade never installs them into an emulator's NAND. The user keeps them in one folder (`armcade config set
+updates.dir <dir>`; per emulator with `--emulator`) and each emulator that can load them from a folder is pointed
+at it when the setting changes:
+
+| Emulator | How |
+|---|---|
+| Eden | `[UI] Paths\external_content_dirs` in `qt-config.ini`, as its only entry (Armcade owns the list). Eden scans it, subfolders included, when it boots a game (validated with updates on x86_64) |
+
+`games list` attaches only the updates and DLC found next to their game; the ones in `updates.dir` are the
+emulator's business.
+
 ## Sources and versions
 
 Armcade stores no list of versions: they are read from each emulator's own releases when installing. The
@@ -205,7 +218,8 @@ that publishes the releases and, per `arch`, which release asset is the AppImage
 
 - Source: Forgejo releases at `git.eden-emu.dev` (its GitHub mirror is blocked by a DMCA notice); assets served from
   `stable.eden-emu.dev`, `clang-pgo` variant (upstream's recommendation), `.zsync` per variant.
-- Config: `~/.config/eden/qt-config.ini`; keys and firmware under `~/.local/share/eden/`.
+- Config: `~/.config/eden/qt-config.ini` (Qt INI: string values are written quoted, so commas and non-ASCII
+  survive); keys and firmware under `~/.local/share/eden/`.
 - Launch: `-f -g <game>`; environment `VK_LOADER_DRIVERS_DISABLE=*lvp*` (its bundled Mesa otherwise picks
   llvmpipe).
 - No RetroAchievements (no Switch sets).

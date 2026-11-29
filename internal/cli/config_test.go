@@ -2,6 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
@@ -56,5 +59,25 @@ func TestConfigErrors(t *testing.T) {
 func TestConfigSpecsText(t *testing.T) {
 	if r := armcade(t, "config", "specs"); r.code != ExitOK || r.stdout == "" {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
+	}
+}
+
+func TestConfigUpdatesDirReachesEden(t *testing.T) {
+	dirs := testDirs(t)
+	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
+	steps := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"config", "set", "updates.dir", "/sd/updates"}, `Paths\external_content_dirs\1\path="/sd/updates"`},
+		{[]string{"config", "unset", "updates.dir"}, `Paths\external_content_dirs\size=0`},
+	}
+	for _, s := range steps {
+		if r := runIn(t, dirs, s.args...); r.code != ExitOK {
+			t.Fatalf("%v: code %d, stderr %q", s.args, r.code, r.stderr)
+		}
+		if got, _ := os.ReadFile(eden); !strings.Contains(string(got), s.want) {
+			t.Errorf("after %v: Eden's config\n%s\nlacks %s", s.args, got, s.want)
+		}
 	}
 }

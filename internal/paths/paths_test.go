@@ -24,7 +24,8 @@ func TestFromEnv(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d, err := FromEnv(env(tt.vars), tt.home)
-			if err != nil || d.Config != tt.config || d.Data != tt.data || d.Data != filepath.Join(d.UserData, "armcade") {
+			if err != nil || d.Config != tt.config || d.Data != tt.data || d.Data != filepath.Join(d.UserData, "armcade") ||
+				d.Config != filepath.Join(d.UserConfig, "armcade") {
 				t.Errorf("got %+v, %v; want %s, %s", d, err, tt.config, tt.data)
 			}
 		})

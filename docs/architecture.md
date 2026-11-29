@@ -41,6 +41,7 @@ Related docs: [CLI](cli.md) · [Emulators, settings and system files](emulators.
 | Settings, per-game overrides | Validate, write emulator configs | UI |
 | RetroAchievements | Sign in, write the token into every emulator | Login form |
 | System files | Recognise in `system_files.dir`, point emulators at them, check before running | UI |
+| Game updates, DLC | Point emulators at `updates.dir` | UI |
 | Games | `games list <dir>`: recognise games and their system in a folder | Which folders; shortcut per game (add, rename, remove) |
 | Run | `run <path>`: check, clean environment, `exec` | Put `run <path>` in the shortcut |
 | Artwork | — | SteamGridDB search, resize, `SetCustomArtworkForApp` |
@@ -77,6 +78,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
 | `internal/catalog` | Where each emulator's builds come from: forge and release asset per arch |
 | `internal/upstream` | Forge release APIs (Forgejo), build per arch, downloads |
+| `internal/ini` | Edits emulator INI files, keeping the lines Armcade does not manage |
 | `internal/setting` | Shared settings vocabulary, specs, layers |
 | `internal/platform` | CPU architecture of the device and of executables |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
@@ -143,7 +145,7 @@ Emulator configs are written as soon as Armcade knows what they must contain, ne
 | Emulator installed or updated | Full config re-applied (updates may migrate or reset files) |
 | `doctor` | Full config re-applied (repairs drift, e.g. an emulator clearing its token) |
 
-Known limitation: Armcade does not check whether the emulator is running. ARMSX2 and Dolphin rewrite their config on
+Known limitation: Armcade does not check whether the emulator is running. ARMSX2, Dolphin and Eden rewrite their config on
 exit, so a change made while the game is open can be lost; the next re-apply restores it.
 
 ## Flows
@@ -223,7 +225,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── config.json                     # global and per-emulator settings, system_files.dir
+├── config.json                     # global and per-emulator settings (system_files.dir, updates.dir)
 ├── secrets.json                    # RetroAchievements token: plain text, 0600
 └── games/<slug>-<hash>/config.json # per-game overrides + the game's path; only for games with overrides
 ~/.local/share/armcade/
