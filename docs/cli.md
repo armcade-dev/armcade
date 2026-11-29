@@ -20,7 +20,7 @@ armcade
 │                                                 --game <path> comes with per-game settings
 │
 ├── games
-│   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  job: recognise games and their system
+│   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  recognise games and their system
 │   ├── use <path> <emulator> [<version>] | use <path> --default
 │   │                                         v1  run this game with another emulator or version (installed by
 │   │                                             run when missing, current unchanged); --default forgets it
@@ -80,8 +80,9 @@ GameCube, Wii or PSP), and stores nothing.
 ```json
 {"path": "/run/media/armada/SD/ROMs/switch/Mario Kart 8 Deluxe.nsp",
  "system": "switch", "title": "Mario Kart 8 Deluxe", "emulator": "eden", "emulator_choice": "default",
- "identity": "switch:0100152000022000", "discs": [], "extras": [],
- "problems": [{"code": "system_files_missing", "params": {"emulator": "eden", "keys": ["prod_keys", "firmware"]}}]}
+ "identity": "switch:0100152000022000", "extras": [],
+ "problems": [{"code": "system_files_missing",
+               "params": {"emulator": "eden", "keys": ["prod_keys", "firmware"]}}]}
 ```
 
 `emulator` is what `run` would use: `emulator_choice` says why (`game`, `system` or `default`, see `games use` and
@@ -99,7 +100,7 @@ when the game is ready. `emulators list` reports the same problems per emulator.
 | Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` |
 | Region or revision duplicates | Each file is its own game |
 | Unrecognised file | Not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
-| BIOS, keys, firmware | Returned apart in `system_files`, never installed |
+| BIOS, keys, firmware | Skipped as `unknown` (they are installed with `emulators files add`) |
 
 `title` is the file name without region, revision and disc tags, as stores write it: No-Intro's and Redump's
 trailing article back in front and their ` - ` as `: ` (`Legend of Zelda, The - The Wind Waker (Europe)` → `The
@@ -119,7 +120,8 @@ With `--json`, every command prints one envelope:
                         "message": "Game file not found"}}
 ```
 
-Jobs (`games list`, `emulators install|update`) print JSON-lines: progress lines first, the envelope last.
+Jobs (`emulators install|update`, and `run` when it installs; later `games list`) print JSON-lines: progress lines
+first, the envelope last.
 
 ```json
 {"type": "progress", "step": "download", "item": "eden", "progress": 0.25}
@@ -131,7 +133,7 @@ Jobs (`games list`, `emulators install|update`) print JSON-lines: progress lines
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
   `run` that installs a missing emulator shows it too. Steps today: `download`.
 
-Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--limit` / `--offset`.
+Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 
 - `data` is always an object, lists inside a named field (`{"emulators": […]}`), so a result can grow without
   breaking the plugin. `internal/cli/testdata/contract/` holds the exact output of each command, checked by a test:
