@@ -204,7 +204,7 @@ that publishes the releases and, per `arch`, which release asset is the AppImage
 |---|---|
 | Channel | Latest stable release only. Later, a `channel` emulator setting (`stable` / `nightly`) for emulators whose nightlies matter |
 | Specific version | `emulators install <name> --version <tag>` |
-| Rollback | Versions installed side by side (`emulators/<name>/<version>.AppImage`) with a `current` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
+| Rollback | Versions installed side by side (`emulators/<name>/<version>.AppImage`, read-only so no self-updating AppImage can change one) with a `current` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
 | Config format changes | Each adapter declares the version range it knows; outside it, it applies what it can and `doctor`/the UI warn that some settings may not apply |
 | Build not upstream | `emulators install <name> --from <file> [--version <name>]`: sha256 computed locally |
 | Version per game | `games use <path> <emulator> <version>`: `run` uses (and installs if needed) that AppImage for the game, `current` stays as it is |
@@ -244,5 +244,6 @@ that publishes the releases and, per `arch`, which release asset is the AppImage
   `[Renderer] resolution_setup` (Eden's enum indexes, each with `\default=false`, which Eden needs to read a stored
   value; `unset` removes both). Its fractional and experimental scales are not offered.
 - Launch: `-f -g <game>`; environment `VK_LOADER_DRIVERS_DISABLE=*lvp*` (its bundled Mesa otherwise picks
-  llvmpipe).
+  llvmpipe) and `DISABLE_AUTO_UPDATES=1` (its AppImage otherwise updates itself in place through zsync, turning the
+  installed version into the latest one).
 - No RetroAchievements (no Switch sets).
