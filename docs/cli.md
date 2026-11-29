@@ -30,7 +30,8 @@ armcade
 │                                                 <v>, or a local AppImage
 │   ├── update [<name>] [--check]             v1  job: latest of the emulator's channel; --check only reports
 │   ├── use <name> <version>                  v1  switch current (rollback)
-│   └── remove <name> [--version <v>]
+│   └── remove <name> [--version <v>]         v1  one version (not the current one) or all; the
+│                                                 emulator's config and saves stay
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin; stores the token only; writes all emulators

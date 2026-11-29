@@ -168,11 +168,16 @@ func (s Store) Install(e Emulator, r io.Reader, v Version) (Version, error) {
 	if err := os.MkdirAll(s.dir(e.ID()), 0o755); err != nil {
 		return Version{}, err
 	}
-	unlock, err := state.Lock(s.dir(e.ID()))
-	if err != nil {
-		return Version{}, err
-	}
-	defer unlock()
+	err := s.locked(e.ID(), func() error {
+		var err error
+		v, err = s.install(e, r, v)
+		return err
+	})
+	return v, err
+}
+
+// install is Install under the emulator's lock.
+func (s Store) install(e Emulator, r io.Reader, v Version) (Version, error) {
 	s.sweep(e.ID())
 
 	staged, sum, err := s.stage(e.ID(), r)
@@ -233,9 +238,76 @@ func (s Store) checkArch(e Emulator, path string) (platform.Arch, error) {
 	return arch, nil
 }
 
-// commit moves the staged file into place and records v as current. State is read and validated before any
-// file is replaced, so a state that cannot be written leaves the installed AppImages untouched.
+// commit moves the staged file into place and records v as current. Callers hold the emulator's lock.
 func (s Store) commit(id, staged string, v Version) error {
+	return s.change(id, func(inst *Installed) error {
+		if err := os.Rename(staged, s.Executable(id, v.Version)); err != nil {
+			return err
+		}
+		inst.Versions = slices.DeleteFunc(inst.Versions, func(x Version) bool { return x.Version == v.Version })
+		inst.Versions = append(inst.Versions, v)
+		inst.Current = v.Version
+		return nil
+	})
+}
+
+// Use makes the installed version of e current.
+func (s Store) Use(e Emulator, version string) (Version, error) {
+	var used Version
+	err := s.locked(e.ID(), func() error {
+		return s.change(e.ID(), func(inst *Installed) error {
+			i := slices.IndexFunc(inst.Versions, func(v Version) bool { return v.Version == version })
+			if i < 0 || !exists(s.Executable(e.ID(), version)) {
+				return errs.NotFoundOf("version", e.ID()+" "+version)
+			}
+			inst.Current, used = version, inst.Versions[i]
+			return nil
+		})
+	})
+	return used, err
+}
+
+// Remove deletes version of e, or every version when version is "". The current version only goes with all the
+// others: alone, it would leave e installed without a current version.
+func (s Store) Remove(e Emulator, version string) error {
+	return s.locked(e.ID(), func() error {
+		return s.change(e.ID(), func(inst *Installed) error {
+			switch {
+			case inst.Current == "":
+				return errs.New(errs.EmulatorMissing, errs.Params{"emulator": e.ID()}, e.Name()+" is not installed")
+			case version == "":
+				*inst = Installed{}
+			case version == inst.Current:
+				return errs.UsageOf(version + " is the current version of " + e.ID() +
+					": switch to another one first, or remove them all")
+			default:
+				n := len(inst.Versions)
+				inst.Versions = slices.DeleteFunc(inst.Versions, func(v Version) bool { return v.Version == version })
+				if len(inst.Versions) == n {
+					return errs.NotFoundOf("version", e.ID()+" "+version)
+				}
+			}
+			return nil
+		})
+	})
+}
+
+// locked runs fn holding the lock of emulator id's folder: installs, switches and removals of one emulator queue
+// up.
+func (s Store) locked(id string, fn func() error) error {
+	unlock, err := state.Lock(s.dir(id))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return fn()
+}
+
+// change applies edit to emulator id's record under the state lock, writes the state, then makes the files match
+// it: the current link points at the current version and AppImages of versions no longer recorded are deleted.
+// State is read and validated before edit runs, so a state that cannot be written leaves the files untouched.
+// Callers hold the emulator's lock.
+func (s Store) change(id string, edit func(inst *Installed) error) error {
 	unlock, err := state.Lock(s.Dirs.State())
 	if err != nil {
 		return err
@@ -245,31 +317,52 @@ func (s Store) commit(id, staged string, v Version) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Rename(staged, s.Executable(id, v.Version)); err != nil {
+	inst := f.Emulators[id]
+	before := slices.Clone(inst.Versions)
+	if err := edit(&inst); err != nil {
 		return err
 	}
-	inst := f.Emulators[id]
-	inst.Versions = slices.DeleteFunc(inst.Versions, func(x Version) bool { return x.Version == v.Version })
-	inst.Versions = append(inst.Versions, v)
-	inst.Current = v.Version
-	f.Emulators[id] = inst
+	if inst.Current == "" {
+		delete(f.Emulators, id)
+	} else {
+		f.Emulators[id] = inst
+	}
 	if err := state.Write(s.file(), f, 0o600); err != nil {
 		return err
 	}
-	return s.link(id, v.Version)
+	for _, v := range before {
+		if !slices.ContainsFunc(inst.Versions, func(x Version) bool { return x.Version == v.Version }) {
+			if err := os.Remove(s.Executable(id, v.Version)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
+	}
+	return s.link(id, inst.Current)
 }
 
-// link atomically points emulators/<id>/current at a version, for people and other frontends.
+// link atomically points emulators/<id>/current at a version, for people and other frontends; "" removes it.
 func (s Store) link(id, version string) error {
+	current := filepath.Join(s.dir(id), "current")
+	if version == "" {
+		if err := os.Remove(current); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return state.SyncDir(s.dir(id))
+	}
 	tmp := filepath.Join(s.dir(id), ".current.tmp")
 	_ = os.Remove(tmp)
 	if err := os.Symlink(version+".AppImage", tmp); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, filepath.Join(s.dir(id), "current")); err != nil {
+	if err := os.Rename(tmp, current); err != nil {
 		return err
 	}
 	return state.SyncDir(s.dir(id))
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func (s Store) read() (installedFile, error) {

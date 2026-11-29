@@ -206,3 +206,77 @@ func TestStatuses(t *testing.T) {
 type fakeEmulator struct{ Eden }
 
 func (fakeEmulator) ID() string { return "fake" }
+
+// installVersions installs the test binary as each of versions, the last one ending current.
+func installVersions(t *testing.T, s Store, versions ...string) {
+	t.Helper()
+	for _, v := range versions {
+		if _, err := s.InstallFile(Eden{}, elfOfThisArch(t), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestUseSwitchesTheCurrentVersion(t *testing.T) {
+	s := testStore(t)
+	installVersions(t, s, "v1", "v2")
+
+	v, err := s.Use(Eden{}, "v1")
+	if err != nil || v.Version != "v1" {
+		t.Fatalf("got %+v, %v", v, err)
+	}
+	if exe, _ := s.CurrentExecutable(Eden{}); exe != s.Executable("eden", "v1") {
+		t.Errorf("current executable %q", exe)
+	}
+	if target, _ := os.Readlink(filepath.Join(s.Dirs.Emulators(), "eden", "current")); target != "v1.AppImage" {
+		t.Errorf("current -> %q", target)
+	}
+	if _, err := s.Use(Eden{}, "v9"); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("unknown version: got %v, want %s", err, errs.NotFound)
+	}
+	if err := os.Remove(s.Executable("eden", "v2")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Use(Eden{}, "v2"); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("deleted AppImage: got %v, want %s", err, errs.NotFound)
+	}
+}
+
+func TestRemoveOneVersion(t *testing.T) {
+	s := testStore(t)
+	installVersions(t, s, "v1", "v2")
+
+	if err := s.Remove(Eden{}, "v2"); errs.CodeOf(err) != errs.Usage {
+		t.Errorf("current version: got %v, want %s", err, errs.Usage)
+	}
+	if err := s.Remove(Eden{}, "v9"); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("unknown version: got %v, want %s", err, errs.NotFound)
+	}
+	if err := s.Remove(Eden{}, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if exists(s.Executable("eden", "v1")) || !exists(s.Executable("eden", "v2")) {
+		t.Error("want v1's AppImage deleted and v2's kept")
+	}
+	if inst, _, _ := s.Installed("eden"); len(inst.Versions) != 1 || inst.Current != "v2" {
+		t.Errorf("installed: %+v", inst)
+	}
+}
+
+func TestRemoveEveryVersion(t *testing.T) {
+	s := testStore(t)
+	installVersions(t, s, "v1", "v2")
+
+	if err := s.Remove(Eden{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(s.Dirs.Emulators(), "eden")); len(entries) != 1 { // .lock
+		t.Errorf("left in the emulator's folder: %v", entries)
+	}
+	if _, found, _ := s.Installed("eden"); found {
+		t.Error("still installed")
+	}
+	if err := s.Remove(Eden{}, ""); errs.CodeOf(err) != errs.EmulatorMissing {
+		t.Errorf("again: got %v, want %s", err, errs.EmulatorMissing)
+	}
+}

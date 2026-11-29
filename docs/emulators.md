@@ -174,7 +174,7 @@ that publishes the releases and, per `arch`, which release asset is the AppImage
 
 | Piece | How |
 |---|---|
-| Install | `emulators install <name>` asks the forge API for the latest stable release (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch`, downloads it from upstream, checks it is an ELF for that `arch` and records its sha256. When that version is already current, nothing is downloaded |
+| Install | `emulators install <name>` asks the forge API for the latest stable release (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch`, downloads it from upstream, checks it is an ELF for that `arch` and records its sha256. When that version is still installed, it becomes current again without a download |
 | Forges | One `upstream.Releases` implementation per `type`: `forgejo` today; `github` with the first emulator released there. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy in `state/`) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
@@ -184,7 +184,7 @@ that publishes the releases and, per `arch`, which release asset is the AppImage
 |---|---|
 | Channel | Latest stable release only. Later, a `channel` emulator setting (`stable` / `nightly`) for emulators whose nightlies matter |
 | Specific version | `emulators install <name> --version <tag>` |
-| Rollback | Versions installed side by side (`emulators/<name>/<version>.AppImage`) with a `current` link; later `emulators use <name> <version>` switches it |
+| Rollback | Versions installed side by side (`emulators/<name>/<version>.AppImage`) with a `current` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
 | Config format changes | Each adapter declares the version range it knows; outside it, it applies what it can and `doctor`/the UI warn that some settings may not apply |
 | Build not upstream | `emulators install <name> --from <file> [--version <name>]`: sha256 computed locally |
 | Version per game | Later: a game-scope `emulator.version` setting `run` would use to pick the AppImage |
