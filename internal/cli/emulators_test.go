@@ -144,7 +144,7 @@ func job(t *testing.T, stdout string) ([]progressLine, decoded) {
 	var progress []progressLine
 	for i, l := range lines[:len(lines)-1] {
 		var p progressLine
-		if err := json.Unmarshal([]byte(l), &p); err != nil || p.Step != "download" || p.Item != "eden" {
+		if err := json.Unmarshal([]byte(l), &p); err != nil || p.Type != "progress" || p.Step != "download" || p.Item != "eden" {
 			t.Fatalf("line %d is not a progress line: %q", i, l)
 		}
 		if i > 0 && p.Progress <= progress[i-1].Progress {

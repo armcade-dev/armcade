@@ -121,7 +121,7 @@ With `--json`, every command prints one envelope:
 Jobs (`games list`, `emulators install|update`) print JSON-lines: progress lines first, the envelope last.
 
 ```json
-{"step": "download", "item": "eden", "progress": 0.25}
+{"type": "progress", "step": "download", "item": "eden", "progress": 0.25}
 {"ok": true, "data": {...}}
 ```
 

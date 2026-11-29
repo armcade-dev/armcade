@@ -8,6 +8,7 @@ import (
 
 // progressLine is one progress report of a job with --json, printed before its envelope (docs/cli.md#output).
 type progressLine struct {
+	Type     string  `json:"type"`     // always "progress": tells it from the envelope
 	Step     string  `json:"step"`     // "download"
 	Item     string  `json:"item"`     // what the step works on: an emulator ID
 	Progress float64 `json:"progress"` // 0..1; stays 0 when the total is unknown
@@ -24,7 +25,7 @@ type progress struct {
 }
 
 func newProgress(env *Env, step, item, text string, total int64) *progress {
-	return &progress{env: env, line: progressLine{Step: step, Item: item}, text: text, total: total, last: -1}
+	return &progress{env: env, line: progressLine{Type: "progress", Step: step, Item: item}, text: text, total: total, last: -1}
 }
 
 // at reports done units of total.
