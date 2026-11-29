@@ -32,8 +32,7 @@ type Version struct {
 	Version     string        `json:"version"`
 	Arch        platform.Arch `json:"arch"`
 	SHA256      string        `json:"sha256"`
-	Source      string        `json:"source"`   // file path or URL it came from
-	Verified    bool          `json:"verified"` // matched the emulator index
+	Source      string        `json:"source"` // file path or URL it came from
 	InstalledAt time.Time     `json:"installed_at"`
 }
 
@@ -137,11 +136,8 @@ func (s Store) CurrentExecutable(e Emulator) (string, error) {
 }
 
 // InstallFile installs the AppImage at src as version of e and makes it current. An empty version becomes
-// "local-<sha256 prefix>". The build is unverified: it did not come from the emulator index.
+// "local-<sha256 prefix>".
 func (s Store) InstallFile(e Emulator, src, version string) (Version, error) {
-	if version != "" && !validVersion.MatchString(version) {
-		return Version{}, errs.UsageOf("invalid version name: " + version)
-	}
 	in, err := os.Open(src)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Version{}, errs.NotFoundOf("file", src)
@@ -151,13 +147,24 @@ func (s Store) InstallFile(e Emulator, src, version string) (Version, error) {
 	}
 	defer func() { _ = in.Close() }()
 
-	return s.install(e, in, Version{Version: version, Source: src})
+	return s.Install(e, in, Version{Version: version, Source: src})
 }
 
-// install stages r, checks it and commits it as v. It holds the emulator's lock throughout, so concurrent
-// installs of one emulator queue up and leftovers of an interrupted install can be swept safely. Downloads
-// will reuse it with another reader.
-func (s Store) install(e Emulator, r io.Reader, v Version) (Version, error) {
+func checkVersion(version string) error {
+	if version != "" && !validVersion.MatchString(version) {
+		return errs.UsageOf("invalid version name: " + version)
+	}
+	return nil
+}
+
+// Install reads an AppImage from r (a file, a download), checks it and makes it current as v, filling in its
+// architecture, sha256 and install time; v.Version and v.Source come from the caller. It holds the emulator's
+// lock throughout, so concurrent installs of one emulator queue up and leftovers of an interrupted install can
+// be swept safely.
+func (s Store) Install(e Emulator, r io.Reader, v Version) (Version, error) {
+	if err := checkVersion(v.Version); err != nil {
+		return Version{}, err
+	}
 	if err := os.MkdirAll(s.dir(e.ID()), 0o755); err != nil {
 		return Version{}, err
 	}

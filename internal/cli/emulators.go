@@ -66,7 +66,7 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 type installOutput emulators.Version
 
 func (o installOutput) String() string {
-	return fmt.Sprintf("installed %s (%s, unverified)", o.Version, o.Arch)
+	return fmt.Sprintf("installed %s (%s) from %s", o.Version, o.Arch, o.Source)
 }
 
 func newEmulatorsInstallCmd(env *Env) *cobra.Command {
@@ -90,7 +90,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			return env.Print(installOutput(v))
 		},
 	}
-	cmd.Flags().StringVar(&from, "from", "", "local AppImage to install (marked unverified)")
+	cmd.Flags().StringVar(&from, "from", "", "local AppImage to install")
 	cmd.Flags().StringVar(&version, "version", "", "version name (default: local-<sha256 prefix>)")
 	_ = cmd.MarkFlagRequired("from") // until the emulator index exists
 	return cmd

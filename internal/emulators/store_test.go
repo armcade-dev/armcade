@@ -37,7 +37,7 @@ func TestInstallFileMakesItCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Version != "local-"+v.SHA256[:12] || v.Arch != s.Arch || v.Verified || !v.InstalledAt.Equal(now) {
+	if v.Version != "local-"+v.SHA256[:12] || v.Arch != s.Arch || !v.InstalledAt.Equal(now) {
 		t.Errorf("got %+v", v)
 	}
 
