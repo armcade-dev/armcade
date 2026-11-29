@@ -81,7 +81,7 @@ func (r Runner) Plan(path string) (Plan, error) {
 		return Plan{}, err
 	}
 	if game.Kind != systems.KindGame {
-		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path, "kind": game.Kind},
+		return Plan{}, errs.New(errs.NotAGame, errs.Params{"path": path, "kind": game.Kind},
 			"not a playable game but "+string(game.Kind)+": "+path)
 	}
 	pick, ok, err := r.Pick(game)
@@ -89,7 +89,8 @@ func (r Runner) Plan(path string) (Plan, error) {
 		return Plan{}, err
 	}
 	if !ok {
-		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path}, "no emulator for "+string(game.System))
+		return Plan{}, errs.New(errs.EmulatorUnsupported, errs.Params{"system": game.System, "arch": r.Store.Arch},
+			"no emulator runs "+string(game.System)+" games on "+string(r.Store.Arch))
 	}
 	build := pick.Build
 	problems, err := r.Check(build)

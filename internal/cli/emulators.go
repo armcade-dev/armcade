@@ -187,7 +187,8 @@ func availableBuild(ctx context.Context, env *Env, id string) (emulators.Build, 
 		return emulators.Build{}, errs.NotFoundOf("emulator", id)
 	}
 	if !b.RunsOn(env.Arch) {
-		return emulators.Build{}, errs.UsageOf(fmt.Sprintf("%s is not built for %s", b.Name, env.Arch))
+		return emulators.Build{}, errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": b.ID, "arch": env.Arch},
+			fmt.Sprintf("%s is not built for %s", b.Name, env.Arch))
 	}
 	return b, nil
 }

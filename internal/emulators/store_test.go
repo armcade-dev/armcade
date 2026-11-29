@@ -108,8 +108,8 @@ func assertNoLeftovers(t *testing.T, s Store) {
 func TestInstallRejectsUnsafeVersionNames(t *testing.T) {
 	for _, version := range []string{"../../escaped", "a/b", ".hidden", "v 1"} {
 		s := testStore(t)
-		if _, err := s.InstallFile(eden, elfOfThisArch(t), version); errs.CodeOf(err) != errs.Usage {
-			t.Errorf("%q: got %v, want %s", version, err, errs.Usage)
+		if _, err := s.InstallFile(eden, elfOfThisArch(t), version); errs.CodeOf(err) != errs.VersionInvalid {
+			t.Errorf("%q: got %v, want %s", version, err, errs.VersionInvalid)
 		}
 		if entries, _ := os.ReadDir(s.Dirs.Data); len(entries) != 0 {
 			t.Errorf("%q: files written: %v", version, entries)
@@ -176,7 +176,8 @@ func TestStatuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || !got[0].Installed || got[0].Current.Version != "v1" || got[1].Installed || got[1].Current != nil {
+	if len(got) != 2 || !got[0].Installed || got[0].Current.Version != "v1" || got[0].Adapter != "eden" ||
+		got[1].Installed || got[1].Current != nil {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -221,8 +222,8 @@ func TestRemoveOneVersion(t *testing.T) {
 	s := testStore(t)
 	installVersions(t, s, "v1", "v2")
 
-	if err := s.Remove(eden, "v2"); errs.CodeOf(err) != errs.Usage {
-		t.Errorf("current version: got %v, want %s", err, errs.Usage)
+	if err := s.Remove(eden, "v2"); errs.CodeOf(err) != errs.VersionCurrent {
+		t.Errorf("current version: got %v, want %s", err, errs.VersionCurrent)
 	}
 	if err := s.Remove(eden, "v9"); errs.CodeOf(err) != errs.NotFound {
 		t.Errorf("unknown version: got %v, want %s", err, errs.NotFound)

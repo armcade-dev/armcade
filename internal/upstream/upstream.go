@@ -78,9 +78,17 @@ type body struct {
 func (b body) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
 	if err != nil && !errors.Is(err, io.EOF) {
-		err = errs.New(errs.DownloadFailed, errs.Params{"url": b.url}, err.Error())
+		err = downloadFailed(b.url, err)
 	}
 	return n, err
+}
+
+// downloadFailed reports a network error, or the user stopping armcade (Ctrl-C, SIGTERM) as cancelled.
+func downloadFailed(url string, err error) *errs.Error {
+	if errors.Is(err, context.Canceled) {
+		return errs.New(errs.Cancelled, nil, "cancelled")
+	}
+	return errs.New(errs.DownloadFailed, errs.Params{"url": url}, err.Error())
 }
 
 // get sends a GET request and returns the response when it is 200 OK. A 404 returns notFound when given; other
@@ -93,7 +101,7 @@ func get(ctx context.Context, client *http.Client, url string, notFound *errs.Er
 	req.Header.Set("User-Agent", "armcade")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, errs.New(errs.DownloadFailed, errs.Params{"url": url}, err.Error())
+		return nil, downloadFailed(url, err)
 	}
 	if resp.StatusCode == http.StatusOK {
 		return resp, nil

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/armcade-dev/armcade/internal/errs"
 )
 
 type doc struct {
@@ -43,7 +45,7 @@ func TestReadCorrupt(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Read(path, &doc{}); err == nil {
-		t.Error("want an error for a corrupt file")
+	if _, err := Read(path, &doc{}); errs.CodeOf(err) != errs.StateCorrupt {
+		t.Errorf("got %v, want %s", err, errs.StateCorrupt)
 	}
 }

@@ -154,7 +154,7 @@ func TestRunRefusesUpdatesAndDLC(t *testing.T) {
 	f := newFixture(t, true, nil)
 	update := filepath.Join(filepath.Dir(f.game), "update.nsp")
 	write(t, update, systemstest.SwitchGame("0100DCA0064A6800"))
-	if err := f.runner.Run(update); errs.CodeOf(err) != errs.GameUnknown || len(*f.calls) != 0 {
+	if err := f.runner.Run(update); errs.CodeOf(err) != errs.NotAGame || len(*f.calls) != 0 {
 		t.Errorf("got %v and %d exec calls", err, len(*f.calls))
 	}
 }

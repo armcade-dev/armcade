@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -144,5 +145,14 @@ func TestResolve(t *testing.T) {
 	}
 	if _, err := Resolve(t.Context(), srv.Client(), "eden", entry, "riscv64", ""); errs.CodeOf(err) != errs.BuildUnavailable {
 		t.Errorf("riscv64: got %v, want %s", err, errs.BuildUnavailable)
+	}
+}
+
+func TestDownloadCancelled(t *testing.T) {
+	srv := forge(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel() // as Ctrl-C or SIGTERM would
+	if _, _, err := Download(ctx, srv.Client(), srv.URL+"/file"); errs.CodeOf(err) != errs.Cancelled {
+		t.Errorf("got %v, want %s", err, errs.Cancelled)
 	}
 }

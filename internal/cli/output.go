@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"strings"
 	"text/tabwriter"
 
@@ -71,6 +72,9 @@ func report(env *Env, stderr io.Writer, e *errs.Error) {
 func asError(err error, usage bool) *errs.Error {
 	if coded, ok := errors.AsType[*errs.Error](err); ok {
 		return coded
+	}
+	if pathErr, ok := errors.AsType[*fs.PathError](err); ok && !usage { // a full disk, a read-only folder…
+		return errs.New(errs.IOFailed, errs.Params{"path": pathErr.Path, "op": pathErr.Op}, err.Error())
 	}
 	if usage {
 		return errs.UsageOf(err.Error())

@@ -202,7 +202,7 @@ func TestEmulatorsUseAndRemove(t *testing.T) {
 		{[]string{"emulators", "use", "eden", "v1"}, ""},
 		{[]string{"emulators", "use", "eden", "v9"}, errs.NotFound},
 		{[]string{"emulators", "use", "cemu", "v1"}, errs.NotFound},
-		{[]string{"emulators", "remove", "eden", "--version", "v1"}, errs.Usage},
+		{[]string{"emulators", "remove", "eden", "--version", "v1"}, errs.VersionCurrent},
 		{[]string{"emulators", "remove", "eden", "--version", "v2"}, ""},
 		{[]string{"emulators", "remove", "eden"}, ""},
 		{[]string{"emulators", "remove", "eden"}, errs.EmulatorMissing},

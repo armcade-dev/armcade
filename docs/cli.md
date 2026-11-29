@@ -145,12 +145,16 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | Code | Params | When |
 |---|---|---|
 | `usage` | `detail` | Invalid command, flag or argument |
-| `not_found` | `kind`, `id` | Unknown emulator, version, setting or file |
+| `not_found` | `kind`, `id` (`emulator` for a version) | Unknown emulator, version, setting or file |
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
-| `emulator_missing` | `emulator` | Emulator not installed |
+| `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
+| `emulator_missing` | `emulator`, `version` (when one was chosen) | Emulator, or that version of it, not installed |
+| `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator`, or `key` and `path` | The file to install is not an AppImage (ELF executable), or not what its system file key says |
+| `version_invalid` | `version` | A version name that cannot name a file |
+| `version_current` | `emulator`, `version` | Removing the current version alone |
 | `system_files_missing` | `emulator`, `keys` | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
@@ -158,7 +162,10 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
 | `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game) |
 | `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
+| `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
 | `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |
+| `state_corrupt` | `file` | One of armcade's own files cannot be read |
+| `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
 | `internal` | — | Bug; details in the log |

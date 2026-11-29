@@ -182,7 +182,8 @@ func gameToChoose(path string) (systems.File, error) {
 		return systems.File{}, err
 	}
 	if game.Kind != systems.KindGame {
-		return systems.File{}, errs.New(errs.GameUnknown, errs.Params{"path": abs}, "not a playable game: "+abs)
+		return systems.File{}, errs.New(errs.NotAGame, errs.Params{"path": abs, "kind": game.Kind},
+			"not a playable game but "+string(game.Kind)+": "+abs)
 	}
 	return game, nil
 }
@@ -210,7 +211,8 @@ func buildFor(ctx context.Context, env *Env, id string, system systems.ID) (emul
 		return emulators.Build{}, err
 	}
 	if !b.Runs(system) {
-		return emulators.Build{}, errs.UsageOf(fmt.Sprintf("%s does not run %s games", b.Name, system))
+		return emulators.Build{}, errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": b.ID, "system": system},
+			fmt.Sprintf("%s does not run %s games", b.Name, system))
 	}
 	return b, nil
 }

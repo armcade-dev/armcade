@@ -5,10 +5,11 @@ package state
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/armcade-dev/armcade/internal/errs"
 )
 
 const dirPerm = 0o700
@@ -23,7 +24,7 @@ func Read(path string, v any) (found bool, err error) {
 		return false, err
 	}
 	if err := json.Unmarshal(data, v); err != nil {
-		return false, fmt.Errorf("corrupt state file %s: %w", path, err)
+		return false, errs.New(errs.StateCorrupt, errs.Params{"file": path}, "corrupt file "+path+": "+err.Error())
 	}
 	return true, nil
 }

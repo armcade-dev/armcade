@@ -169,7 +169,7 @@ func TestGamesUse(t *testing.T) {
 		{nil, "", "default", ""},
 		{[]string{"games", "use", mk8, "eden", "v0.3.0-nightly"}, "", "game", "v0.3.0-nightly"},
 		{[]string{"games", "use", mk8, "cemu"}, errs.NotFound, "game", "v0.3.0-nightly"},
-		{[]string{"games", "use", mk8, "eden", "../x"}, errs.Usage, "game", "v0.3.0-nightly"},
+		{[]string{"games", "use", mk8, "eden", "../x"}, errs.VersionInvalid, "game", "v0.3.0-nightly"},
 		{[]string{"games", "use", filepath.Join(roms, "notes.txt"), "eden"}, errs.GameUnknown, "game", "v0.3.0-nightly"},
 		{[]string{"games", "use", mk8, "--default"}, "", "default", ""},
 	}

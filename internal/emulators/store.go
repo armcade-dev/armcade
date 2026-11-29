@@ -158,9 +158,14 @@ func (s Store) CurrentExecutable(b Build) (string, error) {
 		return "", err
 	}
 	if !ok {
-		return "", errs.New(errs.EmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
+		return "", NotInstalled(b)
 	}
 	return s.Executable(b.ID, inst.Current), nil
+}
+
+// NotInstalled is the emulator_missing error of b.
+func NotInstalled(b Build) *errs.Error {
+	return errs.New(errs.EmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
 }
 
 // InstallFile installs the AppImage at src as version of b and makes it current. An empty version becomes
@@ -180,7 +185,7 @@ func (s Store) InstallFile(b Build, src, version string) (Version, error) {
 // CheckVersion refuses a version name that cannot name a file safely.
 func CheckVersion(version string) error {
 	if version != "" && !validVersion.MatchString(version) {
-		return errs.UsageOf("invalid version name: " + version)
+		return errs.New(errs.VersionInvalid, errs.Params{"version": version}, "invalid version name: "+version)
 	}
 	return nil
 }
@@ -269,7 +274,7 @@ func (s Store) Use(b Build, version string) (Version, error) {
 	}
 	i := slices.IndexFunc(inst.Versions, func(v Version) bool { return v.Version == version })
 	if i < 0 {
-		return Version{}, errs.NotFoundOf("version", b.ID+" "+version)
+		return Version{}, versionNotFound(b, version)
 	}
 	return inst.Versions[i], s.link(b.ID, version)
 }
@@ -282,12 +287,12 @@ func (s Store) Remove(b Build, version string) error {
 	case err != nil:
 		return err
 	case !found:
-		return errs.New(errs.EmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
+		return NotInstalled(b)
 	case version == inst.Current:
-		return errs.UsageOf(version + " is the current version of " + b.ID +
-			": switch to another one first, or remove them all")
+		return errs.New(errs.VersionCurrent, errs.Params{"emulator": b.ID, "version": version},
+			version+" is the current version of "+b.ID+": switch to another one first, or remove them all")
 	case version != "" && !slices.ContainsFunc(inst.Versions, func(v Version) bool { return v.Version == version }):
-		return errs.NotFoundOf("version", b.ID+" "+version)
+		return versionNotFound(b, version)
 	}
 	for _, v := range inst.Versions {
 		if version == "" || v.Version == version {
@@ -320,4 +325,9 @@ func (s Store) link(id, version string) error {
 		return err
 	}
 	return state.SyncDir(s.dir(id))
+}
+
+func versionNotFound(b Build, version string) *errs.Error {
+	return errs.New(errs.NotFound, errs.Params{"kind": "version", "emulator": b.ID, "id": version},
+		b.Name+" "+version+" is not installed")
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -168,5 +169,12 @@ func TestMissingRequiredFlagIsUsage(t *testing.T) {
 	r := runWith(t, testDirs(t), withRequired, "--json", "needs")
 	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.Usage {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+}
+
+func TestFileSystemErrorsAreIOFailed(t *testing.T) {
+	err := &fs.PathError{Op: "open", Path: "/ro/qt-config.ini", Err: fs.ErrPermission}
+	if e := asError(err, false); e.Code != errs.IOFailed || e.Params["path"] != "/ro/qt-config.ini" {
+		t.Errorf("got %+v", e)
 	}
 }
