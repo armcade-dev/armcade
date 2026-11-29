@@ -8,24 +8,51 @@ import (
 
 // NSP returns a PFS0 container holding empty files with the given names.
 func NSP(names ...string) []byte {
-	var table bytes.Buffer
-	offsets := make([]uint32, len(names))
+	entries := make([]Entry, len(names))
 	for i, n := range names {
-		offsets[i] = uint32(table.Len())
-		table.WriteString(n)
+		entries[i] = Entry{Name: n}
+	}
+	return NSPOf(entries...)
+}
+
+// Entry is a file inside a test container.
+type Entry struct {
+	Name string
+	Data []byte
+}
+
+// NSPOf returns a PFS0 container holding entries.
+func NSPOf(entries ...Entry) []byte {
+	var table, data bytes.Buffer
+	type header struct {
+		Offset, Size uint64
+		Name, _      uint32
+	}
+	headers := make([]header, len(entries))
+	for i, e := range entries {
+		headers[i] = header{Offset: uint64(data.Len()), Size: uint64(len(e.Data)), Name: uint32(table.Len())}
+		table.WriteString(e.Name)
 		table.WriteByte(0)
+		data.Write(e.Data)
 	}
 	var b bytes.Buffer
 	b.WriteString("PFS0")
-	_ = binary.Write(&b, binary.LittleEndian, []uint32{uint32(len(names)), uint32(table.Len()), 0})
-	for _, off := range offsets {
-		_ = binary.Write(&b, binary.LittleEndian, struct {
-			Offset, Size uint64
-			Name, _      uint32
-		}{Name: off})
-	}
+	_ = binary.Write(&b, binary.LittleEndian, []uint32{uint32(len(entries)), uint32(table.Len()), 0})
+	_ = binary.Write(&b, binary.LittleEndian, headers)
 	b.Write(table.Bytes())
+	b.Write(data.Bytes())
 	return b.Bytes()
+}
+
+// ContentMeta returns a .cnmt.xml naming titleID (16 hex digits), as dump tools write it.
+func ContentMeta(titleID string) Entry {
+	return Entry{Name: "62d9351e57ddb5d9c6096a846794d756.cnmt.xml", Data: []byte(`<?xml version="1.0" encoding="utf-8"?>
+<ContentMeta>
+  <Type>Application</Type>
+  <Id>0x` + titleID + `</Id>
+  <Version>0</Version>
+</ContentMeta>
+`)}
 }
 
 // SwitchGame returns an NSP whose ticket names titleID (16 hex digits).

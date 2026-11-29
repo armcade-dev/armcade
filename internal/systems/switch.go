@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -41,11 +42,15 @@ func (Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) 
 	var known bool
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".nsp":
-		names, ok, err := pfs0Names(r, size)
+		entries, ok, err := pfs0Entries(r, size)
 		if !ok {
 			return File{}, false, err
 		}
-		titleID, known = ticketTitleID(names)
+		if titleID, known = ticketTitleID(entries); !known {
+			if titleID, known, err = cnmtTitleID(r, entries); err != nil {
+				return File{}, false, err
+			}
+		}
 	case ".xci":
 		magic := make([]byte, 4)
 		if ok, err := readAt(r, magic, xciMagicOffset); !ok || string(magic) != "HEAD" {
@@ -85,8 +90,14 @@ func switchIdentity(titleID uint64) string {
 	return fmt.Sprintf("%s:%016X", SwitchID, titleID)
 }
 
-// pfs0Names returns the file names inside a PFS0 container, or ok=false when r is not one.
-func pfs0Names(r io.ReaderAt, size int64) (names []string, ok bool, err error) {
+// pfs0Entry is a file inside a PFS0 container: its name, and where its data is in the container.
+type pfs0Entry struct {
+	name         string
+	offset, size int64
+}
+
+// pfs0Entries returns the files inside a PFS0 container, or ok=false when r is not one.
+func pfs0Entries(r io.ReaderAt, size int64) (entries []pfs0Entry, ok bool, err error) {
 	header := make([]byte, pfs0HeaderSize)
 	if ok, err := readAt(r, header, 0); !ok || string(header[:4]) != "PFS0" {
 		return nil, false, err
@@ -104,14 +115,19 @@ func pfs0Names(r io.ReaderAt, size int64) (names []string, ok bool, err error) {
 	}
 	nameTable := table[count*pfs0EntrySize:]
 	for i := range count {
-		offset := int64(binary.LittleEndian.Uint32(table[i*pfs0EntrySize+16:]))
-		if offset >= int64(len(nameTable)) {
+		entry := table[i*pfs0EntrySize:]
+		nameOffset := int64(binary.LittleEndian.Uint32(entry[16:]))
+		if nameOffset >= int64(len(nameTable)) {
 			return nil, false, nil
 		}
-		name, _, _ := bytes.Cut(nameTable[offset:], []byte{0})
-		names = append(names, string(name))
+		name, _, _ := bytes.Cut(nameTable[nameOffset:], []byte{0})
+		entries = append(entries, pfs0Entry{
+			name:   string(name),
+			offset: tableEnd + int64(binary.LittleEndian.Uint64(entry[0:])),
+			size:   int64(binary.LittleEndian.Uint64(entry[8:])),
+		})
 	}
-	return names, true, nil
+	return entries, true, nil
 }
 
 // readAt fills buf from r at off. A short read means the file is not what was expected (ok=false, no error);
@@ -129,9 +145,9 @@ func readAt(r io.ReaderAt, buf []byte, off int64) (ok bool, err error) {
 
 // ticketTitleID reads the title ID from the tickets' names: a ticket is named after its rights ID, the title ID
 // (8 bytes) followed by the key generation (8 bytes), in hex. In a bundle (game + update + DLC) the game wins.
-func ticketTitleID(names []string) (id uint64, ok bool) {
-	for _, n := range names {
-		name, isTicket := strings.CutSuffix(strings.ToLower(n), ".tik")
+func ticketTitleID(entries []pfs0Entry) (id uint64, ok bool) {
+	for _, e := range entries {
+		name, isTicket := strings.CutSuffix(strings.ToLower(e.name), ".tik")
 		rightsID, err := hex.DecodeString(name)
 		if !isTicket || err != nil || len(rightsID) != 16 {
 			continue
@@ -145,6 +161,40 @@ func ticketTitleID(names []string) (id uint64, ok bool) {
 		}
 	}
 	return id, ok
+}
+
+// cnmtMaxSize bounds the content metadata read: a real .cnmt.xml is a few KB.
+const cnmtMaxSize = 1 << 16
+
+// cnmtTitleID reads the title ID from the plain-text content metadata (.cnmt.xml) many NSPs carry, for those
+// without a ticket (titles that need none). In a bundle the game wins, as for tickets.
+func cnmtTitleID(r io.ReaderAt, entries []pfs0Entry) (id uint64, ok bool, err error) {
+	for _, e := range entries {
+		if !strings.HasSuffix(strings.ToLower(e.name), ".cnmt.xml") || e.size > cnmtMaxSize {
+			continue
+		}
+		data := make([]byte, e.size)
+		if read, err := readAt(r, data, e.offset); !read {
+			return 0, false, err
+		}
+		var meta struct {
+			ID string `xml:"Id"`
+		}
+		if xml.Unmarshal(data, &meta) != nil {
+			continue
+		}
+		titleID, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(meta.ID), "0x"), 16, 64)
+		if err != nil {
+			continue
+		}
+		if kind, _ := titleKind(titleID); kind == KindGame {
+			return titleID, true, nil
+		}
+		if !ok {
+			id, ok = titleID, true
+		}
+	}
+	return id, ok, nil
 }
 
 // fileNameTitleID reads a title ID in brackets, as dump tools name files: "Game [0100152000022000][v0].nsp".

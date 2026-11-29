@@ -104,8 +104,10 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 
 A game is its file: `armcade run <path>`, `armcade games use <path> …`. There is no game registry and no discovery
 state; `games list <dir>` reads a folder on demand and stores nothing. What armcade stores about a game (the
-emulator chosen for it, later its settings) is keyed by its **identity**, read from its content (Switch title ID),
-so it survives moves and renames, and duplicates of one game share it.
+emulator chosen for it, later its settings) is keyed by its **identity**, read from its content (Switch title ID:
+from the NSP's ticket or its plain-text content metadata, else a `[0100…]` in the file name), so it survives moves
+and renames, and duplicates of one game share it. A game without one (some NSPs carry neither) cannot keep a
+choice; reading it from the encrypted NCA header with the user's keys would cover those.
 
 | Consequence | Accepted because |
 |---|---|
