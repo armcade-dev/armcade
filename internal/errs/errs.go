@@ -15,6 +15,8 @@ const (
 	ArchMismatch    = "arch_mismatch"
 	InvalidFile     = "invalid_file"
 	StateNewer      = "state_newer"
+	SettingInvalid  = "setting_invalid"
+	SettingScope    = "setting_scope"
 	ExecFailed      = "exec_failed"
 )
 
