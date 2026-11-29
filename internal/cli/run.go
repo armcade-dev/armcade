@@ -22,7 +22,7 @@ func newRunCmd(env *Env) *cobra.Command {
 			return cobra.ExactArgs(1)(cmd, args)
 		},
 		RunE: func(_ *cobra.Command, args []string) error {
-			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), env.Dirs.Logs())
+			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), env.checker().Emulator, env.Dirs.Logs())
 			if !last {
 				return runner.Run(args[0])
 			}

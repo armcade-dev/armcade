@@ -24,7 +24,8 @@ var dropped = []string{"LD_PRELOAD", "LD_LIBRARY_PATH"}
 // Runner holds what a run depends on, so tests can replace exec, the emulators and the environment.
 type Runner struct {
 	Systems  []systems.System
-	Emulator func(systems.ID) (emulators.Emulator, bool) // emulators.ForSystem in production
+	Emulator func(systems.ID) (emulators.Emulator, bool)     // emulators.ForSystem in production
+	Check    func(emulators.Emulator) ([]*errs.Error, error) // what stops it from running (package check)
 	Store    emulators.Store
 	Environ  []string
 	Exec     func(argv0 string, argv, envv []string) error // syscall.Exec in production
@@ -33,10 +34,11 @@ type Runner struct {
 }
 
 // New returns the runner of this process: every system, each system's emulator, the real environment and exec.
-func New(store emulators.Store, logs string) Runner {
+func New(store emulators.Store, check func(emulators.Emulator) ([]*errs.Error, error), logs string) Runner {
 	return Runner{
 		Systems:  systems.All(),
 		Emulator: emulators.ForSystem,
+		Check:    check,
 		Store:    store,
 		Environ:  os.Environ(),
 		Exec:     syscall.Exec,
@@ -78,6 +80,13 @@ func (r Runner) Plan(path string) (Plan, error) {
 	emu, ok := r.Emulator(game.System)
 	if !ok {
 		return Plan{}, errs.New(errs.GameUnknown, errs.Params{"path": path}, "no emulator for "+string(game.System))
+	}
+	problems, err := r.Check(emu)
+	if err != nil {
+		return Plan{}, err
+	}
+	if len(problems) > 0 {
+		return Plan{}, problems[0]
 	}
 	exe, err := r.Store.CurrentExecutable(emu)
 	if err != nil {

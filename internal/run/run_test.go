@@ -52,7 +52,8 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	calls := &[]execCall{}
 	return fixture{
 		runner: Runner{
-			Systems: systems.All(), Emulator: emulators.ForSystem, Store: store, Now: clock, Logs: dirs.Logs(),
+			Systems: systems.All(), Emulator: emulators.ForSystem, Check: noProblems, Store: store,
+			Now: clock, Logs: dirs.Logs(),
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
 				"VK_LOADER_DRIVERS_DISABLE=old"},
 			Exec: func(argv0 string, argv, envv []string) error {
@@ -64,6 +65,8 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 		game:  game,
 	}
 }
+
+func noProblems(emulators.Emulator) ([]*errs.Error, error) { return nil, nil }
 
 func write(t *testing.T, path string, data []byte) {
 	t.Helper()
@@ -185,5 +188,14 @@ func TestRunUsesTheInjectedEmulator(t *testing.T) {
 	}
 	if last, _, _ := f.runner.Last(); last.Emulator != "fake" {
 		t.Errorf("ran with %q, want fake", last.Emulator)
+	}
+}
+
+func TestRunStopsAtTheFirstProblem(t *testing.T) {
+	f := newFixture(t, true, nil)
+	missing := errs.New(errs.SystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files")
+	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.SystemFilesMissing || len(*f.calls) != 0 {
+		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.SystemFilesMissing)
 	}
 }
