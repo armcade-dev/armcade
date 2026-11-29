@@ -1,8 +1,10 @@
 package emulators
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
@@ -68,5 +70,49 @@ func TestEdenApplySettingsCreatesTheConfig(t *testing.T) {
 	want := "[UI]\nPaths\\external_content_dirs\\1\\path=\"/sd/updates\"\nPaths\\external_content_dirs\\size=1\n"
 	if string(got) != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestEdenMapsEveryOptionOfItsSettings(t *testing.T) {
+	for _, e := range edenEnums {
+		spec, ok := config.FindSpec(e.setting)
+		if !ok {
+			t.Fatalf("%s: no such setting", e.setting)
+		}
+		mapped := slices.Sorted(maps.Keys(e.values))
+		if options := slices.Sorted(slices.Values(spec.Options)); !slices.Equal(mapped, options) {
+			t.Errorf("%s: Eden maps %v, the setting offers %v", e.setting, mapped, options)
+		}
+	}
+}
+
+func TestEdenAppliesEnumSettings(t *testing.T) {
+	userConfig := t.TempDir()
+	path := filepath.Join(userConfig, "eden", "qt-config.ini")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("[System]\nlanguage_index\\default=true\nlanguage_index=1\nsound_index=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	steps := []struct {
+		values map[string]string
+		want   string
+	}{
+		{map[string]string{config.Language: "es-ES", config.RenderScale: "2"}, "[System]\n" +
+			"language_index\\default=false\nlanguage_index=5\nsound_index=1\n\n" +
+			"[Renderer]\nresolution_setup\\default=false\nresolution_setup=6\n"},
+		{map[string]string{}, "[System]\n" + // keys left out stay as they are
+			"language_index\\default=false\nlanguage_index=5\nsound_index=1\n\n" +
+			"[Renderer]\nresolution_setup\\default=false\nresolution_setup=6\n"},
+		{map[string]string{config.Language: "", config.RenderScale: ""}, "[System]\nsound_index=1\n\n[Renderer]\n"},
+	}
+	for _, s := range steps {
+		if err := (Eden{}).ApplySettings(userConfig, s.values); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(path); string(got) != s.want {
+			t.Errorf("%v: got\n%s\nwant\n%s", s.values, got, s.want)
+		}
 	}
 }

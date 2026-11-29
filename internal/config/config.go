@@ -96,11 +96,11 @@ func (s Store) Set(t Target, key, raw string) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	v, ok := spec.Kind.normalise(raw)
+	v, ok := spec.normalise(raw)
 	if !ok {
 		return Value{}, errs.New(errs.SettingInvalid,
-			errs.Params{"key": key, "value": raw, "allowed": spec.Kind},
-			fmt.Sprintf("invalid value %q for %s (want a %s)", raw, key, spec.Kind))
+			errs.Params{"key": key, "value": raw, "allowed": spec.allowed()},
+			fmt.Sprintf("invalid value %q for %s (allowed: %v)", raw, key, spec.allowed()))
 	}
 	return Value{Key: key, Value: v, Source: t.Scope}, s.update(func(f *file) { f.layer(t)[key] = v })
 }

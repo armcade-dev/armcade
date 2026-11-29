@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -72,8 +73,10 @@ func TestSetErrors(t *testing.T) {
 		key, value string
 		code       string
 	}{
-		"unknown key": {"nope", "x", errs.NotFound},
-		"empty path":  {SystemFilesDir, "", errs.SettingInvalid},
+		"unknown key":   {"nope", "x", errs.NotFound},
+		"empty path":    {SystemFilesDir, "", errs.SettingInvalid},
+		"unknown value": {Language, "klingon", errs.SettingInvalid},
+		"wrong scope":   {RenderScale, "2", errs.SettingScope},
 	}
 	for name, tt := range tests {
 		if _, err := testStore(t).Set(GlobalTarget, tt.key, tt.value); errs.CodeOf(err) != tt.code {
@@ -84,8 +87,9 @@ func TestSetErrors(t *testing.T) {
 
 func TestAllListsTheSettingsOfAScope(t *testing.T) {
 	values, err := testStore(t).All(GlobalTarget)
-	if err != nil || len(values) != len(Specs()) {
-		t.Errorf("got %+v, %v", values, err)
+	if err != nil || slices.ContainsFunc(values, func(v Value) bool { return v.Key == RenderScale }) ||
+		!slices.ContainsFunc(values, func(v Value) bool { return v.Key == Language }) {
+		t.Errorf("global: got %+v, %v; want language and not render_scale (per emulator)", values, err)
 	}
 }
 

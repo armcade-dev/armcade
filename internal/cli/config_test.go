@@ -100,3 +100,20 @@ func TestInstallReappliesSettings(t *testing.T) {
 		t.Errorf("Eden's config after install:\n%s", got)
 	}
 }
+
+func TestApplyKeepsWhatTheUserSetInTheEmulator(t *testing.T) {
+	dirs := testDirs(t)
+	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
+	chosenInEden := "[Renderer]\nresolution_setup\\default=false\nresolution_setup=7\n"
+	write(t, eden, chosenInEden)
+
+	runIn(t, dirs, "config", "set", "updates.dir", "/sd/updates")
+	if got, _ := os.ReadFile(eden); !strings.Contains(string(got), chosenInEden) {
+		t.Errorf("render scale chosen in Eden lost:\n%s", got)
+	}
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "render_scale", "2")
+	runIn(t, dirs, "config", "unset", "--emulator", "eden", "render_scale")
+	if got, _ := os.ReadFile(eden); strings.Contains(string(got), "resolution_setup") {
+		t.Errorf("unset should give Eden its default back:\n%s", got)
+	}
+}

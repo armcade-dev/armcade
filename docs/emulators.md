@@ -96,6 +96,10 @@ Rules:
 
 - A key is shared only when at least two emulators have the concept; anything else is adapter-prefixed.
 - No raw emulator keys in v1.
+- Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
+  `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a whole multiple (`1`–`8`).
+  A setting armcade holds no value for is never written, so what the user picks in the emulator's own UI stays;
+  `unset` resets the emulator's key to its default.
 - Settings are written **when they change**, not at launch
   (see [writes](architecture.md#writes-happen-when-things-change)).
 - Per-game overrides go into the emulator's own per-game files (ARMSX2 `gamesettings/`, Dolphin
@@ -220,6 +224,9 @@ that publishes the releases and, per `arch`, which release asset is the AppImage
   `stable.eden-emu.dev`, `clang-pgo` variant (upstream's recommendation), `.zsync` per variant.
 - Config: `~/.config/eden/qt-config.ini` (Qt INI: string values are written quoted, so commas and non-ASCII
   survive); keys and firmware under `~/.local/share/eden/`.
+- Settings: `language` → `[System] language_index`, `region` → `region_index`, `render_scale` →
+  `[Renderer] resolution_setup` (Eden's enum indexes, each with `\default=false`, which Eden needs to read a stored
+  value; `unset` removes both). Its fractional and experimental scales are not offered.
 - Launch: `-f -g <game>`; environment `VK_LOADER_DRIVERS_DISABLE=*lvp*` (its bundled Mesa otherwise picks
   llvmpipe).
 - No RetroAchievements (no Switch sets).

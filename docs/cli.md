@@ -133,7 +133,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `invalid_file` | `emulator` | The file to install is not an AppImage (ELF executable) |
 | `system_files_missing` | `emulator`, `kinds` | BIOS / keys / firmware required and absent |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
-| `setting_invalid` | `key`, `value`, `allowed` | Value outside the spec |
+| `setting_invalid` | `key`, `value`, `allowed` | Value outside the spec (`allowed`: the options of an enum, else the kind) |
 | `setting_scope` | `key`, `scope` | Setting not allowed at that scope (e.g. per game) |
 | `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
 | `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |

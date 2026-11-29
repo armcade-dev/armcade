@@ -25,6 +25,27 @@ type Configurable interface {
 // it: folders added in Eden's own UI are replaced.
 const edenContentDirs = `Paths\external_content_dirs`
 
+// edenEnum is a setting written as one of Eden's enums: values map armcade's values to the enum's indexes
+// (src/common/settings_enums.h, checked against v0.2.1).
+type edenEnum struct {
+	setting, section, key string
+	values                map[string]int
+}
+
+var edenEnums = []edenEnum{
+	{config.Language, "System", "language_index", map[string]int{
+		"ja": 0, "en-US": 1, "fr-FR": 2, "de-DE": 3, "it-IT": 4, "es-ES": 5, "ko-KR": 7, "nl-NL": 8, "pt-PT": 9,
+		"ru-RU": 10, "en-GB": 12, "fr-CA": 13, "es-419": 14, "zh-CN": 15, "zh-TW": 16, "pt-BR": 17, "pl-PL": 18,
+		"th-TH": 19,
+	}},
+	{config.Region, "System", "region_index", map[string]int{
+		"japan": 0, "usa": 1, "europe": 2, "australia": 3, "china": 4, "korea": 5, "taiwan": 6,
+	}},
+	{config.RenderScale, "Renderer", "resolution_setup", map[string]int{ // Res1X … Res8X; fractions left out
+		"1": 3, "2": 6, "3": 7, "4": 8, "5": 9, "6": 10, "7": 11, "8": 12,
+	}},
+}
+
 // ApplySettings writes values into Eden's qt-config.ini. Eden rewrites its config when it exits, so a change made
 // while it runs is lost until the next apply.
 func (Eden) ApplySettings(userConfig string, values map[string]string) error {
@@ -32,6 +53,11 @@ func (Eden) ApplySettings(userConfig string, values map[string]string) error {
 	return editINI(path, func(f *ini.File) {
 		if dir, ok := values[config.UpdatesDir]; ok {
 			setContentDir(f, dir)
+		}
+		for _, e := range edenEnums {
+			if value, ok := values[e.setting]; ok {
+				setQt(f, e.section, e.key, value, e.values)
+			}
 		}
 	})
 }
@@ -45,6 +71,19 @@ func setContentDir(f *ini.File, dir string) {
 		f.Set("UI", edenContentDirs+`\1\path`, qtString(dir))
 	}
 	f.Set("UI", edenContentDirs+`\size`, strconv.Itoa(n))
+}
+
+// setQt writes a Qt setting of Eden's as the index values maps value to, with its "\default" companion: Eden
+// ignores a stored value whose companion says it is the default. An empty value removes both, so Eden's default
+// applies.
+func setQt(f *ini.File, section, key, value string, values map[string]int) {
+	index, ok := values[value]
+	if !ok {
+		f.DeleteFunc(section, func(k string) bool { return k == key || k == key+`\default` })
+		return
+	}
+	f.Set(section, key+`\default`, "false")
+	f.Set(section, key, strconv.Itoa(index))
 }
 
 // editINI applies edit to the INI file at path (created when missing) and writes it only when it changed.
