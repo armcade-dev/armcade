@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "code": "system_file_unknown",
+    "params": {
+      "emulator": "eden",
+      "key": "bios",
+      "keys": [
+        "prod_keys",
+        "firmware",
+        "title_keys"
+      ]
+    },
+    "message": "Eden reads no bios (it reads: prod_keys, firmware, title_keys)"
+  }
+}

@@ -18,7 +18,7 @@ const Emulator Scope = "emulator"
 type Kind string
 
 const (
-	KindPath Kind = "path" // absolute; relative paths are resolved against the working directory
+	KindDir  Kind = "dir"  // a folder's absolute path; a relative one is resolved against the working directory
 	KindEnum Kind = "enum" // one of the options
 )
 
@@ -62,7 +62,7 @@ var Regions = []string{"japan", "usa", "europe", "australia", "china", "korea", 
 // and values mean the same in every emulator, so the plugin shows them alike.
 func Specs() []Spec {
 	return []Spec{
-		{Key: UpdatesDir, Kind: KindPath, Scopes: []Scope{Emulator},
+		{Key: UpdatesDir, Kind: KindDir, Scopes: []Scope{Emulator},
 			Help: "folder with your game updates and DLC, loaded without installing them"},
 		{Key: Language, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: Languages,
 			Help: "language of the console's system and of games that follow it"},
@@ -87,7 +87,7 @@ func FindSpec(key string) (Spec, bool) {
 // Normalise validates raw for the spec and returns its stored form.
 func (s Spec) Normalise(raw string) (string, bool) {
 	switch s.Kind {
-	case KindPath:
+	case KindDir:
 		if raw == "" {
 			return "", false
 		}

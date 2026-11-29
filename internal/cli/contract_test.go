@@ -1,0 +1,88 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/platform"
+)
+
+var updateGolden = flag.Bool("update", false, "rewrite the golden files of the JSON contract")
+
+var timestamp = regexp.MustCompile(`"\d{4}-\d\d-\d\dT[^"]+Z"`)
+
+// TestJSONContract pins what every command prints with --json, as the plugin reads it: a change to a golden file
+// in testdata/contract is a change to the contract (docs/cli.md#output). Run with -update to rewrite them.
+func TestJSONContract(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	keys := filepath.Join(t.TempDir(), "prod.keys")
+	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", filepath.Dir(keys), "$DUMPS",
+		`"`+string(platform.Current())+`"`, `"$ARCH"`)
+
+	steps := []struct {
+		name string
+		args []string
+	}{
+		{"emulators-list-empty", []string{"emulators", "list"}},
+		{"emulators-install", []string{"emulators", "install", "eden", "--from", self, "--version", "v1"}},
+		{"emulators-files-add", []string{"emulators", "files", "add", "eden", "prod_keys=" + keys}},
+		{"emulators-files-list", []string{"emulators", "files", "list", "eden"}},
+		{"emulators-list", []string{"emulators", "list"}},
+		{"emulators-use", []string{"emulators", "use", "eden", "v1"}},
+		{"config-set", []string{"config", "set", "--emulator", "eden", "language", "es-ES"}},
+		{"config-get", []string{"config", "get", "--emulator", "eden", "language"}},
+		{"config-specs", []string{"config", "specs", "--emulator", "eden"}},
+		{"systems-use", []string{"systems", "use", "switch", "eden-nightly"}}, // a system's own choice, not the catalog default
+		{"systems-list", []string{"systems", "list"}},
+		{"games-use", []string{"games", "use", mk8, "eden", "v2"}},
+		{"games-list", []string{"games", "list", roms}},
+		{"run-last-none", []string{"run", "--last"}},
+		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
+		{"error-version-current", []string{"emulators", "remove", "eden", "--version", "v1"}},
+		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},
+	}
+	for _, s := range steps {
+		r := runIn(t, dirs, append([]string{"--json"}, s.args...)...)
+		got := indent(t, timestamp.ReplaceAllLiteralString(replacer.Replace(r.stdout), `"$TIME"`))
+		path := filepath.Join("testdata", "contract", s.name+".json")
+		if *updateGolden {
+			if err := os.WriteFile(path, got, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		want, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("%s: %v (run go test ./internal/cli -run TestJSONContract -update)", s.name, err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s: %v printed\n%s\nwant (%s)\n%s", s.name, s.args, got, path, want)
+		}
+	}
+}
+
+// indent pretty-prints each JSON line, so golden files read and diff well.
+func indent(t *testing.T, out string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	for line := range strings.Lines(out) {
+		if err := json.Indent(&b, []byte(strings.TrimSpace(line)), "", "  "); err != nil {
+			t.Fatalf("not JSON: %q", line)
+		}
+		b.WriteByte('\n')
+	}
+	return b.Bytes()
+}

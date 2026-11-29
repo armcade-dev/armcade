@@ -134,7 +134,8 @@ Jobs (`games list`, `emulators install|update`) print JSON-lines: progress lines
 Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--limit` / `--offset`.
 
 - `data` is always an object, lists inside a named field (`{"emulators": […]}`), so a result can grow without
-  breaking the plugin.
+  breaking the plugin. `internal/cli/testdata/contract/` holds the exact output of each command, checked by a test:
+  changing one of those files is changing the contract.
 - `code` + `params` are the contract: the plugin turns them into text in the user's language. So are setting keys
   and option values; `help` and `message` are English for terminals and logs.
 - `message` is English, for logs, terminals and as a fallback for codes the plugin does not know.

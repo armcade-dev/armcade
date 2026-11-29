@@ -1,0 +1,32 @@
+{
+  "ok": false,
+  "error": {
+    "code": "setting_invalid",
+    "params": {
+      "key": "language",
+      "kind": "enum",
+      "options": [
+        "ja",
+        "en-US",
+        "en-GB",
+        "fr-FR",
+        "fr-CA",
+        "de-DE",
+        "it-IT",
+        "es-ES",
+        "es-419",
+        "nl-NL",
+        "pt-PT",
+        "pt-BR",
+        "ru-RU",
+        "pl-PL",
+        "ko-KR",
+        "zh-CN",
+        "zh-TW",
+        "th-TH"
+      ],
+      "value": "klingon"
+    },
+    "message": "invalid value \"klingon\" for language (want one of [ja en-US en-GB fr-FR fr-CA de-DE it-IT es-ES es-419 nl-NL pt-PT pt-BR ru-RU pl-PL ko-KR zh-CN zh-TW th-TH])"
+  }
+}

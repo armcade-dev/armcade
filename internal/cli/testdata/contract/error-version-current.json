@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "error": {
+    "code": "version_current",
+    "params": {
+      "emulator": "eden",
+      "version": "v1"
+    },
+    "message": "v1 is the current version of eden: switch to another one first, or remove them all"
+  }
+}

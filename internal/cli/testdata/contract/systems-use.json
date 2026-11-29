@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "data": {
+    "system": "switch",
+    "emulator": "eden-nightly",
+    "choice": "system"
+  }
+}

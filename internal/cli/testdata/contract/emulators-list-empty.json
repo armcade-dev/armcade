@@ -1,0 +1,127 @@
+{
+  "ok": true,
+  "data": {
+    "emulators": [
+      {
+        "id": "eden",
+        "name": "Eden",
+        "adapter": "eden",
+        "systems": [
+          "switch"
+        ],
+        "installed": false,
+        "versions": [],
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "eden"
+            },
+            "message": "Eden is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "eden",
+              "keys": [
+                "prod_keys",
+                "firmware"
+              ]
+            },
+            "message": "Eden needs system files: prod_keys, firmware"
+          }
+        ]
+      },
+      {
+        "id": "eden-gcc",
+        "name": "Eden (GCC)",
+        "adapter": "eden",
+        "systems": [
+          "switch"
+        ],
+        "installed": false,
+        "versions": [],
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "eden-gcc"
+            },
+            "message": "Eden (GCC) is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "eden",
+              "keys": [
+                "prod_keys",
+                "firmware"
+              ]
+            },
+            "message": "Eden needs system files: prod_keys, firmware"
+          }
+        ]
+      },
+      {
+        "id": "eden-nightly",
+        "name": "Eden nightly",
+        "adapter": "eden",
+        "systems": [
+          "switch"
+        ],
+        "installed": false,
+        "versions": [],
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "eden-nightly"
+            },
+            "message": "Eden nightly is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "eden",
+              "keys": [
+                "prod_keys",
+                "firmware"
+              ]
+            },
+            "message": "Eden needs system files: prod_keys, firmware"
+          }
+        ]
+      },
+      {
+        "id": "eden-nightly-gcc",
+        "name": "Eden nightly (GCC)",
+        "adapter": "eden",
+        "systems": [
+          "switch"
+        ],
+        "installed": false,
+        "versions": [],
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "eden-nightly-gcc"
+            },
+            "message": "Eden nightly (GCC) is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "eden",
+              "keys": [
+                "prod_keys",
+                "firmware"
+              ]
+            },
+            "message": "Eden needs system files: prod_keys, firmware"
+          }
+        ]
+      }
+    ]
+  }
+}

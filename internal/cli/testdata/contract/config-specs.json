@@ -1,0 +1,90 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "eden",
+    "settings": [
+      {
+        "key": "updates.dir",
+        "kind": "dir",
+        "scopes": [
+          "emulator"
+        ],
+        "help": "folder with your game updates and DLC, loaded without installing them",
+        "native": "qt-config.ini [UI] Paths\\external_content_dirs",
+        "value": ""
+      },
+      {
+        "key": "language",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "ja",
+          "en-US",
+          "en-GB",
+          "fr-FR",
+          "fr-CA",
+          "de-DE",
+          "it-IT",
+          "es-ES",
+          "es-419",
+          "nl-NL",
+          "pt-PT",
+          "pt-BR",
+          "ru-RU",
+          "pl-PL",
+          "ko-KR",
+          "zh-CN",
+          "zh-TW",
+          "th-TH"
+        ],
+        "default": "en-US",
+        "help": "language of the console's system and of games that follow it",
+        "native": "qt-config.ini [System] language_index",
+        "value": "es-ES"
+      },
+      {
+        "key": "region",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "japan",
+          "usa",
+          "europe",
+          "australia",
+          "china",
+          "korea",
+          "taiwan"
+        ],
+        "default": "usa",
+        "help": "console region",
+        "native": "qt-config.ini [System] region_index",
+        "value": ""
+      },
+      {
+        "key": "render_scale",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "default": "1",
+        "help": "internal resolution, as a multiple of the console's",
+        "native": "qt-config.ini [Renderer] resolution_setup",
+        "value": ""
+      }
+    ]
+  }
+}

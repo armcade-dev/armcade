@@ -101,7 +101,7 @@ joins both:
 
 ```go
 type Setting struct { // config.Setting
-	Spec                       // Key, Kind (path, enum), Scopes, Options, Default, Help
+	Spec                       // Key, Kind (dir, enum), Scopes, Options, Default, Help
 	Systems []systems.ID       // empty: all of the emulator's systems
 	Native  string             // for people: "qt-config.ini [System] language_index"
 }

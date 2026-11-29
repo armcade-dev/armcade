@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "eden",
+    "files": [
+      {
+        "key": "prod_keys",
+        "required": true,
+        "help": "prod.keys dumped from a Switch",
+        "path": "$HOME/data/eden/keys/prod.keys"
+      },
+      {
+        "key": "firmware",
+        "required": true,
+        "help": "Switch firmware: a folder of NCA files, or a zip of one"
+      },
+      {
+        "key": "title_keys",
+        "required": false,
+        "help": "title.keys, for games dumped without their ticket"
+      }
+    ]
+  }
+}
