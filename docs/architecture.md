@@ -151,6 +151,13 @@ installed emulators (installing one writes everything into it):
 Known limitation: Armcade does not check whether the emulator is running. ARMSX2, Dolphin and Eden rewrite their config on
 exit, so a change made while the game is open can be lost; the next re-apply restores it.
 
+**Concurrent armcade runs are out of scope.** Armcade assumes one invocation at a time: the plugin runs one command
+after another and a game is launched from Steam, not while settings change. Two commands at once can still race
+(a lost key in an emulator INI, the same build downloaded twice, `run` launching the version a concurrent install
+was switching), and no protection against that is or will be implemented: it is a minor problem that should not
+happen in practice, and guarding every cross-file write would cost more than it saves. The few existing locks only
+keep each state file whole; they do not make commands atomic.
+
 ## Flows
 
 ### Sync (plugin)
