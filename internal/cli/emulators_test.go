@@ -213,3 +213,39 @@ func TestEmulatorsUseAndRemove(t *testing.T) {
 		}
 	}
 }
+
+func TestEmulatorsUpdate(t *testing.T) {
+	srv, downloads := edenForge(t) // latest: v0.2.1
+	env := edenEnv(t, srv)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := runEnv(t, env, nil, "emulators", "update", "eden"); r.code != ExitError ||
+		!strings.Contains(r.stderr, "not installed") {
+		t.Errorf("not installed: code %d, stderr %q", r.code, r.stderr)
+	}
+	if r := runEnv(t, env, nil, "emulators", "install", "eden", "--from", self, "--version", "v0.2.0"); r.code != ExitOK {
+		t.Fatalf("install: %q", r.stderr)
+	}
+
+	steps := []struct {
+		args []string
+		want updateResult
+	}{
+		{[]string{"--check"}, updateResult{"eden", "v0.2.0", "v0.2.1", false}},
+		{nil, updateResult{"eden", "v0.2.0", "v0.2.1", true}},
+		{[]string{"eden"}, updateResult{"eden", "v0.2.1", "v0.2.1", false}},
+	}
+	for _, s := range steps {
+		r := runEnv(t, env, nil, append([]string{"--json", "emulators", "update"}, s.args...)...)
+		_, envelope := job(t, r.stdout)
+		var got []updateResult
+		if err := json.Unmarshal(envelope.Data, &got); err != nil || len(got) != 1 || got[0] != s.want {
+			t.Errorf("update %v: got %+v (%v), want %+v", s.args, got, err, s.want)
+		}
+	}
+	if n := downloads.Load(); n != 1 {
+		t.Errorf("downloaded %d times, want once", n)
+	}
+}

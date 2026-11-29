@@ -29,6 +29,7 @@ armcade
 │   ├── install <name> [--version <v>] [--from <file>]   v1  latest stable upstream release, the one tagged
 │                                                 <v>, or a local AppImage
 │   ├── update [<name>] [--check]             v1  job: latest of the emulator's channel; --check only reports
+│                                                 (no name: every installed emulator; older versions are kept)
 │   ├── use <name> <version>                  v1  switch current (rollback)
 │   └── remove <name> [--version <v>]         v1  one version (not the current one) or all; the
 │                                                 emulator's config and saves stay

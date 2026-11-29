@@ -16,7 +16,8 @@ import (
 
 func newEmulatorsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("emulators", "Install and inspect emulators",
-		newEmulatorsListCmd(env), newEmulatorsInstallCmd(env), newEmulatorsUseCmd(env), newEmulatorsRemoveCmd(env))
+		newEmulatorsListCmd(env), newEmulatorsInstallCmd(env), newEmulatorsUpdateCmd(env),
+		newEmulatorsUseCmd(env), newEmulatorsRemoveCmd(env))
 }
 
 type emulatorsListOutput []emulators.Status
@@ -107,28 +108,37 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 // installRelease makes e's build for this device current, downloading it from upstream unless that version is
 // still installed, and links its system files.
 func installRelease(ctx context.Context, env *Env, e emulators.Emulator, version string) (emulators.Version, error) {
-	v, err := downloadRelease(ctx, env, e, version)
+	build, err := resolveBuild(ctx, env, e, version)
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	return installBuild(ctx, env, e, build)
+}
+
+// resolveBuild finds e's build for this device in its upstream releases: version's, or the latest stable one's.
+func resolveBuild(ctx context.Context, env *Env, e emulators.Emulator, version string) (upstream.Build, error) {
+	cat, err := env.Catalog.Load(ctx)
+	if err != nil {
+		return upstream.Build{}, err
+	}
+	entry, ok := cat.Emulators[e.ID()]
+	if !ok {
+		return upstream.Build{}, errs.New(errs.BuildUnavailable, errs.Params{"emulator": e.ID(), "arch": env.Arch},
+			e.Name()+" has no download source")
+	}
+	return upstream.Resolve(ctx, env.HTTP, e.ID(), entry, env.Arch, version)
+}
+
+func installBuild(ctx context.Context, env *Env, e emulators.Emulator, build upstream.Build) (emulators.Version, error) {
+	v, err := downloadBuild(ctx, env, e, build)
 	if err != nil {
 		return emulators.Version{}, err
 	}
 	return v, apply.SystemFiles(env.checker(), env.Dirs, e)
 }
 
-func downloadRelease(ctx context.Context, env *Env, e emulators.Emulator, version string) (emulators.Version, error) {
+func downloadBuild(ctx context.Context, env *Env, e emulators.Emulator, build upstream.Build) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
-	cat, err := env.Catalog.Load(ctx)
-	if err != nil {
-		return emulators.Version{}, err
-	}
-	entry, ok := cat.Emulators[e.ID()]
-	if !ok {
-		return emulators.Version{}, errs.New(errs.BuildUnavailable, errs.Params{"emulator": e.ID(), "arch": env.Arch},
-			e.Name()+" has no download source")
-	}
-	build, err := upstream.Resolve(ctx, env.HTTP, e.ID(), entry, env.Arch, version)
-	if err != nil {
-		return emulators.Version{}, err
-	}
 	if v, err := store.Use(e, build.Version); errs.CodeOf(err) != errs.NotFound { // installed before: no download
 		return v, err
 	}
@@ -195,4 +205,106 @@ func newEmulatorsRemoveCmd(env *Env) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&version, "version", "", "the version to remove (default: every version)")
 	return cmd
+}
+
+// updateResult is what update did, or with --check would do, to one installed emulator.
+type updateResult struct {
+	Emulator string `json:"emulator"`
+	Current  string `json:"current"` // before updating
+	Latest   string `json:"latest"`  // latest stable release upstream
+	Updated  bool   `json:"updated"`
+}
+
+type updateOutput []updateResult
+
+func (o updateOutput) String() string {
+	if len(o) == 0 {
+		return "no emulator installed"
+	}
+	lines := make([]string, len(o))
+	for i, r := range o {
+		switch {
+		case r.Updated:
+			lines[i] = fmt.Sprintf("%s: %s → %s", r.Emulator, r.Current, r.Latest)
+		case r.Current == r.Latest:
+			lines[i] = fmt.Sprintf("%s: %s is the latest", r.Emulator, r.Current)
+		default:
+			lines[i] = fmt.Sprintf("%s: %s, %s available", r.Emulator, r.Current, r.Latest)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func newEmulatorsUpdateCmd(env *Env) *cobra.Command {
+	var check bool
+	cmd := &cobra.Command{
+		Use:   "update [<name>] [--check]",
+		Short: "Update installed emulators, or one, to their latest stable release",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			targets, err := updateTargets(env, args)
+			if err != nil {
+				return err
+			}
+			out := updateOutput{}
+			for _, t := range targets {
+				r, err := update(cmd.Context(), env, t, check)
+				if err != nil {
+					return err
+				}
+				out = append(out, r)
+			}
+			return env.Print(out)
+		},
+	}
+	cmd.Flags().BoolVar(&check, "check", false, "only report whether a newer release exists")
+	return cmd
+}
+
+// updateTarget is an installed emulator and its current version.
+type updateTarget struct {
+	emulator emulators.Emulator
+	current  string
+}
+
+// updateTargets returns the emulator named in args, which must be installed, or every installed one.
+func updateTargets(env *Env, args []string) ([]updateTarget, error) {
+	among := emulators.All()
+	if len(args) == 1 {
+		e, ok := emulators.Find(args[0])
+		if !ok {
+			return nil, errs.NotFoundOf("emulator", args[0])
+		}
+		among = []emulators.Emulator{e}
+	}
+	statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(among)
+	if err != nil {
+		return nil, err
+	}
+	var targets []updateTarget
+	for i, s := range statuses {
+		switch {
+		case s.Current != nil:
+			targets = append(targets, updateTarget{among[i], s.Current.Version})
+		case len(args) == 1:
+			return nil, errs.New(errs.EmulatorMissing, errs.Params{"emulator": s.ID}, s.Name+" is not installed")
+		}
+	}
+	return targets, nil
+}
+
+func update(ctx context.Context, env *Env, t updateTarget, check bool) (updateResult, error) {
+	build, err := resolveBuild(ctx, env, t.emulator, "")
+	if err != nil {
+		return updateResult{}, err
+	}
+	r := updateResult{Emulator: t.emulator.ID(), Current: t.current, Latest: build.Version}
+	if check || build.Version == t.current {
+		return r, nil
+	}
+	if _, err := installBuild(ctx, env, t.emulator, build); err != nil {
+		return updateResult{}, err
+	}
+	r.Updated = true
+	return r, nil
 }
