@@ -25,7 +25,7 @@ func TestRunMissingGameThenLast(t *testing.T) {
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &last); err != nil {
 		t.Fatal(err)
 	}
-	if r.code != ExitOK || last.OK || last.Error == nil || last.Error.Code != errs.GameMissing {
+	if r.code != ExitOK || last.Status != run.Failed || last.Error == nil || last.Error.Code != errs.GameMissing {
 		t.Errorf("last: code %d, result %+v", r.code, last)
 	}
 }

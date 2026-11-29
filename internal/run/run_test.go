@@ -113,7 +113,7 @@ func TestRunExecsEdenWithACleanEnvironment(t *testing.T) {
 	}
 
 	last, found, err := f.runner.Last()
-	if err != nil || !found || !last.OK || last.Emulator != "eden" || last.Path != f.game || !last.At.Equal(now) {
+	if err != nil || !found || last.Status != Started || last.Emulator != "eden" || last.EmulatorVersion != "v1" || last.Path != f.game || !last.At.Equal(now) {
 		t.Errorf("last run %+v, found=%v, err=%v", last, found, err)
 	}
 }
@@ -143,7 +143,7 @@ func TestRunFailuresAreRecorded(t *testing.T) {
 			if err != nil || !found {
 				t.Fatalf("last run: found=%v, err=%v", found, err)
 			}
-			if last.OK || last.Error == nil || last.Error.Code != tt.code {
+			if last.Status != Failed || last.Error == nil || last.Error.Code != tt.code {
 				t.Errorf("last run %+v, want failure %s", last, tt.code)
 			}
 		})

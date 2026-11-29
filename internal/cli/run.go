@@ -56,7 +56,7 @@ type lastRunOutput run.Result
 
 func (o lastRunOutput) String() string {
 	when := o.At.Local().Format(time.DateTime)
-	if o.OK {
+	if o.Status == run.Started {
 		return fmt.Sprintf("%s  started %s with %s", when, o.Path, o.Emulator)
 	}
 	reason := "unknown error"

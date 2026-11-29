@@ -55,7 +55,8 @@ armcade
 │
 ├── run <path>                                v1  checks, installs a missing emulator, builds the emulator
 │                                                 command, exec
-├── run --last                                v1  result of the last run (for the plugin's toast)
+├── run --last                                v1  result of the last run (for the plugin's toast): path, emulator,
+│                                                 emulator_version, at, status (started|failed), error
 ├── logs [--follow]                           v1
 │
 └── self uninstall                            v1  deletes Armcade data, secrets and the accounts it wrote into

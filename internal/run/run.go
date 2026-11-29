@@ -57,18 +57,26 @@ func New(store emulators.Store, chosen choices.Store, check func(emulators.Build
 type Plan struct {
 	Game     systems.File
 	Emulator string
+	Version  string // the emulator version run
 	Args     []string
 	Env      []string // full environment
 }
 
 // Result is the outcome of the last run, read by the plugin after the game stops.
 type Result struct {
-	Path     string      `json:"path"`
-	Emulator string      `json:"emulator,omitempty"`
-	At       time.Time   `json:"at"`
-	OK       bool        `json:"ok"`
-	Error    *errs.Error `json:"error,omitempty"`
+	Path            string      `json:"path"`
+	Emulator        string      `json:"emulator,omitempty"`
+	EmulatorVersion string      `json:"emulator_version,omitempty"`
+	At              time.Time   `json:"at"`
+	Status          string      `json:"status"` // started (handed to the emulator) or failed
+	Error           *errs.Error `json:"error,omitempty"`
 }
+
+// Run statuses.
+const (
+	Started = "started"
+	Failed  = "failed"
+)
 
 // Plan checks everything the game at path (absolute) needs and builds its command. A missing emulator is
 // installed, but only once nothing else stops the game: no download for a game that cannot run anyway.
@@ -103,31 +111,36 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if len(blocking) > 0 {
 		return Plan{}, blocking[0]
 	}
-	exe, err := r.executable(pick)
+	exe, version, err := r.executable(pick)
 	if errs.CodeOf(err) == errs.EmulatorMissing && r.Install != nil {
 		if err := r.Install(build, pick.Version); err != nil {
 			return Plan{}, err
 		}
-		exe, err = r.executable(pick)
+		exe, version, err = r.executable(pick)
 	}
 	if err != nil {
 		return Plan{}, err
 	}
 	cmd := build.Emulator.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Store.Arch})
-	return Plan{Game: game, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
+	return Plan{Game: game, Emulator: build.ID, Version: version, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
 
-// executable returns the AppImage of the picked version, the current one when none is picked.
-func (r Runner) executable(p choices.Pick) (string, error) {
+// executable returns the AppImage of the picked version, the current one when none is picked, and that version.
+func (r Runner) executable(p choices.Pick) (exe, version string, err error) {
 	if p.Version == "" {
-		return r.Store.CurrentExecutable(p.Build)
+		inst, ok, err := r.Store.Installed(p.Build.ID)
+		if err != nil || !ok {
+			_, err = r.Store.CurrentExecutable(p.Build) // emulator_missing
+			return "", "", err
+		}
+		return r.Store.Executable(p.Build.ID, inst.Current), inst.Current, nil
 	}
-	exe := r.Store.Executable(p.Build.ID, p.Version)
+	exe = r.Store.Executable(p.Build.ID, p.Version)
 	if _, err := os.Stat(exe); err != nil {
-		return "", errs.New(errs.EmulatorMissing, errs.Params{"emulator": p.Build.ID, "version": p.Version},
+		return "", "", errs.New(errs.EmulatorMissing, errs.Params{"emulator": p.Build.ID, "version": p.Version},
 			p.Build.Name+" "+p.Version+" is not installed")
 	}
-	return exe, nil
+	return exe, p.Version, nil
 }
 
 // Run plans the game and execs its emulator. It returns only on failure; the result is recorded either way.
@@ -140,7 +153,8 @@ func (r Runner) Run(path string) error {
 	if err != nil {
 		return r.fail(Result{Path: path}, err)
 	}
-	result := Result{Path: path, Emulator: plan.Emulator, At: r.Now().UTC(), OK: true}
+	result := Result{Path: path, Emulator: plan.Emulator, EmulatorVersion: plan.Version, At: r.Now().UTC(),
+		Status: Started}
 	_ = r.record(result) // a diagnostic: a full disk or a read-only log folder must not stop the game
 	if err := r.Exec(plan.Args[0], plan.Args, plan.Env); err != nil {
 		return r.fail(result, errs.New(errs.ExecFailed, errs.Params{"emulator": plan.Emulator, "errno": errno(err)},
@@ -169,7 +183,7 @@ func (r Runner) fail(res Result, err error) error {
 	if !ok {
 		coded = errs.New(errs.Internal, nil, err.Error())
 	}
-	res.OK, res.Error, res.At = false, coded, r.Now().UTC()
+	res.Status, res.Error, res.At = Failed, coded, r.Now().UTC()
 	return errors.Join(err, r.record(res))
 }
 

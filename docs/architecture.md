@@ -211,9 +211,10 @@ emulator:
 8. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which
    resets affinity to its own per-game `cores` setting (all cores by default).
 
-`run`'s only writes are its own: the result (path, timestamp, status, error) and a log line. Any failure, at any step
-including `exec`, is recorded and exits non-zero. `exec` makes the emulator the process the caller tracks (for Steam:
-focus, playtime, quit from Steam's menu).
+`run`'s only writes are its own: the result (path, emulator and version, timestamp, `started` or `failed`, error)
+and a log line. `started` means handed to the emulator, not that the game ran: a crash right after shows only as
+the game stopping. Any failure, at any step including `exec`, is recorded and exits non-zero. `exec` makes the
+emulator the process the caller tracks (for Steam: focus, playtime, quit from Steam's menu).
 
 ### Emulators
 
