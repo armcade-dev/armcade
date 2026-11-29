@@ -28,58 +28,33 @@ func offeredKeys(t *testing.T, target config.Target) []string {
 }
 
 func TestOffered(t *testing.T) {
-	if got := offeredKeys(t, config.GlobalTarget); slices.Contains(got, config.RenderScale) ||
-		!slices.Contains(got, config.Language) {
-		t.Errorf("global: %v; want language, not render_scale (per emulator)", got)
-	}
 	if got := offeredKeys(t, eden); !slices.Contains(got, config.RenderScale) ||
-		!slices.Contains(got, config.SystemFilesDir) {
-		t.Errorf("eden: %v; want render_scale and system_files.dir", got)
+		!slices.Contains(got, config.SystemFilesDir) || !slices.Contains(got, config.Language) {
+		t.Errorf("eden: %v", got)
 	}
 	if _, err := Offered(config.EmulatorTarget("cemu")); errs.CodeOf(err) != errs.NotFound {
 		t.Errorf("unknown emulator: got %v", err)
 	}
 }
 
-func TestSetValidatesAtTheTarget(t *testing.T) {
+func TestSetValidatesWithTheEmulatorsValues(t *testing.T) {
 	tests := []struct {
-		target   config.Target
 		key, raw string
 		code     string // "" when stored
 	}{
-		{config.GlobalTarget, config.Language, "es-419", ""},
-		{config.GlobalTarget, config.Language, "klingon", errs.SettingInvalid},
-		{config.GlobalTarget, config.RenderScale, "2", errs.SettingScope},
-		{config.GlobalTarget, "docked_mode", "true", errs.NotFound},
-		{eden, config.RenderScale, "2", ""},
-		{eden, config.RenderScale, "9", errs.SettingInvalid},
-		{eden, config.SystemFilesDir, "", errs.SettingInvalid},
+		{config.Language, "es-419", ""},
+		{config.Language, "klingon", errs.SettingInvalid},
+		{config.RenderScale, "2", ""},
+		{config.RenderScale, "9", errs.SettingInvalid},
+		{config.SystemFilesDir, "", errs.SettingInvalid},
+		{"docked_mode", "true", errs.NotFound},
 	}
 	for _, tt := range tests {
-		_, err := Set(testStore(t), tt.target, tt.key, tt.raw)
+		_, err := Set(testStore(t), eden, tt.key, tt.raw)
 		if errs.CodeOf(err) != tt.code || (tt.code == "" && err != nil) {
-			t.Errorf("%v %s=%q: got %v, want %q", tt.target, tt.key, tt.raw, err, tt.code)
+			t.Errorf("%s=%q: got %v, want %q", tt.key, tt.raw, err, tt.code)
 		}
 	}
-}
-
-func TestGetReportsWhatEachEmulatorTakes(t *testing.T) {
-	store := testStore(t)
-	if _, err := Set(store, config.GlobalTarget, config.Language, "es-419"); err != nil {
-		t.Fatal(err)
-	}
-	v, err := Get(store, config.GlobalTarget, config.Language)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []Applied{{Emulator: "eden", Value: "es-419", Exact: true}}
-	if v.Value.Value != "es-419" || v.Source != config.Global || !slices.EqualFunc(v.Applied, want, equalApplied) {
-		t.Errorf("got %+v", v)
-	}
-}
-
-func equalApplied(a, b Applied) bool {
-	return a.Emulator == b.Emulator && a.Value == b.Value && a.Exact == b.Exact && slices.Equal(a.Systems, b.Systems)
 }
 
 func TestValuesHoldWhatIsSetForTheEmulator(t *testing.T) {
@@ -88,7 +63,7 @@ func TestValuesHoldWhatIsSetForTheEmulator(t *testing.T) {
 		target     config.Target
 		key, value string
 	}{
-		{config.GlobalTarget, config.Language, "ja"},
+		{eden, config.Language, "ja"},
 		{eden, config.RenderScale, "3"},
 	} {
 		if _, err := Set(store, s.target, s.key, s.value); err != nil {

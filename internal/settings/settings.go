@@ -1,5 +1,5 @@
-// Package settings joins armcade's vocabulary (package config) with what each emulator declares: the settings a
-// target offers, the values it accepts, and what each emulator receives from the layered values.
+// Package settings joins armcade's vocabulary (package config) with what each emulator declares: the settings an
+// emulator offers and the values it accepts.
 package settings
 
 import (
@@ -9,42 +9,17 @@ import (
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
-	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// Value is a setting's effective value at a target and, for a value with options, what each emulator takes from
-// it.
-type Value struct {
-	config.Value
-	Applied []Applied `json:"applied,omitempty"`
-}
-
-// Applied is what one emulator takes from a value on some of its systems (all when Systems is empty).
-type Applied struct {
-	Emulator string       `json:"emulator"`
-	Systems  []systems.ID `json:"systems,omitempty"`
-	Value    string       `json:"value"` // its option closest to the value; "" when none is: it keeps its own
-	Exact    bool         `json:"exact"`
-}
-
-// Offered returns the settings that can be set at t: the vocabulary's global ones, or those emulator t.ID takes
-// at its own layer, one entry per group of systems with its own values.
+// Offered returns the settings that can be set at t, one entry per group of the emulator's systems with values of
+// their own.
 func Offered(t config.Target) ([]config.Setting, error) {
-	if t.Scope == config.Global {
-		var out []config.Setting
-		for _, spec := range config.Specs() {
-			if slices.Contains(spec.Scopes, config.Global) {
-				out = append(out, config.Setting{Spec: spec})
-			}
-		}
-		return out, nil
-	}
 	e, ok := emulators.Find(t.ID)
 	if !ok {
 		return nil, errs.NotFoundOf("emulator", t.ID)
 	}
 	return slices.DeleteFunc(Supported(e), func(s config.Setting) bool {
-		return !slices.Contains(s.Scopes, config.Emulator)
+		return !slices.Contains(s.Scopes, t.Scope)
 	}), nil
 }
 
@@ -92,28 +67,23 @@ func Unset(store config.Store, t config.Target, key string) error {
 	return store.Unset(t, key)
 }
 
-// Get returns key's effective value at t and what each emulator t reaches takes from it.
-func Get(store config.Store, t config.Target, key string) (Value, error) {
+// Get returns key's value at t.
+func Get(store config.Store, t config.Target, key string) (config.Value, error) {
 	if _, err := spec(t, key); err != nil {
-		return Value{}, err
+		return config.Value{}, err
 	}
-	v, err := store.Get(t, key)
-	if err != nil {
-		return Value{}, err
-	}
-	applied, err := appliedTo(store, t, key)
-	return Value{Value: v, Applied: applied}, err
+	return store.Get(t, key)
 }
 
 // All returns every setting t offers, with its value.
-func All(store config.Store, t config.Target) ([]Value, error) {
+func All(store config.Store, t config.Target) ([]config.Value, error) {
 	offered, err := Offered(t)
 	if err != nil {
 		return nil, err
 	}
-	var out []Value
+	var out []config.Value
 	for _, key := range keys(offered) {
-		v, err := Get(store, t, key)
+		v, err := store.Get(t, key)
 		if err != nil {
 			return nil, err
 		}
@@ -122,8 +92,8 @@ func All(store config.Store, t config.Target) ([]Value, error) {
 	return out, nil
 }
 
-// Values returns the effective value of every setting e takes that has one, as set in armcade: what
-// emulators.Configurable.ApplySettings writes.
+// Values returns the value of every setting e takes that has one: what emulators.Configurable.ApplySettings
+// writes.
 func Values(store config.Store, e emulators.Emulator) (map[string]string, error) {
 	values := map[string]string{}
 	for _, key := range keys(Supported(e)) {
@@ -138,32 +108,7 @@ func Values(store config.Store, e emulators.Emulator) (map[string]string, error)
 	return values, nil
 }
 
-// appliedTo reports what each emulator t reaches (every one for the global layer) takes from key's value at its
-// own layer, for settings with options.
-func appliedTo(store config.Store, t config.Target, key string) ([]Applied, error) {
-	among := emulators.All()
-	if t.Scope == config.Emulator {
-		e, _ := emulators.Find(t.ID)
-		among = []emulators.Emulator{e}
-	}
-	var out []Applied
-	for _, e := range among {
-		v, err := store.Get(config.EmulatorTarget(e.ID()), key)
-		if err != nil {
-			return nil, err
-		}
-		for _, s := range Supported(e) {
-			if s.Key != key || s.Kind != config.KindEnum || v.Value == "" {
-				continue
-			}
-			option, ok := config.Closest(key, v.Value, s.Options)
-			out = append(out, Applied{Emulator: e.ID(), Systems: s.Systems, Value: option, Exact: ok && option == v.Value})
-		}
-	}
-	return out, nil
-}
-
-// spec returns the spec key is validated with at t: for an emulator, its options on all its systems. Errors say
+// spec returns the spec key is validated with at t, with the emulator's options on all its systems. Errors say
 // why a key cannot be set there: another layer (setting_scope), an emulator without it (setting_unsupported), or
 // a key no one has (not_found).
 func spec(t config.Target, key string) (config.Spec, error) {
@@ -193,19 +138,14 @@ func spec(t config.Target, key string) (config.Spec, error) {
 }
 
 func unavailable(t config.Target, key string) error {
-	scope := errs.New(errs.SettingScope, errs.Params{"key": key, "scope": t.Scope},
-		fmt.Sprintf("%s cannot be set at the %s layer", key, t.Scope))
-	if t.Scope == config.Emulator {
-		e, _ := emulators.Find(t.ID)
-		if slices.Contains(keys(Supported(e)), key) {
-			return scope
-		}
-		if known(key) {
-			return errs.New(errs.SettingUnsupported, errs.Params{"key": key, "emulator": t.ID},
-				fmt.Sprintf("%s has no %s setting", e.Name(), key))
-		}
-	} else if known(key) {
-		return scope
+	e, _ := emulators.Find(t.ID)
+	switch {
+	case slices.Contains(keys(Supported(e)), key):
+		return errs.New(errs.SettingScope, errs.Params{"key": key, "scope": t.Scope},
+			fmt.Sprintf("%s cannot be set at the %s layer", key, t.Scope))
+	case known(key):
+		return errs.New(errs.SettingUnsupported, errs.Params{"key": key, "emulator": t.ID},
+			fmt.Sprintf("%s has no %s setting", e.Name(), key))
 	}
 	return errs.NotFoundOf("setting", key)
 }

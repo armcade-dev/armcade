@@ -1,22 +1,18 @@
-// Package config is armcade's settings vocabulary and their layered store: a value set for an emulator overrides
-// the global one. What each emulator accepts is declared by the emulator (package settings joins both).
+// Package config is armcade's settings vocabulary and their store. Settings belong to one emulator: each declares
+// which it takes and their values (package settings joins both).
 package config
 
 import (
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// Scope is a layer a setting can be set at.
+// Scope is a layer a setting can be set at: an emulator, later a game within it.
 type Scope string
 
-const (
-	Global   Scope = "global"
-	Emulator Scope = "emulator"
-)
+const Emulator Scope = "emulator"
 
 // Kind is a setting's value type. It validates and normalises what the user types.
 type Kind string
@@ -63,16 +59,17 @@ var Languages = []string{
 // Regions are the values of region.
 var Regions = []string{"japan", "usa", "europe", "australia", "china", "korea", "taiwan"}
 
-// Specs returns the vocabulary: every shared setting with all the values any emulator may take.
+// Specs returns the vocabulary: the settings several emulators share, with every value any of them may take. Keys
+// and values mean the same in every emulator, so the plugin shows them alike.
 func Specs() []Spec {
 	return []Spec{
-		{Key: SystemFilesDir, Kind: KindPath, Scopes: []Scope{Global, Emulator},
-			Help: "folder with your BIOS, keys and firmware dumps"},
-		{Key: UpdatesDir, Kind: KindPath, Scopes: []Scope{Global, Emulator},
+		{Key: SystemFilesDir, Kind: KindPath, Scopes: []Scope{Emulator},
+			Help: "folder with the BIOS, keys or firmware dumps the emulator needs"},
+		{Key: UpdatesDir, Kind: KindPath, Scopes: []Scope{Emulator},
 			Help: "folder with your game updates and DLC, loaded without installing them"},
-		{Key: Language, Kind: KindEnum, Scopes: []Scope{Global, Emulator}, Options: Languages,
+		{Key: Language, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: Languages,
 			Help: "language of the console's system and of games that follow it"},
-		{Key: Region, Kind: KindEnum, Scopes: []Scope{Global, Emulator}, Options: Regions,
+		{Key: Region, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: Regions,
 			Help: "console region"},
 		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{Emulator},
 			Options: []string{"1", "2", "3", "4", "5", "6", "7", "8"},
@@ -101,25 +98,6 @@ func (s Spec) Normalise(raw string) (string, bool) {
 		return abs, err == nil
 	case KindEnum:
 		return raw, slices.Contains(s.Options, raw)
-	}
-	return "", false
-}
-
-// Closest returns the option nearest to value, so a value set for every emulator reaches each as well as it
-// can: value itself, or for a language the first option with the same base language (es-419 → es-ES). ok is
-// false when none is near: the emulator keeps its own value. Without options (a path) any value is taken.
-func Closest(key, value string, options []string) (string, bool) {
-	if len(options) == 0 || slices.Contains(options, value) {
-		return value, true
-	}
-	if key != Language {
-		return "", false
-	}
-	base, _, _ := strings.Cut(value, "-")
-	for _, o := range options {
-		if b, _, _ := strings.Cut(o, "-"); b == base {
-			return o, true
-		}
 	}
 	return "", false
 }

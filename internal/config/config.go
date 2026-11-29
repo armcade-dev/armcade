@@ -10,14 +10,11 @@ import (
 
 const schemaVersion = 1
 
-// Target is the layer a setting is read from or written to: global, or one emulator (ID).
+// Target is the layer a setting is read from or written to: one emulator (ID).
 type Target struct {
 	Scope Scope
 	ID    string
 }
-
-// GlobalTarget is the global layer.
-var GlobalTarget = Target{Scope: Global}
 
 // EmulatorTarget is the layer of emulator id.
 func EmulatorTarget(id string) Target { return Target{Scope: Emulator, ID: id} }
@@ -35,7 +32,6 @@ const SourceDefault Scope = "default"
 
 type file struct {
 	SchemaVersion int                          `json:"schema_version"`
-	Global        map[string]string            `json:"global,omitempty"`
 	Emulators     map[string]map[string]string `json:"emulators,omitempty"`
 }
 
@@ -46,8 +42,8 @@ type Store struct {
 
 func (s Store) path() string { return filepath.Join(s.Dirs.Config, "config.json") }
 
-// Get returns the effective value of key at target: the target's own value, else the global one, else "" from
-// the default layer. Keys are not checked: package settings validates them.
+// Get returns the value of key at target, or "" from the default layer (the emulator keeps its own). Keys are not
+// checked: package settings validates them.
 func (s Store) Get(t Target, key string) (Value, error) {
 	f, err := s.read()
 	if err != nil {
@@ -94,25 +90,14 @@ func (s Store) read() (file, error) {
 }
 
 func (f file) resolve(t Target, key string) Value {
-	if t.Scope == Emulator {
-		if v, ok := f.Emulators[t.ID][key]; ok {
-			return Value{Key: key, Value: v, Source: Emulator}
-		}
-	}
-	if v, ok := f.Global[key]; ok {
-		return Value{Key: key, Value: v, Source: Global}
+	if v, ok := f.Emulators[t.ID][key]; ok {
+		return Value{Key: key, Value: v, Source: t.Scope}
 	}
 	return Value{Key: key, Source: SourceDefault}
 }
 
 // layer returns the writable map of target, creating it.
 func (f *file) layer(t Target) map[string]string {
-	if t.Scope == Global {
-		if f.Global == nil {
-			f.Global = map[string]string{}
-		}
-		return f.Global
-	}
 	if f.Emulators == nil {
 		f.Emulators = map[string]map[string]string{}
 	}

@@ -110,7 +110,7 @@ func TestSwitchSetupEndToEnd(t *testing.T) {
 
 			for _, args := range [][]string{
 				{"emulators", "install", "eden", "--from", self},
-				{"config", "set", "system_files.dir", bios},
+				{"config", "set", "--emulator", "eden", "system_files.dir", bios},
 			} {
 				if r := runIn(t, dirs, args...); r.code != ExitOK {
 					t.Fatalf("%v: code %d, stderr %q", args, r.code, r.stderr)

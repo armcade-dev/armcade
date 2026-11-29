@@ -63,7 +63,7 @@ func (f fixture) installEden(t *testing.T) {
 
 func (f fixture) setDir(t *testing.T, dir string) {
 	t.Helper()
-	if err := f.config.Set(config.GlobalTarget, config.SystemFilesDir, dir); err != nil {
+	if err := f.config.Set(config.EmulatorTarget("eden"), config.SystemFilesDir, dir); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -106,17 +106,5 @@ func TestEmulatorProblems(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestSystemFilesPerEmulatorFolderWins(t *testing.T) {
-	f := newFixture(t)
-	f.setDir(t, t.TempDir()) // global folder: empty
-	if err := f.config.Set(config.EmulatorTarget("eden"), config.SystemFilesDir, f.bios); err != nil {
-		t.Fatal(err)
-	}
-	found, err := New(f.store, f.config, systems.All()).SystemFiles(emulators.Eden{})
-	if err != nil || len(found) != 2 {
-		t.Errorf("got %v, %v; want keys and firmware from Eden's own folder", found, err)
 	}
 }

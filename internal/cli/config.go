@@ -14,47 +14,34 @@ import (
 )
 
 func newConfigCmd(env *Env) *cobra.Command {
-	return newGroupCmd("config", "Read and change settings, globally or per emulator",
+	return newGroupCmd("config", "Read and change an emulator's settings, in its own config",
 		newConfigSpecsCmd(env), newConfigGetCmd(env), newConfigSetCmd(env), newConfigUnsetCmd(env))
 }
 
-// applySetting re-applies what depends on key to the installed emulators target affects (all of them for a global
-// value); installing an emulator applies everything to it. unset resets the key in emulators that no other layer
-// gives a value to.
+// applySetting re-applies what depends on key to the emulator of t when it is installed; installing an emulator
+// applies everything to it. unset resets the key to the emulator's default.
 func applySetting(env *Env, t config.Target, key string, unset bool) error {
-	among := emulators.All()
-	if t.Scope == config.Emulator {
-		e, _ := emulators.Find(t.ID)
-		among = []emulators.Emulator{e}
-	}
-	statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(among)
-	if err != nil {
+	e, _ := emulators.Find(t.ID)
+	_, installed, err := emulators.NewStore(env.Dirs, env.Arch).Installed(e.ID())
+	if err != nil || !installed {
 		return err
 	}
-	var affected []emulators.Emulator
-	for i, s := range statuses {
-		if s.Installed {
-			affected = append(affected, among[i])
-		}
-	}
 	if key == config.SystemFilesDir {
-		return apply.SystemFiles(env.checker(), env.Dirs, affected...)
+		return apply.SystemFiles(env.checker(), env.Dirs, e)
 	}
 	var reset []string
 	if unset {
 		reset = []string{key}
 	}
-	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, reset, affected...)
+	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, reset, e)
 }
 
-// targetFlag adds --emulator to cmd and returns a function resolving the layer it selects.
+// targetFlag adds the required --emulator to cmd and returns a function resolving the layer it selects.
 func targetFlag(cmd *cobra.Command) func() (config.Target, error) {
 	var emulator string
-	cmd.Flags().StringVar(&emulator, "emulator", "", "the setting of this emulator instead of the global one")
+	cmd.Flags().StringVar(&emulator, "emulator", "", "the emulator whose settings these are")
+	_ = cmd.MarkFlagRequired("emulator") // the flag exists: cannot fail
 	return func() (config.Target, error) {
-		if emulator == "" {
-			return config.GlobalTarget, nil
-		}
 		if _, ok := emulators.Find(emulator); !ok {
 			return config.Target{}, errs.NotFoundOf("emulator", emulator)
 		}
@@ -65,7 +52,7 @@ func targetFlag(cmd *cobra.Command) func() (config.Target, error) {
 func newConfigSpecsCmd(env *Env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "specs",
-		Short: "List the settings that can be set globally or for an emulator, with the values each one takes",
+		Short: "List the settings an emulator takes and their values",
 		Args:  cobra.NoArgs,
 	}
 	target := targetFlag(cmd)
@@ -86,7 +73,7 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 func newConfigGetCmd(env *Env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "get [<key>]",
-		Short: "Show the effective value of a setting, or of all of them, where it comes from and what emulators take",
+		Short: "Show the value of an emulator's setting, or of all of them",
 		Args:  cobra.MaximumNArgs(1),
 	}
 	target := targetFlag(cmd)
@@ -136,7 +123,7 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 func newConfigUnsetCmd(env *Env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "unset <key>",
-		Short: "Remove a setting, so the global value or the emulator's own applies again",
+		Short: "Remove a setting, so the emulator's own default applies again",
 		Args:  cobra.ExactArgs(1),
 	}
 	target := targetFlag(cmd)
@@ -190,32 +177,17 @@ func (o specsOutput) String() string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-type valueOutput settings.Value
+type valueOutput config.Value
 
 func (o valueOutput) String() string {
-	value := o.Value.Value
+	value := o.Value
 	if value == "" {
-		value = "(not set)"
+		value = "(emulator's default)"
 	}
-	lines := []string{fmt.Sprintf("%s = %s  [%s]", o.Key, value, o.Source)}
-	for _, a := range o.Applied {
-		who := a.Emulator
-		if len(a.Systems) > 0 {
-			who += " (" + joinIDs(a.Systems) + ")"
-		}
-		switch {
-		case a.Value == "":
-			lines = append(lines, fmt.Sprintf("  %s: keeps its own (no close option)", who))
-		case a.Exact:
-			lines = append(lines, fmt.Sprintf("  %s: %s", who, a.Value))
-		default:
-			lines = append(lines, fmt.Sprintf("  %s: %s (closest)", who, a.Value))
-		}
-	}
-	return strings.Join(lines, "\n")
+	return fmt.Sprintf("%s = %s", o.Key, value)
 }
 
-type valuesOutput []settings.Value
+type valuesOutput []config.Value
 
 func (o valuesOutput) String() string {
 	lines := make([]string, len(o))

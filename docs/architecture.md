@@ -142,7 +142,7 @@ installed emulators (installing one writes everything into it):
 
 | Trigger | Written |
 |---|---|
-| Setting changed (global, emulator or game) | Emulator config / its per-game file |
+| Setting changed (emulator or game) | Emulator config / its per-game file |
 | RetroAchievements login or logout | Account keys in every emulator that supports it |
 | `system_files.dir` changed | Emulator paths / links to the system files |
 | Emulator installed or updated | Full config re-applied (updates may migrate or reset files) |
@@ -231,7 +231,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── config.json                     # global and per-emulator settings (system_files.dir, updates.dir)
+├── config.json                     # settings per emulator (system_files.dir, updates.dir, language…)
 ├── games.json                      # emulator chosen per system and per game (by identity), version per game
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/

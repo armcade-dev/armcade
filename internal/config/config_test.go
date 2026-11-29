@@ -13,7 +13,7 @@ func testStore(t *testing.T) Store {
 	return Store{Dirs: paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data")}}
 }
 
-func TestLayers(t *testing.T) {
+func TestStore(t *testing.T) {
 	s := testStore(t)
 	eden := EmulatorTarget("eden")
 	get := func(target Target) Value {
@@ -34,21 +34,17 @@ func TestLayers(t *testing.T) {
 	if v := get(eden); v.Source != SourceDefault || v.Value != "" {
 		t.Fatalf("nothing set: got %+v", v)
 	}
-	set(GlobalTarget, "/sd/BIOS")
-	if v := get(eden); v.Source != Global || v.Value != "/sd/BIOS" {
-		t.Errorf("global only: got %+v", v)
-	}
 	set(eden, "/sd/switch-keys")
 	if v := get(eden); v.Source != Emulator || v.Value != "/sd/switch-keys" {
-		t.Errorf("emulator overrides global: got %+v", v)
+		t.Errorf("set: got %+v", v)
 	}
-	if v := get(GlobalTarget); v.Value != "/sd/BIOS" {
-		t.Errorf("global unchanged: got %+v", v)
+	if v := get(EmulatorTarget("dolphin")); v.Value != "" {
+		t.Errorf("another emulator: got %+v", v)
 	}
 	if err := s.Unset(eden, SystemFilesDir); err != nil {
 		t.Fatal(err)
 	}
-	if v := get(eden); v.Source != Global {
-		t.Errorf("after unset the global applies again: got %+v", v)
+	if v := get(eden); v.Source != SourceDefault {
+		t.Errorf("after unset: got %+v", v)
 	}
 }

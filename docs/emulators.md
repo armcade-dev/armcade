@@ -12,8 +12,8 @@ interfaces. Each emulator adapter translates that vocabulary into its own config
 | Which system files are required, where they go | Emulator | ARMSX2 needs a BIOS; Dolphin needs none |
 | Config keys, launch arguments | Emulator | ARMSX2: `upscale_multiplier`, `-nogui -batch` |
 
-Adding a second emulator for a system means a new adapter, not new knowledge about BIOS or game files. The default
-emulator per system is a global setting (`emulator.<system>`).
+Adding a second emulator for a system means a new adapter, not new knowledge about BIOS or game files. Which one
+runs a system's games, or one game, is the user's choice (`emulators use`, `games use`), not a setting.
 
 ## Interfaces
 
@@ -52,7 +52,7 @@ type SystemFilesLinker interface { // emulators that read system files from fixe
 }
 
 type ApplyRequest struct {
-	Values  setting.Values           // effective values: device < global < emulator
+	Values  setting.Values           // effective values: device < emulator
 	PerGame map[string]setting.Values // by game path; overrides written to the emulator's per-game files
 	Account *retroachievements.Account
 	Device  device.Info
@@ -64,18 +64,20 @@ one emulator per core sharing a source; not designed yet.
 
 ## Settings
 
+Every setting belongs to one emulator: armcade has no global layer, so each emulator is configured on its own and
+a value means exactly what that emulator takes, with no translation between emulators.
+
 ```text
-device defaults (proposed by Armcade for the hardware)
-  < global (Settings: language, achievements, hardcore, default emulator per system)
-    < emulator (Emulators › Dolphin › Settings)
-      < game (only settings whose scope allows it, only when the user overrides them)
+device defaults (proposed by Armcade for the hardware: language from the system)
+  < emulator (Emulators › Dolphin › Settings)
+    < game (only settings whose scope allows it, only when the user overrides them; next)
 ```
 
-Keys come from a small **vocabulary** (`internal/config`): concepts at least two emulators share, or armcade's own,
-with every value any emulator may take. Each emulator **declares** what it takes (`Configurable.Settings`): the
-vocabulary keys it supports, narrowed to its own values, default and native key, one entry per group of systems
-whose values differ (Dolphin's GameCube and Wii languages); and keys only it has, unprefixed, set at its own layer.
-`internal/settings` joins both:
+Keys come from a small **vocabulary** (`internal/config`): concepts several emulators share, so the plugin shows
+`render_scale` or `language` alike everywhere. Each emulator **declares** what it takes (`Configurable.Settings`):
+the vocabulary keys it supports, narrowed to its own values, default and native key, one entry per group of systems
+whose values differ (Dolphin's GameCube and Wii languages); and keys only it has, unprefixed. `internal/settings`
+joins both:
 
 ```go
 type Setting struct { // config.Setting
@@ -85,29 +87,18 @@ type Setting struct { // config.Setting
 }
 ```
 
-| Layer | Offered (`config specs [--emulator <e>]`) | A value is validated against |
-|---|---|---|
-| Global | The vocabulary's global keys | The vocabulary's values |
-| Emulator | What the emulator declares at its layer | Its own values, exactly |
-| Game (next) | What the game's emulator takes on its system | Same, for that system |
-
-A key another layer takes is `setting_scope`; a vocabulary key the emulator lacks, `setting_unsupported`; a key no
-one has, `not_found`. A value set above an emulator reaches it as its **closest** option (`config.Closest`, one
-rule for every adapter): the value itself, or for a language one with the same base (`es-419` → `es-ES`); with none
-close the emulator keeps its own. `config get` reports what each emulator takes:
-
-```json
-{"key": "language", "value": "es-419", "source": "global",
- "applied": [{"emulator": "eden", "value": "es-419", "exact": true},
-             {"emulator": "dolphin", "systems": ["gc"], "value": "es-ES", "exact": false}]}
-```
+`config specs --emulator <e>` lists them; a value is validated against the emulator's own values, exactly. A key
+the emulator takes at another layer is `setting_scope`; a vocabulary key it lacks, `setting_unsupported`; a key no
+one has, `not_found`.
 
 | Setting | Layers |
 |---|---|
-| `system_files.dir`, `updates.dir`, `language`, `region` | Global, emulator |
+| `system_files.dir`, `updates.dir`, `language`, `region` | Emulator |
 | `render_scale` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
-| `achievements`, `hardcore`, `emulator.<system>` (later) | Global |
+
+The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
+every emulator that supports them.
 
 Rules:
 
@@ -119,8 +110,8 @@ Rules:
 - Settings are written **when they change**, not at launch
   (see [writes](architecture.md#writes-happen-when-things-change)).
 - Per-game overrides go into the emulator's own per-game files (ARMSX2 `gamesettings/`, Dolphin
-  `GameSettings/<ID>.ini`, Eden's per-game config): the global config stays global and starting the emulator by
-  hand respects them. A setting the emulator cannot store per game is passed as a launch argument when the emulator
+  `GameSettings/<ID>.ini`, Eden's per-game config): the emulator's config stays as it is and starting the emulator
+  by hand respects them. A setting the emulator cannot store per game is passed as a launch argument when the emulator
   allows it (Dolphin `-C`); otherwise it is not offered per game.
 - `unset` removes the override from the per-game file (and the file when it becomes empty).
 - INI editing preserves unmanaged keys, comments and order.
@@ -138,7 +129,8 @@ emulator at them.
 | Dolphin | — (GameCube IPL optional) | — | No |
 | Eden | `prod.keys`, `title.keys`, firmware (`.nca`) | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | Yes; keys must match or be newer than firmware |
 
-The user keeps them in one folder (`armcade config set system_files.dir <dir>`; per emulator with `--emulator`).
+The user points each emulator at a folder with them (`armcade config set --emulator <e> system_files.dir <dir>`; a
+`BIOS/` folder for every console works for all, as files are told apart by content).
 Symbolic links in it are followed (a BIOS folder often links to dumps kept elsewhere); hidden entries are skipped.
 
 1. **Identify by content**, never by name alone (dumps get renamed):
@@ -166,7 +158,7 @@ Never logged, never uploaded; the user's originals are never modified.
 ## Game updates and DLC
 
 Armcade never installs them into an emulator's NAND. The user keeps them in one folder (`armcade config set
-updates.dir <dir>`; per emulator with `--emulator`) and each emulator that can load them from a folder is pointed
+--emulator <e> updates.dir <dir>`) and each emulator that can load them from a folder is pointed
 at it when the setting changes:
 
 | Emulator | How |

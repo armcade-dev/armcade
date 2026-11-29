@@ -12,11 +12,10 @@ armcade
 ├── version                                   v1  {version, api, arch}
 ├── doctor                                    v1  checks everything, re-applies emulator configs, reports problems
 ├── device show                               v1  detected page size, controllers, screens, language
-├── config specs|get [<key>]|set <key> <value>|unset <key> [--emulator <e>]
-│                                             v1  no flag = global; specs: what that layer takes and the values;
-│                                                 get: also what each emulator takes; set/unset re-apply what
-│                                                 depends on the key (links, emulator configs). --game <path> comes
-│                                                 with per-game settings; secrets are never printed by get
+├── config specs|get [<key>]|set <key> <value>|unset <key> --emulator <e>
+│                                             v1  an emulator's settings (no global layer); specs: what it takes and
+│                                                 the values; set/unset re-apply what depends on the key (links,
+│                                                 its config). --game <path> comes with per-game settings
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  job: recognise games and their system
@@ -141,7 +140,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |
 | `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
-| `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. `render_scale` globally) |
+| `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game) |
 | `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
 | `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |

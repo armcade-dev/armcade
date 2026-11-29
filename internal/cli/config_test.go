@@ -27,17 +27,15 @@ func configValue(t *testing.T, r result) config.Value {
 	return v
 }
 
-func TestConfigSetGetUnsetPerEmulator(t *testing.T) {
+func TestConfigSetGetUnset(t *testing.T) {
 	dirs := testDirs(t)
-	runIn(t, dirs, "config", "set", "system_files.dir", "/sd/BIOS")
 	runIn(t, dirs, "config", "set", "--emulator", "eden", "system_files.dir", "/sd/keys")
-
 	v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "system_files.dir"))
 	if v.Value != "/sd/keys" || v.Source != config.Emulator {
 		t.Errorf("eden: %+v", v)
 	}
 	v = configValue(t, runIn(t, dirs, "--json", "config", "unset", "--emulator", "eden", "system_files.dir"))
-	if v.Value != "/sd/BIOS" || v.Source != config.Global {
+	if v.Value != "" || v.Source != config.SourceDefault {
 		t.Errorf("after unset: %+v", v)
 	}
 }
@@ -47,10 +45,11 @@ func TestConfigErrors(t *testing.T) {
 		args []string
 		code string
 	}{
-		"unknown key":      {[]string{"config", "get", "nope"}, errs.NotFound},
+		"unknown key":      {[]string{"config", "get", "--emulator", "eden", "nope"}, errs.NotFound},
 		"unknown emulator": {[]string{"config", "get", "--emulator", "cemu"}, errs.NotFound},
-		"invalid value":    {[]string{"config", "set", "system_files.dir", ""}, errs.SettingInvalid},
-		"missing value":    {[]string{"config", "set", "system_files.dir"}, errs.Usage},
+		"no emulator":      {[]string{"config", "get", "language"}, errs.Usage},
+		"invalid value":    {[]string{"config", "set", "--emulator", "eden", "system_files.dir", ""}, errs.SettingInvalid},
+		"missing value":    {[]string{"config", "set", "--emulator", "eden", "system_files.dir"}, errs.Usage},
 	}
 	for name, tt := range tests {
 		r := armcade(t, append([]string{"--json"}, tt.args...)...)
@@ -61,7 +60,7 @@ func TestConfigErrors(t *testing.T) {
 }
 
 func TestConfigSpecsText(t *testing.T) {
-	if r := armcade(t, "config", "specs"); r.code != ExitOK || r.stdout == "" {
+	if r := armcade(t, "config", "specs", "--emulator", "eden"); r.code != ExitOK || r.stdout == "" {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
 	}
 }
@@ -74,8 +73,8 @@ func TestConfigUpdatesDirReachesEden(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"config", "set", "updates.dir", "/sd/updates"}, `Paths\external_content_dirs\1\path="/sd/updates"`},
-		{[]string{"config", "unset", "updates.dir"}, `Paths\external_content_dirs\size=0`},
+		{[]string{"config", "set", "--emulator", "eden", "updates.dir", "/sd/updates"}, `Paths\external_content_dirs\1\path="/sd/updates"`},
+		{[]string{"config", "unset", "--emulator", "eden", "updates.dir"}, `Paths\external_content_dirs\size=0`},
 	}
 	for _, s := range steps {
 		if r := runIn(t, dirs, s.args...); r.code != ExitOK {
@@ -90,7 +89,7 @@ func TestConfigUpdatesDirReachesEden(t *testing.T) {
 func TestSettingsReachOnlyInstalledEmulators(t *testing.T) {
 	dirs := testDirs(t)
 	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
-	runIn(t, dirs, "config", "set", "updates.dir", "/sd/updates")
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", "/sd/updates")
 	if _, err := os.Stat(eden); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Eden's config written with Eden not installed: %v", err)
 	}
@@ -119,7 +118,7 @@ func TestApplyKeepsWhatTheUserSetInTheEmulator(t *testing.T) {
 	chosenInEden := "[Renderer]\nresolution_setup\\default=false\nresolution_setup=7\n"
 	write(t, eden, chosenInEden)
 
-	runIn(t, dirs, "config", "set", "updates.dir", "/sd/updates")
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", "/sd/updates")
 	if got, _ := os.ReadFile(eden); !strings.Contains(string(got), chosenInEden) {
 		t.Errorf("render scale chosen in Eden lost:\n%s", got)
 	}
@@ -130,28 +129,14 @@ func TestApplyKeepsWhatTheUserSetInTheEmulator(t *testing.T) {
 	}
 }
 
-func TestConfigSpecsPerTarget(t *testing.T) {
-	var global, eden []config.Setting
-	for _, s := range []struct {
-		args []string
-		out  *[]config.Setting
-	}{
-		{[]string{"--json", "config", "specs"}, &global},
-		{[]string{"--json", "config", "specs", "--emulator", "eden"}, &eden},
-	} {
-		if err := json.Unmarshal(decode(t, armcade(t, s.args...).stdout).Data, s.out); err != nil {
-			t.Fatal(err)
-		}
-	}
-	has := func(list []config.Setting, key string) bool {
-		return slices.ContainsFunc(list, func(s config.Setting) bool { return s.Key == key })
-	}
-	if has(global, config.RenderScale) || !has(eden, config.RenderScale) {
-		t.Errorf("render_scale is set per emulator: global %v, eden %v", has(global, config.RenderScale),
-			has(eden, config.RenderScale))
+func TestConfigSpecsOfAnEmulator(t *testing.T) {
+	var eden []config.Setting
+	if err := json.Unmarshal(decode(t, armcade(t, "--json", "config", "specs", "--emulator", "eden").stdout).Data,
+		&eden); err != nil {
+		t.Fatal(err)
 	}
 	i := slices.IndexFunc(eden, func(s config.Setting) bool { return s.Key == config.Language })
-	if i < 0 || eden[i].Default != "en-US" || eden[i].Native == "" {
+	if i < 0 || eden[i].Default != "en-US" || eden[i].Native == "" || len(eden[i].Options) != len(config.Languages) {
 		t.Errorf("eden's language: %+v", eden)
 	}
 }

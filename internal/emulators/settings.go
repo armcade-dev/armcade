@@ -20,9 +20,9 @@ type Configurable interface {
 	// Settings declares what the emulator takes: the vocabulary's keys it supports, with its own values, and keys
 	// only it has.
 	Settings() []config.Setting
-	// ApplySettings writes values, as set in armcade (each emulator takes the option of its own closest to them),
-	// into the emulator's config. It is idempotent and touches only the keys in values: a key given empty is reset
-	// to the emulator's default, a key left out stays as the user set it in the emulator.
+	// ApplySettings writes values, already validated against Settings, into the emulator's config. It is
+	// idempotent and touches only the keys in values: a key given empty is reset to the emulator's default, a key
+	// left out stays as the user set it in the emulator.
 	ApplySettings(userConfig string, values map[string]string) error
 }
 
@@ -110,20 +110,16 @@ func setContentDir(f *ini.File, dir string) {
 	f.Set("UI", edenContentDirs+`\size`, strconv.Itoa(n))
 }
 
-// setQt writes one of Eden's enums as the index of its option closest to value, with its "\default" companion:
-// Eden ignores a stored value whose companion says it is the default. An empty value removes both, so Eden's
-// default applies; a value with no close option leaves the key as it is.
+// setQt writes one of Eden's enums as its index, with its "\default" companion: Eden ignores a stored value whose
+// companion says it is the default. An empty value removes both, so Eden's default applies.
 func setQt(f *ini.File, e edenEnum, value string) {
-	if value == "" {
+	index, ok := e.values[value]
+	if !ok {
 		f.DeleteFunc(e.section, func(k string) bool { return k == e.key || k == e.key+`\default` })
 		return
 	}
-	option, ok := config.Closest(e.setting, value, e.options())
-	if !ok {
-		return
-	}
 	f.Set(e.section, e.key+`\default`, "false")
-	f.Set(e.section, e.key, strconv.Itoa(e.values[option]))
+	f.Set(e.section, e.key, strconv.Itoa(index))
 }
 
 // editINI applies edit to the INI file at path (created when missing) and writes it only when it changed.
