@@ -1,5 +1,5 @@
-// Package run starts a game: it checks what the game needs, builds the emulator command and replaces the
-// process with the emulator. Its only writes are its own result and nothing else.
+// Package run starts a game: it checks what the game needs, installs its emulator when missing, builds the
+// emulator command and replaces the process with the emulator.
 package run
 
 import (
@@ -26,6 +26,7 @@ type Runner struct {
 	Systems  []systems.System
 	Emulator func(systems.ID) (emulators.Emulator, bool)     // emulators.ForSystem in production
 	Check    func(emulators.Emulator) ([]*errs.Error, error) // what stops it from running (package check)
+	Install  func(emulators.Emulator) error                  // installs a missing emulator; nil reports it instead
 	Store    emulators.Store
 	Environ  []string
 	Exec     func(argv0 string, argv, envv []string) error // syscall.Exec in production
@@ -34,11 +35,13 @@ type Runner struct {
 }
 
 // New returns the runner of this process: every system, each system's emulator, the real environment and exec.
-func New(store emulators.Store, check func(emulators.Emulator) ([]*errs.Error, error), logs string) Runner {
+func New(store emulators.Store, check func(emulators.Emulator) ([]*errs.Error, error),
+	install func(emulators.Emulator) error, logs string) Runner {
 	return Runner{
 		Systems:  systems.All(),
 		Emulator: emulators.ForSystem,
 		Check:    check,
+		Install:  install,
 		Store:    store,
 		Environ:  os.Environ(),
 		Exec:     syscall.Exec,
@@ -64,7 +67,8 @@ type Result struct {
 	Error    *errs.Error `json:"error,omitempty"`
 }
 
-// Plan checks everything the game at path (absolute) needs and builds its command. It only reads.
+// Plan checks everything the game at path (absolute) needs and builds its command. A missing emulator is
+// installed, but only once nothing else stops the game: no download for a game that cannot run anyway.
 func (r Runner) Plan(path string) (Plan, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return Plan{}, errs.New(errs.GameMissing, errs.Params{"path": path}, "game file not found: "+path)
@@ -85,8 +89,16 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
+	blocking := slices.DeleteFunc(slices.Clone(problems), func(p *errs.Error) bool {
+		return p.Code == errs.EmulatorMissing && r.Install != nil
+	})
+	if len(blocking) > 0 {
+		return Plan{}, blocking[0]
+	}
 	if len(problems) > 0 {
-		return Plan{}, problems[0]
+		if err := r.Install(emu); err != nil {
+			return Plan{}, err
+		}
 	}
 	exe, err := r.Store.CurrentExecutable(emu)
 	if err != nil {

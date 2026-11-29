@@ -179,13 +179,16 @@ and art arrives later. To validate: `fetchNoCors` against the SteamGridDB API an
 
 ### Run
 
-Steam runs `~/.local/share/armcade/bin/armcade run <path>`. It only reads and checks:
+Steam runs `~/.local/share/armcade/bin/armcade run <path>`. It checks, and only writes to install a missing
+emulator:
 
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
-3. Emulator for that system installed (its `current` version)? → else `emulator_missing`. A version outside the
-   adapter's known range or installed with `--from` is logged, not blocked.
-4. System files the emulator requires for this game? → else `system_files_missing`.
+3. System files the emulator requires for this game? → else `system_files_missing`.
+4. Emulator for that system installed (its `current` version)? → else its latest release is installed first, so a
+   game runs on first use; a failed download is `download_failed`. Checked after the system files: nothing is
+   downloaded for a game that cannot run. A version outside the adapter's known range or installed with `--from` is
+   logged, not blocked.
 5. Build the command (arguments + extra environment) from the adapter.
 6. Drop `LD_PRELOAD` / `LD_LIBRARY_PATH` injected by the caller (Steam injects both); add the adapter's environment.
 7. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which

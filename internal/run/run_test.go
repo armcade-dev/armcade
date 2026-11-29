@@ -199,3 +199,41 @@ func TestRunStopsAtTheFirstProblem(t *testing.T) {
 		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.SystemFilesMissing)
 	}
 }
+
+func TestRunInstallsAMissingEmulator(t *testing.T) {
+	f := newFixture(t, false, nil)
+	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
+	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.Install = func(e emulators.Emulator) error {
+		self, _ := os.Executable()
+		_, err := f.runner.Store.InstallFile(e, self, "v1")
+		return err
+	}
+	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {
+		t.Errorf("got %v and %d exec calls; want the game started", err, len(*f.calls))
+	}
+}
+
+func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
+	f := newFixture(t, false, nil)
+	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) {
+		return []*errs.Error{
+			errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed"),
+			errs.New(errs.SystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files"),
+		}, nil
+	}
+	installs := 0
+	f.runner.Install = func(emulators.Emulator) error { installs++; return nil }
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.SystemFilesMissing || installs != 0 {
+		t.Errorf("got %v after %d installs; want %s and none", err, installs, errs.SystemFilesMissing)
+	}
+}
+
+func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
+	f := newFixture(t, false, nil)
+	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
+	f.runner.Check = func(emulators.Emulator) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.EmulatorMissing {
+		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
+	}
+}

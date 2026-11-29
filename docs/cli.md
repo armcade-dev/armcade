@@ -36,7 +36,8 @@ armcade
 │   ├── status                                v1  user, score, hardcore
 │   └── logout                                v1  removes the account from every emulator
 │
-├── run <path>                                v1  checks, builds the emulator command, exec
+├── run <path>                                v1  checks, installs a missing emulator, builds the emulator
+│                                                 command, exec
 ├── run --last                                v1  result of the last run (for the plugin's toast)
 ├── logs [--follow]                           v1
 │
@@ -65,8 +66,9 @@ GameCube, Wii or PSP), and stores nothing.
  "problems": [{"code": "system_files_missing", "params": {"emulator": "eden", "kinds": ["prod.keys", "firmware"]}}]}
 ```
 
-`problems` lists what would make `run` fail today (`emulator_missing`, `system_files_missing`,
-`firmware_outdated`), with the same codes and params as the errors, so the user sees them before playing. Empty
+`problems` lists what `run` would have to solve or fail on today (`emulator_missing`, which `run` installs;
+`system_files_missing`, `firmware_outdated`), with the same codes and params as the errors, so the user sees them
+before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator.
 
 | Case | Result |

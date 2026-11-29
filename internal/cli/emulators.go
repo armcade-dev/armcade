@@ -82,18 +82,17 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			if !ok {
 				return errs.NotFoundOf("emulator", args[0])
 			}
-			store := emulators.NewStore(env.Dirs, env.Arch)
 			var v emulators.Version
 			var err error
 			if from != "" {
-				v, err = store.InstallFile(e, from, version)
+				v, err = emulators.NewStore(env.Dirs, env.Arch).InstallFile(e, from, version)
+				if err == nil {
+					err = apply.SystemFiles(env.checker(), env.Dirs.UserData, e)
+				}
 			} else {
-				v, err = installRelease(cmd.Context(), env, store, e, version)
+				v, err = installRelease(cmd.Context(), env, e, version)
 			}
 			if err != nil {
-				return err
-			}
-			if err := apply.SystemFiles(env.checker(), env.Dirs.UserData, e); err != nil {
 				return err
 			}
 			return env.Print(installOutput(v))
@@ -105,9 +104,18 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 	return cmd
 }
 
-// installRelease downloads e's build for this device from upstream, unless it is already the current version.
-func installRelease(ctx context.Context, env *Env, store emulators.Store, e emulators.Emulator,
-	version string) (emulators.Version, error) {
+// installRelease downloads e's build for this device from upstream, unless it is already the current version,
+// and links its system files.
+func installRelease(ctx context.Context, env *Env, e emulators.Emulator, version string) (emulators.Version, error) {
+	v, err := downloadRelease(ctx, env, e, version)
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	return v, apply.SystemFiles(env.checker(), env.Dirs.UserData, e)
+}
+
+func downloadRelease(ctx context.Context, env *Env, e emulators.Emulator, version string) (emulators.Version, error) {
+	store := emulators.NewStore(env.Dirs, env.Arch)
 	cat, err := env.Catalog.Load(ctx)
 	if err != nil {
 		return emulators.Version{}, err

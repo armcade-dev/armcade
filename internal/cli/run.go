@@ -21,8 +21,12 @@ func newRunCmd(env *Env) *cobra.Command {
 			}
 			return cobra.ExactArgs(1)(cmd, args)
 		},
-		RunE: func(_ *cobra.Command, args []string) error {
-			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), env.checker().Emulator, env.Dirs.Logs())
+		RunE: func(cmd *cobra.Command, args []string) error {
+			install := func(e emulators.Emulator) error { // the latest release, on first use
+				_, err := installRelease(cmd.Context(), env, e, "")
+				return err
+			}
+			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), env.checker().Emulator, install, env.Dirs.Logs())
 			if !last {
 				return runner.Run(args[0])
 			}
