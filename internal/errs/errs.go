@@ -16,7 +16,6 @@ const (
 	SystemFileUnknown  = "system_file_unknown"
 	ArchMismatch       = "arch_mismatch"
 	InvalidFile        = "invalid_file"
-	StateNewer         = "state_newer"
 	SettingInvalid     = "setting_invalid"
 	SettingScope       = "setting_scope"
 	SettingUnsupported = "setting_unsupported"

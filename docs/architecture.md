@@ -72,7 +72,7 @@ Planned layout; each package is created with the first feature that needs it.
 | Package | Purpose |
 |---|---|
 | `internal/cli` | Cobra commands; JSON / JSON-lines / text output |
-| `internal/state` | Atomic config files, `flock` for writers, `schema_version` and migrations |
+| `internal/state` | Atomic JSON files |
 | `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
@@ -98,6 +98,7 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 | `emulators install --from` | The AppImage's ELF architecture must match the device's |
 | Adapters | Arch-specific arguments or environment come from `platform`, never from scattered checks |
 | Which emulator | An emulator is offered when the catalog has an asset for the device's arch, and each system's default is per arch, so a system can have its own emulator per arch (ARMSX2 on aarch64, PCSX2 on x86_64) |
+| Installed builds | Named after their arch (`<name>-<version>-<arch>.AppImage`, `current-<arch>`): a folder shared or copied across architectures serves each with its own |
 | `games list` | Not at all: game files are the same on every architecture |
 
 ## Games are paths
@@ -132,12 +133,11 @@ A system's choice (`systems use`) is one file per system the same way:
 **Text**: the CLI never produces translated text. JSON carries codes and parameters plus an English `message` for
 logs and as a fallback for unknown codes; plain text output (terminal) is English.
 
-**State and locking**: plain JSON files (see [On disk](#on-disk)); no database. Each file carries its own
-`schema_version`; a writer migrates it under the lock, and a reader that finds a newer schema than it knows fails
-with `state_newer`. The CLI keeps nothing in memory between calls. Writers take an exclusive `flock` on
-`state/.lock` (a separate file: a lock on a file that is renamed is lost with its inode) only for
-read-modify-rename. Writes go to a temp file in the same directory, `fsync`, `rename`, `fsync` of the directory.
-Readers, `run` above all, take no lock: every file is consistent on its own.
+**State**: armcade keeps as little as it can and never a copy of what is elsewhere. Settings live in each
+emulator's config, system files in its folders, installed versions are the AppImages on disk with a `current` link,
+and its only files are one per game or system with a chosen emulator (see [On disk](#on-disk)). The CLI
+keeps nothing in memory between calls. Writes go to a temp file in the same directory, `fsync`, `rename`, `fsync`
+of the directory, so a reader never sees a partial file.
 
 ## Writes happen when things change
 
@@ -157,8 +157,8 @@ config on exit, so a change made while the game is open can be lost.
 after another and a game is launched from Steam, not while settings change. Two commands at once can still race
 (a lost key in an emulator INI, the same build downloaded twice, `run` launching the version a concurrent install
 was switching), and no protection against that is or will be implemented: it is a minor problem that should not
-happen in practice, and guarding every cross-file write would cost more than it saves. The few existing locks only
-keep each state file whole; they do not make commands atomic.
+happen in practice, and guarding every cross-file write would cost more than it saves. Each file is written
+whole, but commands are not atomic.
 
 ## Flows
 
@@ -245,12 +245,9 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)
-├── state/
-│   ├── .lock                       # flock for writers; never renamed
-│   └── emulators.json              # installed versions, current, source, checksum
-├── emulators/<name>/
-│   ├── <version>.AppImage          # last 2–3 versions kept for rollback
-│   └── current -> <version>.AppImage
+├── emulators/<name>/               # the installed versions: nothing else records them
+│   ├── <name>-<version>-<arch>.AppImage   # read-only; kept for rollback and for games chosen to run them
+│   └── current-<arch> -> <name>-<version>-<arch>.AppImage
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
 ```
 

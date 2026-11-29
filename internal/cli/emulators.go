@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -70,10 +71,13 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 	}
 }
 
-type installOutput emulators.Version
+type installOutput struct {
+	Emulator string `json:"emulator"`
+	emulators.Version
+}
 
 func (o installOutput) String() string {
-	return fmt.Sprintf("installed %s (%s) from %s", o.Version, o.Arch, o.Source)
+	return fmt.Sprintf("installed %s %s", o.Emulator, o.Version.Version)
 }
 
 func newEmulatorsInstallCmd(env *Env) *cobra.Command {
@@ -96,7 +100,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return env.Print(installOutput(v))
+			return env.Print(installOutput{b.ID, v})
 		},
 	}
 	cmd.Flags().StringVar(&from, "from", "", "local AppImage to install instead of downloading one")
@@ -112,30 +116,32 @@ func installRelease(ctx context.Context, env *Env, b emulators.Build, version st
 	if err != nil {
 		return emulators.Version{}, err
 	}
-	return download(ctx, env, b, release)
+	return download(ctx, env, b, release, true)
 }
 
 // installAside installs version of b for the games chosen to run it, keeping its current version current.
 func installAside(ctx context.Context, env *Env, b emulators.Build, version string) error {
-	store := emulators.NewStore(env.Dirs, env.Arch)
-	before, _, err := store.Installed(b.ID)
+	release, err := upstream.Resolve(ctx, env.HTTP, b.ID, b.Source, env.Arch, version)
 	if err != nil {
 		return err
 	}
-	if _, err := installRelease(ctx, env, b, version); err != nil {
-		return err
-	}
-	if before.Current == "" || before.Current == version {
-		return nil
-	}
-	_, err = store.Use(b, before.Current)
+	_, err = download(ctx, env, b, release, false)
 	return err
 }
 
-func download(ctx context.Context, env *Env, b emulators.Build, release upstream.Build) (emulators.Version, error) {
+// download installs release of b, making it current when current is set, unless that version is installed already.
+func download(ctx context.Context, env *Env, b emulators.Build, release upstream.Build,
+	current bool) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
-	if v, err := store.Use(b, release.Version); errs.CodeOf(err) != errs.NotFound { // installed before: no download
-		return v, err
+	inst, _, err := store.Installed(b.ID)
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	if i := slices.IndexFunc(inst.Versions, func(v emulators.Version) bool { return v.Version == release.Version }); i >= 0 {
+		if !current {
+			return inst.Versions[i], nil
+		}
+		return store.Use(b, release.Version)
 	}
 	body, size, err := upstream.Download(ctx, env.HTTP, release.URL)
 	if err != nil {
@@ -143,7 +149,7 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 	}
 	defer func() { _ = body.Close() }() // read only
 	p := newProgress(env, "download", b.ID, fmt.Sprintf("downloading %s %s", b.Name, release.Version), size)
-	return store.Install(b, p.reader(body), emulators.Version{Version: release.Version, Source: release.URL})
+	return store.Install(b, p.reader(body), release.Version, current)
 }
 
 type useOutput struct {
@@ -324,7 +330,7 @@ func update(ctx context.Context, env *Env, t updateTarget, check bool) (updateRe
 	if check || release.Version == t.current {
 		return r, nil
 	}
-	if _, err := download(ctx, env, t.build, release); err != nil {
+	if _, err := download(ctx, env, t.build, release, true); err != nil {
 		return updateResult{}, err
 	}
 	r.Updated = true

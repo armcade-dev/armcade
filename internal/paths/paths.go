@@ -38,9 +38,6 @@ func xdg(value, home, fallback string) string {
 	return filepath.Join(home, fallback)
 }
 
-// State is the directory of files owned by the CLI.
-func (d Dirs) State() string { return filepath.Join(d.Data, "state") }
-
 // Emulators holds the installed AppImages, one folder per emulator.
 func (d Dirs) Emulators() string { return filepath.Join(d.Data, "emulators") }
 

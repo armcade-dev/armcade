@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -33,7 +32,7 @@ func newFixture(t *testing.T) fixture {
 		write(t, filepath.Join(bios, "firmware", fmt.Sprintf("%02d.nca", i)), "x")
 	}
 	return fixture{
-		store:    emulators.Store{Dirs: dirs, Arch: platform.Current(), Now: time.Now},
+		store:    emulators.Store{Dirs: dirs, Arch: platform.Current()},
 		userData: dirs.UserData,
 		bios:     bios,
 	}

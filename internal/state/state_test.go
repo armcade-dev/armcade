@@ -3,7 +3,6 @@ package state
 import (
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 )
 
@@ -46,31 +45,5 @@ func TestReadCorrupt(t *testing.T) {
 	}
 	if _, err := Read(path, &doc{}); err == nil {
 		t.Error("want an error for a corrupt file")
-	}
-}
-
-// tryLock attempts the lock through a separate file descriptor without blocking.
-func tryLock(t *testing.T, dir string) bool {
-	t.Helper()
-	f, err := os.OpenFile(filepath.Join(dir, ".lock"), os.O_RDWR, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	return syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil
-}
-
-func TestLockIsExclusive(t *testing.T) {
-	dir := t.TempDir()
-	unlock, err := Lock(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if tryLock(t, dir) {
-		t.Fatal("lock taken twice")
-	}
-	unlock()
-	if !tryLock(t, dir) {
-		t.Fatal("lock not released")
 	}
 }

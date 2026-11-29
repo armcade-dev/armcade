@@ -111,11 +111,11 @@ func TestEmulatorsInstallLatestRelease(t *testing.T) {
 	for i := range 2 {
 		r := runEnv(t, env, nil, "--json", "emulators", "install", "eden")
 		progress, envelope := job(t, r.stdout)
-		var v emulators.Version
+		var v installOutput
 		if err := json.Unmarshal(envelope.Data, &v); err != nil || r.code != ExitOK {
 			t.Fatalf("code %d, stdout %q", r.code, r.stdout)
 		}
-		if v.Version != "v0.2.1" || v.Source != srv.URL+"/Eden.AppImage" {
+		if v.Emulator != "eden" || v.Version.Version != "v0.2.1" {
 			t.Errorf("got %+v", v)
 		}
 		if downloaded := i == 0; downloaded != (len(progress) == 101) {

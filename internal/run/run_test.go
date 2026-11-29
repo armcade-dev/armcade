@@ -45,7 +45,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	root := t.TempDir()
 	dirs := paths.Dirs{Config: filepath.Join(root, "config"), Data: filepath.Join(root, "data")}
 	clock := func() time.Time { return now }
-	store := emulators.Store{Dirs: dirs, Arch: platform.Current(), Now: clock}
+	store := emulators.Store{Dirs: dirs, Arch: platform.Current()}
 	if installEden {
 		self, err := os.Executable()
 		if err != nil {

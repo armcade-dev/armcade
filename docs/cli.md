@@ -157,5 +157,4 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
-| `state_newer` | `file` | A state file written by a newer armcade (downgrade) |
 | `internal` | — | Bug; details in the log |

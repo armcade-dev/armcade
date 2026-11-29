@@ -204,19 +204,20 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 
 | Piece | How |
 |---|---|
-| Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch` and installs it as `emulators/<name>/<version>.AppImage`. When that version is still installed, it becomes current again without a download |
+| Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch` and installs it as `emulators/<name>/<name>-<version>-<arch>.AppImage`. When that version is still installed, it becomes current again without a download |
 | Forges | One `upstream.Releases` implementation per `type`: `forgejo` today; `github` with the first emulator released there. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
-| Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy in `state/`) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
+| Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
 
 | Need | Design |
 |---|---|
 | Channel | One emulator per channel and compiler (`eden`, `eden-gcc`, `eden-nightly`, `eden-nightly-gcc`), each with its own source; there is no channel setting |
 | Specific version | `emulators install <name> --version <tag>` |
-| Rollback | Versions installed side by side (`emulators/<name>/<version>.AppImage`, read-only so no self-updating AppImage can change one) with a `current` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
+| Rollback | Versions installed side by side (`emulators/<name>/<name>-<version>-<arch>.AppImage`, read-only so no self-updating AppImage can change one) with a `current-<arch>` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
+| File names | The name and version show in a process list (the AppImage runtime runs as the file); the `arch` lets a folder copied between a PC and a handheld serve each with its own builds, as each only sees its own |
 | Config format changes | Each adapter declares the version range it knows; outside it, it applies what it can and `doctor`/the UI warn that some settings may not apply |
-| Build not upstream | `emulators install <name> --from <file> [--version <name>]`: sha256 computed locally |
+| Build not upstream | `emulators install <name> --from <file> [--version <name>]`: named `local-<sha256 prefix>` by default |
 | Version per game | `games use <path> <emulator> <version>`: `run` uses (and installs if needed) that AppImage for the game, `current` stays as it is |
 
 ## Emulators

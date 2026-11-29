@@ -1,5 +1,5 @@
 // Package state reads and writes armcade's JSON files. Writes are atomic (temp file, fsync, rename, fsync of the
-// directory), so readers never take a lock and never see a partial file. Writers serialise with Lock.
+// directory), so readers never see a partial file.
 package state
 
 import (
@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"syscall"
 )
 
 const dirPerm = 0o700
@@ -79,21 +78,4 @@ func SyncDir(dir string) error {
 	}
 	defer func() { _ = d.Close() }()
 	return d.Sync()
-}
-
-// Lock takes the exclusive writer lock of dir (a ".lock" file that is never renamed: a lock on a renamed file
-// is lost with its inode). It blocks until the lock is free; call the returned function to release it.
-func Lock(dir string) (unlock func(), err error) {
-	if err := os.MkdirAll(dir, dirPerm); err != nil {
-		return nil, err
-	}
-	f, err := os.OpenFile(filepath.Join(dir, ".lock"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
-		_ = f.Close()
-		return nil, err
-	}
-	return func() { _ = f.Close() }, nil // closing the file releases the lock
 }
