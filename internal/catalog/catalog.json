@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "emulators": {
+    "eden": {
+      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden"},
+      "assets": {
+        "aarch64": "^Eden-Linux-.+-aarch64-clang-pgo\\.AppImage$",
+        "x86_64": "^Eden-Linux-.+-amd64-clang-pgo\\.AppImage$"
+      }
+    }
+  }
+}
