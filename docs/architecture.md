@@ -74,7 +74,9 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/state` | Atomic config files, `flock` for writers, `schema_version` and migrations |
 | `internal/systems` | One per system: recognise games and system files by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
-| `internal/emulators` | Sources, download, verification, atomic swap; one adapter per emulator |
+| `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
+| `internal/catalog` | Where each emulator's builds come from: forge and release asset per arch |
+| `internal/upstream` | Forge release APIs (Forgejo), build per arch, downloads |
 | `internal/setting` | Shared settings vocabulary, specs, layers |
 | `internal/platform` | CPU architecture of the device and of executables |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
@@ -89,7 +91,7 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 | Where | Depends on the architecture |
 |---|---|
 | Release | One static CLI binary per architecture; the plugin bundles all and copies the one for the device |
-| Emulator index | Builds per `arch` (and `page_size` where it matters on aarch64) |
+| Emulator catalog | Release asset per `arch` (and `page_size` where it matters on aarch64) |
 | `emulators install --from` | The AppImage's ELF architecture must match the device's |
 | Adapters | Arch-specific arguments or environment come from `platform`, never from scattered checks |
 | `games list` | Not at all: game files are the same on every architecture |
@@ -195,9 +197,9 @@ focus, playtime, quit from Steam's menu).
 
 ### Emulators
 
-- `armcade emulators install|update`: download from the emulator's channel (stable / nightly), verify against
-  Armcade's emulator index, install next to previous versions, switch `current`, re-apply config. `emulators use` rolls
-  back. See [sources and channels](emulators.md#sources-channels-and-versions).
+- `armcade emulators install|update`: download the emulator's latest (or a given) upstream release for the device's
+  architecture, install next to previous versions, switch `current`, re-apply config. `emulators use` rolls back. See
+  [sources and versions](emulators.md#sources-and-versions).
 
 ### Distribution of the CLI
 
@@ -225,8 +227,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)
 ├── state/
 │   ├── .lock                       # flock for writers; never renamed
-│   ├── emulators.json              # installed versions, current, source, checksum
-│   └── emulators-index.json        # last copy of armcade.dev/api/v1/emulators.json (+ ETag)
+│   └── emulators.json              # installed versions, current, source, checksum
 ├── emulators/<name>/
 │   ├── <version>.AppImage          # last 2–3 versions kept for rollback
 │   └── current -> <version>.AppImage

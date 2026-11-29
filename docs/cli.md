@@ -25,7 +25,8 @@ armcade
 │   ├── list                                  v1  every supported emulator: installed or not, current, channel,
 │                                                 problems (missing system files)
 │   ├── show <name>                           v1  version, channel, required system files (present, version, region)
-│   ├── install <name> [--version <v> | --from <url|file>]   v1  job; --from is marked unverified
+│   ├── install <name> [--version <v>] [--from <file>]   v1  latest stable upstream release, the one tagged
+│                                                 <v>, or a local AppImage
 │   ├── update [<name>] [--check]             v1  job: latest of the emulator's channel; --check only reports
 │   ├── use <name> <version>                  v1  switch current (rollback)
 │   └── remove <name> [--version <v>]
@@ -124,8 +125,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed). Long lists accept `--l
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `allowed` | Value outside the spec |
 | `setting_scope` | `key`, `scope` | Setting not allowed at that scope (e.g. per game) |
-| `download_failed` | `url`, `status` | Network or HTTP error |
-| `checksum_mismatch` | `name`, `expected`, `actual` | Download does not match the emulator index |
+| `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
+| `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
 | `state_newer` | `file` | A state file written by a newer armcade (downgrade) |
