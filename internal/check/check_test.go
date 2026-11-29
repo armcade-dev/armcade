@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -109,5 +110,22 @@ func TestEmulatorProblems(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestPickWithAVersionNotInstalled(t *testing.T) {
+	f := newFixture(t)
+	f.installEden(t) // v1
+	f.installFiles(t)
+	c := New(f.store, f.userData)
+	for version, want := range map[string][]string{"": {}, "v1": {}, "v9": {errs.EmulatorMissing}} {
+		problems, err := c.Pick(choices.Pick{Build: eden, Version: version})
+		var got []string
+		for _, p := range problems {
+			got = append(got, p.Code)
+		}
+		if err != nil || len(got) != len(want) || (len(want) == 1 && problems[0].Params["version"] != version) {
+			t.Errorf("%q: got %v, %v; want %v", version, problems, err, want)
+		}
 	}
 }

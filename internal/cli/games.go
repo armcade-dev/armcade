@@ -82,7 +82,7 @@ func annotate(list []games.Game, checker *check.Checker, chosen choices.Store) e
 		if !ok {
 			continue
 		}
-		problems, err := checker.Emulator(pick.Build)
+		problems, err := checker.Pick(pick)
 		if err != nil {
 			return err
 		}
