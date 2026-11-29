@@ -2,8 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,11 +29,11 @@ func TestConfigSetGetUnset(t *testing.T) {
 	dirs := testDirs(t)
 	runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", "/sd/updates")
 	v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "updates.dir"))
-	if v.Value != "/sd/updates" || v.Source != config.Emulator {
+	if v.Value != "/sd/updates" {
 		t.Errorf("eden: %+v", v)
 	}
 	v = configValue(t, runIn(t, dirs, "--json", "config", "unset", "--emulator", "eden", "updates.dir"))
-	if v.Value != "" || v.Source != config.SourceDefault {
+	if v.Value != "" {
 		t.Errorf("after unset: %+v", v)
 	}
 }
@@ -86,19 +84,6 @@ func TestConfigUpdatesDirReachesEden(t *testing.T) {
 	}
 }
 
-func TestSettingsReachOnlyInstalledEmulators(t *testing.T) {
-	dirs := testDirs(t)
-	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
-	runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", "/sd/updates")
-	if _, err := os.Stat(eden); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("Eden's config written with Eden not installed: %v", err)
-	}
-	installEden(t, dirs)
-	if got, _ := os.ReadFile(eden); !strings.Contains(string(got), `"/sd/updates"`) {
-		t.Errorf("Eden's config after install:\n%s", got)
-	}
-}
-
 // installEden installs the test binary as Eden.
 func installEden(t *testing.T, dirs paths.Dirs) {
 	t.Helper()
@@ -111,7 +96,7 @@ func installEden(t *testing.T, dirs paths.Dirs) {
 	}
 }
 
-func TestApplyKeepsWhatTheUserSetInTheEmulator(t *testing.T) {
+func TestConfigSharesEdensOwnConfig(t *testing.T) {
 	dirs := testDirs(t)
 	installEden(t, dirs)
 	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
@@ -121,6 +106,9 @@ func TestApplyKeepsWhatTheUserSetInTheEmulator(t *testing.T) {
 	runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", "/sd/updates")
 	if got, _ := os.ReadFile(eden); !strings.Contains(string(got), chosenInEden) {
 		t.Errorf("render scale chosen in Eden lost:\n%s", got)
+	}
+	if v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "render_scale")); v.Value != "3" {
+		t.Errorf("config get shows %q, want what was chosen in Eden (3)", v.Value)
 	}
 	runIn(t, dirs, "config", "set", "--emulator", "eden", "render_scale", "2")
 	runIn(t, dirs, "config", "unset", "--emulator", "eden", "render_scale")

@@ -57,3 +57,13 @@ func TestUnchangedFileIsIdentical(t *testing.T) {
 		t.Errorf("got %q, want %q", got, in)
 	}
 }
+
+func TestGet(t *testing.T) {
+	f := Parse([]byte("[UI]\nkey = v\n[Audio]\nother=x\n"))
+	if v, ok := f.Get("UI", "key"); !ok || v != "v" {
+		t.Errorf("got %q, %v", v, ok)
+	}
+	if _, ok := f.Get("UI", "other"); ok {
+		t.Error("found a key of another section")
+	}
+}

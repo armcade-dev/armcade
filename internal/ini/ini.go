@@ -27,6 +27,16 @@ func (f *File) Bytes() []byte {
 	return []byte(strings.Join(f.lines, "\n") + "\n")
 }
 
+// Get returns the value of key in section.
+func (f *File) Get(section, key string) (string, bool) {
+	for i := range f.keys(section) {
+		if k, v, _ := keyValue(f.lines[i]); k == key {
+			return v, true
+		}
+	}
+	return "", false
+}
+
 // Set gives key in section value: in place when the key exists, else after the section's last key, adding the
 // section at the end of the file when it is missing.
 func (f *File) Set(section, key, value string) {

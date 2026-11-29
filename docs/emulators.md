@@ -35,6 +35,7 @@ type Emulator interface {
 
 type Configurable interface {
 	Settings() []config.Setting                                       // what it takes, see Settings
+	ReadSettings(userConfig string) (map[string]string, error)        // from its config, in armcade's values
 	ApplySettings(userConfig string, values map[string]string) error // only the keys given; "" resets one
 }
 
@@ -62,7 +63,9 @@ one emulator per core sharing a source; not designed yet.
 ## Settings
 
 Every setting belongs to one emulator: armcade has no global layer, so each emulator is configured on its own and
-a value means exactly what that emulator takes, with no translation between emulators.
+a value means exactly what that emulator takes, with no translation between emulators. Armcade **stores no
+settings**: `config set` translates the value and writes it into the emulator's own config, and `config get` reads
+it back from there. That file is the only record, so a change made in the emulator's own UI shows as it is.
 
 ```text
 device defaults (proposed by Armcade for the hardware: language from the system)
@@ -102,18 +105,16 @@ Rules:
 - No raw emulator keys yet; when they come (`eden:Section/key`), one clashing with a key armcade writes is refused.
 - Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a whole multiple (`1`–`8`).
-  A setting armcade holds no value for is never written, so what the user picks in the emulator's own UI stays;
-  `unset` resets the emulator's key to its default.
-- Settings are written **when they change**, not at launch
-  (see [writes](architecture.md#writes-happen-when-things-change)).
+  `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
+- Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
+  its config.
 - Per-game overrides go into the emulator's own per-game files (ARMSX2 `gamesettings/`, Dolphin
   `GameSettings/<ID>.ini`, Eden's per-game config): the emulator's config stays as it is and starting the emulator
   by hand respects them. A setting the emulator cannot store per game is passed as a launch argument when the emulator
   allows it (Dolphin `-C`); otherwise it is not offered per game.
 - `unset` removes the override from the per-game file (and the file when it becomes empty).
 - INI editing preserves unmanaged keys, comments and order.
-- A key armcade holds a value for and the user changes inside the emulator's own UI is overwritten at the next
-  re-apply; `config get` says which settings Armcade controls. Armcade assumes the emulator is closed when it writes.
+- Armcade assumes the emulator is closed when it writes; an emulator rewriting its config on exit would undo it.
 
 ## System files (BIOS, keys, firmware)
 

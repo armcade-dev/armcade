@@ -28,9 +28,8 @@ UI › RetroAchievements: user + password (Steam keyboard)
 | Eden | — (RetroAchievements has no Switch sets) |
 
 - One sign-in for all present and future emulators (all use `rcheevos`).
-- `achievements` and `hardcore` are global settings applied to every emulator.
-- A token cleared by an emulator (e.g. after a failed login) is restored by the next re-apply (`doctor`,
-  emulator update).
+- `achievements` and `hardcore` are the user's choices, written with the account into every emulator.
+- A token cleared by an emulator (e.g. after a failed login) is restored by `doctor`.
 - `ra logout` and `self uninstall` remove the account from every emulator.
 - The plugin backend must not log `callable` arguments (the password passes through it on its way to stdin).
 

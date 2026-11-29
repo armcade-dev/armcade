@@ -7,9 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/armcade-dev/armcade/internal/apply"
 	"github.com/armcade-dev/armcade/internal/choices"
-	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -90,9 +88,6 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			var err error
 			if from != "" {
 				v, err = emulators.NewStore(env.Dirs, env.Arch).InstallFile(e, from, version)
-				if err == nil {
-					err = applyEmulator(env, e)
-				}
 			} else {
 				v, err = installRelease(cmd.Context(), env, e, version)
 			}
@@ -109,19 +104,13 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 }
 
 // installRelease makes e's build for this device current, downloading it from upstream unless that version is
-// still installed, and applies its system files and settings.
+// still installed.
 func installRelease(ctx context.Context, env *Env, e emulators.Emulator, version string) (emulators.Version, error) {
 	build, err := resolveBuild(ctx, env, e, version)
 	if err != nil {
 		return emulators.Version{}, err
 	}
-	return installBuild(ctx, env, e, build)
-}
-
-// applyEmulator writes the emulator's settings into a freshly installed emulator: a new version may have reset or
-// migrated its config.
-func applyEmulator(env *Env, e emulators.Emulator) error {
-	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, nil, e)
+	return downloadBuild(ctx, env, e, build)
 }
 
 // installAside installs version of e for the games chosen to run it, keeping its current version current.
@@ -153,14 +142,6 @@ func resolveBuild(ctx context.Context, env *Env, e emulators.Emulator, version s
 			e.Name()+" has no download source")
 	}
 	return upstream.Resolve(ctx, env.HTTP, e.ID(), entry, env.Arch, version)
-}
-
-func installBuild(ctx context.Context, env *Env, e emulators.Emulator, build upstream.Build) (emulators.Version, error) {
-	v, err := downloadBuild(ctx, env, e, build)
-	if err != nil {
-		return emulators.Version{}, err
-	}
-	return v, applyEmulator(env, e)
 }
 
 func downloadBuild(ctx context.Context, env *Env, e emulators.Emulator, build upstream.Build) (emulators.Version, error) {
@@ -369,7 +350,7 @@ func update(ctx context.Context, env *Env, t updateTarget, check bool) (updateRe
 	if check || build.Version == t.current {
 		return r, nil
 	}
-	if _, err := installBuild(ctx, env, t.emulator, build); err != nil {
+	if _, err := downloadBuild(ctx, env, t.emulator, build); err != nil {
 		return updateResult{}, err
 	}
 	r.Updated = true

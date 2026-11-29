@@ -130,3 +130,30 @@ func TestEdenAppliesEnumSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestEdenReadsBackWhatItWrote(t *testing.T) {
+	userConfig := t.TempDir()
+	want := map[string]string{
+		config.UpdatesDir: `/sd/Updates, "new"`, config.Language: "es-419", config.Region: "japan", config.RenderScale: "3",
+	}
+	if err := (Eden{}).ApplySettings(userConfig, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Eden{}.ReadSettings(userConfig)
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
+	}
+}
+
+func TestEdenReadsItsDefaults(t *testing.T) {
+	userConfig := t.TempDir()
+	writeFile(t, filepath.Join(userConfig, "eden", "qt-config.ini"), "[System]\nlanguage_index\\default=true\n"+
+		"language_index=1\nregion_index\\default=false\nregion_index=2\n\n[UI]\nPaths\\external_content_dirs\\size=0\n")
+	got, err := Eden{}.ReadSettings(userConfig)
+	if err != nil || !maps.Equal(got, map[string]string{config.Language: "en-US", config.Region: "europe"}) {
+		t.Errorf("got %v, %v", got, err)
+	}
+	if got, err := (Eden{}).ReadSettings(t.TempDir()); err != nil || len(got) != 0 {
+		t.Errorf("no config: got %v, %v", got, err)
+	}
+}

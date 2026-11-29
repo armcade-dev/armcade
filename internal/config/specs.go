@@ -1,5 +1,5 @@
-// Package config is armcade's settings vocabulary and their store. Settings belong to one emulator: each declares
-// which it takes and their values (package settings joins both).
+// Package config is armcade's settings vocabulary. Settings belong to one emulator, which declares which it takes
+// and keeps their values in its own config (package settings joins both).
 package config
 
 import (

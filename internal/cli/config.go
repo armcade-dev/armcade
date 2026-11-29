@@ -5,7 +5,6 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/armcade-dev/armcade/internal/apply"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -16,21 +15,6 @@ import (
 func newConfigCmd(env *Env) *cobra.Command {
 	return newGroupCmd("config", "Read and change an emulator's settings, in its own config",
 		newConfigSpecsCmd(env), newConfigGetCmd(env), newConfigSetCmd(env), newConfigUnsetCmd(env))
-}
-
-// applySetting re-applies what depends on key to the emulator of t when it is installed; installing an emulator
-// applies everything to it. unset resets the key to the emulator's default.
-func applySetting(env *Env, t config.Target, key string, unset bool) error {
-	e, _ := emulators.Find(t.ID)
-	_, installed, err := emulators.NewStore(env.Dirs, env.Arch).Installed(e.ID())
-	if err != nil || !installed {
-		return err
-	}
-	var reset []string
-	if unset {
-		reset = []string{key}
-	}
-	return apply.Settings(config.Store{Dirs: env.Dirs}, env.Dirs, reset, e)
 }
 
 // targetFlag adds the required --emulator to cmd and returns a function resolving the layer it selects.
@@ -79,15 +63,14 @@ func newConfigGetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		store := config.Store{Dirs: env.Dirs}
 		if len(args) == 0 {
-			values, err := settings.All(store, t)
+			values, err := settings.All(env.Dirs.UserConfig, t)
 			if err != nil {
 				return err
 			}
 			return env.Print(valuesOutput(values))
 		}
-		v, err := settings.Get(store, t, args[0])
+		v, err := settings.Get(env.Dirs.UserConfig, t, args[0])
 		if err != nil {
 			return err
 		}
@@ -108,11 +91,11 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		store := config.Store{Dirs: env.Dirs}
-		if _, err := settings.Set(store, t, args[0], args[1]); err != nil {
+		v, err := settings.Set(env.Dirs.UserConfig, t, args[0], args[1])
+		if err != nil {
 			return err
 		}
-		return applyAndPrint(env, store, t, args[0], false)
+		return env.Print(valueOutput(v))
 	}
 	return cmd
 }
@@ -129,25 +112,12 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		store := config.Store{Dirs: env.Dirs}
-		if err := settings.Unset(store, t, args[0]); err != nil {
+		if err := settings.Unset(env.Dirs.UserConfig, t, args[0]); err != nil {
 			return err
 		}
-		return applyAndPrint(env, store, t, args[0], true)
+		return env.Print(valueOutput(config.Value{Key: args[0]}))
 	}
 	return cmd
-}
-
-// applyAndPrint writes a changed setting into emulators and prints its value as they now take it.
-func applyAndPrint(env *Env, store config.Store, t config.Target, key string, unset bool) error {
-	if err := applySetting(env, t, key, unset); err != nil {
-		return err
-	}
-	v, err := settings.Get(store, t, key)
-	if err != nil {
-		return err
-	}
-	return env.Print(valueOutput(v))
 }
 
 type specsOutput []config.Setting

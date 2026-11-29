@@ -31,8 +31,8 @@ func Supported(e emulators.Emulator) []config.Setting {
 	return nil
 }
 
-// Set validates raw for key at t and stores it.
-func Set(store config.Store, t config.Target, key, raw string) (config.Value, error) {
+// Set validates raw for key at t and writes it into the emulator's config, under userConfig (~/.config).
+func Set(userConfig string, t config.Target, key, raw string) (config.Value, error) {
 	spec, err := spec(t, key)
 	if err != nil {
 		return config.Value{}, err
@@ -43,7 +43,7 @@ func Set(store config.Store, t config.Target, key, raw string) (config.Value, er
 			errs.Params{"key": key, "value": raw, "kind": spec.Kind, "options": spec.Options},
 			fmt.Sprintf("invalid value %q for %s (want %s)", raw, key, wanted(spec)))
 	}
-	return config.Value{Key: key, Value: v, Source: t.Scope}, store.Set(t, key, v)
+	return config.Value{Key: key, Value: v}, configurable(t).ApplySettings(userConfig, map[string]string{key: v})
 }
 
 func wanted(spec config.Spec) string {
@@ -53,53 +53,44 @@ func wanted(spec config.Spec) string {
 	return "a " + string(spec.Kind)
 }
 
-// Unset removes key from t, so the next layer applies again.
-func Unset(store config.Store, t config.Target, key string) error {
+// Unset resets key at t to the emulator's default.
+func Unset(userConfig string, t config.Target, key string) error {
 	if _, err := spec(t, key); err != nil {
 		return err
 	}
-	return store.Unset(t, key)
+	return configurable(t).ApplySettings(userConfig, map[string]string{key: ""})
 }
 
-// Get returns key's value at t.
-func Get(store config.Store, t config.Target, key string) (config.Value, error) {
+// Get returns key's value at t, read from the emulator's config.
+func Get(userConfig string, t config.Target, key string) (config.Value, error) {
 	if _, err := spec(t, key); err != nil {
 		return config.Value{}, err
 	}
-	return store.Get(t, key)
+	values, err := configurable(t).ReadSettings(userConfig)
+	return config.Value{Key: key, Value: values[key]}, err
 }
 
 // All returns every setting t offers, with its value.
-func All(store config.Store, t config.Target) ([]config.Value, error) {
+func All(userConfig string, t config.Target) ([]config.Value, error) {
 	offered, err := Offered(t)
+	if err != nil || len(offered) == 0 {
+		return []config.Value{}, err
+	}
+	values, err := configurable(t).ReadSettings(userConfig)
 	if err != nil {
 		return nil, err
 	}
-	var out []config.Value
+	out := []config.Value{}
 	for _, key := range keys(offered) {
-		v, err := store.Get(t, key)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, v)
+		out = append(out, config.Value{Key: key, Value: values[key]})
 	}
 	return out, nil
 }
 
-// Values returns the value of every setting e takes that has one: what emulators.Configurable.ApplySettings
-// writes.
-func Values(store config.Store, e emulators.Emulator) (map[string]string, error) {
-	values := map[string]string{}
-	for _, key := range keys(Supported(e)) {
-		v, err := store.Get(config.EmulatorTarget(e.ID()), key)
-		if err != nil {
-			return nil, err
-		}
-		if v.Value != "" {
-			values[key] = v.Value
-		}
-	}
-	return values, nil
+// configurable returns the emulator of t, which takes settings: spec checked it.
+func configurable(t config.Target) emulators.Configurable {
+	e, _ := emulators.Find(t.ID)
+	return e.(emulators.Configurable)
 }
 
 // spec returns the spec key is validated with at t, with the emulator's options on all its systems. Errors say

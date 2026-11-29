@@ -1,22 +1,16 @@
 package settings
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
-	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
-	"github.com/armcade-dev/armcade/internal/paths"
 )
 
 var eden = config.EmulatorTarget("eden")
-
-func testStore(t *testing.T) config.Store {
-	t.Helper()
-	return config.Store{Dirs: paths.Dirs{Config: filepath.Join(t.TempDir(), "config")}}
-}
 
 func offeredKeys(t *testing.T, target config.Target) []string {
 	t.Helper()
@@ -50,31 +44,37 @@ func TestSetValidatesWithTheEmulatorsValues(t *testing.T) {
 		{"docked_mode", "true", errs.NotFound},
 	}
 	for _, tt := range tests {
-		_, err := Set(testStore(t), eden, tt.key, tt.raw)
+		_, err := Set(t.TempDir(), eden, tt.key, tt.raw)
 		if errs.CodeOf(err) != tt.code || (tt.code == "" && err != nil) {
 			t.Errorf("%s=%q: got %v, want %q", tt.key, tt.raw, err, tt.code)
 		}
 	}
 }
 
-func TestValuesHoldWhatIsSetForTheEmulator(t *testing.T) {
-	store := testStore(t)
-	for _, s := range []struct {
-		target     config.Target
-		key, value string
-	}{
-		{eden, config.Language, "ja"},
-		{eden, config.RenderScale, "3"},
-	} {
-		if _, err := Set(store, s.target, s.key, s.value); err != nil {
+func TestSettingsLiveInTheEmulatorsConfig(t *testing.T) {
+	userConfig := t.TempDir()
+	for key, value := range map[string]string{config.Language: "ja", config.RenderScale: "3"} {
+		if _, err := Set(userConfig, eden, key, value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := Values(store, emulators.Eden{})
+	if err := Unset(userConfig, eden, config.RenderScale); err != nil {
+		t.Fatal(err)
+	}
+	got, err := All(userConfig, eden)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[config.Language] != "ja" || got[config.RenderScale] != "3" {
-		t.Errorf("got %v", got)
+	want := map[string]string{config.Language: "ja"}
+	for _, v := range got {
+		if v.Value != want[v.Key] {
+			t.Errorf("%s = %q, want %q", v.Key, v.Value, want[v.Key])
+		}
+	}
+	if v, err := Get(userConfig, eden, config.Language); err != nil || v.Value != "ja" {
+		t.Errorf("get: %+v, %v", v, err)
+	}
+	if _, err := os.Stat(filepath.Join(userConfig, "eden", "qt-config.ini")); err != nil {
+		t.Errorf("Eden's config: %v", err)
 	}
 }

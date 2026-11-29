@@ -10,12 +10,12 @@ games (see [architecture](architecture.md#games-are-paths)).
 ```text
 armcade
 ├── version                                   v1  {version, api, arch}
-├── doctor                                    v1  checks everything, re-applies emulator configs, reports problems
+├── doctor                                    v1  checks everything and reports problems
 ├── device show                               v1  detected page size, controllers, screens, language
 ├── config specs|get [<key>]|set <key> <value>|unset <key> --emulator <e>
-│                                             v1  an emulator's settings (no global layer); specs: what it takes and
-│                                                 the values; set/unset re-apply what depends on the key (links,
-│                                                 its config). --game <path> comes with per-game settings
+│                                             v1  an emulator's settings, read from and written to its own config
+│                                                 (armcade stores none); specs: what it takes and the values.
+│                                                 --game <path> comes with per-game settings
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  job: recognise games and their system

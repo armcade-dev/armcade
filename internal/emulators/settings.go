@@ -15,14 +15,17 @@ import (
 	"github.com/armcade-dev/armcade/internal/state"
 )
 
-// Configurable is an emulator whose own config armcade writes from settings.
+// Configurable is an emulator whose settings armcade reads and writes in the emulator's own config: that file is
+// the only record of them, so what the user changes in the emulator shows as it is.
 type Configurable interface {
 	// Settings declares what the emulator takes: the vocabulary's keys it supports, with its own values, and keys
 	// only it has.
 	Settings() []config.Setting
-	// ApplySettings writes values, already validated against Settings, into the emulator's config. It is
-	// idempotent and touches only the keys in values: a key given empty is reset to the emulator's default, a key
-	// left out stays as the user set it in the emulator.
+	// ReadSettings returns the value of each setting in the emulator's config, in armcade's values, its default
+	// included when the config says it uses it; a setting the config does not hold is left out.
+	ReadSettings(userConfig string) (map[string]string, error)
+	// ApplySettings writes values, already validated against Settings, into the emulator's config. It touches
+	// only the keys in values: a key given empty is reset to the emulator's default.
 	ApplySettings(userConfig string, values map[string]string) error
 }
 
@@ -81,6 +84,39 @@ func vocabulary(key string) config.Spec {
 		panic("no setting " + key + " in the vocabulary")
 	}
 	return spec
+}
+
+// ReadSettings reads Eden's qt-config.ini. Eden marks a value at its default with a "\default=true" companion: it
+// reads as Eden's default.
+func (Eden) ReadSettings(userConfig string) (map[string]string, error) {
+	data, err := os.ReadFile(filepath.Join(userConfig, "eden", edenConfig))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	f := ini.Parse(data)
+	values := map[string]string{}
+	if size, _ := f.Get("UI", edenContentDirs+`\size`); size != "" && size != "0" {
+		if dir, ok := f.Get("UI", edenContentDirs+`\1\path`); ok {
+			values[config.UpdatesDir] = qtUnquote(dir)
+		}
+	}
+	for _, e := range edenEnums {
+		raw, ok := f.Get(e.section, e.key)
+		if def, _ := f.Get(e.section, e.key+`\default`); ok && def == "true" {
+			values[e.setting] = e.def // Eden uses its default, whatever is stored
+			continue
+		}
+		index, err := strconv.Atoi(raw)
+		if !ok || err != nil {
+			continue
+		}
+		for option, i := range e.values {
+			if i == index {
+				values[e.setting] = option
+			}
+		}
+	}
+	return values, nil
 }
 
 // ApplySettings writes values into Eden's qt-config.ini. Eden rewrites its config when it exits, so a change made
@@ -144,4 +180,12 @@ func editINI(path string, edit func(*ini.File)) error {
 // non-ASCII text read back as written.
 func qtString(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}
+
+// qtUnquote decodes a QSettings INI string value written quoted (qtString) or plain.
+func qtUnquote(v string) string {
+	if len(v) < 2 || v[0] != '"' || v[len(v)-1] != '"' {
+		return v
+	}
+	return strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(v[1 : len(v)-1])
 }

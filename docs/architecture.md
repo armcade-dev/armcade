@@ -79,7 +79,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/catalog` | Where each emulator's builds come from: forge and release asset per arch |
 | `internal/upstream` | Forge release APIs (Forgejo), build per arch, downloads |
 | `internal/ini` | Edits emulator INI files, keeping the lines Armcade does not manage |
-| `internal/config` | Settings vocabulary and layered store (`config.json`) |
+| `internal/config` | Settings vocabulary |
 | `internal/settings` | What each layer offers and accepts, joining the vocabulary with what each emulator declares |
 | `internal/platform` | CPU architecture of the device and of executables |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
@@ -137,19 +137,17 @@ Readers, `run` above all, take no lock: every file is consistent on its own.
 
 ## Writes happen when things change
 
-Emulator configs are written as soon as Armcade knows what they must contain, never at `run`, and only into
-installed emulators (installing one writes everything into it):
+Armcade keeps no copy of what emulators already store: settings live in each emulator's config and system files
+in its folders, written when the user changes them, never at `run`:
 
 | Trigger | Written |
 |---|---|
-| Setting changed (emulator or game) | Emulator config / its per-game file |
+| `config set|unset` (emulator, later game) | The emulator's config / its per-game file |
 | RetroAchievements login or logout | Account keys in every emulator that supports it |
-| System files added | Copies in the emulator's folders |
-| Emulator installed or updated | Full config re-applied (updates may migrate or reset files) |
-| `doctor` | Full config re-applied (repairs drift, e.g. an emulator clearing its token) |
+| `emulators files add` | Copies in the emulator's folders |
 
-Known limitation: Armcade does not check whether the emulator is running. ARMSX2, Dolphin and Eden rewrite their config on
-exit, so a change made while the game is open can be lost; the next re-apply restores it.
+Known limitation: Armcade does not check whether the emulator is running. ARMSX2, Dolphin and Eden rewrite their
+config on exit, so a change made while the game is open can be lost.
 
 **Concurrent armcade runs are out of scope.** Armcade assumes one invocation at a time: the plugin runs one command
 after another and a game is launched from Steam, not while settings change. Two commands at once can still race
@@ -216,7 +214,7 @@ focus, playtime, quit from Steam's menu).
 ### Emulators
 
 - `armcade emulators install|update`: download the emulator's latest (or a given) upstream release for the device's
-  architecture, install next to previous versions, switch `current`, re-apply config. `emulators use` rolls back. See
+  architecture, install next to previous versions, switch `current`. `emulators use` rolls back. See
   [sources and versions](emulators.md#sources-and-versions).
 
 ### Distribution of the CLI
@@ -238,7 +236,6 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── config.json                     # settings per emulator (updates.dir, language…)
 ├── games.json                      # emulator chosen per system and per game (by identity), version per game
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
