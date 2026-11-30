@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,32 +38,54 @@ type Configurable interface {
 // it: folders added in Eden's own UI are replaced.
 const edenContentDirs = `Paths\external_content_dirs`
 
-// edenEnum is a setting written as one of Eden's enums: values map armcade's values to the enum's indexes
-// (src/common/settings_enums.h, checked against v0.2.1).
+// edenEnum is a setting Eden stores as one of a fixed set of values: values map armcade's values to what Eden writes,
+// an enum's index (src/common/settings_enums.h, checked against v0.2.1) or a boolean.
 type edenEnum struct {
 	setting, section, key string
-	values                map[string]int
+	values                map[string]string
 	def                   string       // Eden's default, in armcade's values
 	own                   *config.Spec // for a setting only Eden has; nil for one of the vocabulary
 }
 
 var edenEnums = []edenEnum{
-	{config.Language, "System", "language_index", map[string]int{
-		"ja": 0, "en-US": 1, "fr-FR": 2, "de-DE": 3, "it-IT": 4, "es-ES": 5, "ko-KR": 7, "nl-NL": 8, "pt-PT": 9,
-		"ru-RU": 10, "en-GB": 12, "fr-CA": 13, "es-419": 14, "zh-CN": 15, "zh-TW": 16, "pt-BR": 17, "pl-PL": 18,
-		"th-TH": 19,
+	{config.Language, "System", "language_index", map[string]string{
+		"ja": "0", "en-US": "1", "fr-FR": "2", "de-DE": "3", "it-IT": "4", "es-ES": "5", "ko-KR": "7", "nl-NL": "8",
+		"pt-PT": "9", "ru-RU": "10", "en-GB": "12", "fr-CA": "13", "es-419": "14", "zh-CN": "15", "zh-TW": "16",
+		"pt-BR": "17", "pl-PL": "18", "th-TH": "19",
 	}, "en-US", nil},
-	{config.Region, "System", "region_index", map[string]int{
-		"japan": 0, "usa": 1, "europe": 2, "australia": 3, "china": 4, "korea": 5, "taiwan": 6,
+	{config.Region, "System", "region_index", map[string]string{
+		"japan": "0", "usa": "1", "europe": "2", "australia": "3", "china": "4", "korea": "5", "taiwan": "6",
 	}, "usa", nil},
-	{config.RenderScale, "Renderer", "resolution_setup", map[string]int{ // Res1X … Res8X; fractions left out
-		"1": 3, "2": 6, "3": 7, "4": 8, "5": 9, "6": 10, "7": 11, "8": 12,
+	{config.RenderScale, "Renderer", "resolution_setup", map[string]string{ // Res1X … Res8X; fractions left out
+		"1": "3", "2": "6", "3": "7", "4": "8", "5": "9", "6": "10", "7": "11", "8": "12",
 	}, "1", nil},
-	{"console_mode", "System", "use_docked_mode", map[string]int{"handheld": 0, "docked": 1}, "docked", &config.Spec{
-		Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
-		Options: []string{"docked", "handheld"},
-		Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld",
-	}},
+	{"console_mode", "System", "use_docked_mode", map[string]string{"handheld": "0", "docked": "1"}, "docked",
+		&config.Spec{
+			Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+			Options: []string{"docked", "handheld"},
+			Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld",
+		}},
+	{"async_shaders", "Renderer", "use_asynchronous_shaders", map[string]string{"on": "true", "off": "false"}, "off",
+		&config.Spec{
+			Key: "async_shaders", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+			Options: []string{"on", "off"},
+			Help:    "build shaders in the background: less stutter, some effects drawn late",
+		}},
+	edenCPUBackend(runtime.GOARCH),
+}
+
+// edenCPUBackend is how Eden runs the game's code: natively (NCE, aarch64 only, its default there) or recompiled
+// (Dynarmic). Armcade runs on the device's own architecture, so goarch is the device's.
+func edenCPUBackend(goarch string) edenEnum {
+	values, def := map[string]string{"dynarmic": "0"}, "dynarmic"
+	if goarch == "arm64" {
+		values["nce"], def = "1", "nce"
+	}
+	return edenEnum{"cpu_backend", "Cpu", "cpu_backend", values, def, &config.Spec{
+		Key: "cpu_backend", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+		Options: []string{"nce", "dynarmic"},
+		Help:    "run the game's code natively (nce, fastest) or recompiled (dynarmic, for games nce breaks)",
+	}}
 }
 
 const edenConfig = "qt-config.ini"
@@ -160,12 +183,8 @@ func readEnums(f *ini.File, values map[string]string, perGame bool) {
 			values[e.setting] = e.def // Eden uses its default, whatever is stored
 			continue
 		}
-		index, err := strconv.Atoi(raw)
-		if !ok || err != nil {
-			continue
-		}
-		for option, i := range e.values {
-			if i == index {
+		for option, stored := range e.values {
+			if ok && stored == raw {
 				values[e.setting] = option
 			}
 		}
@@ -245,11 +264,11 @@ func setContentDir(f *ini.File, dir string) {
 	f.Set("UI", edenContentDirs+`\size`, strconv.Itoa(n))
 }
 
-// setQt writes one of Eden's enums as its index, with its "\default" companion: Eden ignores a stored value whose
+// setQt writes one of Eden's enums as Eden stores it, with its "\default" companion: Eden ignores a stored value whose
 // companion says it is the default; in a game's file (perGame), also "\use_global=false", or Eden reads its own
 // config's value. An empty value removes them all, so Eden's default, or for a game Eden's value, applies.
 func setQt(f *ini.File, e edenEnum, value string, perGame bool) {
-	index, ok := e.values[value]
+	stored, ok := e.values[value]
 	if !ok {
 		f.DeleteFunc(e.section, func(k string) bool {
 			return k == e.key || k == e.key+`\default` || k == e.key+`\use_global`
@@ -260,7 +279,7 @@ func setQt(f *ini.File, e edenEnum, value string, perGame bool) {
 		f.Set(e.section, e.key+`\use_global`, "false")
 	}
 	f.Set(e.section, e.key+`\default`, "false")
-	f.Set(e.section, e.key, strconv.Itoa(index))
+	f.Set(e.section, e.key, stored)
 }
 
 // editINI applies edit to the INI file at path (created when missing) and writes it only when it changed.

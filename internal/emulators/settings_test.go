@@ -209,3 +209,27 @@ func TestEdenKeepsAGamesOwnSettingsInItsFile(t *testing.T) {
 		t.Errorf("Eden's own config was touched: %v", own)
 	}
 }
+
+func TestEdenCPUBackendFollowsTheArchitecture(t *testing.T) {
+	arm, x86 := edenCPUBackend("arm64"), edenCPUBackend("amd64")
+	if arm.def != "nce" || !slices.Equal(arm.options(), []string{"nce", "dynarmic"}) {
+		t.Errorf("aarch64: default %s, options %v", arm.def, arm.options())
+	}
+	if x86.def != "dynarmic" || !slices.Equal(x86.options(), []string{"dynarmic"}) {
+		t.Errorf("x86_64: default %s, options %v; NCE only runs on aarch64", x86.def, x86.options())
+	}
+}
+
+func TestEdenWritesBooleansAsItReadsThem(t *testing.T) {
+	userConfig := t.TempDir()
+	if err := (Eden{}).ApplySettings(userConfig, "", map[string]string{"async_shaders": "on"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(userConfig, "eden", edenConfig))
+	if !strings.Contains(string(data), "use_asynchronous_shaders=true") {
+		t.Errorf("want Eden's boolean:\n%s", data)
+	}
+	if got, _ := (Eden{}).ReadSettings(userConfig, ""); got["async_shaders"] != "on" {
+		t.Errorf("read back %v", got)
+	}
+}

@@ -116,6 +116,37 @@
         "help": "run games as on a Switch docked to a TV (higher resolution) or handheld",
         "native": "qt-config.ini [System] use_docked_mode",
         "value": ""
+      },
+      {
+        "key": "async_shaders",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "build shaders in the background: less stutter, some effects drawn late",
+        "native": "qt-config.ini [Renderer] use_asynchronous_shaders",
+        "value": ""
+      },
+      {
+        "key": "cpu_backend",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "dynarmic"
+        ],
+        "default": "dynarmic",
+        "help": "run the game's code natively (nce, fastest) or recompiled (dynarmic, for games nce breaks)",
+        "native": "qt-config.ini [Cpu] cpu_backend",
+        "value": ""
       }
     ]
   }

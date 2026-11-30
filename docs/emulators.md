@@ -114,7 +114,7 @@ one has, `not_found`.
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller` | Emulator |
-| `language`, `region`, `render_scale`; Eden's `console_mode` | Emulator, game |
+| `language`, `region`, `render_scale`; Eden's `console_mode`, `async_shaders`, `cpu_backend` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
@@ -254,7 +254,10 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   `stable.eden-emu.dev`, `clang-pgo` variant (upstream's recommendation), `.zsync` per variant.
 - Config: `~/.config/eden/qt-config.ini` (Qt INI: string values are written quoted, so commas and non-ASCII
   survive); keys and firmware under `~/.local/share/eden/`.
-- Own setting: `console_mode` (`docked`, `handheld`) → `[System] use_docked_mode`.
+- Own settings: `console_mode` (`docked`, `handheld`) → `[System] use_docked_mode`; `async_shaders` (`on`, `off`) →
+  `[Renderer] use_asynchronous_shaders`; `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
+  default on aarch64 only, as Eden has it there only. Some games break under NCE (Tears of the Kingdom with the
+  `clang-pgo` nightly): `config set --emulator eden --game <path> cpu_backend dynarmic`.
 - `controller steam` binds player 1 (`[Controls] player_0_*`) to Steam's virtual gamepad, the pad games launched
   from Steam receive with the player's Steam Input layout: an Xbox 360 pad (`28de:11ff`), keyed by Eden as SDL GUID
   `03000000de280000ff11000001000000` (SDL's, with the name CRC zeroed). Face buttons by position, as on a Switch (A
