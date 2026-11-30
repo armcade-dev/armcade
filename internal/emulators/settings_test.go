@@ -48,7 +48,7 @@ volume=100
 	}
 	for _, s := range steps {
 		for range 2 { // idempotent
-			if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.UpdatesDir: s.dir}); err != nil {
+			if err := (Eden{}).ApplySettings(userConfig, "", map[string]string{config.UpdatesDir: s.dir}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -64,7 +64,7 @@ volume=100
 
 func TestEdenApplySettingsCreatesTheConfig(t *testing.T) {
 	userConfig := t.TempDir()
-	if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.UpdatesDir: "/sd/updates"}); err != nil {
+	if err := (Eden{}).ApplySettings(userConfig, "", map[string]string{config.UpdatesDir: "/sd/updates"}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(userConfig, "eden", "qt-config.ini"))
@@ -123,7 +123,7 @@ func TestEdenAppliesEnumSettings(t *testing.T) {
 		{map[string]string{config.Language: "", config.RenderScale: ""}, "[System]\nsound_index=1\n\n[Renderer]\n"},
 	}
 	for _, s := range steps {
-		if err := (Eden{}).ApplySettings(userConfig, s.values); err != nil {
+		if err := (Eden{}).ApplySettings(userConfig, "", s.values); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := os.ReadFile(path); string(got) != s.want {
@@ -138,10 +138,10 @@ func TestEdenReadsBackWhatItWrote(t *testing.T) {
 		config.UpdatesDir: `/sd/Updates, "new"`, config.Language: "es-419", config.Region: "japan", config.RenderScale: "3",
 		"console_mode": "handheld", config.Controller: "steam",
 	}
-	if err := (Eden{}).ApplySettings(userConfig, want); err != nil {
+	if err := (Eden{}).ApplySettings(userConfig, "", want); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Eden{}.ReadSettings(userConfig)
+	got, err := Eden{}.ReadSettings(userConfig, "")
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("got %v, %v; want %v", got, err, want)
 	}
@@ -151,11 +151,11 @@ func TestEdenReadsItsDefaults(t *testing.T) {
 	userConfig := t.TempDir()
 	writeFile(t, filepath.Join(userConfig, "eden", "qt-config.ini"), "[System]\nlanguage_index\\default=true\n"+
 		"language_index=1\nregion_index\\default=false\nregion_index=2\n\n[UI]\nPaths\\external_content_dirs\\size=0\n")
-	got, err := Eden{}.ReadSettings(userConfig)
+	got, err := Eden{}.ReadSettings(userConfig, "")
 	if err != nil || !maps.Equal(got, map[string]string{config.Language: "en-US", config.Region: "europe"}) {
 		t.Errorf("got %v, %v", got, err)
 	}
-	if got, err := (Eden{}).ReadSettings(t.TempDir()); err != nil || len(got) != 0 {
+	if got, err := (Eden{}).ReadSettings(t.TempDir(), ""); err != nil || len(got) != 0 {
 		t.Errorf("no config: got %v, %v", got, err)
 	}
 }
@@ -164,7 +164,7 @@ func TestEdenBindsPlayer1ToSteamsPad(t *testing.T) {
 	userConfig := t.TempDir()
 	path := filepath.Join(userConfig, "eden", "qt-config.ini")
 	writeFile(t, path, "[Controls]\nplayer_0_button_a\\default=true\nplayer_0_button_a=\"engine:keyboard,code:67,toggle:0\"\n")
-	if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.Controller: "steam"}); err != nil {
+	if err := (Eden{}).ApplySettings(userConfig, "", map[string]string{config.Controller: "steam"}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
@@ -172,10 +172,40 @@ func TestEdenBindsPlayer1ToSteamsPad(t *testing.T) {
 	if !strings.Contains(string(data), want) || !strings.Contains(string(data), "player_0_button_a\\default=false") {
 		t.Errorf("A is not the Steam pad's east button:\n%s", data)
 	}
-	if err := (Eden{}).ApplySettings(userConfig, map[string]string{config.Controller: ""}); err != nil {
+	if err := (Eden{}).ApplySettings(userConfig, "", map[string]string{config.Controller: ""}); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(path); strings.Contains(string(data), "player_0_") {
 		t.Errorf("unset left bindings:\n%s", data)
+	}
+}
+
+func TestEdenKeepsAGamesOwnSettingsInItsFile(t *testing.T) {
+	userConfig := t.TempDir()
+	const totk = "switch:0100f2c0115b6000"
+	game := filepath.Join(userConfig, "eden", "custom", "0100F2C0115B6000.ini")
+	// What Eden writes for a game: every key, following its own config unless use_global is false.
+	writeFile(t, game, "[System]\nlanguage_index\\use_global=true\nlanguage_index\\default=true\nlanguage_index=1\n")
+	if err := (Eden{}).ApplySettings(userConfig, totk, map[string]string{config.RenderScale: "2"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Eden{}.ReadSettings(userConfig, totk)
+	if err != nil || !maps.Equal(got, map[string]string{config.RenderScale: "2"}) {
+		t.Errorf("the game's own: got %v, %v; want only render_scale", got, err)
+	}
+	data, _ := os.ReadFile(game)
+	for _, want := range []string{`resolution_setup\use_global=false`, `resolution_setup\default=false`, "resolution_setup=6"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("%s lacks %s:\n%s", game, want, data)
+		}
+	}
+	if err := (Eden{}).ApplySettings(userConfig, totk, map[string]string{config.RenderScale: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (Eden{}).ReadSettings(userConfig, totk); len(got) != 0 {
+		t.Errorf("after reset: %v", got)
+	}
+	if own, _ := (Eden{}).ReadSettings(userConfig, ""); len(own) != 0 {
+		t.Errorf("Eden's own config was touched: %v", own)
 	}
 }

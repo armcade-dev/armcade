@@ -54,9 +54,9 @@ type Emulator interface {
 }
 
 type Configurable interface {
-	Settings() []config.Setting                                       // what it takes, see Settings
-	ReadSettings(userConfig string) (map[string]string, error)        // from its config, in armcade's values
-	ApplySettings(userConfig string, values map[string]string) error // only the keys given; "" resets one
+	Settings() []config.Setting                                             // what it takes, see Settings
+	ReadSettings(userConfig, game string) (map[string]string, error)        // from its config, in armcade's values
+	ApplySettings(userConfig, game string, values map[string]string) error // only the keys given; "" resets one
 }
 
 type Launcher interface {
@@ -90,7 +90,7 @@ it back from there. That file is the only record, so a change made in the emulat
 ```text
 device defaults (proposed by Armcade for the hardware: language from the system)
   < emulator (Emulators › Dolphin › Settings)
-    < game (only settings whose scope allows it, only when the user overrides them; next)
+    < game (only settings whose scope allows it, only when the user overrides them: config --game <path>)
 ```
 
 Keys come from a small **vocabulary** (`internal/config`): concepts several emulators share, so the plugin shows
@@ -113,9 +113,8 @@ one has, `not_found`.
 
 | Setting | Layers |
 |---|---|
-| `updates.dir`, `language`, `region` | Emulator |
-| `render_scale` | Emulator, game |
-| `controller` | Emulator |
+| `updates.dir`, `controller` | Emulator |
+| `language`, `region`, `render_scale`; Eden's `console_mode` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
@@ -129,11 +128,14 @@ Rules:
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
   its config.
-- Per-game overrides go into the emulator's own per-game files (ARMSX2 `gamesettings/`, Dolphin
-  `GameSettings/<ID>.ini`, Eden's per-game config): the emulator's config stays as it is and starting the emulator
-  by hand respects them. A setting the emulator cannot store per game is passed as a launch argument when the emulator
-  allows it (Dolphin `-C`); otherwise it is not offered per game.
-- `unset` removes the override from the per-game file (and the file when it becomes empty).
+- Per-game overrides go into the emulator's own per-game files, named after the game's identity, read from its
+  content (ARMSX2 `gamesettings/`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini` with
+  `key\use_global=false`): the emulator's config stays as it is and starting the emulator by hand respects them. A
+  game armcade cannot identify has none (`game_unidentified`). A setting the emulator cannot store per game is passed
+  as a launch argument when the emulator allows it (Dolphin `-C`); otherwise it is not offered per game.
+- A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
+  `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
+  file stays, as Eden writes it too).
 - INI editing preserves unmanaged keys, comments and order.
 - Armcade assumes the emulator is closed when it writes; an emulator rewriting its config on exit would undo it.
 

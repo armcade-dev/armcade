@@ -45,6 +45,8 @@ func TestJSONContract(t *testing.T) {
 		{"config-set", []string{"config", "set", "--emulator", "eden", "language", "es-ES"}},
 		{"config-get", []string{"config", "get", "--emulator", "eden", "language"}},
 		{"config-specs", []string{"config", "specs", "--emulator", "eden"}},
+		{"config-set-game", []string{"config", "set", "--emulator", "eden", "--game", mk8, "render_scale", "2"}},
+		{"config-specs-game", []string{"config", "specs", "--emulator", "eden", "--game", mk8}},
 		{"systems-use", []string{"systems", "use", "switch", "eden-nightly"}}, // a system's own choice, not the catalog default
 		{"systems-list", []string{"systems", "list"}},
 		{"games-use", []string{"games", "use", mk8, "eden", "v2"}},

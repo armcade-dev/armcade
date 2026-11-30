@@ -9,10 +9,13 @@ import (
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// Scope is a layer a setting can be set at: an emulator, later a game within it.
+// Scope is a layer a setting can be set at: an emulator, or a game within it.
 type Scope string
 
-const Emulator Scope = "emulator"
+const (
+	Emulator Scope = "emulator"
+	Game     Scope = "game" // only for the game, over the emulator's value
+)
 
 // Kind is a setting's value type. It validates and normalises what the user types.
 type Kind string
@@ -65,11 +68,11 @@ func Specs() []Spec {
 	return []Spec{
 		{Key: UpdatesDir, Kind: KindDir, Scopes: []Scope{Emulator},
 			Help: "folder with your game updates and DLC, loaded without installing them"},
-		{Key: Language, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: Languages,
+		{Key: Language, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: Languages,
 			Help: "language of the console's system and of games that follow it"},
-		{Key: Region, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: Regions,
+		{Key: Region, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: Regions,
 			Help: "console region"},
-		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{Emulator},
+		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{Emulator, Game},
 			Options: []string{"1", "2", "3", "4", "5", "6", "7", "8"},
 			Help:    "internal resolution, as a multiple of the console's"},
 		{Key: Controller, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: []string{"steam"},

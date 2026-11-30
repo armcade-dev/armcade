@@ -11,6 +11,7 @@ const (
 	NotFound            = "not_found"
 	GameMissing         = "game_missing"
 	GameUnknown         = "game_unknown"
+	GameUnidentified    = "game_unidentified"
 	NotAGame            = "not_a_game"
 	EmulatorUnsupported = "emulator_unsupported"
 	VersionInvalid      = "version_invalid"

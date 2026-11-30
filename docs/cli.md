@@ -12,12 +12,13 @@ armcade
 ├── version                                   v1  {version, api, arch}
 ├── doctor                                    v1  checks everything and reports problems
 ├── device show                               v1  detected page size, controllers, screens, language
-├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e>
+├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program
 │                                                 (eden-nightly's are eden's); specs: what it takes, the values each
 │                                                 accepts and the one it has (one call for a settings screen).
-│                                                 --game <path> comes with per-game settings
+│                                                 --game: the game's own, over the emulator's; each value says
+│                                                 where it comes from (from: game|emulator)
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  recognise games and their system
@@ -152,6 +153,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `not_found` | `kind`, `id` (`emulator` for a version) | Unknown emulator, version, setting or file |
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
+| `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator`, `version` (when one was chosen) | Emulator, or that version of it, not installed |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |

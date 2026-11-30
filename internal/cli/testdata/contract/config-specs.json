@@ -30,7 +30,8 @@
         "key": "language",
         "kind": "enum",
         "scopes": [
-          "emulator"
+          "emulator",
+          "game"
         ],
         "options": [
           "ja",
@@ -61,7 +62,8 @@
         "key": "region",
         "kind": "enum",
         "scopes": [
-          "emulator"
+          "emulator",
+          "game"
         ],
         "options": [
           "japan",
@@ -81,7 +83,8 @@
         "key": "render_scale",
         "kind": "enum",
         "scopes": [
-          "emulator"
+          "emulator",
+          "game"
         ],
         "options": [
           "1",
@@ -102,7 +105,8 @@
         "key": "console_mode",
         "kind": "enum",
         "scopes": [
-          "emulator"
+          "emulator",
+          "game"
         ],
         "options": [
           "docked",

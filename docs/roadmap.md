@@ -19,12 +19,12 @@ its plain `.cnmt.xml` or the file name; an XCI, or an NSP with neither, has none
 
 ## 2. Per-game settings
 
-- [ ] `config specs|get|set|unset --emulator <e> --game <path>`: the game's identity picks the adapter's per-game file
+- [x] `config specs|get|set|unset --emulator <e> --game <path>`: the game's identity picks the adapter's per-game file
   (Eden: `custom/<TITLEID>.ini` with `key\use_global=false`; Dolphin: `GameSettings/<ID>.ini`).
-- [ ] `game` scope in the specs: each setting says whether it can be set per game.
-- [ ] `specs --game` shows the effective value and whether it is the game's own or the emulator's.
-- [ ] `unset --game` removes the override, and the file once it is empty.
-- [ ] A game without identity: a coded error; its emulator's settings still apply.
+- [x] `game` scope in the specs: each setting says whether it can be set per game.
+- [x] `specs --game` shows the effective value and whether it is the game's own or the emulator's.
+- [x] `unset --game` removes the override.
+- [x] A game without identity: a coded error (`game_unidentified`); its emulator's settings still apply.
 
 ## 3. More settings
 

@@ -24,11 +24,13 @@ type Configurable interface {
 	// only it has.
 	Settings() []config.Setting
 	// ReadSettings returns the value of each setting in the emulator's config, in armcade's values, its default
-	// included when the config says it uses it; a setting the config does not hold is left out.
-	ReadSettings(userConfig string) (map[string]string, error)
-	// ApplySettings writes values, already validated against Settings, into the emulator's config. It touches
-	// only the keys in values: a key given empty is reset to the emulator's default.
-	ApplySettings(userConfig string, values map[string]string) error
+	// included when the config says it uses it; a setting the config does not hold is left out. With a game (its
+	// identity), only the settings the game sets itself, over the emulator's.
+	ReadSettings(userConfig, game string) (map[string]string, error)
+	// ApplySettings writes values, already validated against Settings, into the emulator's config, or the game's
+	// when game is set. It touches only the keys in values: a key given empty is reset to the emulator's default,
+	// or for a game to the emulator's value.
+	ApplySettings(userConfig, game string, values map[string]string) error
 }
 
 // edenContentDirs is the Qt array of folders Eden loads updates and DLC from ([UI] in qt-config.ini). Armcade owns
@@ -57,13 +59,26 @@ var edenEnums = []edenEnum{
 		"1": 3, "2": 6, "3": 7, "4": 8, "5": 9, "6": 10, "7": 11, "8": 12,
 	}, "1", nil},
 	{"console_mode", "System", "use_docked_mode", map[string]int{"handheld": 0, "docked": 1}, "docked", &config.Spec{
-		Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator},
+		Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
 		Options: []string{"docked", "handheld"},
 		Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld",
 	}},
 }
 
 const edenConfig = "qt-config.ini"
+
+// edenFile returns the config Eden keeps for game, or its own one when game is "": a game's is
+// custom/<title ID>.ini, holding only what the game sets over Eden's.
+func edenFile(userConfig, game string) (string, error) {
+	if game == "" {
+		return filepath.Join(userConfig, "eden", edenConfig), nil
+	}
+	titleID, ok := strings.CutPrefix(game, "switch:")
+	if !ok || len(titleID) != 16 {
+		return "", fmt.Errorf("eden: %q is not a Switch title", game)
+	}
+	return filepath.Join(userConfig, "eden", "custom", strings.ToUpper(titleID)+".ini"), nil
+}
 
 // Settings: the updates folder, player 1's pad and Eden's enums, console_mode being Eden's own.
 func (Eden) Settings() []config.Setting {
@@ -104,15 +119,24 @@ func vocabulary(key string) config.Spec {
 	return spec
 }
 
-// ReadSettings reads Eden's qt-config.ini. Eden marks a value at its default with a "\default=true" companion: it
-// reads as Eden's default.
-func (Eden) ReadSettings(userConfig string) (map[string]string, error) {
-	data, err := os.ReadFile(filepath.Join(userConfig, "eden", edenConfig))
+// ReadSettings reads Eden's qt-config.ini, or a game's file. Eden marks a value at its default with a "\default=true"
+// companion: it reads as Eden's default. In a game's file, a value counts only with "\use_global=false": Eden
+// writes every key there, the others following its own config.
+func (Eden) ReadSettings(userConfig, game string) (map[string]string, error) {
+	path, err := edenFile(userConfig, game)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	f := ini.Parse(data)
 	values := map[string]string{}
+	if game != "" {
+		readEnums(f, values, true)
+		return values, nil
+	}
 	if size, _ := f.Get("UI", edenContentDirs+`\size`); size != "" && size != "0" {
 		if dir, ok := f.Get("UI", edenContentDirs+`\1\path`); ok {
 			values[config.UpdatesDir] = qtUnquote(dir)
@@ -121,7 +145,16 @@ func (Eden) ReadSettings(userConfig string) (map[string]string, error) {
 	if a, _ := f.Get("Controls", "player_0_button_a"); strings.Contains(qtUnquote(a), "guid:"+steamPadGUID) {
 		values[config.Controller] = "steam"
 	}
+	readEnums(f, values, false)
+	return values, nil
+}
+
+// readEnums reads Eden's enums from f into values; in a game's file (perGame), only those the game sets.
+func readEnums(f *ini.File, values map[string]string, perGame bool) {
 	for _, e := range edenEnums {
+		if global, _ := f.Get(e.section, e.key+`\use_global`); perGame && global != "false" {
+			continue
+		}
 		raw, ok := f.Get(e.section, e.key)
 		if def, _ := f.Get(e.section, e.key+`\default`); ok && def == "true" {
 			values[e.setting] = e.def // Eden uses its default, whatever is stored
@@ -137,13 +170,15 @@ func (Eden) ReadSettings(userConfig string) (map[string]string, error) {
 			}
 		}
 	}
-	return values, nil
 }
 
-// ApplySettings writes values into Eden's qt-config.ini. Eden rewrites its config when it exits, so a change made
-// while it runs is lost until the next apply.
-func (Eden) ApplySettings(userConfig string, values map[string]string) error {
-	path := filepath.Join(userConfig, "eden", edenConfig)
+// ApplySettings writes values into Eden's qt-config.ini, or a game's file. Eden rewrites its config when it exits,
+// so a change made while it runs is lost until the next apply.
+func (Eden) ApplySettings(userConfig, game string, values map[string]string) error {
+	path, err := edenFile(userConfig, game)
+	if err != nil {
+		return err
+	}
 	return editINI(path, func(f *ini.File) {
 		if dir, ok := values[config.UpdatesDir]; ok {
 			setContentDir(f, dir)
@@ -153,7 +188,7 @@ func (Eden) ApplySettings(userConfig string, values map[string]string) error {
 		}
 		for _, e := range edenEnums {
 			if value, ok := values[e.setting]; ok {
-				setQt(f, e, value)
+				setQt(f, e, value, game != "")
 			}
 		}
 	})
@@ -211,12 +246,18 @@ func setContentDir(f *ini.File, dir string) {
 }
 
 // setQt writes one of Eden's enums as its index, with its "\default" companion: Eden ignores a stored value whose
-// companion says it is the default. An empty value removes both, so Eden's default applies.
-func setQt(f *ini.File, e edenEnum, value string) {
+// companion says it is the default; in a game's file (perGame), also "\use_global=false", or Eden reads its own
+// config's value. An empty value removes them all, so Eden's default, or for a game Eden's value, applies.
+func setQt(f *ini.File, e edenEnum, value string, perGame bool) {
 	index, ok := e.values[value]
 	if !ok {
-		f.DeleteFunc(e.section, func(k string) bool { return k == e.key || k == e.key+`\default` })
+		f.DeleteFunc(e.section, func(k string) bool {
+			return k == e.key || k == e.key+`\default` || k == e.key+`\use_global`
+		})
 		return
+	}
+	if perGame {
+		f.Set(e.section, e.key+`\use_global`, "false")
 	}
 	f.Set(e.section, e.key+`\default`, "false")
 	f.Set(e.section, e.key, strconv.Itoa(index))

@@ -11,6 +11,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 func configValue(t *testing.T, r result) config.Value {
@@ -138,5 +139,56 @@ func TestConfigIsSharedByEveryBuildOfAnEmulator(t *testing.T) {
 	runIn(t, dirs, "config", "set", "--emulator", "eden-nightly-gcc", "language", "es-ES")
 	if v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "language")); v.Value != "es-ES" {
 		t.Errorf("eden reads %q, want what eden-nightly-gcc set: both are Eden", v.Value)
+	}
+}
+
+func TestConfigOfAGame(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "language", "es-ES")
+	steps := []struct {
+		args        []string
+		value, from string
+	}{
+		{[]string{"get", "language"}, "es-ES", config.FromEmulator},
+		{[]string{"set", "language", "ja"}, "ja", config.FromGame},
+		{[]string{"get", "language"}, "ja", config.FromGame},
+		{[]string{"unset", "language"}, "es-ES", config.FromEmulator},
+	}
+	for _, s := range steps {
+		args := append([]string{"--json", "config", s.args[0], "--emulator", "eden", "--game", mk8}, s.args[1:]...)
+		if v := configValue(t, runIn(t, dirs, args...)); v.Value != s.value || v.From != s.from {
+			t.Errorf("%v: got %+v, want %s from %s", s.args, v, s.value, s.from)
+		}
+	}
+	if v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "eden", "language")); v.Value != "es-ES" {
+		t.Errorf("the game's setting changed the emulator's: %+v", v)
+	}
+	game := filepath.Join(dirs.UserConfig, "eden", "custom", "0100152000022000.ini")
+	if _, err := os.Stat(game); err != nil {
+		t.Errorf("Eden's file for the game: %v", err)
+	}
+}
+
+func TestConfigOfAGameErrors(t *testing.T) {
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	unnamed := filepath.Join(roms, "Homebrew.nsp")
+	write(t, unnamed, string(systemstest.NSP("abc.nca")))
+	tests := map[string]struct {
+		args []string
+		code string
+	}{
+		"no identity":       {[]string{"get", "--game", unnamed, "language"}, errs.GameUnidentified},
+		"not for a game":    {[]string{"set", "--game", mk8, "updates.dir", "/sd"}, errs.SettingScope},
+		"not a game":        {[]string{"get", "--game", filepath.Join(roms, "notes.txt"), "language"}, errs.GameUnknown},
+		"no such game file": {[]string{"get", "--game", filepath.Join(roms, "nope.nsp"), "language"}, errs.GameMissing},
+	}
+	for name, tt := range tests {
+		args := append([]string{"--json", "config", tt.args[0], "--emulator", "eden"}, tt.args[1:]...)
+		if d := decode(t, armcade(t, args...).stdout); d.Error == nil || d.Error.Code != tt.code {
+			t.Errorf("%s: got %+v, want %s", name, d, tt.code)
+		}
 	}
 }
