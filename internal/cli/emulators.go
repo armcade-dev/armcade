@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -15,7 +16,7 @@ import (
 
 func newEmulatorsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("emulators", "Install and inspect emulators",
-		newEmulatorsListCmd(env), newEmulatorsInstallCmd(env), newEmulatorsUpdateCmd(env),
+		newEmulatorsListCmd(env), newEmulatorsShowCmd(env), newEmulatorsInstallCmd(env), newEmulatorsUpdateCmd(env),
 		newEmulatorsUseCmd(env), newEmulatorsFilesCmd(env), newEmulatorsRemoveCmd(env))
 }
 
@@ -342,4 +343,60 @@ func update(ctx context.Context, env *Env, t updateTarget, check bool) (updateRe
 	}
 	r.Updated = true
 	return r, nil
+}
+
+// emulatorShowOutput is one emulator: what emulators list says of it, and the system files it reads.
+type emulatorShowOutput struct {
+	emulators.Status
+	Files []systemFile `json:"files"`
+}
+
+func (o emulatorShowOutput) String() string {
+	current := "not installed"
+	if o.Current != nil {
+		current = o.Current.Version
+	}
+	versions := make([]string, len(o.Versions))
+	for i, v := range o.Versions {
+		versions[i] = v.Version
+	}
+	var b strings.Builder
+	for _, f := range [][2]string{
+		{"emulator", fmt.Sprintf("%s (%s)", o.ID, o.Name)}, {"adapter", o.Adapter}, {"systems", joinIDs(o.Systems)},
+		{"current", current}, {"versions", strings.Join(versions, ", ")}, {"status", problemsText(o.Problems)},
+	} {
+		fmt.Fprintf(&b, "%-9s %s\n", f[0]+":", cmp.Or(f[1], "-"))
+	}
+	if len(o.Files) > 0 {
+		b.WriteString("\n" + filesOutput{Files: o.Files}.String())
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+func newEmulatorsShowCmd(env *Env) *cobra.Command {
+	return &cobra.Command{
+		Use:   "show <name>",
+		Short: "Show an emulator: its installed versions, what stops it from running and the system files it reads",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			b, err := availableBuild(cmd.Context(), env, args[0])
+			if err != nil {
+				return err
+			}
+			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses([]emulators.Build{b})
+			if err != nil {
+				return err
+			}
+			out := emulatorShowOutput{Status: statuses[0]}
+			if out.Problems, err = env.checker().Emulator(b); err != nil {
+				return err
+			}
+			f, err := files(env, b.Emulator)
+			if err != nil {
+				return err
+			}
+			out.Files = f.Files
+			return env.Print(out)
+		},
+	}
 }

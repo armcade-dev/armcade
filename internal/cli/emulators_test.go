@@ -251,3 +251,20 @@ func TestEmulatorsUpdate(t *testing.T) {
 		t.Errorf("downloaded %d times, want once", n)
 	}
 }
+
+func TestEmulatorsShow(t *testing.T) {
+	dirs := testDirs(t)
+	installEden(t, dirs)
+	var out emulatorShowOutput
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "emulators", "show", "eden-nightly-gcc").stdout).Data,
+		&out); err != nil {
+		t.Fatal(err)
+	}
+	if out.ID != "eden-nightly-gcc" || out.Adapter != "eden" || out.Installed || len(out.Files) != 3 {
+		t.Errorf("got %+v", out)
+	}
+	if d := decode(t, runIn(t, dirs, "--json", "emulators", "show", "cemu").stdout); d.Error == nil ||
+		d.Error.Code != errs.NotFound {
+		t.Errorf("unknown emulator: %+v", d)
+	}
+}

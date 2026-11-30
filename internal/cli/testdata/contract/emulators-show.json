@@ -1,0 +1,52 @@
+{
+  "ok": true,
+  "data": {
+    "id": "eden",
+    "name": "Eden",
+    "adapter": "eden",
+    "systems": [
+      "switch"
+    ],
+    "installed": true,
+    "current": {
+      "version": "v1",
+      "installed_at": "$TIME"
+    },
+    "versions": [
+      {
+        "version": "v1",
+        "installed_at": "$TIME"
+      }
+    ],
+    "problems": [
+      {
+        "code": "system_files_missing",
+        "params": {
+          "emulator": "eden",
+          "keys": [
+            "firmware"
+          ]
+        },
+        "message": "Eden needs system files: firmware"
+      }
+    ],
+    "files": [
+      {
+        "key": "prod_keys",
+        "required": true,
+        "help": "prod.keys dumped from a Switch",
+        "path": "$HOME/data/eden/keys/prod.keys"
+      },
+      {
+        "key": "firmware",
+        "required": true,
+        "help": "Switch firmware: a folder of NCA files, or a zip of one"
+      },
+      {
+        "key": "title_keys",
+        "required": false,
+        "help": "title.keys, for games dumped without their ticket"
+      }
+    ]
+  }
+}

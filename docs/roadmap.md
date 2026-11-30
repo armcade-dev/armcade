@@ -37,7 +37,7 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 ## 4. Missing commands
 
 - [x] `games show <path>`: system, identity, emulator, effective settings, what is missing to run.
-- [ ] `emulators show <name>`: versions, system files in detail.
+- [x] `emulators show <name>`: versions, system files in detail.
 - [ ] `doctor`: everything checked, problems listed.
 - [ ] `device show`: page size, controllers, screen.
 - [ ] `logs [--follow]`.
