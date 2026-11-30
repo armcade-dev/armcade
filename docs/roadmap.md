@@ -53,6 +53,12 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - [ ] **ARMSX2** (PS2) on aarch64, PCSX2 on x86_64: BIOS as a required system file; AppImage per kernel page size
   (4K/16K); disc serial as identity.
 - [ ] **PPSSPP** (PSP): ISO, CSO, CHD; game ID from `PARAM.SFO`; confirm an aarch64 Linux build to download.
+- [ ] **hakuX** (Xbox) on aarch64: HLE, so no BIOS, MCPX ROM or HDD image; ISO and XISO; title ID from the disc's
+  `default.xbe` certificate. No Linux release upstream: our port (branch `eg/linux-aarch64` of a hakuX clone) runs
+  Halo's menu headless on the Odin at full speed. Left before an adapter:
+  - [ ] SDL3 front end: window (under gamescope), controller input, audio.
+  - [ ] Zero-copy guest RAM through `VK_EXT_external_memory_host` (Turnip has it).
+  - [ ] Where the builds come from: our fork's releases, or upstream if it takes the port.
 
 ## 6. Controllers
 
