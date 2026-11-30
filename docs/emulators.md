@@ -114,7 +114,7 @@ one has, `not_found`.
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller` | Emulator |
-| `language`, `region`, `render_scale`; Eden's `console_mode`, `async_shaders`, `cpu_backend` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`; Eden's `console_mode`, `cpu_backend` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
@@ -260,7 +260,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   setting (`ConfigLoaders/GameConfigLoader.cpp`). `language`, per system: GameCube → `Dolphin.ini [Core]
   SelectedLanguage` (6 languages), for a game `[Core] GameCubeLanguage`; Wii → `IPL.LNG` in the NAND's binary
   `SYSCONF` (10 languages, Japanese included; package `sysconf`, Dolphin's defaults when it has none yet), for a
-  game `[Wii] Language`.
+  game `[Wii] Language`. `async_shaders` → `GFX.ini [Settings] ShaderCompilationMode`, for a game
+  `[Video_Settings]`: `off` is Dolphin's default (`0`, the game waits for each new shader: stutter the first time an
+  effect shows), `on` its hybrid ubershaders (`2`).
 - Launch: `-b -C Dolphin.Display.Fullscreen=True -C Dolphin.Analytics.PermissionAsked=True -e <game>`: no main
   window, fullscreen, and no analytics prompt on the first run (analytics stay off, Dolphin's default), for that run
   only (`-C <System>.<Section>.<Key>=<Value>` overrides are not saved).
@@ -282,8 +284,8 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   `stable.eden-emu.dev`, `clang-pgo` variant (upstream's recommendation), `.zsync` per variant.
 - Config: `~/.config/eden/qt-config.ini` (Qt INI: string values are written quoted, so commas and non-ASCII
   survive); keys and firmware under `~/.local/share/eden/`.
-- Own settings: `console_mode` (`docked`, `handheld`) → `[System] use_docked_mode`; `async_shaders` (`on`, `off`) →
-  `[Renderer] use_asynchronous_shaders`; `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
+- Settings: `async_shaders` → `[Renderer] use_asynchronous_shaders`. Own: `console_mode` (`docked`, `handheld`) →
+  `[System] use_docked_mode`; `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
   default on aarch64 only, as Eden has it there only. Some games break under NCE (Tears of the Kingdom with the
   `clang-pgo` nightly): `config set --emulator eden --game <path> cpu_backend dynarmic`.
 - `controller steam` binds player 1 (`[Controls] player_0_*`) to Steam's virtual gamepad, the pad games launched

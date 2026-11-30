@@ -46,11 +46,12 @@ type Setting struct {
 
 // Setting keys of the vocabulary: concepts at least two emulators share, or armcade's own.
 const (
-	UpdatesDir  = "updates.dir"
-	Language    = "language"
-	Region      = "region"
-	RenderScale = "render_scale"
-	Controller  = "controller"
+	UpdatesDir   = "updates.dir"
+	Language     = "language"
+	Region       = "region"
+	RenderScale  = "render_scale"
+	Controller   = "controller"
+	AsyncShaders = "async_shaders"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -77,6 +78,8 @@ func Specs() []Spec {
 			Help:    "internal resolution, as a multiple of the console's"},
 		{Key: Controller, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: []string{"steam"},
 			Help: "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches"},
+		{Key: AsyncShaders, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: []string{"on", "off"},
+			Help: "build shaders in the background, so the game does not stop for them: less stutter"},
 	}
 }
 

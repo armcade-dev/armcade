@@ -80,12 +80,8 @@ var edenEnums = []edenEnum{
 			Options: []string{"docked", "handheld"},
 			Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld",
 		}},
-	{"async_shaders", "Renderer", "use_asynchronous_shaders", map[string]string{"on": "true", "off": "false"}, "off",
-		&config.Spec{
-			Key: "async_shaders", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
-			Options: []string{"on", "off"},
-			Help:    "build shaders in the background: less stutter, some effects drawn late",
-		}},
+	{config.AsyncShaders, "Renderer", "use_asynchronous_shaders", map[string]string{"on": "true", "off": "false"},
+		"off", nil},
 	edenCPUBackend(runtime.GOARCH),
 }
 

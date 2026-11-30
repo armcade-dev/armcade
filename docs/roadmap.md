@@ -30,7 +30,7 @@ its plain `.cnmt.xml` or the file name; an XCI, or an NSP with neither, has none
 
 Unified keys only where they mean the same in every emulator; the rest stay emulator-specific.
 
-- [x] Asynchronous shaders (Eden `async_shaders` → `use_asynchronous_shaders`).
+- [x] Asynchronous shaders (`async_shaders`: Eden `use_asynchronous_shaders`, Dolphin hybrid ubershaders).
 - [x] CPU backend (Eden `cpu_backend`: NCE / Dynarmic), per game: the TOTK case.
 - [ ] Candidates to review: GPU accuracy, VSync, speed limit, aspect ratio, shader cache.
 

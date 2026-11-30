@@ -129,7 +129,7 @@
           "off"
         ],
         "default": "off",
-        "help": "build shaders in the background: less stutter, some effects drawn late",
+        "help": "build shaders in the background, so the game does not stop for them: less stutter",
         "native": "qt-config.ini [Renderer] use_asynchronous_shaders",
         "value": ""
       },

@@ -59,6 +59,11 @@ var dolphinSettings = []dolphinSetting{
 	{config.RenderScale, "", nil, "1",
 		dolphinPlace{"GFX.ini", "Settings", "InternalResolution"},
 		dolphinPlace{"", "Video_Settings", "InternalResolution"}},
+	// Off is Dolphin's default, specialised shaders built while the game waits; on is its hybrid ubershaders, drawing
+	// with a generic shader while the specialised one builds in the background.
+	{config.AsyncShaders, "", map[string]string{"on": "2", "off": "0"}, "off",
+		dolphinPlace{"GFX.ini", "Settings", "ShaderCompilationMode"},
+		dolphinPlace{"", "Video_Settings", "ShaderCompilationMode"}},
 	// The GameCube IPL's languages.
 	{config.Language, systems.GameCubeID, map[string]string{
 		"en-US": "0", "de-DE": "1", "fr-FR": "2", "es-ES": "3", "it-IT": "4", "nl-NL": "5",
@@ -70,7 +75,7 @@ var dolphinSettings = []dolphinSetting{
 	}, "en-US", dolphinPlace{dolphinSysconf, "", "IPL.LNG"}, dolphinPlace{"", "Wii", "Language"}},
 }
 
-// Settings: player 1's pad, the internal resolution, and the language of each system.
+// Settings: player 1's pad, the internal resolution, how shaders are built, and the language of each system.
 func (Dolphin) Settings() []config.Setting {
 	out := []config.Setting{{Spec: vocabulary(config.Controller),
 		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"}}
