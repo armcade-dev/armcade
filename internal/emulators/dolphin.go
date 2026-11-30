@@ -30,12 +30,24 @@ func (Dolphin) Name() string { return "Dolphin" }
 
 func (Dolphin) Systems() []systems.ID { return []systems.ID{systems.GameCubeID, systems.WiiID} }
 
-// Command starts the game without Dolphin's window (-b), with overrides for this run only (-C, not saved in its
-// config): fullscreen, and its analytics prompt already answered, so it never pops up over the game (analytics stay
-// off, Dolphin's default).
+// Command starts the game without Dolphin's window (-b), fullscreen, with no dialog over it that a pad cannot
+// answer, through overrides for this run only (-C, not saved in its config): its analytics prompt already answered
+// (analytics stay off, Dolphin's default), no confirmation to stop (Steam's exit closes the window), panic alerts
+// only logged (a warning would hold the game until closed), and no warning on NKit images.
 func (Dolphin) Command(r LaunchRequest) Command {
-	return Command{Args: []string{r.Executable, "-b", "-C", "Dolphin.Display.Fullscreen=True",
-		"-C", "Dolphin.Analytics.PermissionAsked=True", "-e", r.Game}}
+	args := []string{r.Executable, "-b"}
+	for _, o := range dolphinOverrides {
+		args = append(args, "-C", o)
+	}
+	return Command{Args: append(args, "-e", r.Game)}
+}
+
+var dolphinOverrides = []string{
+	"Dolphin.Display.Fullscreen=True",
+	"Dolphin.Analytics.PermissionAsked=True",
+	"Dolphin.Interface.ConfirmStop=False",
+	"Dolphin.Interface.UsePanicHandlers=False",
+	"Dolphin.Interface.SkipNKitWarning=True",
 }
 
 // dolphinSetting is a setting Dolphin keeps, for both its systems or one: where Dolphin's own config has it, and

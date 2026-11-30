@@ -124,7 +124,8 @@ func TestDolphinCommandRunsTheGameAloneFullscreen(t *testing.T) {
 	game := "/run/media/armada/SD/ROMs/gc/Super Smash Bros. Melee (USA).rvz"
 	cmd := Dolphin{}.Command(LaunchRequest{Executable: "/data/dolphin.AppImage", Game: game})
 	want := []string{"/data/dolphin.AppImage", "-b", "-C", "Dolphin.Display.Fullscreen=True",
-		"-C", "Dolphin.Analytics.PermissionAsked=True", "-e", game}
+		"-C", "Dolphin.Analytics.PermissionAsked=True", "-C", "Dolphin.Interface.ConfirmStop=False",
+		"-C", "Dolphin.Interface.UsePanicHandlers=False", "-C", "Dolphin.Interface.SkipNKitWarning=True", "-e", game}
 	if !slices.Equal(cmd.Args, want) {
 		t.Errorf("got %v", cmd.Args)
 	}

@@ -270,9 +270,13 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   effect shows), `on` its hybrid ubershaders (`2`). Own: `precompile_shaders` (`on`, `off`) → `[Settings]
   WaitForShadersBeforeStarting`, for a game `[Video_Settings]`: the shaders cached by earlier runs built before the
   game starts (none on the first run); off is Dolphin's default.
-- Launch: `-b -C Dolphin.Display.Fullscreen=True -C Dolphin.Analytics.PermissionAsked=True -e <game>`: no main
-  window, fullscreen, and no analytics prompt on the first run (analytics stay off, Dolphin's default), for that run
-  only (`-C <System>.<Section>.<Key>=<Value>` overrides are not saved).
+- Launch: `-b -C <override>… -e <game>`: no main window, with overrides for that run only (`-C
+  <System>.<Section>.<Key>=<Value>`, not saved): `Dolphin.Display.Fullscreen=True`;
+  `Dolphin.Analytics.PermissionAsked=True` (no analytics prompt on the first run; analytics stay off, Dolphin's
+  default); `Dolphin.Interface.ConfirmStop=False` (Steam's exit closes the window: no "stop the emulation?" dialog);
+  `Dolphin.Interface.UsePanicHandlers=False` (warnings such as "Invalid read… enable MMU" are logged, not a dialog
+  holding the game; critical errors still show); `Dolphin.Interface.SkipNKitWarning=True`. With `-b` Dolphin quits
+  when the game stops. A boot failure ("Failed to init core") still shows a dialog and leaves Dolphin open.
 - Controller: `controller steam` binds player 1 to Steam's virtual pad through Dolphin's evdev backend, as the
   kernel names it (`evdev/0/Microsoft X-Box 360 pad 0`): the bundled SDL3 names it after Steam's
   `virtualgamepadinfo.txt`, which changes with the handheld. GameCube pad 1 (`GCPadNew.ini [GCPad1]`) laid out as
