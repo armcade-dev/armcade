@@ -41,7 +41,6 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 - [x] `doctor`: everything checked, problems listed.
 - [x] `device show`: page size, controllers, screen.
 - [x] `logs [--follow]`.
-- [ ] `retroachievements login|status|logout` ([design](retroachievements.md)).
 - [x] `self uninstall --yes`.
 
 ## 5. Next emulators
@@ -52,6 +51,8 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   language per system (GameCube and Wii store it differently); per-game `GameSettings/<ID>.ini`.
 - [ ] **ARMSX2** (PS2) on aarch64, PCSX2 on x86_64: BIOS as a required system file; AppImage per kernel page size
   (4K/16K); disc serial as identity.
+- [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin
+  and ARMSX2 are there to write the account into (Eden has no achievements).
 - [ ] **PPSSPP** (PSP): ISO, CSO, CHD; game ID from `PARAM.SFO`; confirm an aarch64 Linux build to download.
 - [ ] **hakuX** (Xbox) on aarch64: HLE, so no BIOS, MCPX ROM or HDD image; ISO and XISO; title ID from the disc's
   `default.xbe` certificate. No Linux release upstream: our port (branch `eg/linux-aarch64` of a hakuX clone) runs

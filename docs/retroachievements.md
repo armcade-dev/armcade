@@ -24,7 +24,7 @@ UI › RetroAchievements: user + password (Steam keyboard)
 | Emulator | Where the account goes |
 |---|---|
 | ARMSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`, `ChallengeMode`; token in `inis/secrets.ini` `[Achievements] Token` |
-| Dolphin | Not supported yet (see [Dolphin](#dolphin)) |
+| Dolphin | `[Achievements]` `Username`, `ApiToken`; supported, but the official AppImage cannot reach HTTPS (see [Dolphin](#dolphin)) |
 | Eden | — (RetroAchievements has no Switch sets) |
 
 - One sign-in for all present and future emulators (all use `rcheevos`).
