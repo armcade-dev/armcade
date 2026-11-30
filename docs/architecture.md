@@ -75,6 +75,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/state` | Atomic JSON files |
 | `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
+| `internal/chd` | CHD disc images through libchdr (vendored, BSD-3, cgo): an `io.ReaderAt` of their 2048-byte sectors, whatever the disc (DVD, CD track) |
 | `internal/switchfs`, `internal/gcdisc`, `internal/iso9660` | Read-only file formats a system reads its games' identity from (Switch containers and NCA headers; GameCube/Wii disc headers in Dolphin's formats; a CD/DVD file system, for PS2's SYSTEM.CNF); they know nothing of armcade, so formats shared by several systems (ISO 9660, CSO, CHD) get one reader each |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
 | `internal/catalog` | The emulators: adapter, forge and release asset per arch of each, default per system and arch |
@@ -227,7 +228,7 @@ emulator the process the caller tracks (for Steam: focus, playtime, quit from St
 
 | Step | How |
 |---|---|
-| Build | Each `armcade` release publishes static binaries for every supported architecture (`make release`): `armcade-linux-arm64`, `armcade-linux-amd64` |
+| Build | Each `armcade` release publishes static binaries for every supported architecture (`make release`): `armcade-linux-arm64`, `armcade-linux-amd64`. libchdr (CHD images) is C, built with cgo: `zig cc` cross-compiles it against musl, so the binaries stay static; building needs `zig` |
 | Bundle | The `armcade-decky` CI downloads the CLI release it pins, checks its sha256 and puts it in the plugin zip's `bin/` (no Go build in the plugin, no `remote_binary`: works for every install path) |
 | Install the plugin | Decky › Settings › General › Developer mode, then Developer › "Install Plugin from URL" (release zip) or "Install Plugin from ZIP File"; or unzip into `~/homebrew/plugins/`. Later: Armada Store catalog |
 | Put the CLI in place | On load, the backend copies `bin/armcade-linux-<arch>` to `~/.local/share/armcade/bin/armcade` when the sha256 differs (temp file, `chmod 755`, `os.replace`). The frontend does not sync shortcuts until that file exists |
