@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/choices"
@@ -33,7 +34,7 @@ func newGamesListCmd(env *Env) *cobra.Command {
 		Short:   "List the games in a folder and their system",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			selected, err := selectSystems(system)
+			selected, err := selectSystems(env, system)
 			if err != nil {
 				return err
 			}
@@ -60,16 +61,16 @@ func newGamesListCmd(env *Env) *cobra.Command {
 	return cmd
 }
 
-// selectSystems returns every system, or only the one named.
-func selectSystems(id string) ([]systems.System, error) {
+// selectSystems returns every system, or only the one named, reading files with the installed keys.
+func selectSystems(env *Env, id string) ([]systems.System, error) {
+	all := env.systems()
 	if id == "" {
-		return systems.All(), nil
+		return all, nil
 	}
-	s, err := findSystem(id)
-	if err != nil {
+	if _, err := findSystem(id); err != nil {
 		return nil, err
 	}
-	return []systems.System{s}, nil
+	return slices.DeleteFunc(all, func(s systems.System) bool { return string(s.ID()) != id }), nil
 }
 
 // annotate fills each game's emulator, as chosen, and what stops it from running.
@@ -140,7 +141,7 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			return cobra.RangeArgs(2, 3)(cmd, args)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			game, err := gameToChoose(args[0])
+			game, err := gameToChoose(env, args[0])
 			if err != nil {
 				return err
 			}
@@ -169,7 +170,7 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 }
 
 // gameToChoose recognises the game at path.
-func gameToChoose(path string) (systems.File, error) {
+func gameToChoose(env *Env, path string) (systems.File, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return systems.File{}, err
@@ -177,7 +178,7 @@ func gameToChoose(path string) (systems.File, error) {
 	if _, err := os.Stat(abs); errors.Is(err, fs.ErrNotExist) {
 		return systems.File{}, errs.New(errs.GameMissing, errs.Params{"path": abs}, "game file not found: "+abs)
 	}
-	game, err := systems.Recognise(systems.All(), abs)
+	game, err := systems.Recognise(env.systems(), abs)
 	if err != nil {
 		return systems.File{}, err
 	}

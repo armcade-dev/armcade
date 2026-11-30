@@ -37,7 +37,7 @@ func (Eden) Command(r LaunchRequest) Command {
 // SystemFiles: the console's keys and firmware; title keys only for games dumped without their ticket.
 func (Eden) SystemFiles() []SystemFile {
 	return []SystemFile{
-		{Key: "prod_keys", Required: true, Help: "prod.keys dumped from a Switch"},
+		{Key: SwitchProdKeys, Required: true, Help: "prod.keys dumped from a Switch"},
 		{Key: "firmware", Required: true, Help: "Switch firmware: a folder of NCA files, or a zip of one"},
 		{Key: "title_keys", Help: "title.keys, for games dumped without their ticket"},
 	}
@@ -51,7 +51,7 @@ func edenFirmware(userData string) string {
 }
 
 // edenKeyFiles are the names Eden reads each key file under.
-var edenKeyFiles = map[string]string{"prod_keys": "prod.keys", "title_keys": "title.keys"}
+var edenKeyFiles = map[string]string{SwitchProdKeys: "prod.keys", "title_keys": "title.keys"}
 
 // InstalledSystemFiles returns the key files in Eden's keys folder and its firmware, when its NAND has one.
 func (Eden) InstalledSystemFiles(userData string) (map[string]string, error) {

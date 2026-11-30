@@ -9,6 +9,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
+	"github.com/armcade-dev/armcade/internal/switchfs"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
@@ -212,5 +213,29 @@ func TestEmulatorsFilesAddErrors(t *testing.T) {
 		if d := decode(t, armcade(t, args...).stdout); d.Error == nil || d.Error.Code != tt.code {
 			t.Errorf("%s: got %+v, want %s", name, d, tt.code)
 		}
+	}
+}
+
+func TestGamesListIdentifiesXCIsWithTheInstalledKeys(t *testing.T) {
+	dirs := testDirs(t)
+	roms := t.TempDir()
+	xci := systemstest.XCI(systemstest.Entry{Name: "a.cnmt.nca", Data: systemstest.NCA(switchfs.Meta, 0x0100152000022000)})
+	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe.xci"), string(xci))
+	identity := func() string {
+		t.Helper()
+		var l games.Listing
+		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "list", roms).stdout).Data, &l); err != nil {
+			t.Fatal(err)
+		}
+		return l.Games[0].Identity
+	}
+	if id := identity(); id != "" {
+		t.Errorf("without keys: identity %q, want none", id)
+	}
+	keys := filepath.Join(t.TempDir(), "prod.keys")
+	write(t, keys, systemstest.ProdKeys())
+	runIn(t, dirs, "emulators", "files", "add", "eden", "prod_keys="+keys)
+	if id := identity(); id != "switch:0100152000022000" {
+		t.Errorf("with prod.keys installed: identity %q", id)
 	}
 }

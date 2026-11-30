@@ -1,7 +1,6 @@
 package systems
 
 import (
-	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/xml"
@@ -12,52 +11,63 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/armcade-dev/armcade/internal/switchfs"
 )
 
 // SwitchID is the Nintendo Switch.
 const SwitchID ID = "switch"
 
-// Switch recognises Nintendo Switch NSP (PFS0) and XCI files.
+// Switch recognises Nintendo Switch NSP and XCI files, and their compressed NSZ and XCZ forms.
 //
 // Title IDs tell games, updates and DLC apart: a game ends in 000, its update is the game's ID | 0x800, its DLC
 // are the game's ID + 0x1000 + n.
-type Switch struct{}
+type Switch struct {
+	// HeaderKey decrypts NCA headers, to read the title ID of files that carry it nowhere else: an XCI, an NSP
+	// without ticket nor plain metadata. Nil without prod.keys: such files are then identified by name only.
+	HeaderKey *switchfs.HeaderKey
+}
 
-const (
-	pfs0HeaderSize = 0x10
-	pfs0EntrySize  = 0x18
-	pfs0MaxFiles   = 0x1000  // sanity limit: real NSPs hold a handful of files
-	pfs0MaxStrings = 1 << 20 // sanity limit for the name table
-	xciMagicOffset = 0x100
-)
+const xciMagicOffset = 0x100
 
 var bracketTitleID = regexp.MustCompile(`\[(0100[0-9A-Fa-f]{12})\]`)
 
 func (Switch) ID() ID { return SwitchID }
 
-func (Switch) Extensions() []string { return []string{".nsp", ".xci"} }
+func (Switch) Extensions() []string { return []string{".nsp", ".nsz", ".xci", ".xcz"} }
 
-func (Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
-	var titleID uint64
-	var known bool
+// Match reads the title ID from, in order: a ticket's name, the plain content metadata (.cnmt.xml), the encrypted
+// header of the metadata NCA (with HeaderKey), the file name.
+func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
+	var entries []switchfs.Entry
+	var err error
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".nsp":
-		entries, ok, err := pfs0Entries(r, size)
-		if !ok {
-			return File{}, false, err
+	case ".nsp", ".nsz":
+		if entries, err = switchfs.ReadPFS0(r, size); err != nil {
+			return File{}, false, notFormat(err)
 		}
-		if titleID, known = ticketTitleID(entries); !known {
-			if titleID, known, err = cnmtTitleID(r, entries); err != nil {
-				return File{}, false, err
-			}
-		}
-	case ".xci":
+	case ".xci", ".xcz":
 		magic := make([]byte, 4)
 		if ok, err := readAt(r, magic, xciMagicOffset); !ok || string(magic) != "HEAD" {
 			return File{}, false, err
 		}
+		if entries, err = switchfs.ReadXCI(r, size); err != nil && !errors.Is(err, switchfs.ErrFormat) {
+			return File{}, false, err // an unreadable partition only costs the title ID
+		}
 	default:
 		return File{}, false, nil
+	}
+
+	titleID, known := ticketTitleID(entries)
+	if !known {
+		if titleID, known, err = cnmtTitleID(r, entries); err != nil {
+			return File{}, false, err
+		}
+	}
+	if !known && s.HeaderKey != nil {
+		if titleID, known, err = metaTitleID(r, entries, *s.HeaderKey); err != nil {
+			return File{}, false, err
+		}
 	}
 	if !known {
 		titleID, known = fileNameTitleID(path)
@@ -72,6 +82,14 @@ func (Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) 
 		}
 	}
 	return f, true, nil
+}
+
+// notFormat turns a format mismatch into "not this system's file"; I/O errors stay errors.
+func notFormat(err error) error {
+	if errors.Is(err, switchfs.ErrFormat) {
+		return nil
+	}
+	return err
 }
 
 // titleKind tells a title ID's role and, for an update or DLC, the title ID of its game.
@@ -90,46 +108,6 @@ func switchIdentity(titleID uint64) string {
 	return fmt.Sprintf("%s:%016X", SwitchID, titleID)
 }
 
-// pfs0Entry is a file inside a PFS0 container: its name, and where its data is in the container.
-type pfs0Entry struct {
-	name         string
-	offset, size int64
-}
-
-// pfs0Entries returns the files inside a PFS0 container, or ok=false when r is not one.
-func pfs0Entries(r io.ReaderAt, size int64) (entries []pfs0Entry, ok bool, err error) {
-	header := make([]byte, pfs0HeaderSize)
-	if ok, err := readAt(r, header, 0); !ok || string(header[:4]) != "PFS0" {
-		return nil, false, err
-	}
-	count := int64(binary.LittleEndian.Uint32(header[4:]))
-	stringsSize := int64(binary.LittleEndian.Uint32(header[8:]))
-	tableEnd := pfs0HeaderSize + count*pfs0EntrySize + stringsSize
-	if count == 0 || count > pfs0MaxFiles || stringsSize > pfs0MaxStrings || tableEnd > size {
-		return nil, false, nil
-	}
-
-	table := make([]byte, tableEnd-pfs0HeaderSize)
-	if ok, err := readAt(r, table, pfs0HeaderSize); !ok {
-		return nil, false, err
-	}
-	nameTable := table[count*pfs0EntrySize:]
-	for i := range count {
-		entry := table[i*pfs0EntrySize:]
-		nameOffset := int64(binary.LittleEndian.Uint32(entry[16:]))
-		if nameOffset >= int64(len(nameTable)) {
-			return nil, false, nil
-		}
-		name, _, _ := bytes.Cut(nameTable[nameOffset:], []byte{0})
-		entries = append(entries, pfs0Entry{
-			name:   string(name),
-			offset: tableEnd + int64(binary.LittleEndian.Uint64(entry[0:])),
-			size:   int64(binary.LittleEndian.Uint64(entry[8:])),
-		})
-	}
-	return entries, true, nil
-}
-
 // readAt fills buf from r at off. A short read means the file is not what was expected (ok=false, no error);
 // any other failure is a real I/O error.
 func readAt(r io.ReaderAt, buf []byte, off int64) (ok bool, err error) {
@@ -144,37 +122,46 @@ func readAt(r io.ReaderAt, buf []byte, off int64) (ok bool, err error) {
 }
 
 // ticketTitleID reads the title ID from the tickets' names: a ticket is named after its rights ID, the title ID
-// (8 bytes) followed by the key generation (8 bytes), in hex. In a bundle (game + update + DLC) the game wins.
-func ticketTitleID(entries []pfs0Entry) (id uint64, ok bool) {
+// (8 bytes) followed by the key generation (8 bytes), in hex.
+func ticketTitleID(entries []switchfs.Entry) (uint64, bool) {
+	var ids []uint64
 	for _, e := range entries {
-		name, isTicket := strings.CutSuffix(strings.ToLower(e.name), ".tik")
+		name, isTicket := strings.CutSuffix(strings.ToLower(e.Name), ".tik")
 		rightsID, err := hex.DecodeString(name)
-		if !isTicket || err != nil || len(rightsID) != 16 {
-			continue
-		}
-		titleID := binary.BigEndian.Uint64(rightsID)
-		if kind, _ := titleKind(titleID); kind == KindGame {
-			return titleID, true
-		}
-		if !ok {
-			id, ok = titleID, true
+		if isTicket && err == nil && len(rightsID) == 16 {
+			ids = append(ids, binary.BigEndian.Uint64(rightsID))
 		}
 	}
-	return id, ok
+	return pickTitle(ids)
+}
+
+// pickTitle returns the title of a file from the IDs it holds: in a bundle (game + update + DLC) the game wins,
+// else the first one.
+func pickTitle(ids []uint64) (uint64, bool) {
+	for _, id := range ids {
+		if kind, _ := titleKind(id); kind == KindGame {
+			return id, true
+		}
+	}
+	if len(ids) == 0 {
+		return 0, false
+	}
+	return ids[0], true
 }
 
 // cnmtMaxSize bounds the content metadata read: a real .cnmt.xml is a few KB.
 const cnmtMaxSize = 1 << 16
 
 // cnmtTitleID reads the title ID from the plain-text content metadata (.cnmt.xml) many NSPs carry, for those
-// without a ticket (titles that need none). In a bundle the game wins, as for tickets.
-func cnmtTitleID(r io.ReaderAt, entries []pfs0Entry) (id uint64, ok bool, err error) {
+// without a ticket (titles that need none).
+func cnmtTitleID(r io.ReaderAt, entries []switchfs.Entry) (uint64, bool, error) {
+	var ids []uint64
 	for _, e := range entries {
-		if !strings.HasSuffix(strings.ToLower(e.name), ".cnmt.xml") || e.size > cnmtMaxSize {
+		if !strings.HasSuffix(strings.ToLower(e.Name), ".cnmt.xml") || e.Size > cnmtMaxSize {
 			continue
 		}
-		data := make([]byte, e.size)
-		if read, err := readAt(r, data, e.offset); !read {
+		data := make([]byte, e.Size)
+		if read, err := readAt(r, data, e.Offset); !read {
 			return 0, false, err
 		}
 		var meta struct {
@@ -183,17 +170,35 @@ func cnmtTitleID(r io.ReaderAt, entries []pfs0Entry) (id uint64, ok bool, err er
 		if xml.Unmarshal(data, &meta) != nil {
 			continue
 		}
-		titleID, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(meta.ID), "0x"), 16, 64)
-		if err != nil {
-			continue
-		}
-		if kind, _ := titleKind(titleID); kind == KindGame {
-			return titleID, true, nil
-		}
-		if !ok {
-			id, ok = titleID, true
+		if titleID, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(meta.ID), "0x"), 16, 64); err == nil {
+			ids = append(ids, titleID)
 		}
 	}
+	id, ok := pickTitle(ids)
+	return id, ok, nil
+}
+
+// metaTitleID reads the title ID from the encrypted header of the content metadata NCAs (*.cnmt.nca, or .ncz in a
+// compressed dump, which keeps the header as is).
+func metaTitleID(r io.ReaderAt, entries []switchfs.Entry, key switchfs.HeaderKey) (uint64, bool, error) {
+	var ids []uint64
+	for _, e := range entries {
+		name := strings.ToLower(e.Name)
+		if !strings.HasSuffix(name, ".cnmt.nca") && !strings.HasSuffix(name, ".cnmt.ncz") {
+			continue
+		}
+		h, err := switchfs.ReadNCAHeader(r, e.Offset, key)
+		if errors.Is(err, switchfs.ErrFormat) {
+			continue
+		}
+		if err != nil {
+			return 0, false, err
+		}
+		if h.ContentType == switchfs.Meta {
+			ids = append(ids, h.ProgramID)
+		}
+	}
+	id, ok := pickTitle(ids)
 	return id, ok, nil
 }
 

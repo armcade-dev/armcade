@@ -17,6 +17,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
 )
@@ -47,6 +48,11 @@ func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 		return emulators.Builds{}, err
 	}
 	return emulators.NewBuilds(c), nil
+}
+
+// systems returns every system, reading files with the console keys installed for the emulators.
+func (e *Env) systems() []systems.System {
+	return systems.With(emulators.SystemKeys(e.Dirs.UserData))
 }
 
 // choices returns the store of what the user chose to run each game and system.

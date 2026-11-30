@@ -3,10 +3,13 @@ package emulators
 
 import (
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/switchfs"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -66,6 +69,34 @@ type SystemFilesUser interface {
 	InstalledSystemFiles(userData string) (map[string]string, error)
 	// InstallSystemFile copies the file or folder at path where it reads key, replacing what is there.
 	InstallSystemFile(userData, key, path string) error
+}
+
+// SwitchProdKeys is the system file key Switch emulators read prod.keys under.
+const SwitchProdKeys = "prod_keys"
+
+// SystemKeys returns the console keys installed for the emulators, so games can be identified by content: the
+// Switch header key from the first prod.keys found. A missing or unreadable file only leaves a key out.
+func SystemKeys(userData string) systems.Keys {
+	var keys systems.Keys
+	for _, e := range All() {
+		user, ok := e.(SystemFilesUser)
+		if !ok || !slices.Contains(e.Systems(), systems.SwitchID) {
+			continue
+		}
+		installed, err := user.InstalledSystemFiles(userData)
+		if err != nil || installed[SwitchProdKeys] == "" {
+			continue
+		}
+		data, err := os.ReadFile(installed[SwitchProdKeys])
+		if err != nil {
+			continue
+		}
+		if k, ok := switchfs.ParseHeaderKey(data); ok {
+			keys.SwitchHeader = &k
+			return keys
+		}
+	}
+	return keys
 }
 
 // MissingSystemFiles returns a system_files_missing problem when installed lacks a file e requires, else nil.

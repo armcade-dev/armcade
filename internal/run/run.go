@@ -36,12 +36,12 @@ type Runner struct {
 	Logs    string // directory of last-run.json
 }
 
-// New returns the runner of this process: every system, the emulators chosen for them, the real environment and
-// exec.
-func New(store emulators.Store, chosen choices.Store, check func(emulators.Build) ([]*errs.Error, error),
-	install func(emulators.Build, string) error, logs string) Runner {
+// New returns the runner of this process: the systems games are recognised with (with the installed keys), the
+// emulators chosen for them, the real environment and exec.
+func New(among []systems.System, store emulators.Store, chosen choices.Store,
+	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build, string) error, logs string) Runner {
 	return Runner{
-		Systems: systems.All(),
+		Systems: among,
 		Pick:    chosen.PickFor(),
 		Check:   check,
 		Install: install,

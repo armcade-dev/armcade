@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/switchfs"
 )
 
 // ID names a system, using ES-DE's folder names ("switch", "ps2", "gc").
@@ -44,9 +45,17 @@ type System interface {
 	Match(r io.ReaderAt, size int64, path string) (f File, ok bool, err error)
 }
 
-// All returns every supported system.
-func All() []System {
-	return []System{Switch{}}
+// All returns every supported system, without keys: what needs them to be read is identified by name only.
+func All() []System { return With(Keys{}) }
+
+// Keys are the console keys some systems read files with; armcade finds them in the emulators' system files.
+type Keys struct {
+	SwitchHeader *switchfs.HeaderKey // decrypts NCA headers (prod.keys' header_key)
+}
+
+// With returns every supported system, reading files with keys.
+func With(keys Keys) []System {
+	return []System{Switch{HeaderKey: keys.SwitchHeader}}
 }
 
 // Recognise identifies the game file at path among the given systems.

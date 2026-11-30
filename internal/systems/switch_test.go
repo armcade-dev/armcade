@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/switchfs"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
@@ -67,6 +68,36 @@ func TestSwitchRecognise(t *testing.T) {
 	}
 }
 
+func TestSwitchReadsTheTitleIDFromEncryptedMetadata(t *testing.T) {
+	meta := func(name string, id uint64) systemstest.Entry {
+		return systemstest.Entry{Name: name, Data: systemstest.NCA(switchfs.Meta, id)}
+	}
+	program := systemstest.Entry{Name: "program.nca", Data: systemstest.NCA(switchfs.Program, 0x0100152000022000)}
+	tests := []struct {
+		name, file string
+		data       []byte
+		identity   string
+	}{
+		{"xci", "Mario Kart 8 Deluxe.xci", systemstest.XCI(program, meta("a.cnmt.nca", 0x0100152000022000)),
+			"switch:0100152000022000"},
+		{"xci with its update: the game wins", "MK8D.xcz",
+			systemstest.XCI(meta("u.cnmt.nca", 0x0100152000022800), meta("g.cnmt.nca", 0x0100152000022000)),
+			"switch:0100152000022000"},
+		{"nsp without ticket nor plain metadata", "MK8D.nsz",
+			systemstest.NSPOf(program, meta("a.cnmt.ncz", 0x0100152000022000)), "switch:0100152000022000"},
+	}
+	key := systemstest.HeaderKey
+	for _, tt := range tests {
+		path := write(t, tt.file, tt.data)
+		if f, err := Recognise([]System{Switch{HeaderKey: &key}}, path); err != nil || f.Identity != tt.identity {
+			t.Errorf("%s: got %+v, %v; want %s", tt.name, f, err, tt.identity)
+		}
+		if f, err := Recognise([]System{Switch{}}, path); err != nil || f.Identity != "" || f.Kind != KindGame {
+			t.Errorf("%s without keys: got %+v, %v; want a game of unknown identity", tt.name, f, err)
+		}
+	}
+}
+
 func TestRecogniseRejectsJunk(t *testing.T) {
 	tests := map[string][]byte{
 		"empty.nsp":      nil,
@@ -110,10 +141,11 @@ func TestSwitchMatchReportsIOErrors(t *testing.T) {
 func FuzzSwitchMatch(f *testing.F) {
 	f.Add(systemstest.NSP("0100152000022000000000000000000a.tik", "abc.nca"))
 	f.Add(systemstest.NSP())
-	f.Add(systemstest.XCI())
+	f.Add(systemstest.XCI(systemstest.Entry{Name: "a.cnmt.nca", Data: systemstest.NCA(switchfs.Meta, 1)}))
+	key := systemstest.HeaderKey
 	f.Fuzz(func(t *testing.T, data []byte) {
 		for _, name := range []string{"f.nsp", "f.xci"} {
-			if _, _, err := (Switch{}).Match(bytes.NewReader(data), int64(len(data)), name); err != nil {
+			if _, _, err := (Switch{HeaderKey: &key}).Match(bytes.NewReader(data), int64(len(data)), name); err != nil {
 				t.Errorf("%s: %v", name, err)
 			}
 		}

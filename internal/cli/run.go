@@ -33,7 +33,7 @@ func newRunCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			runner := run.New(emulators.NewStore(env.Dirs, env.Arch), env.choices(builds),
+			runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.choices(builds),
 				env.checker().Emulator, install, env.Dirs.Logs())
 			if !last {
 				return runner.Run(args[0])

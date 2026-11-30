@@ -8,13 +8,13 @@ What is left for the CLI, in order: each step builds on the one before. The Deck
 Per-game settings need every game's title ID, and XCI is as common as NSP. Today the ID comes from an NSP's ticket,
 its plain `.cnmt.xml` or the file name; an XCI, or an NSP with neither, has none.
 
-- [ ] `internal/switchfs`: read-only Switch formats, knowing nothing of armcade.
+- [x] `internal/switchfs`: read-only Switch formats, knowing nothing of armcade.
   - PFS0 (NSP, NSZ), moved out of `systems/switch.go`.
   - HFS0 (XCI, XCZ): root partitions, `secure` partition.
   - NCA header: AES-XTS with Nintendo's sector tweak, on `crypto/aes`; program ID and content type.
-- [ ] `systems.Switch` takes the `header_key` when there is one: ticket → cnmt → NCA header → file name. Without keys
+- [x] `systems.Switch` takes the `header_key` when there is one: ticket → cnmt → NCA header → file name. Without keys
   it works as today.
-- [ ] The CLI reads `header_key` from the installed `prod_keys` once per command and passes it down.
+- [x] The CLI reads `header_key` from the installed `prod_keys` once per command and passes it down.
 - [ ] Check against the real collection (the WD disk, read-only): every NSP and XCI gets its ID, matching Eden's.
 
 ## 2. Per-game settings
