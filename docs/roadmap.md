@@ -50,8 +50,12 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - [x] **Dolphin** (GameCube, Wii): builds `dolphin` and `dolphin-dev`; recognise RVZ, ISO, GCZ, WBFS by game ID;
   language per system (GameCube and Wii store it differently); per-game `GameSettings/<ID>.ini`; Steam's pad.
   - [ ] Validate on the Odin: launch, settings applied, the pad's axes.
-- [ ] **ARMSX2** (PS2) on aarch64, PCSX2 on x86_64: BIOS as a required system file; AppImage per kernel page size
-  (4K/16K); disc serial as identity.
+- [ ] **ARMSX2** (PS2) on aarch64: BIOS as a required system file; disc serial as identity; builds `armsx2` and
+  `armsx2-nightly`; `render_scale`.
+  - [ ] Steam's pad, language (in the BIOS's NVRAM), per-game settings.
+  - [ ] CSO, ZSO and CHD dumps (CHD needs zstd, lzma and FLAC: a dependency decision).
+  - [ ] Validate on the Odin.
+  - [ ] PCSX2 for x86_64.
 - [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin
   and ARMSX2 are there to write the account into (Eden has no achievements).
 - [ ] **PPSSPP** (PSP): ISO, CSO, CHD; game ID from `PARAM.SFO`; confirm an aarch64 Linux build to download.

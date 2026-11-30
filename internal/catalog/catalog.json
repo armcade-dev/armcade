@@ -54,11 +54,28 @@
         "aarch64": "^dolphin-.+-arm64\\.AppImage$",
         "x86_64": "^dolphin-.+-x64\\.AppImage$"
       }
+    },
+    "armsx2": {
+      "adapter": "armsx2",
+      "name": "ARMSX2",
+      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "ARMSX2/ARMSX2", "tags": "^\\d+(\\.\\d+)+$"},
+      "assets": {
+        "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
+      }
+    },
+    "armsx2-nightly": {
+      "adapter": "armsx2",
+      "name": "ARMSX2 nightly",
+      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "ARMSX2/ARMSX2", "tags": "^nightly-"},
+      "assets": {
+        "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
+      }
     }
   },
   "defaults": {
     "switch": {"aarch64": "eden", "x86_64": "eden"},
     "gc": {"aarch64": "dolphin", "x86_64": "dolphin"},
-    "wii": {"aarch64": "dolphin", "x86_64": "dolphin"}
+    "wii": {"aarch64": "dolphin", "x86_64": "dolphin"},
+    "ps2": {"aarch64": "armsx2"}
   }
 }

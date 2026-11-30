@@ -55,6 +55,19 @@
             "message": "Dolphin is not installed"
           }
         ]
+      },
+      {
+        "system": "ps2",
+        "problems": [
+          {
+            "code": "emulator_unsupported",
+            "params": {
+              "arch": "$ARCH",
+              "system": "ps2"
+            },
+            "message": "no emulator runs ps2 games on x86_64"
+          }
+        ]
       }
     ],
     "device": []

@@ -227,9 +227,16 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 
 ### ARMSX2 (PS2)
 
-- Source: GitHub releases, AppImage `Linux-arm64-{4K,16K}-pages` chosen by kernel page size; upstream publishes a
-  sha256 per asset. Upstream nightlies come out near daily: `nightly` channel only.
-- Config: `~/.config/ARMSX2/inis/PCSX2.ini`; RetroAchievements token in `inis/secrets.ini`.
+- Source: GitHub releases of `ARMSX2/ARMSX2`, one `Linux-arm64.AppImage` per release (no more page-size variants):
+  `armsx2` follows the stable tags (`2.9.7`), `armsx2-nightly` the `nightly-YYYYMMDD` ones; the iOS releases in the
+  same repository are left out by their tags. aarch64 only: on x86_64, PS2 waits for PCSX2.
+- Config: everything under `$XDG_CONFIG_HOME/ARMSX2`: `inis/PCSX2.ini`, RetroAchievements token in
+  `inis/secrets.ini`, per-game `gamesettings/` (named after the serial and the ELF's CRC: not offered yet).
+  Armcade writes `[UI] SettingsVersion=1` into a `PCSX2.ini` without it: ARMSX2 offers to reset one without it to
+  its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad.
+- System files: `bios` (required), copied into `[Folders] Bios` (`bios/`) with its `.nvm`/`.mec` and named in
+  `[Filenames] BIOS`; a file without a ROMDIR `RESET` entry is not a BIOS (`invalid_file`).
+- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`.
 - Launch: `-nogui -batch -fullscreen -- <game>`.
 - Uses the system Vulkan driver (no bundled Mesa).
 

@@ -23,6 +23,9 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 	}
 }
 
+// x86Pending are the systems, and the adapters, with no x86_64 build yet: PS2 waits for PCSX2.
+var x86Pending = map[string]bool{string(systems.PS2ID): true, "armsx2": true}
+
 func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	c, err := catalog.Embedded{}.Load(t.Context())
 	if err != nil {
@@ -31,7 +34,8 @@ func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	builds := NewBuilds(c)
 	for _, arch := range platform.Supported() {
 		for _, s := range systems.All() {
-			if _, ok := builds.Default(s.ID(), arch); !ok {
+			pending := arch == platform.AMD64 && x86Pending[string(s.ID())]
+			if _, ok := builds.Default(s.ID(), arch); !ok && !pending {
 				t.Errorf("no emulator for system %q on %s", s.ID(), arch)
 			}
 		}
@@ -49,6 +53,9 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 	}
 	for _, e := range All() {
 		for _, arch := range platform.Supported() {
+			if arch == platform.AMD64 && x86Pending[e.ID()] {
+				continue
+			}
 			if !slices.ContainsFunc(builds.Available(arch), func(b Build) bool { return b.Emulator.ID() == e.ID() }) {
 				t.Errorf("%s: no build for %s", e.ID(), arch)
 			}

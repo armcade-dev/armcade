@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -103,5 +104,36 @@ func TestEdenRefusesFilesThatAreNotWhatTheKeySays(t *testing.T) {
 	}
 	if _, err := os.Stat(old); err != nil {
 		t.Error("a refused firmware replaced the installed one")
+	}
+}
+
+func TestARMSX2InstallsTheBIOSWithItsCompanions(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	dumps := t.TempDir()
+	bios := filepath.Join(dumps, "SCPH-70012.BIN")
+	writeFile(t, bios, "ROMDIR RESET\x00 ...")
+	writeFile(t, filepath.Join(dumps, "SCPH-70012.NVM"), "nvram")
+	writeFile(t, filepath.Join(dumps, "SCPH-70012MEC"), "no dot: not a companion")
+	writeFile(t, filepath.Join(dumps, "notes.txt"), "hi")
+	if err := (ARMSX2{}).InstallSystemFile(home, "bios", bios); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := os.ReadDir(filepath.Join(home.Config, "ARMSX2", "bios"))
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if !slices.Equal(names, []string{"SCPH-70012.BIN", "SCPH-70012.NVM"}) {
+		t.Errorf("copied %v", names)
+	}
+	ini, _ := os.ReadFile(filepath.Join(home.Config, "ARMSX2", "inis", "PCSX2.ini"))
+	if !strings.Contains(string(ini), "[UI]\nSettingsVersion=1\n") {
+		t.Errorf("PCSX2.ini without ARMSX2's settings version, which it would ask to reset:\n%s", ini)
+	}
+	if got, _ := (ARMSX2{}).InstalledSystemFiles(home); got["bios"] != filepath.Join(home.Config, "ARMSX2", "bios", "SCPH-70012.BIN") {
+		t.Errorf("installed %v", got)
+	}
+	if err := (ARMSX2{}).InstallSystemFile(home, "bios", filepath.Join(dumps, "notes.txt")); errs.CodeOf(err) != errs.InvalidFile {
+		t.Errorf("a text file as BIOS: %v", err)
 	}
 }

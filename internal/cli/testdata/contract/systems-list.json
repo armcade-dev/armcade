@@ -16,6 +16,10 @@
         "system": "wii",
         "emulator": "dolphin",
         "choice": "default"
+      },
+      {
+        "system": "ps2",
+        "choice": "default"
       }
     ]
   }

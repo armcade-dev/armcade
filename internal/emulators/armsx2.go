@@ -1,0 +1,208 @@
+package emulators
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/ini"
+	"github.com/armcade-dev/armcade/internal/systems"
+)
+
+// ARMSX2 is the PlayStation 2 emulator for ARM (https://github.com/ARMSX2/ARMSX2), a PCSX2 fork. On Linux it keeps
+// everything under $XDG_CONFIG_HOME/ARMSX2: its config in inis/PCSX2.ini, the BIOS in bios/ (its [Folders] Bios).
+type ARMSX2 struct{}
+
+func (ARMSX2) ID() string { return "armsx2" }
+
+func (ARMSX2) Name() string { return "ARMSX2" }
+
+func (ARMSX2) Systems() []systems.ID { return []systems.ID{systems.PS2ID} }
+
+// Command starts the game without ARMSX2's window (-nogui), quitting when it stops (-batch), fullscreen.
+func (ARMSX2) Command(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable, "-nogui", "-batch", "-fullscreen", "--", r.Game}}
+}
+
+func armsx2Root(home Home) string { return filepath.Join(home.Config, "ARMSX2") }
+
+func armsx2INI(home Home) string { return filepath.Join(armsx2Root(home), "inis", "PCSX2.ini") }
+
+// armsx2Config reads PCSX2.ini; a missing one reads empty.
+func armsx2Config(home Home) (*ini.File, error) {
+	data, err := os.ReadFile(armsx2INI(home))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	return ini.Parse(data), nil
+}
+
+// armsx2SettingsVersion is the version of PCSX2.ini ARMSX2 reads (VMManager's SETTINGS_VERSION): a file without it
+// is one ARMSX2 asks to reset to its defaults, losing what armcade wrote.
+const armsx2SettingsVersion = "1"
+
+// editARMSX2 edits PCSX2.ini, marking it as ARMSX2's version: a file armcade creates is one ARMSX2 loads as is,
+// taking its defaults for what armcade did not write.
+func editARMSX2(home Home, edit func(*ini.File)) error {
+	return editINI(armsx2INI(home), func(f *ini.File) {
+		if _, ok := f.Get("UI", "SettingsVersion"); !ok {
+			f.Set("UI", "SettingsVersion", armsx2SettingsVersion)
+		}
+		edit(f)
+	})
+}
+
+// armsx2BIOSDir is where ARMSX2 looks for BIOS files: its [Folders] Bios, relative to its root, "bios" by default.
+func armsx2BIOSDir(home Home, f *ini.File) string {
+	dir, _ := f.Get("Folders", "Bios")
+	if dir == "" {
+		dir = "bios"
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(armsx2Root(home), dir)
+	}
+	return dir
+}
+
+// SystemFiles: the console's BIOS.
+func (ARMSX2) SystemFiles() []SystemFile {
+	return []SystemFile{{Key: "bios", Required: true, Help: "a PS2 BIOS dumped from a console (SCPH-*.bin, 4 MB)"}}
+}
+
+// InstalledSystemFiles returns the BIOS ARMSX2 is set to boot, when it is there.
+func (ARMSX2) InstalledSystemFiles(home Home) (map[string]string, error) {
+	f, err := armsx2Config(home)
+	if err != nil {
+		return nil, err
+	}
+	installed := map[string]string{}
+	if name, _ := f.Get("Filenames", "BIOS"); name != "" {
+		path := filepath.Join(armsx2BIOSDir(home, f), name)
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			installed["bios"] = path
+		}
+	}
+	return installed, nil
+}
+
+// armsx2MaxBIOS bounds what is read to check a BIOS: dumps are 4 MB, some 8.
+const armsx2MaxBIOS = 32 << 20
+
+// InstallSystemFile copies a BIOS into ARMSX2's BIOS folder, with the .nvm and .mec files dumped next to it (the
+// console's settings and its MechaCon), and makes it the one ARMSX2 boots.
+func (ARMSX2) InstallSystemFile(home Home, key, path string) error {
+	if key != "bios" {
+		return fmt.Errorf("armsx2 reads no %s", key)
+	}
+	if err := checkPS2BIOS(path); err != nil {
+		return err
+	}
+	f, err := armsx2Config(home)
+	if err != nil {
+		return err
+	}
+	dir := armsx2BIOSDir(home, f)
+	name := filepath.Base(path)
+	if err := copyFile(path, filepath.Join(dir, name)); err != nil {
+		return err
+	}
+	if err := copyCompanions(path, dir); err != nil {
+		return err
+	}
+	return editARMSX2(home, func(f *ini.File) { f.Set("Filenames", "BIOS", name) })
+}
+
+// copyCompanions copies the files dumped next to a BIOS under its name: its .nvm and .mec, whatever their case.
+// Each is listed once from the folder, so a case-insensitive file system (exFAT) does not copy one twice.
+func copyCompanions(bios, dir string) error {
+	entries, err := os.ReadDir(filepath.Dir(bios))
+	if err != nil {
+		return err
+	}
+	stem := strings.TrimSuffix(filepath.Base(bios), filepath.Ext(bios))
+	for _, e := range entries {
+		ext := filepath.Ext(e.Name())
+		companion := strings.EqualFold(ext, ".nvm") || strings.EqualFold(ext, ".mec")
+		if !companion || !strings.EqualFold(strings.TrimSuffix(e.Name(), ext), stem) {
+			continue
+		}
+		if err := copyFile(filepath.Join(filepath.Dir(bios), e.Name()), filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkPS2BIOS refuses what is not a PS2 BIOS: one holds a ROMDIR whose first entry is RESET, as PCSX2 checks.
+func checkPS2BIOS(path string) error {
+	invalid := errs.New(errs.InvalidFile, errs.Params{"key": "bios", "path": path}, "not a PS2 BIOS: "+path)
+	in, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }() // read only
+	info, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() > armsx2MaxBIOS {
+		return invalid
+	}
+	head := make([]byte, 64<<10)
+	n, err := io.ReadFull(in, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return err
+	}
+	if !bytes.Contains(head[:n], []byte("RESET\x00")) {
+		return invalid
+	}
+	return nil
+}
+
+// Settings: the internal resolution, for ARMSX2 only (its per-game files are named after the game's ELF CRC).
+func (ARMSX2) Settings() []config.Setting {
+	spec := vocabulary(config.RenderScale)
+	spec.Default, spec.Scopes = "1", []config.Scope{config.Emulator}
+	return []config.Setting{{Spec: spec, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"}}
+}
+
+// ReadSettings reads PCSX2.ini; the multiplier may be stored as a float ("2.000000").
+func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
+	values := map[string]string{}
+	if at.Game != "" {
+		return values, nil
+	}
+	f, err := armsx2Config(home)
+	if err != nil {
+		return nil, err
+	}
+	if raw, ok := f.Get("EmuCore/GS", "upscale_multiplier"); ok {
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v == float64(int(v)) {
+			values[config.RenderScale] = strconv.Itoa(int(v))
+		}
+	}
+	return values, nil
+}
+
+// ApplySettings writes PCSX2.ini; an empty value removes the key, so ARMSX2's default applies.
+func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error {
+	scale, ok := values[config.RenderScale]
+	if !ok {
+		return nil
+	}
+	return editARMSX2(home, func(f *ini.File) {
+		if scale == "" {
+			f.DeleteFunc("EmuCore/GS", func(k string) bool { return k == "upscale_multiplier" })
+			return
+		}
+		f.Set("EmuCore/GS", "upscale_multiplier", scale)
+	})
+}
