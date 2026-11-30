@@ -75,7 +75,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/state` | Atomic JSON files |
 | `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
-| `internal/switchfs`, `internal/gcdisc` | Read-only file formats a system reads its games' identity from (Switch containers and NCA headers; GameCube/Wii disc headers in Dolphin's formats); they know nothing of armcade, so formats shared by several systems (ISO 9660, CSO, CHD) get one reader each |
+| `internal/switchfs`, `internal/gcdisc`, `internal/iso9660` | Read-only file formats a system reads its games' identity from (Switch containers and NCA headers; GameCube/Wii disc headers in Dolphin's formats; a CD/DVD file system, for PS2's SYSTEM.CNF); they know nothing of armcade, so formats shared by several systems (ISO 9660, CSO, CHD) get one reader each |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
 | `internal/catalog` | The emulators: adapter, forge and release asset per arch of each, default per system and arch |
 | `internal/upstream` | Forge release APIs (Forgejo), build per arch, downloads |

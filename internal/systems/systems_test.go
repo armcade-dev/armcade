@@ -19,8 +19,9 @@ func TestEachSystemMatchesOnlyItsOwnFiles(t *testing.T) {
 			{"melee.gcz", systemstest.GCZ(systemstest.Disc("GALE01", false), false)}},
 		WiiID: {{"galaxy.iso", systemstest.Disc("RMGE01", true)},
 			{"galaxy.wbfs", systemstest.WBFS(systemstest.Disc("RMGE01", true))}},
+		PS2ID: {{"gt4.iso", systemstest.PS2Disc("SCES_515.78")}},
 	}
-	for _, s := range []System{Switch{}, GameCube{}, Wii{}} {
+	for _, s := range []System{Switch{}, GameCube{}, Wii{}, PS2{}} {
 		for owner, files := range samples {
 			for _, f := range files {
 				_, ok, err := s.Match(bytes.NewReader(f.data), int64(len(f.data)), f.name)
