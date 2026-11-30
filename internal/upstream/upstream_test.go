@@ -186,3 +186,35 @@ func TestDolphinRelease(t *testing.T) {
 		t.Errorf("an unknown track: got %v", err)
 	}
 }
+
+func TestGitHubPicksTheNewestReleaseWhoseTagMatches(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /repos/ARMSX2/ARMSX2/releases", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[
+		  {"tag_name": "iOSv2.6.2", "assets": [{"name": "ARMSX2.ipa", "browser_download_url": "https://dl/ios"}]},
+		  {"tag_name": "nightly-20261129", "prerelease": true, "assets": [
+		    {"name": "ARMSX2-nightly-20261129-c727c2d13c-Linux-arm64.AppImage", "browser_download_url": "https://dl/n"}]},
+		  {"tag_name": "2.9.8", "draft": true, "assets": []},
+		  {"tag_name": "2.9.7", "assets": [
+		    {"name": "ARMSX2-2.9.7-Linux-arm64.AppImage", "browser_download_url": "https://dl/s"}]}]`)
+	})
+	mux.HandleFunc("GET /repos/ARMSX2/ARMSX2/releases/tags/2.9.6", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"tag_name": "2.9.6", "assets": []}`)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	for tags, want := range map[string]string{`^\d+(\.\d+)+$`: "2.9.7", `^nightly-`: "nightly-20261129"} {
+		r, _ := For(catalog.Upstream{Type: "github", URL: srv.URL, Repo: "ARMSX2/ARMSX2",
+			Tags: regexp.MustCompile(tags)}, srv.Client())
+		rel, err := r.Release(t.Context(), "")
+		if err != nil || rel.Version != want || len(rel.Assets) != 1 {
+			t.Errorf("%s: got %+v, %v; want %s", tags, rel, err, want)
+		}
+		if old, err := r.Release(t.Context(), "2.9.6"); err != nil || old.Version != "2.9.6" {
+			t.Errorf("a given version: %+v, %v", old, err)
+		}
+		if _, err := r.Release(t.Context(), "9.9.9"); errs.CodeOf(err) != errs.NotFound {
+			t.Errorf("an unknown version: %v", err)
+		}
+	}
+}

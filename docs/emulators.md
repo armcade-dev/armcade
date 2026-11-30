@@ -208,7 +208,7 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 | Piece | How |
 |---|---|
 | Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch` and installs it as `emulators/<name>/<name>-<version>-<arch>.AppImage`. When that version is still installed, it becomes current again without a download |
-| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service); `github` with the first emulator released there. Rate limits are no issue: one API call per install |
+| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service), `github` (ARMSX2: the newest release whose tag matches the build's `tags`, as stable releases, nightlies and other platforms share one repository). Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
