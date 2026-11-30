@@ -1,4 +1,3 @@
-// Package systemstest builds minimal game files for tests.
 package systemstest
 
 import (
@@ -97,4 +96,13 @@ func NCA(content switchfs.ContentType, titleID uint64) []byte {
 // ProdKeys returns a prod.keys holding HeaderKey.
 func ProdKeys() string {
 	return fmt.Sprintf("header_key = %x\nkey_area_key_application_00 = 00\n", HeaderKey[:])
+}
+
+// Firmware returns the files of a minimal Switch firmware dump: n NCAs, each name starting with prefix.
+func Firmware(prefix string, n int) map[string]string {
+	files := map[string]string{}
+	for i := range n {
+		files[fmt.Sprintf("%s%02d.nca", prefix, i)] = fmt.Sprint(i)
+	}
+	return files
 }
