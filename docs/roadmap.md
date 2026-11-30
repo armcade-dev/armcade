@@ -1,0 +1,70 @@
+# Roadmap
+
+What is left for the CLI, in order: each step builds on the one before. The Decky plugin has its own repository
+([armcade-decky](https://github.com/armcade-dev/armcade-decky)).
+
+## 1. Switch game identity
+
+Per-game settings need every game's title ID, and XCI is as common as NSP. Today the ID comes from an NSP's ticket,
+its plain `.cnmt.xml` or the file name; an XCI, or an NSP with neither, has none.
+
+- [ ] `internal/switchfs`: read-only Switch formats, knowing nothing of armcade.
+  - PFS0 (NSP, NSZ), moved out of `systems/switch.go`.
+  - HFS0 (XCI, XCZ): root partitions, `secure` partition.
+  - NCA header: AES-XTS with Nintendo's sector tweak, on `crypto/aes`; program ID and content type.
+- [ ] `systems.Switch` takes the `header_key` when there is one: ticket → cnmt → NCA header → file name. Without keys
+  it works as today.
+- [ ] The CLI reads `header_key` from the installed `prod_keys` once per command and passes it down.
+- [ ] Check against the real collection (the WD disk, read-only): every NSP and XCI gets its ID, matching Eden's.
+
+## 2. Per-game settings
+
+- [ ] `config specs|get|set|unset --emulator <e> --game <path>`: the game's identity picks the adapter's per-game file
+  (Eden: `custom/<TITLEID>.ini` with `key\use_global=false`; Dolphin: `GameSettings/<ID>.ini`).
+- [ ] `game` scope in the specs: each setting says whether it can be set per game.
+- [ ] `specs --game` shows the effective value and whether it is the game's own or the emulator's.
+- [ ] `unset --game` removes the override, and the file once it is empty.
+- [ ] A game without identity: a coded error; its emulator's settings still apply.
+
+## 3. More settings
+
+Unified keys only where they mean the same in every emulator; the rest stay emulator-specific.
+
+- [ ] Asynchronous shaders (Eden `use_asynchronous_shaders`).
+- [ ] CPU backend (Eden `cpu_backend`: NCE / Dynarmic), per game: the TOTK case.
+- [ ] Candidates to review: GPU accuracy, VSync, speed limit, aspect ratio, shader cache.
+
+## 4. Missing commands
+
+- [ ] `games show <path>`: system, identity, emulator, effective settings, what is missing to run.
+- [ ] `emulators show <name>`: versions, system files in detail.
+- [ ] `doctor`: everything checked, problems listed.
+- [ ] `device show`: page size, controllers, screen.
+- [ ] `logs [--follow]`.
+- [ ] `retroachievements login|status|logout` ([design](retroachievements.md)).
+- [ ] `self uninstall`.
+
+## 5. Next emulators
+
+Each one is an adapter plus its builds in the catalog, and a system that recognises its games by content.
+
+- [ ] **Dolphin** (GameCube, Wii): builds `dolphin` and `dolphin-dev`; recognise RVZ, ISO, GCZ, WBFS by game ID;
+  language per system (GameCube and Wii store it differently); per-game `GameSettings/<ID>.ini`.
+- [ ] **ARMSX2** (PS2) on aarch64, PCSX2 on x86_64: BIOS as a required system file; AppImage per kernel page size
+  (4K/16K); disc serial as identity.
+- [ ] **PPSSPP** (PSP): ISO, CSO, CHD; game ID from `PARAM.SFO`; confirm an aarch64 Linux build to download.
+
+## 6. Controllers
+
+To review: what armcade sets today is `controller=steam`, player 1 bound to Steam's virtual gamepad in Eden.
+
+- [ ] Every emulator bound to Steam's virtual gamepad the same way.
+- [ ] Profiles: named controller profiles, loaded per emulator and per game.
+- [ ] Hotkeys: a common combination to quit or open the emulator menu.
+- [ ] More than one player.
+
+## Not now
+
+- Remote catalog: the embedded one is enough.
+- System or Flatpak builds of an emulator: they fit the build model when needed (a source type per build, a command
+  prefix to launch, a config location per build).

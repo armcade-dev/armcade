@@ -7,7 +7,8 @@ Think [EmuDeck](https://www.emudeck.com/) or [RetroDECK](https://retrodeck.net/)
 (x86_64 next) running a SteamOS-like session (gamescope + Steam game mode). This repo is the `armcade` CLI; the UI is a
 [Decky](https://decky.xyz/) plugin, [armcade-decky](https://github.com/armcade-dev/armcade-decky).
 
-> **Status: early design.** Nothing to install yet. Design: [docs/architecture.md](docs/architecture.md).
+> **Status: early design.** Nothing to install yet. Design: [docs/architecture.md](docs/architecture.md); what is
+> left: [docs/roadmap.md](docs/roadmap.md).
 
 ## Why
 
