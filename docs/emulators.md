@@ -65,8 +65,8 @@ type Launcher interface {
 
 type SystemFilesUser interface { // not implemented by emulators without system files (Dolphin)
 	SystemFiles() []SystemFile                                       // key, required, help
-	InstalledSystemFiles(userData string) (map[string]string, error) // key → where it reads it
-	InstallSystemFile(userData, key, path string) error              // copies; a firmware may be a zip
+	InstalledSystemFiles(home Home) (map[string]string, error) // key → where it reads it
+	InstallSystemFile(home Home, key, path string) error       // copies; a firmware may be a zip
 }
 
 type ApplyRequest struct {

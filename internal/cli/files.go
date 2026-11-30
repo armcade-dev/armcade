@@ -94,7 +94,7 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 			}
 			user := e.(emulators.SystemFilesUser) // parseFiles accepts no key otherwise
 			for _, p := range picked {
-				if err := user.InstallSystemFile(env.Dirs.UserData, p.key, p.path); err != nil {
+				if err := user.InstallSystemFile(env.home(), p.key, p.path); err != nil {
 					return err
 				}
 			}

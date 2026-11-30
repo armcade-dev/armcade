@@ -61,7 +61,7 @@ func (e *Env) home() emulators.Home {
 
 // systems returns every system, reading files with the console keys installed for the emulators.
 func (e *Env) systems() []systems.System {
-	return systems.With(emulators.SystemKeys(e.Dirs.UserData))
+	return systems.With(emulators.SystemKeys(e.home()))
 }
 
 // choices returns the store of what the user chose to run each game and system.
@@ -87,7 +87,7 @@ func (e *Env) adapter(ctx context.Context, id string) (emulators.Emulator, error
 
 // checker returns a checker of what stops emulators and games from running, for one command.
 func (e *Env) checker() *check.Checker {
-	return check.New(emulators.NewStore(e.Dirs, e.Arch), e.Dirs.UserData)
+	return check.New(emulators.NewStore(e.Dirs, e.Arch), e.home())
 }
 
 // NewRootCmd builds the full command tree around env.

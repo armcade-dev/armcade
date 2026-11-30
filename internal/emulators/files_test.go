@@ -26,7 +26,7 @@ func writeFile(t *testing.T, path, content string) {
 
 func installedKeys(t *testing.T, userData string) []string {
 	t.Helper()
-	installed, err := Eden{}.InstalledSystemFiles(userData)
+	installed, err := Eden{}.InstalledSystemFiles(Home{Data: userData})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestEdenInstallsCopiesOfSystemFiles(t *testing.T) {
 	}
 
 	for key, path := range map[string]string{"prod_keys": keys, "firmware": folder} {
-		if err := (Eden{}).InstallSystemFile(userData, key, path); err != nil {
+		if err := (Eden{}).InstallSystemFile(Home{Data: userData}, key, path); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -74,7 +74,7 @@ func TestEdenReplacesTheFirmwareFromAZip(t *testing.T) {
 	zipPath := filepath.Join(t.TempDir(), "Firmware.zip")
 	writeFile(t, zipPath, string(systemstest.Zip(fw)))
 
-	if err := (Eden{}).InstallSystemFile(userData, "firmware", zipPath); err != nil {
+	if err := (Eden{}).InstallSystemFile(Home{Data: userData}, "firmware", zipPath); err != nil {
 		t.Fatal(err)
 	}
 	entries, _ := os.ReadDir(edenFirmware(userData))
@@ -96,7 +96,7 @@ func TestEdenRefusesFilesThatAreNotWhatTheKeySays(t *testing.T) {
 	old := filepath.Join(edenFirmware(userData), "old.nca")
 	writeFile(t, old, "old")
 	for key, path := range map[string]string{"firmware": notes, "prod_keys": dumps} {
-		err := Eden{}.InstallSystemFile(userData, key, path)
+		err := Eden{}.InstallSystemFile(Home{Data: userData}, key, path)
 		if coded, ok := errors.AsType[*errs.Error](err); !ok || coded.Code != errs.InvalidFile {
 			t.Errorf("%s=%s: got %v, want %s", key, path, err, errs.InvalidFile)
 		}

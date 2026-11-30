@@ -17,13 +17,13 @@ import (
 // emulator once.
 type Checker struct {
 	store    emulators.Store
-	userData string                   // where emulators keep their data (~/.local/share)
+	home     emulators.Home           // where emulators keep their config and data
 	problems map[string][]*errs.Error // build ID → problems
 }
 
-// New returns a checker over the installed emulators and the data in userData.
-func New(store emulators.Store, userData string) *Checker {
-	return &Checker{store: store, userData: userData, problems: map[string][]*errs.Error{}}
+// New returns a checker over the installed emulators and their files under home.
+func New(store emulators.Store, home emulators.Home) *Checker {
+	return &Checker{store: store, home: home, problems: map[string][]*errs.Error{}}
 }
 
 // Emulator returns what stops b from running games; empty when it is ready.
@@ -71,5 +71,5 @@ func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
 	if !ok {
 		return nil, nil
 	}
-	return user.InstalledSystemFiles(c.userData)
+	return user.InstalledSystemFiles(c.home)
 }

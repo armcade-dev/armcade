@@ -68,7 +68,7 @@ func (f fixture) installFiles(t *testing.T) {
 	t.Helper()
 	for key, path := range map[string]string{"prod_keys": filepath.Join(f.bios, "prod.keys"),
 		"firmware": filepath.Join(f.bios, "firmware")} {
-		if err := (emulators.Eden{}).InstallSystemFile(f.userData, key, path); err != nil {
+		if err := (emulators.Eden{}).InstallSystemFile(emulators.Home{Data: f.userData}, key, path); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -76,7 +76,7 @@ func (f fixture) installFiles(t *testing.T) {
 
 func codes(t *testing.T, f fixture) []string {
 	t.Helper()
-	problems, err := New(f.store, f.userData).Emulator(eden)
+	problems, err := New(f.store, emulators.Home{Data: f.userData}).Emulator(eden)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestPickWithAVersionNotInstalled(t *testing.T) {
 	f := newFixture(t)
 	f.installEden(t) // v1
 	f.installFiles(t)
-	c := New(f.store, f.userData)
+	c := New(f.store, emulators.Home{Data: f.userData})
 	for version, want := range map[string][]string{"": {}, "v1": {}, "v9": {errs.EmulatorMissing}} {
 		problems, err := c.Pick(choices.Pick{Build: eden, Version: version})
 		var got []string

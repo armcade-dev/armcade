@@ -73,9 +73,9 @@ type SystemFilesUser interface {
 	// SystemFiles returns the files it reads.
 	SystemFiles() []SystemFile
 	// InstalledSystemFiles returns where it reads each installed file, by key.
-	InstalledSystemFiles(userData string) (map[string]string, error)
+	InstalledSystemFiles(home Home) (map[string]string, error)
 	// InstallSystemFile copies the file or folder at path where it reads key, replacing what is there.
-	InstallSystemFile(userData, key, path string) error
+	InstallSystemFile(home Home, key, path string) error
 }
 
 // SwitchProdKeys is the system file key Switch emulators read prod.keys under.
@@ -83,14 +83,14 @@ const SwitchProdKeys = "prod_keys"
 
 // SystemKeys returns the console keys installed for the emulators, so games can be identified by content: the
 // Switch header key from the first prod.keys found. A missing or unreadable file only leaves a key out.
-func SystemKeys(userData string) systems.Keys {
+func SystemKeys(home Home) systems.Keys {
 	var keys systems.Keys
 	for _, e := range All() {
 		user, ok := e.(SystemFilesUser)
 		if !ok || !slices.Contains(e.Systems(), systems.SwitchID) {
 			continue
 		}
-		installed, err := user.InstalledSystemFiles(userData)
+		installed, err := user.InstalledSystemFiles(home)
 		if err != nil || installed[SwitchProdKeys] == "" {
 			continue
 		}

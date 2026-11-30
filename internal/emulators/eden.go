@@ -54,7 +54,8 @@ func edenFirmware(userData string) string {
 var edenKeyFiles = map[string]string{SwitchProdKeys: "prod.keys", "title_keys": "title.keys"}
 
 // InstalledSystemFiles returns the key files in Eden's keys folder and its firmware, when its NAND has one.
-func (Eden) InstalledSystemFiles(userData string) (map[string]string, error) {
+func (Eden) InstalledSystemFiles(home Home) (map[string]string, error) {
+	userData := home.Data
 	installed := map[string]string{}
 	for key, name := range edenKeyFiles {
 		path := filepath.Join(edenKeys(userData), name)
@@ -78,7 +79,8 @@ func (Eden) InstalledSystemFiles(userData string) (map[string]string, error) {
 
 // InstallSystemFile copies a key file into Eden's keys folder, under the name it reads, or a firmware's NCAs into
 // its system NAND, replacing the firmware there.
-func (Eden) InstallSystemFile(userData, key, path string) error {
+func (Eden) InstallSystemFile(home Home, key, path string) error {
+	userData := home.Data
 	if name, ok := edenKeyFiles[key]; ok {
 		if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
 			return errs.New(errs.InvalidFile, errs.Params{"key": key, "path": path}, key+" must be a file: "+path)
