@@ -236,7 +236,10 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad.
 - System files: `bios` (required), copied into `[Folders] Bios` (`bios/`) with its `.nvm`/`.mec` and named in
   `[Filenames] BIOS`; a file without a ROMDIR `RESET` entry is not a BIOS (`invalid_file`).
-- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`.
+- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`; `controller steam` → `[Pad1]`, a DualShock 2 bound as
+  ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL
+  player index, not by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual
+  one on every handheld (Dolphin, which binds by name, gets a different one per handheld).
 - Launch: `-nogui -batch -fullscreen -- <game>`.
 - Uses the system Vulkan driver (no bundled Mesa).
 

@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -167,11 +169,30 @@ func checkPS2BIOS(path string) error {
 	return nil
 }
 
-// Settings: the internal resolution, for ARMSX2 only (its per-game files are named after the game's ELF CRC).
+// armsx2Pad is pad 1 on Steam's virtual gamepad, as ARMSX2's own automatic mapping writes it for an SDL gamepad
+// (SDLInputSource::GetGenericBindingMapping). It binds by SDL player index, not by name: Steam hides the physical
+// pads from the games it launches, so player 0 is its virtual one on every handheld.
+var armsx2Pad = map[string]string{
+	"Type": "DualShock2",
+	"Up":   "SDL-0/DPadUp", "Down": "SDL-0/DPadDown", "Left": "SDL-0/DPadLeft", "Right": "SDL-0/DPadRight",
+	"Cross": "SDL-0/FaceSouth", "Circle": "SDL-0/FaceEast", "Square": "SDL-0/FaceWest", "Triangle": "SDL-0/FaceNorth",
+	"Select": "SDL-0/Back", "Start": "SDL-0/Start", "Analog": "SDL-0/Guide",
+	"L1": "SDL-0/LeftShoulder", "R1": "SDL-0/RightShoulder", "L2": "SDL-0/+LeftTrigger", "R2": "SDL-0/+RightTrigger",
+	"L3": "SDL-0/LeftStick", "R3": "SDL-0/RightStick",
+	"LUp": "SDL-0/-LeftY", "LDown": "SDL-0/+LeftY", "LLeft": "SDL-0/-LeftX", "LRight": "SDL-0/+LeftX",
+	"RUp": "SDL-0/-RightY", "RDown": "SDL-0/+RightY", "RLeft": "SDL-0/-RightX", "RRight": "SDL-0/+RightX",
+	"LargeMotor": "SDL-0/LargeMotor", "SmallMotor": "SDL-0/SmallMotor",
+}
+
+// Settings: player 1's pad, and the internal resolution, for ARMSX2 only (its per-game files are named after the
+// game's ELF CRC).
 func (ARMSX2) Settings() []config.Setting {
-	spec := vocabulary(config.RenderScale)
-	spec.Default, spec.Scopes = "1", []config.Scope{config.Emulator}
-	return []config.Setting{{Spec: spec, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"}}
+	scale := vocabulary(config.RenderScale)
+	scale.Default, scale.Scopes = "1", []config.Scope{config.Emulator}
+	return []config.Setting{
+		{Spec: vocabulary(config.Controller), Native: "PCSX2.ini [Pad1]"},
+		{Spec: scale, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"},
+	}
 }
 
 // ReadSettings reads PCSX2.ini; the multiplier may be stored as a float ("2.000000").
@@ -184,6 +205,9 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if cross, _ := f.Get("Pad1", "Cross"); cross == armsx2Pad["Cross"] {
+		values[config.Controller] = "steam"
+	}
 	if raw, ok := f.Get("EmuCore/GS", "upscale_multiplier"); ok {
 		if v, err := strconv.ParseFloat(raw, 64); err == nil && v == float64(int(v)) {
 			values[config.RenderScale] = strconv.Itoa(int(v))
@@ -192,17 +216,24 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 	return values, nil
 }
 
-// ApplySettings writes PCSX2.ini; an empty value removes the key, so ARMSX2's default applies.
+// ApplySettings writes PCSX2.ini; an empty value removes the key, so ARMSX2's default applies (for the pad, no
+// binding: pad 1 is left for ARMSX2's own mapping).
 func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error {
-	scale, ok := values[config.RenderScale]
-	if !ok {
-		return nil
-	}
 	return editARMSX2(home, func(f *ini.File) {
-		if scale == "" {
-			f.DeleteFunc("EmuCore/GS", func(k string) bool { return k == "upscale_multiplier" })
-			return
+		if pad, ok := values[config.Controller]; ok {
+			f.DeleteFunc("Pad1", func(string) bool { return true }) // player 1 is armcade's: no stale binding
+			if pad != "" {
+				for _, key := range slices.Sorted(maps.Keys(armsx2Pad)) {
+					f.Set("Pad1", key, armsx2Pad[key])
+				}
+			}
 		}
-		f.Set("EmuCore/GS", "upscale_multiplier", scale)
+		if scale, ok := values[config.RenderScale]; ok {
+			if scale == "" {
+				f.DeleteFunc("EmuCore/GS", func(k string) bool { return k == "upscale_multiplier" })
+			} else {
+				f.Set("EmuCore/GS", "upscale_multiplier", scale)
+			}
+		}
 	})
 }

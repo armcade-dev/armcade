@@ -52,8 +52,10 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Validate on the Odin: launch, settings applied, the pad's axes.
 - [ ] **ARMSX2** (PS2) on aarch64: BIOS as a required system file; disc serial as identity; builds `armsx2` and
   `armsx2-nightly`; `render_scale`.
-  - [ ] Steam's pad, language (in the BIOS's NVRAM), per-game settings.
-  - [ ] CSO, ZSO and CHD dumps (CHD needs zstd, lzma and FLAC: a dependency decision).
+  - [x] Steam's pad.
+  - [ ] Language (in the BIOS's NVRAM), per-game settings.
+  - [x] CHD dumps, through libchdr.
+  - [ ] CSO and ZSO dumps.
   - [ ] Validate on the Odin.
   - [ ] PCSX2 for x86_64.
 - [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin

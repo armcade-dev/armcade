@@ -298,3 +298,24 @@ func TestDolphinBindsPlayerOneToSteamsPad(t *testing.T) {
 		t.Errorf("another pad's binding was lost:\n%s", data)
 	}
 }
+
+func TestARMSX2BindsPadOneToSteamsPad(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	pcsx2 := filepath.Join(home.Config, "ARMSX2", "inis", "PCSX2.ini")
+	writeFile(t, pcsx2, "[Pad1]\nType = DualShock2\nCross = Keyboard/Z\nOld = gone\n[Pad2]\nType = None\n")
+	if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.Controller: "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(pcsx2)
+	for _, want := range []string{"Cross=SDL-0/FaceSouth", "L2=SDL-0/+LeftTrigger", "LUp=SDL-0/-LeftY", "[Pad2]\nType = None"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("PCSX2.ini lacks %q:\n%s", want, data)
+		}
+	}
+	if strings.Contains(string(data), "Old") || strings.Contains(string(data), "Keyboard/Z") {
+		t.Errorf("a stale binding stayed:\n%s", data)
+	}
+	if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.Controller] != "steam" {
+		t.Errorf("read back %v", got)
+	}
+}
