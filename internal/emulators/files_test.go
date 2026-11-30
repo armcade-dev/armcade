@@ -127,8 +127,10 @@ func TestARMSX2InstallsTheBIOSWithItsCompanions(t *testing.T) {
 		t.Errorf("copied %v", names)
 	}
 	ini, _ := os.ReadFile(filepath.Join(home.Config, "ARMSX2", "inis", "PCSX2.ini"))
-	if !strings.Contains(string(ini), "[UI]\nSettingsVersion=1\n") {
-		t.Errorf("PCSX2.ini without ARMSX2's settings version, which it would ask to reset:\n%s", ini)
+	for _, want := range []string{"SettingsVersion=1\n", "SetupWizardIncomplete=false\n", "ConfirmShutdown=false\n"} {
+		if !strings.Contains(string(ini), want) {
+			t.Errorf("PCSX2.ini lacks %q, a dialog over the game:\n%s", want, ini)
+		}
 	}
 	if got, _ := (ARMSX2{}).InstalledSystemFiles(home); got["bios"] != filepath.Join(home.Config, "ARMSX2", "bios", "SCPH-70012.BIN") {
 		t.Errorf("installed %v", got)

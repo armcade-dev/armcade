@@ -233,10 +233,15 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Config: everything under `$XDG_CONFIG_HOME/ARMSX2`: `inis/PCSX2.ini`, RetroAchievements token in
   `inis/secrets.ini`, per-game `gamesettings/` (named after the serial and the ELF's CRC: not offered yet).
   Armcade writes `[UI] SettingsVersion=1` into a `PCSX2.ini` without it: ARMSX2 offers to reset one without it to
-  its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad.
+  its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad. It also pins
+  `[UI] SetupWizardIncomplete=false` (the first-run wizard opens even with `-nogui -batch` when a run of ARMSX2's own
+  left it unfinished) and `ConfirmShutdown=false` (asked when the window is closed). A memory card still being written
+  on exit asks anyway ("Memory Card Busy"): nothing turns it off. Boot errors (a bad BIOS, Vulkan) are a dialog that
+  leaves ARMSX2 open.
 - System files: `bios` (required), copied into `[Folders] Bios` (`bios/`) with its `.nvm`/`.mec` and named in
   `[Filenames] BIOS`; a file without a ROMDIR `RESET` entry is not a BIOS (`invalid_file`).
-- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`; `controller steam` → `[Pad1]`, a DualShock 2 bound as
+- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`; `controller steam` → `[Pad1]` (unset, pad 1 has no
+  binding: ARMSX2 writes no default of its own), a DualShock 2 bound as
   ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL
   player index, not by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual
   one on every handheld (Dolphin, which binds by name, gets a different one per handheld).

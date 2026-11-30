@@ -51,12 +51,20 @@ func armsx2Config(home Home) (*ini.File, error) {
 // is one ARMSX2 asks to reset to its defaults, losing what armcade wrote.
 const armsx2SettingsVersion = "1"
 
-// editARMSX2 edits PCSX2.ini, marking it as ARMSX2's version: a file armcade creates is one ARMSX2 loads as is,
-// taking its defaults for what armcade did not write.
+// armsx2Unattended are the [UI] keys that keep ARMSX2's dialogs from popping up over a game launched from Steam,
+// which no keyboard or mouse can answer: its first-run wizard, which opens even with -nogui -batch when a run of its
+// own left it unfinished, and the confirmation of a shutdown asked by closing its window.
+var armsx2Unattended = map[string]string{"SetupWizardIncomplete": "false", "ConfirmShutdown": "false"}
+
+// editARMSX2 edits PCSX2.ini, marking it as ARMSX2's version, so a file armcade creates is one ARMSX2 loads as is,
+// taking its defaults for what armcade did not write, and with armsx2Unattended.
 func editARMSX2(home Home, edit func(*ini.File)) error {
 	return editINI(armsx2INI(home), func(f *ini.File) {
 		if _, ok := f.Get("UI", "SettingsVersion"); !ok {
 			f.Set("UI", "SettingsVersion", armsx2SettingsVersion)
+		}
+		for _, key := range slices.Sorted(maps.Keys(armsx2Unattended)) {
+			f.Set("UI", key, armsx2Unattended[key])
 		}
 		edit(f)
 	})
@@ -217,7 +225,7 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 }
 
 // ApplySettings writes PCSX2.ini; an empty value removes the key, so ARMSX2's default applies (for the pad, no
-// binding: pad 1 is left for ARMSX2's own mapping).
+// binding: ARMSX2 writes none of its own, so pad 1 is unbound until mapped in ARMSX2).
 func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error {
 	return editARMSX2(home, func(f *ini.File) {
 		if pad, ok := values[config.Controller]; ok {
