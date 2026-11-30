@@ -105,7 +105,7 @@ func titleKind(id uint64) (kind Kind, base uint64) {
 }
 
 func switchIdentity(titleID uint64) string {
-	return fmt.Sprintf("%s:%016X", SwitchID, titleID)
+	return identity(SwitchID, fmt.Sprintf("%016X", titleID))
 }
 
 // readAt fills buf from r at off. A short read means the file is not what was expected (ok=false, no error);

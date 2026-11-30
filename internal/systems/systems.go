@@ -36,6 +36,9 @@ type File struct {
 	Base     string // for updates and DLC: identity of the game they belong to
 }
 
+// identity is how a game is named across armcade: its system and the ID its content carries ("gc:GALE01").
+func identity(system ID, id string) string { return string(system) + ":" + id }
+
 // System recognises the files of one console.
 type System interface {
 	ID() ID
