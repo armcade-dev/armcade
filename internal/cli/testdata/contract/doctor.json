@@ -27,6 +27,34 @@
             "message": "Eden needs system files: prod_keys, firmware"
           }
         ]
+      },
+      {
+        "system": "gc",
+        "emulator": "dolphin",
+        "choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "dolphin"
+            },
+            "message": "Dolphin is not installed"
+          }
+        ]
+      },
+      {
+        "system": "wii",
+        "emulator": "dolphin",
+        "choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "dolphin"
+            },
+            "message": "Dolphin is not installed"
+          }
+        ]
       }
     ],
     "device": []

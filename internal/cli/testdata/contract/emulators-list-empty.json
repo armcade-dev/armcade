@@ -3,6 +3,46 @@
   "data": {
     "emulators": [
       {
+        "id": "dolphin",
+        "name": "Dolphin",
+        "adapter": "dolphin",
+        "systems": [
+          "gc",
+          "wii"
+        ],
+        "installed": false,
+        "versions": [],
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "dolphin"
+            },
+            "message": "Dolphin is not installed"
+          }
+        ]
+      },
+      {
+        "id": "dolphin-dev",
+        "name": "Dolphin (development)",
+        "adapter": "dolphin",
+        "systems": [
+          "gc",
+          "wii"
+        ],
+        "installed": false,
+        "versions": [],
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "dolphin-dev"
+            },
+            "message": "Dolphin (development) is not installed"
+          }
+        ]
+      },
+      {
         "id": "eden",
         "name": "Eden",
         "adapter": "eden",

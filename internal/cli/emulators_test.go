@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -34,20 +35,28 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	eden := func(list []emulators.Status) emulators.Status {
+		t.Helper()
+		i := slices.IndexFunc(list, func(s emulators.Status) bool { return s.ID == "eden" })
+		if i < 0 {
+			t.Fatalf("no eden in %+v", list)
+		}
+		return list[i]
+	}
 	before := emulatorsList(t, runIn(t, dirs, "--json", "emulators", "list"))
-	if len(before) != 4 || before[0].ID != "eden" || before[0].Adapter != "eden" || before[0].Installed {
-		t.Fatalf("before install, want the catalog's four Eden builds: %+v", before)
+	if len(before) != 6 || eden(before).Adapter != "eden" || eden(before).Installed {
+		t.Fatalf("before install, want the catalog's six builds, eden not installed: %+v", before)
 	}
 
 	if r := runIn(t, dirs, "emulators", "install", "eden", "--from", self, "--version", "v0.2.1"); r.code != ExitOK {
 		t.Fatalf("install: code %d, stderr %q", r.code, r.stderr)
 	}
 
-	after := emulatorsList(t, runIn(t, dirs, "--json", "emulators", "list"))
-	if !after[0].Installed || after[0].Current == nil || after[0].Current.Version != "v0.2.1" {
+	after := eden(emulatorsList(t, runIn(t, dirs, "--json", "emulators", "list")))
+	if !after.Installed || after.Current == nil || after.Current.Version != "v0.2.1" {
 		t.Errorf("after install: %+v", after)
 	}
-	if p := after[0].Problems; len(p) != 1 || p[0].Code != errs.SystemFilesMissing {
+	if p := after.Problems; len(p) != 1 || p[0].Code != errs.SystemFilesMissing {
 		t.Errorf("after install, want only system files missing: %+v", p)
 	}
 }

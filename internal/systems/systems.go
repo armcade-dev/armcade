@@ -58,7 +58,7 @@ type Keys struct {
 
 // With returns every supported system, reading files with keys.
 func With(keys Keys) []System {
-	return []System{Switch{HeaderKey: keys.SwitchHeader}}
+	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}}
 }
 
 // Recognise identifies the game file at path among the given systems.

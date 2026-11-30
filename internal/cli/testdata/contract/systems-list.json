@@ -6,6 +6,16 @@
         "system": "switch",
         "emulator": "eden-nightly",
         "choice": "system"
+      },
+      {
+        "system": "gc",
+        "emulator": "dolphin",
+        "choice": "default"
+      },
+      {
+        "system": "wii",
+        "emulator": "dolphin",
+        "choice": "default"
       }
     ]
   }

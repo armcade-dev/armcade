@@ -19,11 +19,11 @@ func doctor(t *testing.T, env *Env) doctorOutput {
 func TestDoctor(t *testing.T) {
 	env := testEnv(testDirs(t))
 	out := doctor(t, env)
-	if out.OK || len(out.Systems) != 1 || out.Systems[0].Emulator != "eden" || len(out.Device) != 0 {
+	if out.OK || len(out.Systems) != 3 || out.Systems[0].Emulator != "eden" || len(out.Device) != 0 {
 		t.Errorf("nothing installed: %+v", out)
 	}
 	codes := map[string]bool{}
-	for _, p := range out.Systems[0].Problems {
+	for _, p := range out.Systems[0].Problems { // switch
 		codes[p.Code] = true
 	}
 	if !codes[errs.EmulatorMissing] || !codes[errs.SystemFilesMissing] {

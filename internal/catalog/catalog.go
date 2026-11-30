@@ -38,9 +38,10 @@ type Entry struct {
 
 // Upstream is the project publishing an emulator's releases.
 type Upstream struct {
-	Type string `json:"type"` // forge software: "forgejo"
-	URL  string `json:"url"`  // forge base URL
-	Repo string `json:"repo"` // "owner/name"
+	Type  string `json:"type"`            // how its releases are read: "forgejo", or "dolphin" (its update service)
+	URL   string `json:"url"`             // base URL
+	Repo  string `json:"repo,omitempty"`  // forgejo: "owner/name"
+	Track string `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
 }
 
 // Source provides the catalog. Embedded is the one used today; a remote source can replace it without

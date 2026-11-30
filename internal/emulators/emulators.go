@@ -39,7 +39,7 @@ type Command struct {
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}}
+	return []Emulator{Eden{}, Dolphin{}}
 }
 
 // Find returns the adapter with id.

@@ -156,3 +156,33 @@ func TestDownloadCancelled(t *testing.T) {
 		t.Errorf("got %v, want %s", err, errs.Cancelled)
 	}
 }
+
+func TestDolphinRelease(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /update/latest/dev/", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"shortrev": "2609-332", "hash": "c241bf33", "artifacts": [
+		  {"system": "Linux arm64 (AppImage)", "url": "https://dl/builds/1b/7c/dolphin-master-2609-332-arm64.AppImage"},
+		  {"system": "Windows x64", "url": "https://dl/builds/51/34/dolphin-master-2609-332-x64.7z"}]}`)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	r, err := For(catalog.Upstream{Type: "dolphin", URL: srv.URL, Track: "dev"}, srv.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, err := r.Release(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := rel.Find(regexp.MustCompile(`^dolphin-.+-arm64\.AppImage$`))
+	if rel.Version != "2609-332" || !ok || a.URL != "https://dl/builds/1b/7c/dolphin-master-2609-332-arm64.AppImage" {
+		t.Errorf("got %+v, asset %+v", rel, a)
+	}
+	if _, err := r.Release(t.Context(), "2509"); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("an older version: got %v, want %s", err, errs.NotFound)
+	}
+	other, _ := For(catalog.Upstream{Type: "dolphin", URL: srv.URL, Track: "nope"}, srv.Client())
+	if _, err := other.Release(t.Context(), ""); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("an unknown track: got %v", err)
+	}
+}

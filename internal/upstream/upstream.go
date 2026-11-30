@@ -46,8 +46,11 @@ type Releases interface {
 
 // For returns the reader of u's releases.
 func For(u catalog.Upstream, client *http.Client) (Releases, error) {
-	if u.Type == "forgejo" {
+	switch u.Type {
+	case "forgejo":
 		return Forgejo{Client: client, URL: u.URL, Repo: u.Repo}, nil
+	case "dolphin":
+		return Dolphin{Client: client, URL: u.URL, Track: u.Track}, nil
 	}
 	return nil, fmt.Errorf("unsupported upstream type %q", u.Type)
 }

@@ -36,9 +36,29 @@
         "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
         "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
       }
+    },
+    "dolphin": {
+      "adapter": "dolphin",
+      "name": "Dolphin",
+      "upstream": {"type": "dolphin", "url": "https://dolphin-emu.org", "track": "beta"},
+      "assets": {
+        "aarch64": "^dolphin-.+-arm64\\.AppImage$",
+        "x86_64": "^dolphin-.+-x64\\.AppImage$"
+      }
+    },
+    "dolphin-dev": {
+      "adapter": "dolphin",
+      "name": "Dolphin (development)",
+      "upstream": {"type": "dolphin", "url": "https://dolphin-emu.org", "track": "dev"},
+      "assets": {
+        "aarch64": "^dolphin-.+-arm64\\.AppImage$",
+        "x86_64": "^dolphin-.+-x64\\.AppImage$"
+      }
     }
   },
   "defaults": {
-    "switch": {"aarch64": "eden", "x86_64": "eden"}
+    "switch": {"aarch64": "eden", "x86_64": "eden"},
+    "gc": {"aarch64": "dolphin", "x86_64": "dolphin"},
+    "wii": {"aarch64": "dolphin", "x86_64": "dolphin"}
   }
 }

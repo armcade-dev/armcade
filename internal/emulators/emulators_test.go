@@ -112,3 +112,13 @@ func TestMissingSystemFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestDolphinCommandRunsTheGameAloneFullscreen(t *testing.T) {
+	game := "/run/media/armada/SD/ROMs/gc/Super Smash Bros. Melee (USA).rvz"
+	cmd := Dolphin{}.Command(LaunchRequest{Executable: "/data/dolphin.AppImage", Game: game})
+	want := []string{"/data/dolphin.AppImage", "-b", "-C", "Dolphin.Display.Fullscreen=True",
+		"-C", "Dolphin.Analytics.PermissionAsked=True", "-e", game}
+	if !slices.Equal(cmd.Args, want) {
+		t.Errorf("got %v", cmd.Args)
+	}
+}

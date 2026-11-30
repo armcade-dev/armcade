@@ -29,6 +29,11 @@ func TestEdenAssetPatterns(t *testing.T) {
 		{"eden-nightly-gcc", platform.ARM64, "Eden-Linux-ef22d01ad2-aarch64-gcc-standard.AppImage", true},
 		{"eden-nightly-gcc", platform.ARM64, "Eden-Linux-aarch64-gcc-standard.AppImage", false}, // unversioned copy
 		{"eden-nightly", platform.AMD64, "Eden-Linux-ef22d01ad2-amd64-clang-pgo.AppImage", true},
+		{"dolphin", platform.ARM64, "dolphin-2609b-arm64.AppImage", true},
+		{"dolphin", platform.ARM64, "dolphin-2609b-aarch64.flatpak", false},
+		{"dolphin-dev", platform.ARM64, "dolphin-master-2609-332-arm64.AppImage", true},
+		{"dolphin-dev", platform.AMD64, "dolphin-master-2609-332-x64.AppImage", true},
+		{"dolphin-dev", platform.AMD64, "dolphin-master-2609-332-x64.7z", false},
 	}
 	for _, tt := range tests {
 		if got := c.Emulators[tt.emulator].Assets[tt.arch].MatchString(tt.name); got != tt.match {

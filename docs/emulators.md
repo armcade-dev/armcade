@@ -208,7 +208,7 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 | Piece | How |
 |---|---|
 | Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch` and installs it as `emulators/<name>/<name>-<version>-<arch>.AppImage`. When that version is still installed, it becomes current again without a download |
-| Forges | One `upstream.Releases` implementation per `type`: `forgejo` today; `github` with the first emulator released there. Rate limits are no issue: one API call per install |
+| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service); `github` with the first emulator released there. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -235,15 +235,19 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 
 ### Dolphin (GameCube, Wii)
 
-- Source: official development builds, arm64 AppImage downloaded directly from `dl.dolphin-emu.org/builds/…`
-  (the URLs work; only the website pages block automated clients): needs an upstream type for its build list. Uses
-  the system Vulkan driver (no bundled Mesa).
+- Source: official arm64 and x64 AppImages, listed by Dolphin's update service (`dolphin-emu.org/update/latest/
+  <track>/`, the one its updater asks; the download pages are behind a browser challenge, the service is not):
+  `dolphin` follows the `beta` track (releases, `2609b`), `dolphin-dev` the `dev` track (every master commit,
+  `2609-332`). The service only gives the latest build, so `--version` takes no older one. Uses the system Vulkan
+  driver (no bundled Mesa).
 - RetroAchievements not supported yet: the AppImage cannot reach HTTPS hosts (no CA bundle, see
   [RetroAchievements](retroachievements.md#dolphin)).
 - Config: `~/.config/dolphin-emu/` (`Dolphin.ini`, `GFX.ini`, `GCPadNew.ini`, `WiimoteNew.ini`, `Hotkeys.ini`,
   `RetroAchievements.ini`, `Profiles/`), `~/.local/share/dolphin-emu/GameSettings/`, Wii language in the NAND's
   binary `SYSCONF` (`IPL.LNG`).
-- Launch: `-b -e <game>`; `-C <System>.<Section>.<Key>=<Value>` for one-run overrides.
+- Launch: `-b -C Dolphin.Display.Fullscreen=True -C Dolphin.Analytics.PermissionAsked=True -e <game>`: no main
+  window, fullscreen, and no analytics prompt on the first run (analytics stay off, Dolphin's default), for that run
+  only (`-C <System>.<Section>.<Key>=<Value>` overrides are not saved).
 - Controller: bundled SDL3 names Steam's virtual pad `SteamOS Handheld Controller`; Y axes inverted.
 - Gecko codes enabled by name without the `[author]` suffix; in hardcore only
   `[Gecko_RetroAchievements_Verified]` codes are allowed.
