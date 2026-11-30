@@ -48,7 +48,7 @@ volume=100
 	}
 	for _, s := range steps {
 		for range 2 { // idempotent
-			if err := (Eden{}).ApplySettings(Home{Config: userConfig}, "", map[string]string{config.UpdatesDir: s.dir}); err != nil {
+			if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, map[string]string{config.UpdatesDir: s.dir}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -64,7 +64,7 @@ volume=100
 
 func TestEdenApplySettingsCreatesTheConfig(t *testing.T) {
 	userConfig := t.TempDir()
-	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, "", map[string]string{config.UpdatesDir: "/sd/updates"}); err != nil {
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, map[string]string{config.UpdatesDir: "/sd/updates"}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(userConfig, "eden", "qt-config.ini"))
@@ -123,7 +123,7 @@ func TestEdenAppliesEnumSettings(t *testing.T) {
 		{map[string]string{config.Language: "", config.RenderScale: ""}, "[System]\nsound_index=1\n\n[Renderer]\n"},
 	}
 	for _, s := range steps {
-		if err := (Eden{}).ApplySettings(Home{Config: userConfig}, "", s.values); err != nil {
+		if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, s.values); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := os.ReadFile(path); string(got) != s.want {
@@ -138,10 +138,10 @@ func TestEdenReadsBackWhatItWrote(t *testing.T) {
 		config.UpdatesDir: `/sd/Updates, "new"`, config.Language: "es-419", config.Region: "japan", config.RenderScale: "3",
 		"console_mode": "handheld", config.Controller: "steam",
 	}
-	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, "", want); err != nil {
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, want); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Eden{}.ReadSettings(Home{Config: userConfig}, "")
+	got, err := Eden{}.ReadSettings(Home{Config: userConfig}, Place{})
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("got %v, %v; want %v", got, err, want)
 	}
@@ -151,11 +151,11 @@ func TestEdenReadsItsDefaults(t *testing.T) {
 	userConfig := t.TempDir()
 	writeFile(t, filepath.Join(userConfig, "eden", "qt-config.ini"), "[System]\nlanguage_index\\default=true\n"+
 		"language_index=1\nregion_index\\default=false\nregion_index=2\n\n[UI]\nPaths\\external_content_dirs\\size=0\n")
-	got, err := Eden{}.ReadSettings(Home{Config: userConfig}, "")
+	got, err := Eden{}.ReadSettings(Home{Config: userConfig}, Place{})
 	if err != nil || !maps.Equal(got, map[string]string{config.Language: "en-US", config.Region: "europe"}) {
 		t.Errorf("got %v, %v", got, err)
 	}
-	if got, err := (Eden{}).ReadSettings(Home{Config: t.TempDir()}, ""); err != nil || len(got) != 0 {
+	if got, err := (Eden{}).ReadSettings(Home{Config: t.TempDir()}, Place{}); err != nil || len(got) != 0 {
 		t.Errorf("no config: got %v, %v", got, err)
 	}
 }
@@ -164,7 +164,7 @@ func TestEdenBindsPlayer1ToSteamsPad(t *testing.T) {
 	userConfig := t.TempDir()
 	path := filepath.Join(userConfig, "eden", "qt-config.ini")
 	writeFile(t, path, "[Controls]\nplayer_0_button_a\\default=true\nplayer_0_button_a=\"engine:keyboard,code:67,toggle:0\"\n")
-	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, "", map[string]string{config.Controller: "steam"}); err != nil {
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, map[string]string{config.Controller: "steam"}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
@@ -172,7 +172,7 @@ func TestEdenBindsPlayer1ToSteamsPad(t *testing.T) {
 	if !strings.Contains(string(data), want) || !strings.Contains(string(data), "player_0_button_a\\default=false") {
 		t.Errorf("A is not the Steam pad's east button:\n%s", data)
 	}
-	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, "", map[string]string{config.Controller: ""}); err != nil {
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, map[string]string{config.Controller: ""}); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(path); strings.Contains(string(data), "player_0_") {
@@ -186,10 +186,10 @@ func TestEdenKeepsAGamesOwnSettingsInItsFile(t *testing.T) {
 	game := filepath.Join(userConfig, "eden", "custom", "0100F2C0115B6000.ini")
 	// What Eden writes for a game: every key, following its own config unless use_global is false.
 	writeFile(t, game, "[System]\nlanguage_index\\use_global=true\nlanguage_index\\default=true\nlanguage_index=1\n")
-	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, totk, map[string]string{config.RenderScale: "2"}); err != nil {
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{Game: totk}, map[string]string{config.RenderScale: "2"}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Eden{}.ReadSettings(Home{Config: userConfig}, totk)
+	got, err := Eden{}.ReadSettings(Home{Config: userConfig}, Place{Game: totk})
 	if err != nil || !maps.Equal(got, map[string]string{config.RenderScale: "2"}) {
 		t.Errorf("the game's own: got %v, %v; want only render_scale", got, err)
 	}
@@ -199,13 +199,13 @@ func TestEdenKeepsAGamesOwnSettingsInItsFile(t *testing.T) {
 			t.Errorf("%s lacks %s:\n%s", game, want, data)
 		}
 	}
-	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, totk, map[string]string{config.RenderScale: ""}); err != nil {
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{Game: totk}, map[string]string{config.RenderScale: ""}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, totk); len(got) != 0 {
+	if got, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, Place{Game: totk}); len(got) != 0 {
 		t.Errorf("after reset: %v", got)
 	}
-	if own, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, ""); len(own) != 0 {
+	if own, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, Place{}); len(own) != 0 {
 		t.Errorf("Eden's own config was touched: %v", own)
 	}
 }
@@ -222,14 +222,14 @@ func TestEdenCPUBackendFollowsTheArchitecture(t *testing.T) {
 
 func TestEdenWritesBooleansAsItReadsThem(t *testing.T) {
 	userConfig := t.TempDir()
-	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, "", map[string]string{"async_shaders": "on"}); err != nil {
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, map[string]string{"async_shaders": "on"}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(filepath.Join(userConfig, "eden", edenConfig))
 	if !strings.Contains(string(data), "use_asynchronous_shaders=true") {
 		t.Errorf("want Eden's boolean:\n%s", data)
 	}
-	if got, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, ""); got["async_shaders"] != "on" {
+	if got, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, Place{}); got["async_shaders"] != "on" {
 		t.Errorf("read back %v", got)
 	}
 }
@@ -237,14 +237,14 @@ func TestEdenWritesBooleansAsItReadsThem(t *testing.T) {
 func TestDolphinRenderScaleForItselfAndAGame(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
 	const melee = "gc:GALE01"
-	if err := (Dolphin{}).ApplySettings(home, "", map[string]string{config.RenderScale: "3"}); err != nil {
+	if err := (Dolphin{}).ApplySettings(home, Place{}, map[string]string{config.RenderScale: "3"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Dolphin{}).ApplySettings(home, melee, map[string]string{config.RenderScale: "2"}); err != nil {
+	if err := (Dolphin{}).ApplySettings(home, Place{Game: melee}, map[string]string{config.RenderScale: "2"}); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		filepath.Join(home.Config, "dolphin-emu", "GFX.ini"):                    "[Settings]\nInternalResolution=3\n",
+		filepath.Join(home.Config, "dolphin-emu", "GFX.ini"):                  "[Settings]\nInternalResolution=3\n",
 		filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GALE01.ini"): "[Video_Settings]\nInternalResolution=2\n",
 	}
 	for path, want := range files {
@@ -252,15 +252,15 @@ func TestDolphinRenderScaleForItselfAndAGame(t *testing.T) {
 			t.Errorf("%s:\n%s\nwant\n%s", path, data, want)
 		}
 	}
-	own, _ := Dolphin{}.ReadSettings(home, "")
-	game, _ := Dolphin{}.ReadSettings(home, melee)
+	own, _ := Dolphin{}.ReadSettings(home, Place{})
+	game, _ := Dolphin{}.ReadSettings(home, Place{Game: melee})
 	if own[config.RenderScale] != "3" || game[config.RenderScale] != "2" {
 		t.Errorf("read back %v and %v", own, game)
 	}
-	if err := (Dolphin{}).ApplySettings(home, melee, map[string]string{config.RenderScale: ""}); err != nil {
+	if err := (Dolphin{}).ApplySettings(home, Place{Game: melee}, map[string]string{config.RenderScale: ""}); err != nil {
 		t.Fatal(err)
 	}
-	if game, _ := (Dolphin{}).ReadSettings(home, melee); len(game) != 0 {
+	if game, _ := (Dolphin{}).ReadSettings(home, Place{Game: melee}); len(game) != 0 {
 		t.Errorf("after reset, the game follows Dolphin: %v", game)
 	}
 }

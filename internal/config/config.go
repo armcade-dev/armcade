@@ -1,10 +1,13 @@
 package config
 
+import "github.com/armcade-dev/armcade/internal/systems"
+
 // Target is where a setting is read from or written to: one emulator (ID), or one game within it.
 type Target struct {
-	Scope Scope
-	ID    string
-	Game  string // the game's identity ("switch:0100152000022000") at the game scope
+	Scope  Scope
+	ID     string
+	Game   string     // the game's identity ("switch:0100152000022000") at the game scope
+	System systems.ID // one of the emulator's systems; "" for all of them
 }
 
 // EmulatorTarget is emulator id's own config.
@@ -25,4 +28,6 @@ type Value struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
 	From  string `json:"from,omitempty"`
+	// Systems are the systems the value is of, for a setting each of an emulator's systems holds on its own.
+	Systems []systems.ID `json:"systems,omitempty"`
 }

@@ -1,15 +1,20 @@
 package emulators
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/ini"
+	"github.com/armcade-dev/armcade/internal/state"
+	"github.com/armcade-dev/armcade/internal/sysconf"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -32,89 +37,187 @@ func (Dolphin) Command(r LaunchRequest) Command {
 		"-C", "Dolphin.Analytics.PermissionAsked=True", "-e", r.Game}}
 }
 
-// dolphinSetting is a setting Dolphin keeps in one of its INIs: section and key in the emulator's file (under
-// ~/.config/dolphin-emu), and the legacy section and key a game's file uses (GameSettings/<game ID>.ini, under
-// ~/.local/share/dolphin-emu), which Dolphin maps onto the same setting.
+// dolphinSetting is a setting Dolphin keeps, for both its systems or one: where Dolphin's own config has it, and
+// where a game's file has it (GameSettings/<game ID>.ini under ~/.local/share/dolphin-emu, in the legacy section
+// and key Dolphin maps onto the same setting: Core/ConfigLoaders/GameConfigLoader.cpp).
 type dolphinSetting struct {
-	setting              string
-	file, section, key   string
-	gameSection, gameKey string
+	setting  string
+	system   systems.ID        // "" for both
+	values   map[string]string // armcade's value → what Dolphin stores; nil stores it as is
+	def      string            // Dolphin's default, in armcade's values
+	emulator dolphinPlace
+	game     dolphinPlace
 }
+
+// dolphinPlace is an INI key in one of Dolphin's files, or a SYSCONF entry when file is "SYSCONF".
+type dolphinPlace struct{ file, section, key string }
+
+const dolphinSysconf = "SYSCONF"
 
 var dolphinSettings = []dolphinSetting{
-	{config.RenderScale, "GFX.ini", "Settings", "InternalResolution", "Video_Settings", "InternalResolution"},
+	{config.RenderScale, "", nil, "1",
+		dolphinPlace{"GFX.ini", "Settings", "InternalResolution"},
+		dolphinPlace{"", "Video_Settings", "InternalResolution"}},
+	// The GameCube IPL's languages.
+	{config.Language, systems.GameCubeID, map[string]string{
+		"en-US": "0", "de-DE": "1", "fr-FR": "2", "es-ES": "3", "it-IT": "4", "nl-NL": "5",
+	}, "en-US", dolphinPlace{"Dolphin.ini", "Core", "SelectedLanguage"}, dolphinPlace{"", "Core", "GameCubeLanguage"}},
+	// The Wii's, in its NAND's SYSCONF (DiscIO::Language).
+	{config.Language, systems.WiiID, map[string]string{
+		"ja": "0", "en-US": "1", "de-DE": "2", "fr-FR": "3", "es-ES": "4", "it-IT": "5", "nl-NL": "6",
+		"zh-CN": "7", "zh-TW": "8", "ko-KR": "9",
+	}, "en-US", dolphinPlace{dolphinSysconf, "", "IPL.LNG"}, dolphinPlace{"", "Wii", "Language"}},
 }
 
-// Settings: the internal resolution, for Dolphin or a game.
+// Settings: the internal resolution, and the language of each system.
 func (Dolphin) Settings() []config.Setting {
 	var out []config.Setting
 	for _, s := range dolphinSettings {
 		spec := vocabulary(s.setting)
-		spec.Default = "1"
-		out = append(out, config.Setting{Spec: spec, Native: s.file + " [" + s.section + "] " + s.key})
+		spec.Default = s.def
+		if s.values != nil {
+			spec.Options = slices.DeleteFunc(slices.Clone(spec.Options), func(o string) bool {
+				_, ok := s.values[o]
+				return !ok
+			})
+		}
+		native := s.emulator.file + " [" + s.emulator.section + "] " + s.emulator.key
+		if s.emulator.file == dolphinSysconf {
+			native = "the Wii NAND's SYSCONF " + s.emulator.key
+		}
+		setting := config.Setting{Spec: spec, Native: native}
+		if s.system != "" {
+			setting.Systems = []systems.ID{s.system}
+		}
+		out = append(out, setting)
 	}
 	return out
 }
 
-// dolphinGameFile returns Dolphin's file of game ("gc:GALE01"), named after its game ID.
-func dolphinGameFile(home Home, game string) (string, error) {
-	_, id, ok := strings.Cut(game, ":")
-	if !ok || len(id) != 6 {
-		return "", fmt.Errorf("dolphin: %q is not a GameCube or Wii game", game)
+// where returns the file and the setting's place in it for at: Dolphin's config, or the game's file.
+func (s dolphinSetting) where(home Home, at Place) (string, dolphinPlace, error) {
+	if at.Game == "" {
+		if s.emulator.file == dolphinSysconf {
+			return filepath.Join(home.Data, "dolphin-emu", "Wii", "shared2", "sys", "SYSCONF"), s.emulator, nil
+		}
+		return filepath.Join(home.Config, "dolphin-emu", s.emulator.file), s.emulator, nil
 	}
-	return filepath.Join(home.Data, "dolphin-emu", "GameSettings", id+".ini"), nil
+	_, id, ok := strings.Cut(at.Game, ":")
+	if !ok || len(id) != 6 {
+		return "", dolphinPlace{}, fmt.Errorf("dolphin: %q is not a GameCube or Wii game", at.Game)
+	}
+	return filepath.Join(home.Data, "dolphin-emu", "GameSettings", id+".ini"), s.game, nil
 }
 
-// ReadSettings reads Dolphin's INIs, or a game's file: a key it does not hold is at Dolphin's default, or for a game
-// follows Dolphin's.
-func (Dolphin) ReadSettings(home Home, game string) (map[string]string, error) {
+// dolphinSettingsOf returns the settings of system.
+func dolphinSettingsOf(system systems.ID) []dolphinSetting {
+	return slices.DeleteFunc(slices.Clone(dolphinSettings), func(s dolphinSetting) bool {
+		return s.system != "" && s.system != system
+	})
+}
+
+// ReadSettings reads Dolphin's config, or a game's file, for at's system: a key it does not hold is at Dolphin's
+// default, or for a game follows Dolphin's.
+func (Dolphin) ReadSettings(home Home, at Place) (map[string]string, error) {
 	values := map[string]string{}
-	for _, s := range dolphinSettings {
-		path, section, key := filepath.Join(home.Config, "dolphin-emu", s.file), s.section, s.key
-		if game != "" {
-			var err error
-			if path, err = dolphinGameFile(home, game); err != nil {
-				return nil, err
-			}
-			section, key = s.gameSection, s.gameKey
-		}
-		data, err := os.ReadFile(path)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	for _, s := range dolphinSettingsOf(at.System) {
+		path, place, err := s.where(home, at)
+		if err != nil {
 			return nil, err
 		}
-		if v, ok := ini.Parse(data).Get(section, key); ok {
-			values[s.setting] = v
+		raw, ok, err := readDolphin(path, place)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		if s.values == nil {
+			values[s.setting] = raw
+		}
+		for option, stored := range s.values {
+			if stored == raw {
+				values[s.setting] = option
+			}
 		}
 	}
 	return values, nil
 }
 
-// ApplySettings writes values into Dolphin's INIs, or a game's file; an empty value removes the key. Dolphin reads
-// them when it starts.
-func (Dolphin) ApplySettings(home Home, game string, values map[string]string) error {
-	for _, s := range dolphinSettings {
+func readDolphin(path string, place dolphinPlace) (string, bool, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if place.file != dolphinSysconf {
+		v, ok := ini.Parse(data).Get(place.section, place.key)
+		return v, ok, nil
+	}
+	f, err := sysconf.Parse(data)
+	if err != nil {
+		return "", false, nil // Dolphin replaces an invalid SYSCONF with its defaults
+	}
+	b, ok := f.Byte(place.key)
+	return strconv.Itoa(int(b)), ok, nil
+}
+
+// ApplySettings writes values into Dolphin's config, or a game's file, for at's system; an empty value removes
+// the key (Dolphin's default applies, or for a game Dolphin's value). Dolphin reads them when it starts.
+func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) error {
+	for _, s := range dolphinSettingsOf(at.System) {
 		value, ok := values[s.setting]
 		if !ok {
 			continue
 		}
-		path, section, key := filepath.Join(home.Config, "dolphin-emu", s.file), s.section, s.key
-		if game != "" {
-			var err error
-			if path, err = dolphinGameFile(home, game); err != nil {
-				return err
-			}
-			section, key = s.gameSection, s.gameKey
+		if s.values != nil && value != "" {
+			value = s.values[value]
 		}
-		err := editINI(path, func(f *ini.File) {
-			if value == "" {
-				f.DeleteFunc(section, func(k string) bool { return k == key })
-				return
-			}
-			f.Set(section, key, value)
-		})
+		path, place, err := s.where(home, at)
+		if err != nil {
+			return err
+		}
+		if place.file == dolphinSysconf {
+			err = writeSysconf(path, place.key, cmp.Or(value, s.values[s.def]))
+		} else {
+			err = editINI(path, func(f *ini.File) {
+				if value == "" {
+					f.DeleteFunc(place.section, func(k string) bool { return k == place.key })
+					return
+				}
+				f.Set(place.section, place.key, value)
+			})
+		}
 		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeSysconf sets a byte entry of the Wii's SYSCONF, starting from Dolphin's defaults when its NAND has none yet.
+func writeSysconf(path, key, value string) error {
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 0 || n > 0xff {
+		return fmt.Errorf("dolphin: %s takes a byte, not %q", key, value)
+	}
+	f := sysconf.Defaults()
+	if data, err := os.ReadFile(path); err == nil {
+		if parsed, err := sysconf.Parse(data); err == nil {
+			f = parsed
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	f.SetByte(key, byte(n))
+	data, err := f.Bytes()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return state.WriteFile(path, data, 0o644)
 }

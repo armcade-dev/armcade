@@ -27,6 +27,7 @@ const (
 	SettingInvalid      = "setting_invalid"
 	SettingScope        = "setting_scope"
 	SettingUnsupported  = "setting_unsupported"
+	SettingDiffers      = "setting_differs"
 	ExecFailed          = "exec_failed"
 	DownloadFailed      = "download_failed"
 	BuildUnavailable    = "build_unavailable"

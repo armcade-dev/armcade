@@ -37,6 +37,13 @@ type Command struct {
 	Env  []string // "KEY=value" added to the caller's environment
 }
 
+// Every adapter implements the interfaces of what it does: a mismatch fails to build, not silently at run time.
+var (
+	_ Configurable    = Eden{}
+	_ SystemFilesUser = Eden{}
+	_ Configurable    = Dolphin{}
+)
+
 // All returns every adapter.
 func All() []Emulator {
 	return []Emulator{Eden{}, Dolphin{}}

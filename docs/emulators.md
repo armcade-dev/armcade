@@ -247,7 +247,10 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   binary `SYSCONF` (`IPL.LNG`).
 - Settings: `render_scale` → `GFX.ini [Settings] InternalResolution`; for a game,
   `GameSettings/<game ID>.ini [Video_Settings] InternalResolution`, a legacy section Dolphin maps onto the same
-  setting (`ConfigLoaders/GameConfigLoader.cpp`).
+  setting (`ConfigLoaders/GameConfigLoader.cpp`). `language`, per system: GameCube → `Dolphin.ini [Core]
+  SelectedLanguage` (6 languages), for a game `[Core] GameCubeLanguage`; Wii → `IPL.LNG` in the NAND's binary
+  `SYSCONF` (10 languages, Japanese included; package `sysconf`, Dolphin's defaults when it has none yet), for a
+  game `[Wii] Language`.
 - Launch: `-b -C Dolphin.Display.Fullscreen=True -C Dolphin.Analytics.PermissionAsked=True -e <game>`: no main
   window, fullscreen, and no analytics prompt on the first run (analytics stay off, Dolphin's default), for that run
   only (`-C <System>.<Section>.<Key>=<Value>` overrides are not saved).

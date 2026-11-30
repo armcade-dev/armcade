@@ -206,3 +206,77 @@ func TestConfigOfAGameCubeGame(t *testing.T) {
 		t.Errorf("Dolphin's file for the game: %v", err)
 	}
 }
+
+func TestConfigLanguagePerSystemInDolphin(t *testing.T) {
+	dirs := testDirs(t)
+	cfg := func(args ...string) result {
+		t.Helper()
+		return runIn(t, dirs, append([]string{"--json", "config"}, args...)...)
+	}
+	get := func(system string) string {
+		t.Helper()
+		args := []string{"get", "--emulator", "dolphin", "language"}
+		if system != "" {
+			args = append(args, "--system", system)
+		}
+		return configValue(t, cfg(args...)).Value
+	}
+	cfg("set", "--emulator", "dolphin", "language", "es-ES") // both systems
+	if get("") != "es-ES" || get("gc") != "es-ES" || get("wii") != "es-ES" {
+		t.Errorf("after es-ES for both: %s / %s / %s", get(""), get("gc"), get("wii"))
+	}
+	ini, _ := os.ReadFile(filepath.Join(dirs.UserConfig, "dolphin-emu", "Dolphin.ini"))
+	if !strings.Contains(string(ini), "SelectedLanguage=3") {
+		t.Errorf("GameCube's language in Dolphin.ini:\n%s", ini)
+	}
+	sys, err := os.ReadFile(filepath.Join(dirs.UserData, "dolphin-emu", "Wii", "shared2", "sys", "SYSCONF"))
+	if err != nil || len(sys) != 0x4000 {
+		t.Errorf("the Wii's SYSCONF: %d bytes, %v", len(sys), err)
+	}
+
+	cfg("set", "--emulator", "dolphin", "language", "ja") // only the Wii has Japanese
+	if get("gc") != "es-ES" || get("wii") != "ja" {
+		t.Errorf("after ja: gc %s, wii %s", get("gc"), get("wii"))
+	}
+	if d := decode(t, cfg("get", "--emulator", "dolphin", "language").stdout); d.Error == nil ||
+		d.Error.Code != errs.SettingDiffers {
+		t.Errorf("systems differ, want %s: %+v", errs.SettingDiffers, d)
+	}
+	if d := decode(t, cfg("set", "--emulator", "dolphin", "--system", "gc", "language", "ja").stdout); d.Error == nil ||
+		d.Error.Code != errs.SettingInvalid {
+		t.Errorf("Japanese for the GameCube: %+v", d)
+	}
+
+	var specs specsOutput
+	if err := jsonData(t, cfg("specs", "--emulator", "dolphin"), &specs); err != nil {
+		t.Fatal(err)
+	}
+	var langs []string
+	for _, s := range specs.Settings {
+		if s.Key == config.Language {
+			langs = append(langs, string(s.Systems[0])+"="+s.Value)
+		}
+	}
+	if !slices.Equal(langs, []string{"gc=es-ES", "wii=ja"}) {
+		t.Errorf("specs, one language per system: %v", langs)
+	}
+}
+
+func TestConfigLanguageOfAGameCubeGame(t *testing.T) {
+	dirs := testDirs(t)
+	melee := filepath.Join(t.TempDir(), "Melee.iso")
+	write(t, melee, string(systemstest.Disc("GALE01", false)))
+	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin", "--game", melee,
+		"language", "de-DE"))
+	if v.Value != "de-DE" || v.From != config.FromGame {
+		t.Errorf("got %+v", v)
+	}
+	game, _ := os.ReadFile(filepath.Join(dirs.UserData, "dolphin-emu", "GameSettings", "GALE01.ini"))
+	if !strings.Contains(string(game), "[Core]\nGameCubeLanguage=1") {
+		t.Errorf("the game's file:\n%s", game)
+	}
+	r := runIn(t, dirs, "--json", "config", "get", "--emulator", "dolphin", "--system", "wii", "--game", melee, "language")
+	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.Usage {
+		t.Errorf("--system wii for a GameCube game: %+v", d)
+	}
+}

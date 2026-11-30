@@ -9,6 +9,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/settings"
+	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
 
@@ -17,40 +18,55 @@ func newConfigCmd(env *Env) *cobra.Command {
 		newConfigSpecsCmd(env), newConfigGetCmd(env), logged(newConfigSetCmd(env)), logged(newConfigUnsetCmd(env)))
 }
 
-// targetFlag adds the required --emulator and the optional --game to cmd and returns a function resolving the
-// layer they select: the emulator's adapter, as every build of a program shares its config, and the game's
-// identity, which names its own settings.
+// targetFlag adds the required --emulator and the optional --system and --game to cmd and returns a function
+// resolving the layer they select: the emulator's adapter, as every build of a program shares its config; one of
+// its systems, for a setting each holds on its own (without it, all); and the game's identity, which names its own
+// settings, on the game's system.
 func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
-	var emulator, game string
+	var emulator, system, game string
 	cmd.Flags().StringVar(&emulator, "emulator", "", "the emulator whose settings these are (shared by all its builds)")
+	cmd.Flags().StringVar(&system, "system", "", "one of the emulator's systems (default: all of them)")
 	cmd.Flags().StringVar(&game, "game", "", "a game file: the game's own settings, over the emulator's")
 	_ = cmd.MarkFlagRequired("emulator") // the flag exists: cannot fail
 	return func() (config.Target, error) {
 		e, err := env.adapter(cmd.Context(), emulator)
-		if err != nil || game == "" {
-			return config.EmulatorTarget(idOf(e)), err
-		}
-		f, err := gameToChoose(env, game)
 		if err != nil {
 			return config.Target{}, err
 		}
-		if !slices.Contains(e.Systems(), f.System) {
-			return config.Target{}, errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": e.ID(), "system": f.System},
-				fmt.Sprintf("%s does not run %s games", e.Name(), f.System))
+		t := config.EmulatorTarget(e.ID())
+		if system != "" {
+			s, err := findSystem(system)
+			if err != nil {
+				return config.Target{}, err
+			}
+			if t.System = s.ID(); !slices.Contains(e.Systems(), t.System) {
+				return config.Target{}, unsupported(e, t.System)
+			}
 		}
-		if f.Identity == "" {
+		if game == "" {
+			return t, nil
+		}
+		f, err := gameToChoose(env, game)
+		switch {
+		case err != nil:
+			return config.Target{}, err
+		case !slices.Contains(e.Systems(), f.System):
+			return config.Target{}, unsupported(e, f.System)
+		case t.System != "" && t.System != f.System:
+			return config.Target{}, errs.UsageOf(fmt.Sprintf("--system %s, but the game is a %s game", t.System, f.System))
+		case f.Identity == "":
 			return config.Target{}, errs.New(errs.GameUnidentified, errs.Params{"path": f.Path},
 				"cannot tell which game this is, to keep its own settings: "+f.Path)
 		}
-		return config.GameTarget(e.ID(), f.Identity), nil
+		t = config.GameTarget(e.ID(), f.Identity)
+		t.System = f.System
+		return t, nil
 	}
 }
 
-func idOf(e emulators.Emulator) string {
-	if e == nil {
-		return ""
-	}
-	return e.ID()
+func unsupported(e emulators.Emulator, system systems.ID) error {
+	return errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": e.ID(), "system": system},
+		fmt.Sprintf("%s does not run %s games", e.Name(), system))
 }
 
 func newConfigSpecsCmd(env *Env) *cobra.Command {
@@ -69,13 +85,12 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		values, err := settings.All(env.home(), t)
+		values, err := settings.All(env.home(), t) // one per offered entry, in order
 		if err != nil {
 			return err
 		}
 		out := specsOutput{Emulator: t.ID, Game: t.Game, Settings: []specValue{}}
-		for _, s := range offered {
-			i := slices.IndexFunc(values, func(v config.Value) bool { return v.Key == s.Key })
+		for i, s := range offered {
 			out.Settings = append(out.Settings, specValue{Setting: s, Value: values[i].Value, From: values[i].From})
 		}
 		return env.Print(out)

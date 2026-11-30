@@ -14,13 +14,16 @@ armcade
 │                                                 Vulkan driver, 1 GiB free for armcade's data; ok: nothing found
 ├── device show                               v1  detected arch, page size, language, controllers (joysticks),
 │                                                 screens (connected outputs), Vulkan drivers
-├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--game <path>]
+├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--system <s>] [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program
 │                                                 (eden-nightly's are eden's); specs: what it takes, the values each
 │                                                 accepts and the one it has (one call for a settings screen).
 │                                                 --game: the game's own, over the emulator's; each value says
-│                                                 where it comes from (from: game|emulator)
+│                                                 where it comes from (from: game|emulator). --system: one of the
+│                                                 emulator's systems, for a setting each holds on its own (Dolphin's
+│                                                 GameCube and Wii languages); without it, set writes every system
+│                                                 that takes the value and get fails when they differ
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  recognise games and their system
@@ -172,6 +175,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |
+| `setting_differs` | `key`, `values` (by system) | A setting the emulator's systems hold differently, read without `--system` |
 | `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
 | `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game) |
 | `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |

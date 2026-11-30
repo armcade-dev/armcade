@@ -16,6 +16,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/state"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 // Configurable is an emulator whose settings armcade reads and writes in the emulator's own config: that file is
@@ -27,11 +28,18 @@ type Configurable interface {
 	// ReadSettings returns the value of each setting in the emulator's config, in armcade's values, its default
 	// included when the config says it uses it; a setting the config does not hold is left out. With a game (its
 	// identity), only the settings the game sets itself, over the emulator's.
-	ReadSettings(home Home, game string) (map[string]string, error)
+	ReadSettings(home Home, at Place) (map[string]string, error)
 	// ApplySettings writes values, already validated against Settings, into the emulator's config, or the game's
 	// when game is set. It touches only the keys in values: a key given empty is reset to the emulator's default,
 	// or for a game to the emulator's value.
-	ApplySettings(home Home, game string, values map[string]string) error
+	ApplySettings(home Home, at Place, values map[string]string) error
+}
+
+// Place is the config a setting is read from or written to: the emulator's for one of its systems, or a game's
+// (its identity) when Game is set.
+type Place struct {
+	Game   string
+	System systems.ID
 }
 
 // Home is where emulators keep their own files: their config (~/.config) and their data (~/.local/share), where
@@ -152,7 +160,8 @@ func vocabulary(key string) config.Spec {
 // ReadSettings reads Eden's qt-config.ini, or a game's file. Eden marks a value at its default with a "\default=true"
 // companion: it reads as Eden's default. In a game's file, a value counts only with "\use_global=false": Eden
 // writes every key there, the others following its own config.
-func (Eden) ReadSettings(home Home, game string) (map[string]string, error) {
+func (Eden) ReadSettings(home Home, at Place) (map[string]string, error) {
+	game := at.Game
 	path, err := edenFile(home.Config, game)
 	if err != nil {
 		return nil, err
@@ -200,7 +209,8 @@ func readEnums(f *ini.File, values map[string]string, perGame bool) {
 
 // ApplySettings writes values into Eden's qt-config.ini, or a game's file. Eden rewrites its config when it exits,
 // so a change made while it runs is lost until the next apply.
-func (Eden) ApplySettings(home Home, game string, values map[string]string) error {
+func (Eden) ApplySettings(home Home, at Place, values map[string]string) error {
+	game := at.Game
 	path, err := edenFile(home.Config, game)
 	if err != nil {
 		return err

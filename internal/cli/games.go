@@ -284,7 +284,7 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			}
 			out := gameShowOutput{Game: list[0], Settings: []config.Value{}}
 			if b, ok := builds.Find(out.Emulator); ok {
-				if out.Settings, err = gameSettings(env, b.Emulator, out.Identity); err != nil {
+				if out.Settings, err = gameSettings(env, b.Emulator, out.Identity, out.System); err != nil {
 					return err
 				}
 			}
@@ -295,14 +295,19 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 
 // gameSettings returns the settings a game runs with in e: its own over e's, or e's alone for a game without
 // identity, which cannot have its own.
-func gameSettings(env *Env, e emulators.Emulator, identity string) ([]config.Value, error) {
+func gameSettings(env *Env, e emulators.Emulator, identity string, system systems.ID) ([]config.Value, error) {
 	if _, ok := e.(emulators.Configurable); !ok {
 		return []config.Value{}, nil
 	}
+	t := config.EmulatorTarget(e.ID())
 	if identity != "" {
-		return settings.All(env.home(), config.GameTarget(e.ID(), identity))
+		t = config.GameTarget(e.ID(), identity)
 	}
-	values, err := settings.All(env.home(), config.EmulatorTarget(e.ID()))
+	t.System = system
+	values, err := settings.All(env.home(), t)
+	if identity != "" {
+		return values, err
+	}
 	for i := range values {
 		values[i].From = config.FromEmulator
 	}
