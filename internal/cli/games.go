@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,19 +9,22 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/choices"
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
+	"github.com/armcade-dev/armcade/internal/settings"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
 
 func newGamesCmd(env *Env) *cobra.Command {
 	return newGroupCmd("games", "Recognise games, inspect them and choose what runs them",
-		newGamesListCmd(env), newGamesUseCmd(env))
+		newGamesListCmd(env), newGamesShowCmd(env), newGamesUseCmd(env))
 }
 
 func newGamesListCmd(env *Env) *cobra.Command {
@@ -216,4 +220,91 @@ func buildFor(ctx context.Context, env *Env, id string, system systems.ID) (emul
 			fmt.Sprintf("%s does not run %s games", b.Name, system))
 	}
 	return b, nil
+}
+
+// gameShowOutput is everything about one game: what games list says of it, and the settings it runs with.
+type gameShowOutput struct {
+	games.Game
+	Settings []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
+}
+
+func (o gameShowOutput) String() string {
+	var b strings.Builder
+	version := o.EmulatorVersion
+	if version == "" {
+		version = "current version"
+	}
+	fields := [][2]string{
+		{"title", o.Title}, {"system", string(o.System)}, {"identity", cmp.Or(o.Identity, "unknown")},
+		{"emulator", fmt.Sprintf("%s, %s (%s)", cmp.Or(o.Emulator, "none"), version, o.EmulatorChoice)},
+		{"status", problemsText(o.Problems)}, {"path", o.Path},
+	}
+	for _, x := range o.Extras {
+		fields = append(fields, [2]string{"extra", x})
+	}
+	for _, f := range fields {
+		fmt.Fprintf(&b, "%-9s %s\n", f[0]+":", f[1])
+	}
+	if len(o.Settings) > 0 {
+		rows := make([][]string, len(o.Settings))
+		for i, s := range o.Settings {
+			rows[i] = []string{s.Key, s.Value, s.From}
+		}
+		b.WriteString("\n" + table([]string{"SETTING", "VALUE", "FROM"}, rows))
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+func newGamesShowCmd(env *Env) *cobra.Command {
+	return &cobra.Command{
+		Use:   "show <path>",
+		Short: "Show a game: its system, identity, updates and DLC, emulator, settings and what stops it from running",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			game, err := gameToChoose(env, args[0])
+			if err != nil {
+				return err
+			}
+			// Its folder, to find the updates and DLC next to it, as games list does.
+			listing, err := games.List(filepath.Dir(game.Path), games.Options{Systems: env.systems()})
+			if err != nil {
+				return err
+			}
+			i := slices.IndexFunc(listing.Games, func(g games.Game) bool { return g.Path == game.Path })
+			if i < 0 {
+				return errs.New(errs.GameUnknown, errs.Params{"path": game.Path}, "not a game: "+game.Path)
+			}
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			list := listing.Games[i : i+1]
+			if err := annotate(list, env.checker(), env.choices(builds)); err != nil {
+				return err
+			}
+			out := gameShowOutput{Game: list[0], Settings: []config.Value{}}
+			if b, ok := builds.Find(out.Emulator); ok {
+				if out.Settings, err = gameSettings(env, b.Emulator, out.Identity); err != nil {
+					return err
+				}
+			}
+			return env.Print(out)
+		},
+	}
+}
+
+// gameSettings returns the settings a game runs with in e: its own over e's, or e's alone for a game without
+// identity, which cannot have its own.
+func gameSettings(env *Env, e emulators.Emulator, identity string) ([]config.Value, error) {
+	if _, ok := e.(emulators.Configurable); !ok {
+		return []config.Value{}, nil
+	}
+	if identity != "" {
+		return settings.All(env.Dirs.UserConfig, config.GameTarget(e.ID(), identity))
+	}
+	values, err := settings.All(env.Dirs.UserConfig, config.EmulatorTarget(e.ID()))
+	for i := range values {
+		values[i].From = config.FromEmulator
+	}
+	return values, err
 }

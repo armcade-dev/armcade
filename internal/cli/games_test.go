@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
 	"github.com/armcade-dev/armcade/internal/switchfs"
@@ -237,5 +239,30 @@ func TestGamesListIdentifiesXCIsWithTheInstalledKeys(t *testing.T) {
 	runIn(t, dirs, "emulators", "files", "add", "eden", "prod_keys="+keys)
 	if id := identity(); id != "switch:0100152000022000" {
 		t.Errorf("with prod.keys installed: identity %q", id)
+	}
+}
+
+func TestGamesShow(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	write(t, filepath.Join(roms, "MK8 Update.nsp"), string(systemstest.SwitchGame("0100152000022800")))
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "--game", mk8, "render_scale", "3")
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", mk8).stdout).Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(g.Settings, func(v config.Value) bool { return v.Key == config.RenderScale })
+	if g.Identity != "switch:0100152000022000" || len(g.Extras) != 1 || g.Emulator == "" || i < 0 ||
+		g.Settings[i].Value != "3" || g.Settings[i].From != config.FromGame {
+		t.Errorf("got %+v", g)
+	}
+	for code, path := range map[string]string{
+		errs.GameUnknown: filepath.Join(roms, "notes.txt"), errs.NotAGame: filepath.Join(roms, "MK8 Update.nsp"),
+		errs.GameMissing: filepath.Join(roms, "nope.nsp"),
+	} {
+		if d := decode(t, runIn(t, dirs, "--json", "games", "show", path).stdout); d.Error == nil || d.Error.Code != code {
+			t.Errorf("%s: got %+v, want %s", path, d, code)
+		}
 	}
 }

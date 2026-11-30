@@ -1,0 +1,65 @@
+{
+  "ok": true,
+  "data": {
+    "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
+    "system": "switch",
+    "title": "Mario Kart 8 Deluxe",
+    "identity": "switch:0100152000022000",
+    "extras": [],
+    "emulator": "eden",
+    "emulator_version": "v2",
+    "emulator_choice": "game",
+    "problems": [
+      {
+        "code": "system_files_missing",
+        "params": {
+          "emulator": "eden",
+          "keys": [
+            "firmware"
+          ]
+        },
+        "message": "Eden needs system files: firmware"
+      },
+      {
+        "code": "emulator_missing",
+        "params": {
+          "emulator": "eden",
+          "version": "v2"
+        },
+        "message": "Eden v2 is not installed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "language",
+        "value": "es-ES",
+        "from": "emulator"
+      },
+      {
+        "key": "region",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "render_scale",
+        "value": "2",
+        "from": "game"
+      },
+      {
+        "key": "console_mode",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "async_shaders",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "cpu_backend",
+        "value": "",
+        "from": "emulator"
+      }
+    ]
+  }
+}

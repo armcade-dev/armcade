@@ -51,6 +51,7 @@ func TestJSONContract(t *testing.T) {
 		{"systems-list", []string{"systems", "list"}},
 		{"games-use", []string{"games", "use", mk8, "eden", "v2"}},
 		{"games-list", []string{"games", "list", roms}},
+		{"games-show", []string{"games", "show", mk8}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
 		{"error-version-current", []string{"emulators", "remove", "eden", "--version", "v1"}},
