@@ -30,6 +30,12 @@ type Preparer interface {
 	Prepare(home Home) error
 }
 
+// BIOSBooter is an emulator that boots a console's BIOS without a game: its own menu, where the console's settings
+// are changed. The request's Game is empty.
+type BIOSBooter interface {
+	BIOSCommand(r LaunchRequest) Command
+}
+
 // LaunchRequest is everything an adapter may need to build its command; new needs (settings, device info) are
 // new fields, not new parameters.
 type LaunchRequest struct {
@@ -53,6 +59,7 @@ var (
 	_ SystemFilesUser = ARMSX2{}
 	_ Preparer        = Eden{}
 	_ Preparer        = ARMSX2{}
+	_ BIOSBooter      = ARMSX2{}
 )
 
 // All returns every adapter.

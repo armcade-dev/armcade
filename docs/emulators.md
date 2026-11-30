@@ -249,7 +249,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL
   player index, not by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual
   one on every handheld (Dolphin, which binds by name, gets a different one per handheld).
-- Launch: `-nogui -batch -fullscreen -- <game>`.
+- Launch: `-nogui -batch -fullscreen -- <game>`; `run --bios ps2` with `-bios` instead of the game: no disc, into
+  the PS2's menu, where its language, clock and screen are set (kept in the BIOS's `.nvm`); ARMSX2 quits when the
+  console is powered off.
 - Uses the system Vulkan driver (no bundled Mesa).
 
 ### Dolphin (GameCube, Wii)

@@ -34,6 +34,12 @@ func (ARMSX2) Command(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable, "-nogui", "-batch", "-fullscreen", "--", r.Game}}
 }
 
+// BIOSCommand boots the BIOS with no disc (-bios), into the PS2's menu, where its language, clock and screen are set;
+// -batch quits ARMSX2 when the console is powered off.
+func (ARMSX2) BIOSCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable, "-nogui", "-batch", "-fullscreen", "-bios"}}
+}
+
 func armsx2Root(home Home) string { return filepath.Join(home.Config, "ARMSX2") }
 
 func armsx2INI(home Home) string { return filepath.Join(armsx2Root(home), "inis", "PCSX2.ini") }

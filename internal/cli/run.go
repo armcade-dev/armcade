@@ -11,12 +11,18 @@ import (
 )
 
 func newRunCmd(env *Env) *cobra.Command {
-	var last bool
+	var (
+		last bool
+		bios string
+	)
 	cmd := &cobra.Command{
-		Use:   "run <path> | run --last",
-		Short: "Start a game with its emulator, or show the result of the last run",
+		Use:   "run <path> | run --bios <system> | run --last",
+		Short: "Start a game with its emulator, boot a system's BIOS, or show the result of the last run",
 		Args: func(cmd *cobra.Command, args []string) error {
-			if last {
+			if last && bios != "" {
+				return errs.UsageOf("--last and --bios cannot go together")
+			}
+			if last || bios != "" {
 				return cobra.NoArgs(cmd, args)
 			}
 			return cobra.ExactArgs(1)(cmd, args)
@@ -35,6 +41,13 @@ func newRunCmd(env *Env) *cobra.Command {
 			}
 			runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.choices(builds),
 				env.checker().Emulator, install, env.home(), env.Dirs.Logs())
+			if bios != "" {
+				system, err := findSystem(bios)
+				if err != nil {
+					return err
+				}
+				return runner.RunBIOS(system.ID())
+			}
 			if !last {
 				return runner.Run(args[0])
 			}
@@ -49,6 +62,8 @@ func newRunCmd(env *Env) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&last, "last", false, "show the result of the last run")
+	cmd.Flags().StringVar(&bios, "bios", "", "boot the BIOS of a system (ps2), with the emulator its games run with: "+
+		"the console's menu, where its language is set")
 	return cmd
 }
 

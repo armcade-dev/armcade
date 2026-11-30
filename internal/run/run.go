@@ -26,7 +26,9 @@ var dropped = []string{"LD_PRELOAD", "LD_LIBRARY_PATH"}
 type Runner struct {
 	Systems []systems.System
 	Pick    func(game systems.File) (choices.Pick, bool, error) // what runs the game (package choices)
-	Check   func(emulators.Build) ([]*errs.Error, error)        // what stops it from running (package check)
+	// PickSystem is what runs games of a system with no choice of their own: what boots its BIOS.
+	PickSystem func(system systems.ID) (choices.Pick, bool, error)
+	Check      func(emulators.Build) ([]*errs.Error, error) // what stops it from running (package check)
 	// Install installs a missing emulator, or version of it ("" for its latest); nil reports it instead.
 	Install func(b emulators.Build, version string) error
 	// Prepare writes the config the emulator needs to run the game unattended (emulators.Preparer); nil skips it.
@@ -50,15 +52,16 @@ func New(among []systems.System, store emulators.Store, chosen choices.Store,
 			}
 			return nil
 		},
-		Systems: among,
-		Pick:    chosen.PickFor(),
-		Check:   check,
-		Install: install,
-		Store:   store,
-		Environ: os.Environ(),
-		Exec:    syscall.Exec,
-		Now:     time.Now,
-		Logs:    logs,
+		Systems:    among,
+		Pick:       chosen.PickFor(),
+		PickSystem: chosen.SystemPick,
+		Check:      check,
+		Install:    install,
+		Store:      store,
+		Environ:    os.Environ(),
+		Exec:       syscall.Exec,
+		Now:        time.Now,
+		Logs:       logs,
 	}
 }
 
@@ -106,6 +109,31 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
+	return r.plan(game, pick, ok, pick.Build.Emulator.Command)
+}
+
+// PlanBIOS checks everything booting system's BIOS needs, with the emulator that runs its games, and builds its
+// command: the console's own menu, where its settings (a PS2's language) are changed.
+func (r Runner) PlanBIOS(system systems.ID) (Plan, error) {
+	pick, ok, err := r.PickSystem(system)
+	if err != nil {
+		return Plan{}, err
+	}
+	booter, boots := pick.Build.Emulator.(emulators.BIOSBooter)
+	if ok && !boots {
+		return Plan{}, errs.New(errs.EmulatorUnsupported, errs.Params{"system": system, "emulator": pick.Build.ID},
+			pick.Build.Name+" cannot boot the "+string(system)+" BIOS")
+	}
+	var command func(emulators.LaunchRequest) emulators.Command
+	if boots {
+		command = booter.BIOSCommand
+	}
+	return r.plan(systems.File{System: system}, pick, ok, command)
+}
+
+// plan checks what game needs to run with pick (ok: there is one) and builds its emulator's command.
+func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
+	command func(emulators.LaunchRequest) emulators.Command) (Plan, error) {
 	if !ok {
 		return Plan{}, errs.New(errs.EmulatorUnsupported, errs.Params{"system": game.System, "arch": r.Store.Arch},
 			"no emulator runs "+string(game.System)+" games on "+string(r.Store.Arch))
@@ -131,8 +159,9 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := build.Emulator.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Store.Arch})
-	return Plan{Game: game, Build: build, Emulator: build.ID, Version: version, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
+	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Store.Arch})
+	return Plan{Game: game, Build: build, Emulator: build.ID, Version: version, Args: cmd.Args,
+		Env: environment(r.Environ, cmd.Env)}, nil
 }
 
 // executable returns the AppImage of the picked version, the current one when none is picked, and that version.
@@ -163,6 +192,22 @@ func (r Runner) Run(path string) error {
 	if err != nil {
 		return r.fail(Result{Path: path}, err)
 	}
+	return r.start(plan, path)
+}
+
+// RunBIOS plans booting system's BIOS and execs its emulator, as Run does a game; the result's path is
+// "bios:<system>".
+func (r Runner) RunBIOS(system systems.ID) error {
+	path := "bios:" + string(system)
+	plan, err := r.PlanBIOS(system)
+	if err != nil {
+		return r.fail(Result{Path: path}, err)
+	}
+	return r.start(plan, path)
+}
+
+// start prepares the emulator's config, records the run and execs it.
+func (r Runner) start(plan Plan, path string) error {
 	result := Result{Path: path, Emulator: plan.Emulator, EmulatorVersion: plan.Version, At: r.Now().UTC(),
 		Status: Started}
 	if r.Prepare != nil {

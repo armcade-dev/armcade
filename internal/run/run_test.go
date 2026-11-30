@@ -67,7 +67,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	return fixture{
 		chosen: chosen,
 		runner: Runner{
-			Systems: systems.All(), Pick: chosen.PickFor(),
+			Systems: systems.All(), Pick: chosen.PickFor(), PickSystem: chosen.SystemPick,
 			Check: noProblems, Store: store,
 			Now: clock, Logs: dirs.Logs(),
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
@@ -286,5 +286,42 @@ func TestRunUsesAndInstallsTheVersionChosenForTheGame(t *testing.T) {
 	}
 	if want := f.runner.Store.Executable("eden", "v2"); (*f.calls)[0].argv0 != want || !slices.Equal(installed, []string{"v2"}) {
 		t.Errorf("ran %q after installing %v; want %q after installing v2", (*f.calls)[0].argv0, installed, want)
+	}
+}
+
+func TestRunBIOSBootsItWithTheSystemsEmulator(t *testing.T) {
+	f := newFixture(t, false, nil)
+	armsx2 := emulators.Build{ID: "armsx2", Name: "ARMSX2", Emulator: emulators.ARMSX2{}, Source: eden.Source}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.runner.Store.InstallFile(armsx2, self, "2.9.7"); err != nil {
+		t.Fatal(err)
+	}
+	f.runner.PickSystem = func(system systems.ID) (choices.Pick, bool, error) {
+		return choices.Pick{Build: armsx2}, system == systems.PS2ID, nil
+	}
+	if err := f.runner.RunBIOS(systems.PS2ID); err != nil {
+		t.Fatal(err)
+	}
+	exe := f.runner.Store.Executable("armsx2", "2.9.7")
+	want := []string{exe, "-nogui", "-batch", "-fullscreen", "-bios"}
+	if len(*f.calls) != 1 || !slices.Equal((*f.calls)[0].argv, want) {
+		t.Fatalf("exec %+v, want %q", *f.calls, want)
+	}
+	if last, _, _ := f.runner.Last(); last.Path != "bios:ps2" || last.Status != Started {
+		t.Errorf("last run %+v", last)
+	}
+}
+
+func TestRunBIOSRefusesAnEmulatorThatCannotBootOne(t *testing.T) {
+	f := newFixture(t, true, nil)
+	err := f.runner.RunBIOS(systems.SwitchID)
+	if errs.CodeOf(err) != errs.EmulatorUnsupported || len(*f.calls) != 0 {
+		t.Fatalf("got %v and %d execs, want emulator_unsupported", err, len(*f.calls))
+	}
+	if last, _, _ := f.runner.Last(); last.Path != "bios:switch" || last.Status != Failed {
+		t.Errorf("last run %+v", last)
 	}
 }
