@@ -60,6 +60,12 @@ var Languages = []string{
 	"ru-RU", "pl-PL", "ko-KR", "zh-CN", "zh-TW", "th-TH",
 }
 
+// RenderScales are the values of render_scale: every multiple any emulator offers, each offering its own.
+var RenderScales = []string{
+	"0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "2.25", "2.5", "2.75", "3", "3.5", "4", "5", "6", "7", "8",
+	"9", "10", "11", "12",
+}
+
 // Regions are the values of region.
 var Regions = []string{"japan", "usa", "europe", "australia", "china", "korea", "taiwan"}
 
@@ -73,9 +79,8 @@ func Specs() []Spec {
 			Help: "language of the console's system and of games that follow it"},
 		{Key: Region, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: Regions,
 			Help: "console region"},
-		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{Emulator, Game},
-			Options: []string{"1", "2", "3", "4", "5", "6", "7", "8"},
-			Help:    "internal resolution, as a multiple of the console's"},
+		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: RenderScales,
+			Help: "internal resolution, as a multiple of the console's (0.75 is three quarters of it)"},
 		{Key: Controller, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: []string{"steam"},
 			Help: "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches"},
 		{Key: AsyncShaders, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: []string{"on", "off"},

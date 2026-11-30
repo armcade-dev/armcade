@@ -201,18 +201,24 @@ var armsx2Pad = map[string]string{
 	"LargeMotor": "SDL-0/LargeMotor", "SmallMotor": "SDL-0/SmallMotor",
 }
 
+// armsx2Scales are the internal resolutions ARMSX2 offers (GraphicsSettingsWidget::populateUpscaleMultipliers):
+// quarter steps up to 3x, then half, then whole up to 8x; above that only with its extended multipliers.
+var armsx2Scales = []string{
+	"0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "2.25", "2.5", "2.75", "3", "3.5", "4", "5", "6", "7", "8",
+}
+
 // Settings: player 1's pad, and the internal resolution, for ARMSX2 only (its per-game files are named after the
 // game's ELF CRC).
 func (ARMSX2) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
-	scale.Default, scale.Scopes = "1", []config.Scope{config.Emulator}
+	scale.Default, scale.Scopes, scale.Options = "1", []config.Scope{config.Emulator}, armsx2Scales
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "PCSX2.ini [Pad1]"},
 		{Spec: scale, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"},
 	}
 }
 
-// ReadSettings reads PCSX2.ini; the multiplier may be stored as a float ("2.000000").
+// ReadSettings reads PCSX2.ini; the multiplier is a float ARMSX2 may write as "2.000000".
 func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 	values := map[string]string{}
 	if at.Game != "" {
@@ -226,8 +232,10 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 		values[config.Controller] = "steam"
 	}
 	if raw, ok := f.Get("EmuCore/GS", "upscale_multiplier"); ok {
-		if v, err := strconv.ParseFloat(raw, 64); err == nil && v == float64(int(v)) {
-			values[config.RenderScale] = strconv.Itoa(int(v))
+		if v, err := strconv.ParseFloat(raw, 64); err == nil {
+			if scale := strconv.FormatFloat(v, 'f', -1, 64); slices.Contains(armsx2Scales, scale) {
+				values[config.RenderScale] = scale
+			}
 		}
 	}
 	return values, nil

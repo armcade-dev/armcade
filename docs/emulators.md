@@ -128,7 +128,9 @@ Rules:
 
 - No raw emulator keys yet; when they come (`eden:Section/key`), one clashing with a key armcade writes is refused.
 - Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
-  `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a whole multiple (`1`–`8`).
+  `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
+  resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, ARMSX2
+  quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores.
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
   its config.
@@ -244,7 +246,8 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   leaves ARMSX2 open.
 - System files: `bios` (required), copied into `[Folders] Bios` (`bios/`) with its `.nvm`/`.mec` and named in
   `[Filenames] BIOS`; a file without a ROMDIR `RESET` entry is not a BIOS (`invalid_file`).
-- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`; `controller steam` → `[Pad1]` (unset, pad 1 has no
+- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`, as ARMSX2's own list (0.25–3 by quarters, 3.5,
+  4–8; above 8 only with its extended multipliers); `controller steam` → `[Pad1]` (unset, pad 1 has no
   binding: ARMSX2 writes no default of its own), a DualShock 2 bound as
   ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL
   player index, not by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual
@@ -317,7 +320,8 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   Portal under ArmadaOS.
 - Settings: `language` → `[System] language_index`, `region` → `region_index`, `render_scale` →
   `[Renderer] resolution_setup` (Eden's enum indexes, each with `\default=false`, which Eden needs to read a stored
-  value; `unset` removes both). Its fractional and experimental scales are not offered.
+  value; `unset` removes both). `render_scale` takes its whole enum, `0.25` (`Res1_4X`) to `8` (`Res8X`): 0.25–1.5
+  by quarters and whole 2–8 (no 1.75x).
 - Launch: `-f -g <game>`; environment `VK_LOADER_DRIVERS_DISABLE=*lvp*` (its bundled Mesa otherwise picks
   llvmpipe) and `DISABLE_AUTO_UPDATES=1` (its AppImage otherwise updates itself in place through zsync, turning the
   installed version into the latest one).

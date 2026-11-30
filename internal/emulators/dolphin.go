@@ -68,8 +68,15 @@ type dolphinPlace struct{ file, section, key string }
 
 const dolphinSysconf = "SYSCONF"
 
+// dolphinScales are the internal resolutions Dolphin offers, whole multiples up to its MaxInternalResolution (12),
+// stored as they are; its 0 (auto, the window's size) is not a multiple.
+var dolphinScales = map[string]string{
+	"1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7", "8": "8", "9": "9", "10": "10", "11": "11",
+	"12": "12",
+}
+
 var dolphinSettings = []dolphinSetting{
-	{config.RenderScale, "", nil, "1",
+	{config.RenderScale, "", dolphinScales, "1",
 		dolphinPlace{"GFX.ini", "Settings", "InternalResolution"},
 		dolphinPlace{"", "Video_Settings", "InternalResolution"}, nil},
 	// Off is Dolphin's default, specialised shaders built while the game waits; on is its hybrid ubershaders, drawing

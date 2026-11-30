@@ -79,3 +79,21 @@ func TestSettingsLiveInTheEmulatorsConfig(t *testing.T) {
 		t.Errorf("Eden's config: %v", err)
 	}
 }
+
+func TestRenderScaleOffersEachEmulatorsOwnMultiples(t *testing.T) {
+	tests := []struct {
+		emulator, raw string
+		ok            bool
+	}{
+		{"eden", "0.75", true}, {"eden", "1.75", false}, {"eden", "12", false},
+		{"dolphin", "12", true}, {"dolphin", "1.5", false},
+		{"armsx2", "2.75", true}, {"armsx2", "9", false},
+	}
+	for _, tt := range tests {
+		home := emulators.Home{Config: t.TempDir(), Data: t.TempDir()}
+		_, err := Set(home, config.EmulatorTarget(tt.emulator), config.RenderScale, tt.raw)
+		if (err == nil) != tt.ok {
+			t.Errorf("%s render_scale %s: got %v, want ok=%v", tt.emulator, tt.raw, err, tt.ok)
+		}
+	}
+}

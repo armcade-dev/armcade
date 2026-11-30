@@ -71,8 +71,9 @@ var edenEnums = []edenEnum{
 	{config.Region, "System", "region_index", map[string]string{
 		"japan": "0", "usa": "1", "europe": "2", "australia": "3", "china": "4", "korea": "5", "taiwan": "6",
 	}, "usa", nil},
-	{config.RenderScale, "Renderer", "resolution_setup", map[string]string{ // Res1X … Res8X; fractions left out
-		"1": "3", "2": "6", "3": "7", "4": "8", "5": "9", "6": "10", "7": "11", "8": "12",
+	{config.RenderScale, "Renderer", "resolution_setup", map[string]string{ // ResolutionSetup: Res1_4X … Res8X
+		"0.25": "0", "0.5": "1", "0.75": "2", "1": "3", "1.25": "4", "1.5": "5",
+		"2": "6", "3": "7", "4": "8", "5": "9", "6": "10", "7": "11", "8": "12",
 	}, "1", nil},
 	{"console_mode", "System", "use_docked_mode", map[string]string{"handheld": "0", "docked": "1"}, "docked",
 		&config.Spec{

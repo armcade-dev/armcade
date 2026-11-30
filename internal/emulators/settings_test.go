@@ -393,3 +393,19 @@ func TestEdenPreparesItsConfigSoNoDialogPopsUp(t *testing.T) {
 		t.Errorf("qt-config.ini:\n%s\nwant\n%s", data, want)
 	}
 }
+
+func TestFractionalRenderScalesMapToWhatEachEmulatorStores(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	if err := (Eden{}).ApplySettings(home, Place{}, map[string]string{config.RenderScale: "1.5"}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(home.Config, "eden", "qt-config.ini")); !strings.Contains(string(data),
+		"resolution_setup=5\n") {
+		t.Errorf("Eden's 1.5x is Res3_2X (5):\n%s", data)
+	}
+	pcsx2 := filepath.Join(home.Config, "ARMSX2", "inis", "PCSX2.ini")
+	writeFile(t, pcsx2, "[EmuCore/GS]\nupscale_multiplier=2.500000\n") // as ARMSX2 writes it
+	if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.RenderScale] != "2.5" {
+		t.Errorf("ARMSX2's 2.500000 read as %q, want 2.5", got[config.RenderScale])
+	}
+}
