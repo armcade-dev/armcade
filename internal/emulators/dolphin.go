@@ -230,7 +230,7 @@ func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) erro
 			return err
 		}
 		if place.file == dolphinSysconf {
-			err = writeSysconf(path, place.key, cmp.Or(value, s.values[s.def]))
+			err = writeDolphinSysconf(home, path, place.key, cmp.Or(value, s.values[s.def]))
 		} else {
 			err = editINI(path, func(f *ini.File) {
 				if value == "" {
@@ -245,6 +245,20 @@ func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) erro
 		}
 	}
 	return nil
+}
+
+// writeDolphinSysconf sets a byte entry of the NAND's SYSCONF at path and of Dolphin's backup of it, when there is
+// one: Dolphin backs it up while a Wii game runs and, if that run was killed, copies the backup over the NAND's on its
+// next start (Core/WiiRoot.cpp), which would undo the change.
+func writeDolphinSysconf(home Home, path, key, value string) error {
+	if err := writeSysconf(path, key, value); err != nil {
+		return err
+	}
+	backup := filepath.Join(home.Data, "dolphin-emu", "Backup", "SYSCONF")
+	if _, err := os.Stat(backup); err != nil {
+		return nil
+	}
+	return writeSysconf(backup, key, value)
 }
 
 // writeSysconf sets a byte entry of the Wii's SYSCONF, starting from Dolphin's defaults when its NAND has none yet.

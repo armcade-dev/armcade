@@ -264,8 +264,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   `GameSettings/<game ID>.ini [Video_Settings] InternalResolution`, a legacy section Dolphin maps onto the same
   setting (`ConfigLoaders/GameConfigLoader.cpp`). `language`, per system: GameCube → `Dolphin.ini [Core]
   SelectedLanguage` (6 languages), for a game `[Core] GameCubeLanguage`; Wii → `IPL.LNG` in the NAND's binary
-  `SYSCONF` (10 languages, Japanese included; package `sysconf`, Dolphin's defaults when it has none yet), for a
-  game `[Wii] Language`. `async_shaders` → `GFX.ini [Settings] ShaderCompilationMode`, for a game
+  `SYSCONF` (10 languages, Japanese included; package `sysconf`, Dolphin's defaults when it has none yet), and in
+  `Backup/SYSCONF` when there is one (Dolphin backs it up while a Wii game runs and restores it on the next start if
+  that run was killed), for a game `[Wii] Language`. `async_shaders` → `GFX.ini [Settings] ShaderCompilationMode`, for a game
   `[Video_Settings]`: `off` is Dolphin's default (`0`, the game waits for each new shader: stutter the first time an
   effect shows), `on` its hybrid ubershaders (`2`). Own: `precompile_shaders` (`on`, `off`) → `[Settings]
   WaitForShadersBeforeStarting`, for a game `[Video_Settings]`: the shaders cached by earlier runs built before the

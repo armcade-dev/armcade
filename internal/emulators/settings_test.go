@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/sysconf"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 func TestEdenAppliesTheUpdatesDir(t *testing.T) {
@@ -347,5 +349,34 @@ func TestARMSX2BindsPadOneToSteamsPad(t *testing.T) {
 	}
 	if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.Controller] != "steam" {
 		t.Errorf("read back %v", got)
+	}
+}
+
+func TestDolphinWiiLanguageSurvivesItsSysconfBackup(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	backup := filepath.Join(home.Data, "dolphin-emu", "Backup", "SYSCONF")
+	data, err := sysconf.Defaults().Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(backup), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(backup, data, 0o644); err != nil { // left by a Wii game that was killed
+		t.Fatal(err)
+	}
+	wii := Place{System: systems.WiiID}
+	if err := (Dolphin{}).ApplySettings(home, wii, map[string]string{config.Language: "es-ES"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{backup, filepath.Join(home.Data, "dolphin-emu", "Wii", "shared2", "sys", "SYSCONF")} {
+		data, _ := os.ReadFile(path)
+		f, err := sysconf.Parse(data)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		if b, _ := f.Byte("IPL.LNG"); b != 4 {
+			t.Errorf("%s: IPL.LNG = %d, want 4 (Spanish)", path, b)
+		}
 	}
 }
