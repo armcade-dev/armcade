@@ -5,9 +5,11 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/chd"
 	"github.com/armcade-dev/armcade/internal/iso9660"
 )
 
@@ -15,15 +17,27 @@ import (
 const PS2ID ID = "ps2"
 
 // PS2 recognises PlayStation 2 discs: an ISO 9660 image of a "PLAYSTATION" disc whose SYSTEM.CNF boots with BOOT2
-// (PlayStation 1 discs say BOOT). The identity is the disc's serial ("ps2:SLUS-20062"), as PCSX2 names games.
+// (PlayStation 1 discs say BOOT), plain or in a CHD (package chd, which libchdr opens by path). The identity is the
+// disc's serial ("ps2:SLUS-20062"), as PCSX2 names games.
 type PS2 struct{}
 
 func (PS2) ID() ID               { return PS2ID }
-func (PS2) Extensions() []string { return []string{".iso"} }
+func (PS2) Extensions() []string { return []string{".iso", ".chd"} }
 
 var boot2 = regexp.MustCompile(`(?m)^\s*BOOT2\s*=\s*(\S+)`)
 
 func (PS2) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
+	if strings.EqualFold(filepath.Ext(path), ".chd") {
+		d, err := chd.Open(path)
+		if errors.Is(err, chd.ErrFormat) {
+			return File{}, false, nil
+		}
+		if err != nil {
+			return File{}, false, err
+		}
+		defer d.Close()
+		r = d
+	}
 	im, err := iso9660.Open(r)
 	if errors.Is(err, iso9660.ErrFormat) || (err == nil && im.SystemID != "PLAYSTATION") {
 		return File{}, false, nil
