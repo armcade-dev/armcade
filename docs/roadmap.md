@@ -42,7 +42,7 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 - [ ] `device show`: page size, controllers, screen.
 - [ ] `logs [--follow]`.
 - [ ] `retroachievements login|status|logout` ([design](retroachievements.md)).
-- [ ] `self uninstall`.
+- [x] `self uninstall --yes`.
 
 ## 5. Next emulators
 

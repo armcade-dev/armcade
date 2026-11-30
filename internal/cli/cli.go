@@ -91,7 +91,7 @@ func NewRootCmd(env *Env) *cobra.Command {
 	}
 	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
 	root.AddCommand(newVersionCmd(env), newGamesCmd(env), newSystemsCmd(env), newEmulatorsCmd(env), newConfigCmd(env),
-		newRunCmd(env))
+		newRunCmd(env), newSelfCmd(env))
 	return root
 }
 

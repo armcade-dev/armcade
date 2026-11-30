@@ -60,8 +60,10 @@ armcade
 │                                                 emulator_version, at, status (started|failed), error
 ├── logs [--follow]                           v1
 │
-└── self uninstall                            v1  deletes Armcade data, secrets and the accounts it wrote into
-                                                  emulators; shortcuts are removed by the plugin first
+└── self uninstall --yes                      v1  deletes ~/.config/armcade and ~/.local/share/armcade: choices,
+                                                  installed emulators, logs, this binary (later: secrets and the
+                                                  accounts it wrote into emulators); emulators' own configs, saves
+                                                  and keys stay; shortcuts are removed by the plugin first
 ```
 
 Plus cobra's `help` and `completion`.
