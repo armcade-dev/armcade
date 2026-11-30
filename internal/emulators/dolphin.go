@@ -48,6 +48,7 @@ type dolphinSetting struct {
 	def      string            // Dolphin's default, in armcade's values
 	emulator dolphinPlace
 	game     dolphinPlace
+	own      *config.Spec // Dolphin's own setting; nil for one of the vocabulary
 }
 
 // dolphinPlace is an INI key in one of Dolphin's files, or a SYSCONF entry when file is "SYSCONF".
@@ -58,29 +59,37 @@ const dolphinSysconf = "SYSCONF"
 var dolphinSettings = []dolphinSetting{
 	{config.RenderScale, "", nil, "1",
 		dolphinPlace{"GFX.ini", "Settings", "InternalResolution"},
-		dolphinPlace{"", "Video_Settings", "InternalResolution"}},
+		dolphinPlace{"", "Video_Settings", "InternalResolution"}, nil},
 	// Off is Dolphin's default, specialised shaders built while the game waits; on is its hybrid ubershaders, drawing
 	// with a generic shader while the specialised one builds in the background.
 	{config.AsyncShaders, "", map[string]string{"on": "2", "off": "0"}, "off",
 		dolphinPlace{"GFX.ini", "Settings", "ShaderCompilationMode"},
-		dolphinPlace{"", "Video_Settings", "ShaderCompilationMode"}},
+		dolphinPlace{"", "Video_Settings", "ShaderCompilationMode"}, nil},
+	{"precompile_shaders", "", map[string]string{"on": "True", "off": "False"}, "off",
+		dolphinPlace{"GFX.ini", "Settings", "WaitForShadersBeforeStarting"},
+		dolphinPlace{"", "Video_Settings", "WaitForShadersBeforeStarting"}, &config.Spec{
+			Key: "precompile_shaders", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+			Options: []string{"on", "off"},
+			Help:    "build the shaders cached by earlier runs before the game starts: a longer start, less stutter",
+		}},
 	// The GameCube IPL's languages.
 	{config.Language, systems.GameCubeID, map[string]string{
 		"en-US": "0", "de-DE": "1", "fr-FR": "2", "es-ES": "3", "it-IT": "4", "nl-NL": "5",
-	}, "en-US", dolphinPlace{"Dolphin.ini", "Core", "SelectedLanguage"}, dolphinPlace{"", "Core", "GameCubeLanguage"}},
+	}, "en-US", dolphinPlace{"Dolphin.ini", "Core", "SelectedLanguage"}, dolphinPlace{"", "Core", "GameCubeLanguage"},
+		nil},
 	// The Wii's, in its NAND's SYSCONF (DiscIO::Language).
 	{config.Language, systems.WiiID, map[string]string{
 		"ja": "0", "en-US": "1", "de-DE": "2", "fr-FR": "3", "es-ES": "4", "it-IT": "5", "nl-NL": "6",
 		"zh-CN": "7", "zh-TW": "8", "ko-KR": "9",
-	}, "en-US", dolphinPlace{dolphinSysconf, "", "IPL.LNG"}, dolphinPlace{"", "Wii", "Language"}},
+	}, "en-US", dolphinPlace{dolphinSysconf, "", "IPL.LNG"}, dolphinPlace{"", "Wii", "Language"}, nil},
 }
 
-// Settings: player 1's pad, the internal resolution, how shaders are built, and the language of each system.
+// Settings: player 1's pad, the internal resolution, how and when shaders are built, and each system's language.
 func (Dolphin) Settings() []config.Setting {
 	out := []config.Setting{{Spec: vocabulary(config.Controller),
 		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"}}
 	for _, s := range dolphinSettings {
-		spec := vocabulary(s.setting)
+		spec := s.spec()
 		spec.Default = s.def
 		if s.values != nil {
 			spec.Options = slices.DeleteFunc(slices.Clone(spec.Options), func(o string) bool {
@@ -99,6 +108,14 @@ func (Dolphin) Settings() []config.Setting {
 		out = append(out, setting)
 	}
 	return out
+}
+
+// spec returns the setting's spec: Dolphin's own, or the vocabulary's.
+func (s dolphinSetting) spec() config.Spec {
+	if s.own != nil {
+		return *s.own
+	}
+	return vocabulary(s.setting)
 }
 
 // where returns the file and the setting's place in it for at: Dolphin's config, or the game's file.

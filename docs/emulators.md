@@ -114,7 +114,7 @@ one has, `not_found`.
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller` | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`; Eden's `console_mode`, `cpu_backend` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`; Eden's `console_mode`, `cpu_backend`; Dolphin's `precompile_shaders` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
@@ -262,7 +262,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   `SYSCONF` (10 languages, Japanese included; package `sysconf`, Dolphin's defaults when it has none yet), for a
   game `[Wii] Language`. `async_shaders` → `GFX.ini [Settings] ShaderCompilationMode`, for a game
   `[Video_Settings]`: `off` is Dolphin's default (`0`, the game waits for each new shader: stutter the first time an
-  effect shows), `on` its hybrid ubershaders (`2`).
+  effect shows), `on` its hybrid ubershaders (`2`). Own: `precompile_shaders` (`on`, `off`) → `[Settings]
+  WaitForShadersBeforeStarting`, for a game `[Video_Settings]`: the shaders cached by earlier runs built before the
+  game starts (none on the first run); off is Dolphin's default.
 - Launch: `-b -C Dolphin.Display.Fullscreen=True -C Dolphin.Analytics.PermissionAsked=True -e <game>`: no main
   window, fullscreen, and no analytics prompt on the first run (analytics stay off, Dolphin's default), for that run
   only (`-C <System>.<Section>.<Key>=<Value>` overrides are not saved).

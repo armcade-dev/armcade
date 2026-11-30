@@ -280,6 +280,21 @@ func TestDolphinAsyncShadersAreItsHybridUbershaders(t *testing.T) {
 	}
 }
 
+func TestDolphinPrecompilesShadersForAGame(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	if err := (Dolphin{}).ApplySettings(home, Place{Game: "wii:RMCP01"},
+		map[string]string{"precompile_shaders": "on"}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home.Data, "dolphin-emu", "GameSettings", "RMCP01.ini")
+	if data, _ := os.ReadFile(path); string(data) != "[Video_Settings]\nWaitForShadersBeforeStarting=True\n" {
+		t.Errorf("game file:\n%s", data)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, Place{Game: "wii:RMCP01"}); got["precompile_shaders"] != "on" {
+		t.Errorf("read back %v", got)
+	}
+}
+
 func TestDolphinBindsPlayerOneToSteamsPad(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
 	gc := filepath.Join(home.Config, "dolphin-emu", "GCPadNew.ini")
