@@ -11,7 +11,8 @@ games (see [architecture](architecture.md#games-are-paths)).
 armcade
 ├── version                                   v1  {version, api, arch}
 ├── doctor                                    v1  checks everything and reports problems
-├── device show                               v1  detected page size, controllers, screens, language
+├── device show                               v1  detected arch, page size, language, controllers (joysticks),
+│                                                 screens (connected outputs)
 ├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program

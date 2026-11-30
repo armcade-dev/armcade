@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/device"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -52,7 +54,20 @@ func runWith(t *testing.T, dirs paths.Dirs, extra func(env *Env) *cobra.Command,
 
 // testEnv returns an environment on dirs with the embedded catalog and no network.
 func testEnv(dirs paths.Dirs) *Env {
-	return &Env{Dirs: dirs, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: &http.Client{Transport: offline{}}}
+	return &Env{Dirs: dirs, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: &http.Client{Transport: offline{}},
+		Device: fakeDevice}
+}
+
+// fakeDevice is a handheld with Steam's virtual pad and one screen, in Spanish.
+var fakeDevice = device.Source{
+	Root: fstest.MapFS{
+		"proc/bus/input/devices": {Data: []byte("I: Bus=0003 Vendor=28de Product=11ff Version=0001\n" +
+			"N: Name=\"Microsoft X-Box 360 pad 0\"\nH: Handlers=event5 js0\n")},
+		"sys/class/drm/card0-DSI-1/status": {Data: []byte("connected\n")},
+		"sys/class/drm/card0-DSI-1/modes":  {Data: []byte("1080x1920\n")},
+	},
+	Getenv:   func(k string) string { return map[string]string{"LANG": "es_ES.UTF-8"}[k] },
+	PageSize: 4096, Arch: "aarch64",
 }
 
 type offline struct{}

@@ -13,6 +13,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/choices"
+	"github.com/armcade-dev/armcade/internal/device"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -39,6 +40,7 @@ type Env struct {
 	Arch    platform.Arch // resolved once here; packages get it passed down
 	Catalog catalog.Source
 	HTTP    *http.Client
+	Device  device.Source // what device show reads; a fake one in tests
 }
 
 // builds returns the emulators the catalog lists.
@@ -91,13 +93,14 @@ func NewRootCmd(env *Env) *cobra.Command {
 	}
 	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
 	root.AddCommand(newVersionCmd(env), newGamesCmd(env), newSystemsCmd(env), newEmulatorsCmd(env), newConfigCmd(env),
-		newRunCmd(env), newSelfCmd(env))
+		newDeviceCmd(env), newRunCmd(env), newSelfCmd(env))
 	return root
 }
 
 // Run executes armcade with args and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	env := &Env{Stdout: stdout, Stderr: stderr, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient()}
+	env.Device = device.Source{Root: os.DirFS("/"), Getenv: os.Getenv, PageSize: os.Getpagesize(), Arch: env.Arch}
 	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters
 	dirs, err := paths.FromEnv(os.Getenv, home)
 	if err != nil {

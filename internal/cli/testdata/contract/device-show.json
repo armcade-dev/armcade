@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "data": {
+    "arch": "aarch64",
+    "page_size": 4096,
+    "language": "es-ES",
+    "controllers": [
+      {
+        "name": "Microsoft X-Box 360 pad 0",
+        "vendor": "28de",
+        "product": "11ff"
+      }
+    ],
+    "screens": [
+      {
+        "name": "DSI-1",
+        "mode": "1080x1920"
+      }
+    ]
+  }
+}

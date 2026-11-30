@@ -1,0 +1,128 @@
+// Package device detects what armcade adapts to on the machine it runs on: the kernel's memory page size (some
+// emulator builds exist per page size), the system language, the controllers and the screens.
+package device
+
+import (
+	"bufio"
+	"bytes"
+	"io/fs"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/armcade-dev/armcade/internal/platform"
+)
+
+// Info is the detected device.
+type Info struct {
+	Arch        platform.Arch `json:"arch"`
+	PageSize    int           `json:"page_size"`          // bytes
+	Language    string        `json:"language,omitempty"` // BCP 47 ("es-ES"), from the locale
+	Controllers []Controller  `json:"controllers"`
+	Screens     []Screen      `json:"screens"`
+}
+
+// Controller is a game controller the kernel sees as a joystick.
+type Controller struct {
+	Name    string `json:"name"`
+	Vendor  string `json:"vendor"`  // USB vendor ID, hex ("28de": Valve, whose virtual pad Steam gives its games)
+	Product string `json:"product"` // USB product ID, hex
+}
+
+// Screen is a connected display output.
+type Screen struct {
+	Name string `json:"name"`           // the DRM connector ("eDP-1", "HDMI-A-1")
+	Mode string `json:"mode,omitempty"` // its preferred mode ("1920x1080")
+}
+
+// Source is where detection reads from: the root file system, the environment and the page size, injected so tests
+// fake a device.
+type Source struct {
+	Root     fs.FS // "/"
+	Getenv   func(string) string
+	PageSize int
+	Arch     platform.Arch
+}
+
+// Detect reads the device. What cannot be read is left empty: detection never fails.
+func Detect(src Source) Info {
+	return Info{
+		Arch: src.Arch, PageSize: src.PageSize, Language: language(src.Getenv),
+		Controllers: controllers(src.Root), Screens: screens(src.Root),
+	}
+}
+
+// language returns the locale's language as BCP 47: "es_ES.UTF-8" → "es-ES". The C and POSIX locales have none.
+func language(getenv func(string) string) string {
+	for _, name := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		locale := getenv(name)
+		if locale == "" {
+			continue
+		}
+		locale, _, _ = strings.Cut(locale, ".") // the encoding
+		locale, _, _ = strings.Cut(locale, "@") // a modifier
+		if locale == "C" || locale == "POSIX" {
+			return ""
+		}
+		return strings.ReplaceAll(locale, "_", "-")
+	}
+	return ""
+}
+
+// controllers reads /proc/bus/input/devices, one block per input device, keeping those with a joystick handler.
+func controllers(root fs.FS) []Controller {
+	out := []Controller{}
+	data, err := fs.ReadFile(root, "proc/bus/input/devices")
+	if err != nil {
+		return out
+	}
+	for block := range strings.SplitSeq(string(data), "\n\n") {
+		var c Controller
+		joystick := false
+		s := bufio.NewScanner(strings.NewReader(block))
+		for s.Scan() {
+			line := s.Text()
+			switch {
+			case strings.HasPrefix(line, "N: Name="):
+				c.Name = strings.Trim(strings.TrimPrefix(line, "N: Name="), `"`)
+			case strings.HasPrefix(line, "I: "):
+				for field := range strings.FieldsSeq(line[3:]) {
+					key, value, _ := strings.Cut(field, "=")
+					switch key {
+					case "Vendor":
+						c.Vendor = value
+					case "Product":
+						c.Product = value
+					}
+				}
+			case strings.HasPrefix(line, "H: Handlers="):
+				joystick = slices.ContainsFunc(strings.Fields(strings.TrimPrefix(line, "H: Handlers=")),
+					func(h string) bool { return strings.HasPrefix(h, "js") })
+			}
+		}
+		if joystick {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// screens reads the DRM connectors under /sys/class/drm, keeping the connected ones.
+func screens(root fs.FS) []Screen {
+	out := []Screen{}
+	connectors, _ := fs.Glob(root, "sys/class/drm/card*-*")
+	for _, dir := range connectors {
+		status, err := fs.ReadFile(root, path.Join(dir, "status"))
+		if err != nil || strings.TrimSpace(string(status)) != "connected" {
+			continue
+		}
+		_, name, _ := strings.Cut(path.Base(dir), "-") // card0-eDP-1 → eDP-1
+		screen := Screen{Name: name}
+		if modes, err := fs.ReadFile(root, path.Join(dir, "modes")); err == nil {
+			first, _, _ := bytes.Cut(modes, []byte("\n"))
+			screen.Mode = string(first)
+		}
+		out = append(out, screen)
+	}
+	return out
+}

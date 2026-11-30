@@ -39,7 +39,7 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 - [x] `games show <path>`: system, identity, emulator, effective settings, what is missing to run.
 - [x] `emulators show <name>`: versions, system files in detail.
 - [ ] `doctor`: everything checked, problems listed.
-- [ ] `device show`: page size, controllers, screen.
+- [x] `device show`: page size, controllers, screen.
 - [ ] `logs [--follow]`.
 - [ ] `retroachievements login|status|logout` ([design](retroachievements.md)).
 - [x] `self uninstall --yes`.
