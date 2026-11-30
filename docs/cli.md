@@ -59,7 +59,10 @@ armcade
 │                                                 command, exec
 ├── run --last                                v1  result of the last run (for the plugin's toast): path, emulator,
 │                                                 emulator_version, at, status (started|failed), error
-├── logs [--follow]                           v1
+├── logs [--follow]                           v1  what armcade changed or ran (install, update, use, remove, files
+│                                                 add, config set|unset, systems|games use, run): a line when each
+│                                                 starts and one when it ends; logs/armcade.log, 1 MiB then
+│                                                 armcade.log.1; --follow prints new lines until stopped (text only)
 │
 └── self uninstall --yes                      v1  deletes ~/.config/armcade and ~/.local/share/armcade: choices,
                                                   installed emulators, logs, this binary (later: secrets and the

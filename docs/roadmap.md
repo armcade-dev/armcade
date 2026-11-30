@@ -40,7 +40,7 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 - [x] `emulators show <name>`: versions, system files in detail.
 - [ ] `doctor`: everything checked, problems listed.
 - [x] `device show`: page size, controllers, screen.
-- [ ] `logs [--follow]`.
+- [x] `logs [--follow]`.
 - [ ] `retroachievements login|status|logout` ([design](retroachievements.md)).
 - [x] `self uninstall --yes`.
 

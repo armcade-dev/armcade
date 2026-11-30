@@ -14,7 +14,7 @@ import (
 
 func newConfigCmd(env *Env) *cobra.Command {
 	return newGroupCmd("config", "Read and change an emulator's settings, in its own config",
-		newConfigSpecsCmd(env), newConfigGetCmd(env), newConfigSetCmd(env), newConfigUnsetCmd(env))
+		newConfigSpecsCmd(env), newConfigGetCmd(env), logged(newConfigSetCmd(env)), logged(newConfigUnsetCmd(env)))
 }
 
 // targetFlag adds the required --emulator and the optional --game to cmd and returns a function resolving the

@@ -9,7 +9,7 @@ import (
 
 func newSystemsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("systems", "See and choose the emulator each system's games run with",
-		newSystemsListCmd(env), newSystemsUseCmd(env))
+		newSystemsListCmd(env), logged(newSystemsUseCmd(env)))
 }
 
 // systemPick is the emulator a system's games run with, when they have no choice of their own.

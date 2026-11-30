@@ -11,7 +11,7 @@ import (
 )
 
 func newSelfCmd(env *Env) *cobra.Command {
-	return newGroupCmd("self", "Manage armcade itself", newSelfUninstallCmd(env))
+	return newGroupCmd("self", "Manage armcade itself", newSelfUninstallCmd(env)) // not logged: it deletes the log
 }
 
 type uninstallOutput struct {

@@ -93,7 +93,7 @@ func NewRootCmd(env *Env) *cobra.Command {
 	}
 	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
 	root.AddCommand(newVersionCmd(env), newGamesCmd(env), newSystemsCmd(env), newEmulatorsCmd(env), newConfigCmd(env),
-		newDeviceCmd(env), newRunCmd(env), newSelfCmd(env))
+		newDeviceCmd(env), logged(newRunCmd(env)), newLogsCmd(env), newSelfCmd(env))
 	return root
 }
 
@@ -130,14 +130,21 @@ func execute(root *cobra.Command, env *Env, args []string, stderr io.Writer) int
 			return err
 		}
 		started = true
+		if cmd.Annotations[loggedKey] != "" {
+			env.logLine("start  %s", commandLine(args)) // before running: run replaces armcade with the emulator
+		}
 		return nil
 	}
 	root.SetArgs(args)
 	root.SetOut(env.Stdout)
 	root.SetErr(stderr)
 
-	err := root.Execute()
+	cmd, err := root.ExecuteC()
+	isLogged := started && cmd.Annotations[loggedKey] != ""
 	if err == nil {
+		if isLogged {
+			env.logLine("done   %s", commandLine(args))
+		}
 		return ExitOK
 	}
 	usage := !started
@@ -145,6 +152,9 @@ func execute(root *cobra.Command, env *Env, args []string, stderr io.Writer) int
 		env.JSON = wantsJSON(args) // cobra rejects unknown commands before parsing flags
 	}
 	coded := asError(err, usage)
+	if isLogged {
+		env.logLine("failed %s: %s: %s", commandLine(args), coded.Code, coded.Message)
+	}
 	report(env, stderr, coded)
 	if coded.Code == errs.Usage {
 		return ExitUsage

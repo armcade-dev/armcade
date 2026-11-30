@@ -24,7 +24,7 @@ import (
 
 func newGamesCmd(env *Env) *cobra.Command {
 	return newGroupCmd("games", "Recognise games, inspect them and choose what runs them",
-		newGamesListCmd(env), newGamesShowCmd(env), newGamesUseCmd(env))
+		newGamesListCmd(env), newGamesShowCmd(env), logged(newGamesUseCmd(env)))
 }
 
 func newGamesListCmd(env *Env) *cobra.Command {

@@ -16,7 +16,7 @@ import (
 
 func newEmulatorsFilesCmd(env *Env) *cobra.Command {
 	return newGroupCmd("files", "List and install the system files (BIOS, keys, firmware) an emulator reads",
-		newFilesListCmd(env), newFilesAddCmd(env))
+		newFilesListCmd(env), logged(newFilesAddCmd(env)))
 }
 
 // systemFile is one system file an emulator reads, and where it has it when installed.

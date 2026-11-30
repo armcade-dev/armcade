@@ -16,8 +16,9 @@ import (
 
 func newEmulatorsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("emulators", "Install and inspect emulators",
-		newEmulatorsListCmd(env), newEmulatorsShowCmd(env), newEmulatorsInstallCmd(env), newEmulatorsUpdateCmd(env),
-		newEmulatorsUseCmd(env), newEmulatorsFilesCmd(env), newEmulatorsRemoveCmd(env))
+		newEmulatorsListCmd(env), newEmulatorsShowCmd(env), logged(newEmulatorsInstallCmd(env)),
+		logged(newEmulatorsUpdateCmd(env)),
+		logged(newEmulatorsUseCmd(env)), newEmulatorsFilesCmd(env), logged(newEmulatorsRemoveCmd(env)))
 }
 
 type emulatorsListOutput struct {
