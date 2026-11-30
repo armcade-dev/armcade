@@ -30,6 +30,8 @@ const (
 	ExecFailed          = "exec_failed"
 	DownloadFailed      = "download_failed"
 	BuildUnavailable    = "build_unavailable"
+	VulkanMissing       = "vulkan_missing"
+	DiskLow             = "disk_low"
 )
 
 // Params are the values the plugin interpolates into its translated text.

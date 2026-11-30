@@ -16,7 +16,8 @@ type deviceOutput device.Info
 
 func (o deviceOutput) String() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "arch:      %s\npage size: %d\nlanguage:  %s\n", o.Arch, o.PageSize, orDash(o.Language))
+	fmt.Fprintf(&b, "arch:      %s\npage size: %d\nlanguage:  %s\nvulkan:    %s\n", o.Arch, o.PageSize,
+		orDash(o.Language), orDash(strings.Join(o.Vulkan, ", ")))
 	if len(o.Controllers) > 0 {
 		rows := make([][]string, len(o.Controllers))
 		for i, c := range o.Controllers {

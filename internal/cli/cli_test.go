@@ -55,7 +55,7 @@ func runWith(t *testing.T, dirs paths.Dirs, extra func(env *Env) *cobra.Command,
 // testEnv returns an environment on dirs with the embedded catalog and no network.
 func testEnv(dirs paths.Dirs) *Env {
 	return &Env{Dirs: dirs, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: &http.Client{Transport: offline{}},
-		Device: fakeDevice}
+		Device: fakeDevice, FreeSpace: func(string) (uint64, error) { return 64 << 30, nil }}
 }
 
 // fakeDevice is a handheld with Steam's virtual pad and one screen, in Spanish.
@@ -63,8 +63,9 @@ var fakeDevice = device.Source{
 	Root: fstest.MapFS{
 		"proc/bus/input/devices": {Data: []byte("I: Bus=0003 Vendor=28de Product=11ff Version=0001\n" +
 			"N: Name=\"Microsoft X-Box 360 pad 0\"\nH: Handlers=event5 js0\n")},
-		"sys/class/drm/card0-DSI-1/status": {Data: []byte("connected\n")},
-		"sys/class/drm/card0-DSI-1/modes":  {Data: []byte("1080x1920\n")},
+		"sys/class/drm/card0-DSI-1/status":                  {Data: []byte("connected\n")},
+		"sys/class/drm/card0-DSI-1/modes":                   {Data: []byte("1080x1920\n")},
+		"usr/share/vulkan/icd.d/freedreno_icd.aarch64.json": {Data: []byte("{}")},
 	},
 	Getenv:   func(k string) string { return map[string]string{"LANG": "es_ES.UTF-8"}[k] },
 	PageSize: 4096, Arch: "aarch64",

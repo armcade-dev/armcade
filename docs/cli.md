@@ -10,9 +10,10 @@ games (see [architecture](architecture.md#games-are-paths)).
 ```text
 armcade
 ├── version                                   v1  {version, api, arch}
-├── doctor                                    v1  checks everything and reports problems
+├── doctor                                    v1  each system's emulator and what stops it (as emulators list), a
+│                                                 Vulkan driver, 1 GiB free for armcade's data; ok: nothing found
 ├── device show                               v1  detected arch, page size, language, controllers (joysticks),
-│                                                 screens (connected outputs)
+│                                                 screens (connected outputs), Vulkan drivers
 ├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program
@@ -175,6 +176,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game) |
 | `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
 | `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
+| `vulkan_missing` | — | No Vulkan driver installed (doctor) |
+| `disk_low` | `path`, `free`, `needed` | Less free space than armcade needs for its data (doctor) |
 | `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |

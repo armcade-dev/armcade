@@ -16,6 +16,9 @@
         "name": "DSI-1",
         "mode": "1080x1920"
       }
+    ],
+    "vulkan": [
+      "freedreno"
     ]
   }
 }

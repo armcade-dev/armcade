@@ -37,6 +37,7 @@ func TestJSONContract(t *testing.T) {
 		args []string
 	}{
 		{"device-show", []string{"device", "show"}},
+		{"doctor", []string{"doctor"}},
 		{"emulators-list-empty", []string{"emulators", "list"}},
 		{"emulators-install", []string{"emulators", "install", "eden", "--from", self, "--version", "v1"}},
 		{"emulators-files-add", []string{"emulators", "files", "add", "eden", "prod_keys=" + keys}},

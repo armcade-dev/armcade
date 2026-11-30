@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "data": {
+    "ok": false,
+    "systems": [
+      {
+        "system": "switch",
+        "emulator": "eden",
+        "choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "eden"
+            },
+            "message": "Eden is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "eden",
+              "keys": [
+                "prod_keys",
+                "firmware"
+              ]
+            },
+            "message": "Eden needs system files: prod_keys, firmware"
+          }
+        ]
+      }
+    ],
+    "device": []
+  }
+}

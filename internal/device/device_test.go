@@ -1,6 +1,7 @@
 package device
 
 import (
+	"slices"
 	"testing"
 	"testing/fstest"
 )
@@ -20,10 +21,12 @@ H: Handlers=js1 event6
 
 func TestDetect(t *testing.T) {
 	root := fstest.MapFS{
-		"proc/bus/input/devices":              {Data: []byte(inputDevices)},
-		"sys/class/drm/card0-DSI-1/status":    {Data: []byte("connected\n")},
-		"sys/class/drm/card0-DSI-1/modes":     {Data: []byte("1080x1920\n720x1280\n")},
-		"sys/class/drm/card0-HDMI-A-1/status": {Data: []byte("disconnected\n")},
+		"proc/bus/input/devices":                            {Data: []byte(inputDevices)},
+		"sys/class/drm/card0-DSI-1/status":                  {Data: []byte("connected\n")},
+		"sys/class/drm/card0-DSI-1/modes":                   {Data: []byte("1080x1920\n720x1280\n")},
+		"sys/class/drm/card0-HDMI-A-1/status":               {Data: []byte("disconnected\n")},
+		"usr/share/vulkan/icd.d/freedreno_icd.aarch64.json": {Data: []byte("{}")},
+		"usr/share/vulkan/icd.d/lvp_icd.aarch64.json":       {Data: []byte("{}")},
 	}
 	env := map[string]string{"LANG": "es_ES.UTF-8"}
 	info := Detect(Source{Root: root, Getenv: func(k string) string { return env[k] }, PageSize: 4096, Arch: "aarch64"})
@@ -36,6 +39,9 @@ func TestDetect(t *testing.T) {
 	}
 	if len(info.Screens) != 1 || info.Screens[0] != (Screen{"DSI-1", "1080x1920"}) {
 		t.Errorf("screens: %+v", info.Screens)
+	}
+	if !slices.Equal(info.Vulkan, []string{"freedreno", "lvp"}) {
+		t.Errorf("vulkan: %v", info.Vulkan)
 	}
 }
 
@@ -60,7 +66,8 @@ func TestLanguage(t *testing.T) {
 
 func TestDetectsNothingOnAnEmptyMachine(t *testing.T) {
 	info := Detect(Source{Root: fstest.MapFS{}, Getenv: func(string) string { return "" }})
-	if info.Controllers == nil || info.Screens == nil || len(info.Controllers)+len(info.Screens) != 0 {
+	if info.Controllers == nil || info.Screens == nil || info.Vulkan == nil ||
+		len(info.Controllers)+len(info.Screens)+len(info.Vulkan) != 0 {
 		t.Errorf("want empty lists, not null in JSON: %+v", info)
 	}
 }

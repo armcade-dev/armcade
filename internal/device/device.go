@@ -1,5 +1,5 @@
 // Package device detects what armcade adapts to on the machine it runs on: the kernel's memory page size (some
-// emulator builds exist per page size), the system language, the controllers and the screens.
+// emulator builds exist per page size), the system language, the controllers, the screens and the Vulkan drivers.
 package device
 
 import (
@@ -20,6 +20,7 @@ type Info struct {
 	Language    string        `json:"language,omitempty"` // BCP 47 ("es-ES"), from the locale
 	Controllers []Controller  `json:"controllers"`
 	Screens     []Screen      `json:"screens"`
+	Vulkan      []string      `json:"vulkan"` // installed Vulkan drivers (ICD manifests); emulators need one
 }
 
 // Controller is a game controller the kernel sees as a joystick.
@@ -48,8 +49,25 @@ type Source struct {
 func Detect(src Source) Info {
 	return Info{
 		Arch: src.Arch, PageSize: src.PageSize, Language: language(src.Getenv),
-		Controllers: controllers(src.Root), Screens: screens(src.Root),
+		Controllers: controllers(src.Root), Screens: screens(src.Root), Vulkan: vulkanDrivers(src.Root),
 	}
+}
+
+// vulkanDrivers returns the Vulkan drivers installed system-wide, by the name of their ICD manifest ("freedreno",
+// "radeon"). Emulator AppImages bring the Vulkan loader, not the driver for the GPU.
+func vulkanDrivers(root fs.FS) []string {
+	out := []string{}
+	for _, dir := range []string{"usr/share/vulkan/icd.d", "etc/vulkan/icd.d", "usr/local/share/vulkan/icd.d"} {
+		manifests, _ := fs.Glob(root, dir+"/*.json")
+		for _, m := range manifests {
+			name, _, _ := strings.Cut(path.Base(m), "_icd") // freedreno_icd.aarch64.json → freedreno
+			name = strings.TrimSuffix(name, ".json")
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
 }
 
 // language returns the locale's language as BCP 47: "es_ES.UTF-8" → "es-ES". The C and POSIX locales have none.

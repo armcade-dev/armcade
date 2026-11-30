@@ -41,6 +41,8 @@ type Env struct {
 	Catalog catalog.Source
 	HTTP    *http.Client
 	Device  device.Source // what device show reads; a fake one in tests
+	// FreeSpace returns the bytes free for a user on the file system holding path; injected so tests fake it.
+	FreeSpace func(path string) (uint64, error)
 }
 
 // builds returns the emulators the catalog lists.
@@ -93,7 +95,8 @@ func NewRootCmd(env *Env) *cobra.Command {
 	}
 	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
 	root.AddCommand(newVersionCmd(env), newGamesCmd(env), newSystemsCmd(env), newEmulatorsCmd(env), newConfigCmd(env),
-		newDeviceCmd(env), logged(newRunCmd(env)), newLogsCmd(env), newSelfCmd(env))
+		newDeviceCmd(env), newDoctorCmd(env), logged(newRunCmd(env)), newLogsCmd(env),
+		newSelfCmd(env))
 	return root
 }
 
@@ -101,6 +104,7 @@ func NewRootCmd(env *Env) *cobra.Command {
 func Run(args []string, stdout, stderr io.Writer) int {
 	env := &Env{Stdout: stdout, Stderr: stderr, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient()}
 	env.Device = device.Source{Root: os.DirFS("/"), Getenv: os.Getenv, PageSize: os.Getpagesize(), Arch: env.Arch}
+	env.FreeSpace = freeSpace
 	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters
 	dirs, err := paths.FromEnv(os.Getenv, home)
 	if err != nil {
