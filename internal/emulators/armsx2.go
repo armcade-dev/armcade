@@ -70,6 +70,9 @@ func editARMSX2(home Home, edit func(*ini.File)) error {
 	})
 }
 
+// Prepare writes the [UI] keys of PCSX2.ini that keep ARMSX2's dialogs from popping up over a game.
+func (ARMSX2) Prepare(home Home) error { return editARMSX2(home, func(*ini.File) {}) }
+
 // armsx2BIOSDir is where ARMSX2 looks for BIOS files: its [Folders] Bios, relative to its root, "bios" by default.
 func armsx2BIOSDir(home Home, f *ini.File) string {
 	dir, _ := f.Get("Folders", "Bios")

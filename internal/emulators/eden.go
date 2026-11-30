@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -32,6 +34,25 @@ func (Eden) Command(r LaunchRequest) Command {
 			"DISABLE_AUTO_UPDATES=1",
 		},
 	}
+}
+
+// edenUnattended are the [UI] keys of qt-config.ini that keep Eden's dialogs from popping up over a game: no
+// confirmation to quit (Steam's exit closes the window; 2 is never ask) and no update check.
+var edenUnattended = map[string]string{"confirmStop": "2", "check_for_updates": "false"}
+
+// Prepare writes edenUnattended into qt-config.ini, creating it when Eden never ran: its config folder then exists,
+// so Eden does not offer to migrate another emulator's data on its first start either.
+func (Eden) Prepare(home Home) error {
+	path, err := edenFile(home.Config, "")
+	if err != nil {
+		return err
+	}
+	return editINI(path, func(f *ini.File) {
+		for _, key := range slices.Sorted(maps.Keys(edenUnattended)) {
+			f.Set("UI", key+`\default`, "false")
+			f.Set("UI", key, edenUnattended[key])
+		}
+	})
 }
 
 // SystemFiles: the console's keys and firmware; title keys only for games dumped without their ticket.

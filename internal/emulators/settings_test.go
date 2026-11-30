@@ -380,3 +380,16 @@ func TestDolphinWiiLanguageSurvivesItsSysconfBackup(t *testing.T) {
 		}
 	}
 }
+
+func TestEdenPreparesItsConfigSoNoDialogPopsUp(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	if err := (Eden{}).Prepare(home); err != nil { // Eden never ran: no config yet
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home.Config, "eden", "qt-config.ini"))
+	want := "[UI]\ncheck_for_updates\\default=false\ncheck_for_updates=false\n" +
+		"confirmStop\\default=false\nconfirmStop=2\n"
+	if string(data) != want {
+		t.Errorf("qt-config.ini:\n%s\nwant\n%s", data, want)
+	}
+}

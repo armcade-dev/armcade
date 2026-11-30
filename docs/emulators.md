@@ -69,6 +69,10 @@ type SystemFilesUser interface { // not implemented by emulators without system 
 	InstallSystemFile(home Home, key, path string) error       // copies; a firmware may be a zip
 }
 
+type Preparer interface { // run calls it before each game: keys that keep the emulator's dialogs off the game
+	Prepare(home Home) error // writes only what changed; Dolphin needs none (one-run -C overrides instead)
+}
+
 type ApplyRequest struct {
 	Values  setting.Values           // effective values: device < emulator
 	PerGame map[string]setting.Values // by game path; overrides written to the emulator's per-game files
@@ -233,8 +237,8 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Config: everything under `$XDG_CONFIG_HOME/ARMSX2`: `inis/PCSX2.ini`, RetroAchievements token in
   `inis/secrets.ini`, per-game `gamesettings/` (named after the serial and the ELF's CRC: not offered yet).
   Armcade writes `[UI] SettingsVersion=1` into a `PCSX2.ini` without it: ARMSX2 offers to reset one without it to
-  its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad. It also pins
-  `[UI] SetupWizardIncomplete=false` (the first-run wizard opens even with `-nogui -batch` when a run of ARMSX2's own
+  its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad. Before each
+  run (`Preparer`) it also pins `[UI] SetupWizardIncomplete=false` (the first-run wizard opens even with `-nogui -batch` when a run of ARMSX2's own
   left it unfinished) and `ConfirmShutdown=false` (asked when the window is closed). A memory card still being written
   on exit asks anyway ("Memory Card Busy"): nothing turns it off. Boot errors (a bad BIOS, Vulkan) are a dialog that
   leaves ARMSX2 open.
@@ -295,7 +299,11 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Source: Forgejo releases at `git.eden-emu.dev` (its GitHub mirror is blocked by a DMCA notice); assets served from
   `stable.eden-emu.dev`, `clang-pgo` variant (upstream's recommendation), `.zsync` per variant.
 - Config: `~/.config/eden/qt-config.ini` (Qt INI: string values are written quoted, so commas and non-ASCII
-  survive); keys and firmware under `~/.local/share/eden/`.
+  survive); keys and firmware under `~/.local/share/eden/`. Eden has no config version: a file armcade creates loads
+  as is. Before each run (`Preparer`) armcade pins `[UI] confirmStop=2` (never ask: Steam's exit closes the window)
+  and `check_for_updates=false`, each with `\default=false` (Eden ignores a value whose companion says default).
+  Creating the config also skips Eden's first-start offer to migrate yuzu's or another fork's data. Not pinned: the
+  controller applet (`[LibraryApplet] controller_applet_mode`, whose values differ between stable and nightly).
 - Settings: `async_shaders` → `[Renderer] use_asynchronous_shaders`. Own: `console_mode` (`docked`, `handheld`) →
   `[System] use_docked_mode`; `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
   default on aarch64 only, as Eden has it there only. Some games break under NCE (Tears of the Kingdom with the

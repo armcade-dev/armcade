@@ -144,13 +144,15 @@ of the directory, so a reader never sees a partial file.
 ## Writes happen when things change
 
 Armcade keeps no copy of what emulators already store: settings live in each emulator's config and system files
-in its folders, written when the user changes them, never at `run`:
+in its folders, written when the user changes them. At `run`, only the keys that keep an emulator's dialogs off the
+game (quit confirmations, first-run wizards, update checks) are written, by adapters that need them (`Preparer`):
 
 | Trigger | Written |
 |---|---|
 | `config set|unset` (emulator, later game) | The emulator's config / its per-game file |
 | RetroAchievements login or logout | Account keys in every emulator that supports it |
 | `emulators files add` | Copies in the emulator's folders |
+| `run` (Eden, ARMSX2) | Their unattended keys, only when they differ |
 
 Known limitation: Armcade does not check whether the emulator is running. ARMSX2, Dolphin and Eden rewrite their
 config on exit, so a change made while the game is open can be lost.

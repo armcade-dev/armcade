@@ -23,6 +23,13 @@ type Emulator interface {
 	Command(r LaunchRequest) Command
 }
 
+// Preparer is an emulator whose config needs keys before it runs a game Steam launched: the ones that keep its
+// dialogs, which no pad can answer (a first-run wizard, a confirmation to quit), from popping up over the game.
+// Prepare writes them while the emulator is not running, and only what changed.
+type Preparer interface {
+	Prepare(home Home) error
+}
+
 // LaunchRequest is everything an adapter may need to build its command; new needs (settings, device info) are
 // new fields, not new parameters.
 type LaunchRequest struct {
@@ -44,6 +51,8 @@ var (
 	_ Configurable    = Dolphin{}
 	_ Configurable    = ARMSX2{}
 	_ SystemFilesUser = ARMSX2{}
+	_ Preparer        = Eden{}
+	_ Preparer        = ARMSX2{}
 )
 
 // All returns every adapter.

@@ -96,8 +96,19 @@ func write(t *testing.T, path string, data []byte) {
 
 func TestRunExecsEdenWithACleanEnvironment(t *testing.T) {
 	f := newFixture(t, true, nil)
+	var prepared []string
+	f.runner.Prepare = func(b emulators.Build) error {
+		if len(*f.calls) > 0 {
+			t.Error("prepared after exec")
+		}
+		prepared = append(prepared, b.ID)
+		return nil
+	}
 	if err := f.runner.Run(f.game); err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Equal(prepared, []string{"eden"}) {
+		t.Errorf("prepared %v, want eden before exec", prepared)
 	}
 	if len(*f.calls) != 1 {
 		t.Fatalf("exec called %d times", len(*f.calls))

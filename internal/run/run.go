@@ -29,6 +29,8 @@ type Runner struct {
 	Check   func(emulators.Build) ([]*errs.Error, error)        // what stops it from running (package check)
 	// Install installs a missing emulator, or version of it ("" for its latest); nil reports it instead.
 	Install func(b emulators.Build, version string) error
+	// Prepare writes the config the emulator needs to run the game unattended (emulators.Preparer); nil skips it.
+	Prepare func(emulators.Build) error
 	Store   emulators.Store
 	Environ []string
 	Exec    func(argv0 string, argv, envv []string) error // syscall.Exec in production
@@ -39,8 +41,15 @@ type Runner struct {
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
 // emulators chosen for them, the real environment and exec.
 func New(among []systems.System, store emulators.Store, chosen choices.Store,
-	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build, string) error, logs string) Runner {
+	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build, string) error,
+	home emulators.Home, logs string) Runner {
 	return Runner{
+		Prepare: func(b emulators.Build) error {
+			if p, ok := b.Emulator.(emulators.Preparer); ok {
+				return p.Prepare(home)
+			}
+			return nil
+		},
 		Systems: among,
 		Pick:    chosen.PickFor(),
 		Check:   check,
@@ -56,6 +65,7 @@ func New(among []systems.System, store emulators.Store, chosen choices.Store,
 // Plan is a checked, ready to exec run.
 type Plan struct {
 	Game     systems.File
+	Build    emulators.Build
 	Emulator string
 	Version  string // the emulator version run
 	Args     []string
@@ -122,7 +132,7 @@ func (r Runner) Plan(path string) (Plan, error) {
 		return Plan{}, err
 	}
 	cmd := build.Emulator.Command(emulators.LaunchRequest{Executable: exe, Game: path, Arch: r.Store.Arch})
-	return Plan{Game: game, Emulator: build.ID, Version: version, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
+	return Plan{Game: game, Build: build, Emulator: build.ID, Version: version, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
 
 // executable returns the AppImage of the picked version, the current one when none is picked, and that version.
@@ -155,6 +165,11 @@ func (r Runner) Run(path string) error {
 	}
 	result := Result{Path: path, Emulator: plan.Emulator, EmulatorVersion: plan.Version, At: r.Now().UTC(),
 		Status: Started}
+	if r.Prepare != nil {
+		if err := r.Prepare(plan.Build); err != nil {
+			return r.fail(result, err)
+		}
+	}
 	_ = r.record(result) // a diagnostic: a full disk or a read-only log folder must not stop the game
 	if err := r.Exec(plan.Args[0], plan.Args, plan.Env); err != nil {
 		return r.fail(result, errs.New(errs.ExecFailed, errs.Params{"emulator": plan.Emulator, "errno": errno(err)},
