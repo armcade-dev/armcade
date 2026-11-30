@@ -47,8 +47,9 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 
 Each one is an adapter plus its builds in the catalog, and a system that recognises its games by content.
 
-- [ ] **Dolphin** (GameCube, Wii): builds `dolphin` and `dolphin-dev`; recognise RVZ, ISO, GCZ, WBFS by game ID;
-  language per system (GameCube and Wii store it differently); per-game `GameSettings/<ID>.ini`.
+- [x] **Dolphin** (GameCube, Wii): builds `dolphin` and `dolphin-dev`; recognise RVZ, ISO, GCZ, WBFS by game ID;
+  language per system (GameCube and Wii store it differently); per-game `GameSettings/<ID>.ini`; Steam's pad.
+  - [ ] Validate on the Odin: launch, settings applied, the pad's axes.
 - [ ] **ARMSX2** (PS2) on aarch64, PCSX2 on x86_64: BIOS as a required system file; AppImage per kernel page size
   (4K/16K); disc serial as identity.
 - [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin

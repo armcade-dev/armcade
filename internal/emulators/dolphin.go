@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -69,9 +70,10 @@ var dolphinSettings = []dolphinSetting{
 	}, "en-US", dolphinPlace{dolphinSysconf, "", "IPL.LNG"}, dolphinPlace{"", "Wii", "Language"}},
 }
 
-// Settings: the internal resolution, and the language of each system.
+// Settings: player 1's pad, the internal resolution, and the language of each system.
 func (Dolphin) Settings() []config.Setting {
-	var out []config.Setting
+	out := []config.Setting{{Spec: vocabulary(config.Controller),
+		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"}}
 	for _, s := range dolphinSettings {
 		spec := vocabulary(s.setting)
 		spec.Default = s.def
@@ -120,6 +122,15 @@ func dolphinSettingsOf(system systems.ID) []dolphinSetting {
 // default, or for a game follows Dolphin's.
 func (Dolphin) ReadSettings(home Home, at Place) (map[string]string, error) {
 	values := map[string]string{}
+	if at.Game == "" {
+		pad, err := readDolphinPad(home)
+		if err != nil {
+			return nil, err
+		}
+		if pad != "" {
+			values[config.Controller] = pad
+		}
+	}
 	for _, s := range dolphinSettingsOf(at.System) {
 		path, place, err := s.where(home, at)
 		if err != nil {
@@ -167,6 +178,11 @@ func readDolphin(path string, place dolphinPlace) (string, bool, error) {
 // ApplySettings writes values into Dolphin's config, or a game's file, for at's system; an empty value removes
 // the key (Dolphin's default applies, or for a game Dolphin's value). Dolphin reads them when it starts.
 func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) error {
+	if pad, ok := values[config.Controller]; ok && at.Game == "" {
+		if err := setDolphinPad(home, pad); err != nil {
+			return err
+		}
+	}
 	for _, s := range dolphinSettingsOf(at.System) {
 		value, ok := values[s.setting]
 		if !ok {
@@ -220,4 +236,90 @@ func writeSysconf(path, key, value string) error {
 		return err
 	}
 	return state.WriteFile(path, data, 0o644)
+}
+
+// dolphinSteamPad is Steam's virtual gamepad through Dolphin's evdev backend, named as the kernel names it.
+// Dolphin's SDL backend names it after Steam's virtualgamepadinfo.txt instead, which changes with the handheld
+// ("#SettingsController_SteamController" on an Odin 3, "SteamOS Handheld Controller" on a Thor).
+const dolphinSteamPad = "evdev/0/Microsoft X-Box 360 pad 0"
+
+// The pad's controls as Dolphin's evdev backend names them: buttons by their event code without BTN_ (the Xbox
+// X button is BTN_NORTH, its Y BTN_WEST), axes by index in event code order (X, Y, the left trigger, RX, RY, the right
+// trigger, then the d-pad's hat); a vertical axis grows downwards.
+const (
+	padSouth, padEast, padX, padY = "`SOUTH`", "`EAST`", "`NORTH`", "`WEST`"
+	padLB, padRB                  = "`TL`", "`TR`"
+	padBack, padStart, padGuide   = "`SELECT`", "`START`", "`MODE`"
+	padL3                         = "`THUMBL`"
+	padLT, padRT                  = "`Axis 2+`", "`Axis 5+`"
+)
+
+// dolphinGCPad is GameCube pad 1 on the gamepad, laid out as Dolphin's own SDL Gamepad profile
+// (Data/Sys/Profiles/GCPad): face buttons by position, Z on the right shoulder.
+var dolphinGCPad = map[string]string{
+	"Buttons/A": padSouth, "Buttons/B": padEast, "Buttons/X": padX, "Buttons/Y": padY,
+	"Buttons/Z": padRB, "Buttons/Start": padStart,
+	"Main Stick/Up": "`Axis 1-`", "Main Stick/Down": "`Axis 1+`", "Main Stick/Left": "`Axis 0-`",
+	"Main Stick/Right": "`Axis 0+`", "Main Stick/Calibration": "100.00",
+	"C-Stick/Up": "`Axis 4-`", "C-Stick/Down": "`Axis 4+`", "C-Stick/Left": "`Axis 3-`",
+	"C-Stick/Right": "`Axis 3+`", "C-Stick/Calibration": "100.00",
+	"Triggers/L": padLT, "Triggers/R": padRT, "Triggers/L-Analog": padLT, "Triggers/R-Analog": padRT,
+	"D-Pad/Up": "`Axis 7-`", "D-Pad/Down": "`Axis 7+`", "D-Pad/Left": "`Axis 6-`", "D-Pad/Right": "`Axis 6+`",
+}
+
+// dolphinWiimote is Wii Remote 1, emulated, with a Nunchuk, on the gamepad: Dolphin ships no gamepad default for it,
+// so the layout most games want (pointer on the right stick, the Nunchuk's stick on the left), as frontends set it.
+var dolphinWiimote = map[string]string{
+	"Source": "1", "Extension": "Nunchuk",
+	"Buttons/A": padSouth, "Buttons/B": padRT, "Buttons/1": padX, "Buttons/2": padY,
+	"Buttons/-": padBack, "Buttons/+": padStart, "Buttons/Home": padGuide,
+	"D-Pad/Up": "`Axis 7-`", "D-Pad/Down": "`Axis 7+`", "D-Pad/Left": "`Axis 6-`", "D-Pad/Right": "`Axis 6+`",
+	"IR/Up": "`Axis 4-`", "IR/Down": "`Axis 4+`", "IR/Left": "`Axis 3-`", "IR/Right": "`Axis 3+`",
+	"Shake/X": padRB, "Shake/Y": padRB, "Shake/Z": padRB,
+	"Nunchuk/Stick/Up": "`Axis 1-`", "Nunchuk/Stick/Down": "`Axis 1+`", "Nunchuk/Stick/Left": "`Axis 0-`",
+	"Nunchuk/Stick/Right": "`Axis 0+`",
+	"Nunchuk/Buttons/C":   padLB, "Nunchuk/Buttons/Z": padLT,
+	"Nunchuk/Shake/X": padL3, "Nunchuk/Shake/Y": padL3, "Nunchuk/Shake/Z": padL3,
+}
+
+// dolphinPads are the files and sections player 1 is bound in.
+var dolphinPads = []struct {
+	file, section string
+	binds         map[string]string
+}{
+	{"GCPadNew.ini", "GCPad1", dolphinGCPad},
+	{"WiimoteNew.ini", "Wiimote1", dolphinWiimote},
+}
+
+// readDolphinPad tells whether player 1 is on Steam's virtual gamepad.
+func readDolphinPad(home Home) (string, error) {
+	data, err := os.ReadFile(filepath.Join(home.Config, "dolphin-emu", dolphinPads[0].file))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if device, _ := ini.Parse(data).Get(dolphinPads[0].section, "Device"); device == dolphinSteamPad {
+		return "steam", nil
+	}
+	return "", nil
+}
+
+// setDolphinPad binds GameCube pad 1 and Wii Remote 1 to pad ("steam"), replacing their bindings, or with "" gives
+// them back to Dolphin's defaults (the keyboard).
+func setDolphinPad(home Home, pad string) error {
+	for _, p := range dolphinPads {
+		err := editINI(filepath.Join(home.Config, "dolphin-emu", p.file), func(f *ini.File) {
+			f.DeleteFunc(p.section, func(string) bool { return true }) // player 1 is armcade's: no stale binding
+			if pad == "" {
+				return
+			}
+			f.Set(p.section, "Device", dolphinSteamPad)
+			for _, key := range slices.Sorted(maps.Keys(p.binds)) {
+				f.Set(p.section, key, p.binds[key])
+			}
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -254,7 +254,15 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Launch: `-b -C Dolphin.Display.Fullscreen=True -C Dolphin.Analytics.PermissionAsked=True -e <game>`: no main
   window, fullscreen, and no analytics prompt on the first run (analytics stay off, Dolphin's default), for that run
   only (`-C <System>.<Section>.<Key>=<Value>` overrides are not saved).
-- Controller: bundled SDL3 names Steam's virtual pad `SteamOS Handheld Controller`; Y axes inverted.
+- Controller: `controller steam` binds player 1 to Steam's virtual pad through Dolphin's evdev backend, as the
+  kernel names it (`evdev/0/Microsoft X-Box 360 pad 0`): the bundled SDL3 names it after Steam's
+  `virtualgamepadinfo.txt`, which changes with the handheld. GameCube pad 1 (`GCPadNew.ini [GCPad1]`) laid out as
+  Dolphin's own `SDL Gamepad` profile (`Data/Sys/Profiles/GCPad`); Wii Remote 1 (`WiimoteNew.ini [Wiimote1]`)
+  emulated with a Nunchuk, as Dolphin ships no gamepad default for it: A south, B right trigger, 1/2 west/north,
+  −/+/Home Back/Start/Guide, pointer on the right stick, shake on the right shoulder, Nunchuk stick on the left stick,
+  C/Z left shoulder/trigger. Evdev axes go by index (sticks 0/1 and 3/4, triggers 2 and 5, d-pad 6/7; `-` is up).
+  GameCube port 1 stays a standard controller on Wii too (Dolphin's default), so Wii games that take a GameCube pad
+  (Mario Kart Wii, Smash Bros. Brawl) see both and follow the one pressed. Checked on the Odin with Mario Kart Wii.
 - Gecko codes enabled by name without the `[author]` suffix; in hardcore only
   `[Gecko_RetroAchievements_Verified]` codes are allowed.
 

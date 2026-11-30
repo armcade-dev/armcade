@@ -264,3 +264,37 @@ func TestDolphinRenderScaleForItselfAndAGame(t *testing.T) {
 		t.Errorf("after reset, the game follows Dolphin: %v", game)
 	}
 }
+
+func TestDolphinBindsPlayerOneToSteamsPad(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	gc := filepath.Join(home.Config, "dolphin-emu", "GCPadNew.ini")
+	writeFile(t, gc, "[GCPad2]\nDevice = SDL/1/Other\n")
+	if err := (Dolphin{}).ApplySettings(home, Place{}, map[string]string{config.Controller: "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string][]string{
+		gc: {"[GCPad1]", "Device=evdev/0/Microsoft X-Box 360 pad 0", "Buttons/A=`SOUTH`", "Main Stick/Up=`Axis 1-`",
+			"[GCPad2]\nDevice = SDL/1/Other"},
+		filepath.Join(home.Config, "dolphin-emu", "WiimoteNew.ini"): {"[Wiimote1]", "Source=1", "Extension=Nunchuk",
+			"IR/Up=`Axis 4-`", "Nunchuk/Stick/Left=`Axis 0-`"},
+	} {
+		data, _ := os.ReadFile(file)
+		for _, w := range want {
+			if !strings.Contains(string(data), w) {
+				t.Errorf("%s lacks %q:\n%s", file, w, data)
+			}
+		}
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, Place{}); got[config.Controller] != "steam" {
+		t.Errorf("read back %v", got)
+	}
+	if err := (Dolphin{}).ApplySettings(home, Place{}, map[string]string{config.Controller: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, Place{}); got[config.Controller] != "" {
+		t.Errorf("after reset: %v", got)
+	}
+	if data, _ := os.ReadFile(gc); !strings.Contains(string(data), "[GCPad2]\nDevice = SDL/1/Other") {
+		t.Errorf("another pad's binding was lost:\n%s", data)
+	}
+}
