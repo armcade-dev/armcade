@@ -245,6 +245,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Config: `~/.config/dolphin-emu/` (`Dolphin.ini`, `GFX.ini`, `GCPadNew.ini`, `WiimoteNew.ini`, `Hotkeys.ini`,
   `RetroAchievements.ini`, `Profiles/`), `~/.local/share/dolphin-emu/GameSettings/`, Wii language in the NAND's
   binary `SYSCONF` (`IPL.LNG`).
+- Settings: `render_scale` → `GFX.ini [Settings] InternalResolution`; for a game,
+  `GameSettings/<game ID>.ini [Video_Settings] InternalResolution`, a legacy section Dolphin maps onto the same
+  setting (`ConfigLoaders/GameConfigLoader.cpp`).
 - Launch: `-b -C Dolphin.Display.Fullscreen=True -C Dolphin.Analytics.PermissionAsked=True -e <game>`: no main
   window, fullscreen, and no analytics prompt on the first run (analytics stay off, Dolphin's default), for that run
   only (`-C <System>.<Section>.<Key>=<Value>` overrides are not saved).

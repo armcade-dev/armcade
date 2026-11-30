@@ -233,3 +233,34 @@ func TestEdenWritesBooleansAsItReadsThem(t *testing.T) {
 		t.Errorf("read back %v", got)
 	}
 }
+
+func TestDolphinRenderScaleForItselfAndAGame(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	const melee = "gc:GALE01"
+	if err := (Dolphin{}).ApplySettings(home, "", map[string]string{config.RenderScale: "3"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Dolphin{}).ApplySettings(home, melee, map[string]string{config.RenderScale: "2"}); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		filepath.Join(home.Config, "dolphin-emu", "GFX.ini"):                    "[Settings]\nInternalResolution=3\n",
+		filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GALE01.ini"): "[Video_Settings]\nInternalResolution=2\n",
+	}
+	for path, want := range files {
+		if data, _ := os.ReadFile(path); string(data) != want {
+			t.Errorf("%s:\n%s\nwant\n%s", path, data, want)
+		}
+	}
+	own, _ := Dolphin{}.ReadSettings(home, "")
+	game, _ := Dolphin{}.ReadSettings(home, melee)
+	if own[config.RenderScale] != "3" || game[config.RenderScale] != "2" {
+		t.Errorf("read back %v and %v", own, game)
+	}
+	if err := (Dolphin{}).ApplySettings(home, melee, map[string]string{config.RenderScale: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if game, _ := (Dolphin{}).ReadSettings(home, melee); len(game) != 0 {
+		t.Errorf("after reset, the game follows Dolphin: %v", game)
+	}
+}

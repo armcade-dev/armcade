@@ -192,3 +192,17 @@ func TestConfigOfAGameErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigOfAGameCubeGame(t *testing.T) {
+	dirs := testDirs(t)
+	melee := filepath.Join(t.TempDir(), "Super Smash Bros. Melee (USA).rvz")
+	write(t, melee, string(systemstest.RVZ("RVZ\x01", systemstest.Disc("GALE01", false))))
+	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin-dev", "--game", melee,
+		"render_scale", "2"))
+	if v.Value != "2" || v.From != config.FromGame {
+		t.Errorf("got %+v", v)
+	}
+	if _, err := os.Stat(filepath.Join(dirs.UserData, "dolphin-emu", "GameSettings", "GALE01.ini")); err != nil {
+		t.Errorf("Dolphin's file for the game: %v", err)
+	}
+}
