@@ -300,9 +300,9 @@ func gameSettings(env *Env, e emulators.Emulator, identity string) ([]config.Val
 		return []config.Value{}, nil
 	}
 	if identity != "" {
-		return settings.All(env.Dirs.UserConfig, config.GameTarget(e.ID(), identity))
+		return settings.All(env.home(), config.GameTarget(e.ID(), identity))
 	}
-	values, err := settings.All(env.Dirs.UserConfig, config.EmulatorTarget(e.ID()))
+	values, err := settings.All(env.home(), config.EmulatorTarget(e.ID()))
 	for i := range values {
 		values[i].From = config.FromEmulator
 	}

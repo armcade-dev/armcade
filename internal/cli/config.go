@@ -69,7 +69,7 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		values, err := settings.All(env.Dirs.UserConfig, t)
+		values, err := settings.All(env.home(), t)
 		if err != nil {
 			return err
 		}
@@ -95,7 +95,7 @@ func newConfigGetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		v, err := settings.Get(env.Dirs.UserConfig, t, args[0])
+		v, err := settings.Get(env.home(), t, args[0])
 		if err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		v, err := settings.Set(env.Dirs.UserConfig, t, args[0], args[1])
+		v, err := settings.Set(env.home(), t, args[0], args[1])
 		if err != nil {
 			return err
 		}
@@ -137,10 +137,10 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if err := settings.Unset(env.Dirs.UserConfig, t, args[0]); err != nil {
+		if err := settings.Unset(env.home(), t, args[0]); err != nil {
 			return err
 		}
-		v, err := settings.Get(env.Dirs.UserConfig, t, args[0]) // the default, or for a game the emulator's
+		v, err := settings.Get(env.home(), t, args[0]) // the default, or for a game the emulator's
 		if err != nil {
 			return err
 		}

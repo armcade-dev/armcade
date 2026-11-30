@@ -31,8 +31,8 @@ func Supported(e emulators.Emulator) []config.Setting {
 	return nil
 }
 
-// Set validates raw for key at t and writes it into the emulator's config, under userConfig (~/.config).
-func Set(userConfig string, t config.Target, key, raw string) (config.Value, error) {
+// Set validates raw for key at t and writes it into the emulator's config, under home.
+func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, error) {
 	spec, err := spec(t, key)
 	if err != nil {
 		return config.Value{}, err
@@ -43,11 +43,11 @@ func Set(userConfig string, t config.Target, key, raw string) (config.Value, err
 			errs.Params{"key": key, "value": raw, "kind": spec.Kind, "options": spec.Options},
 			fmt.Sprintf("invalid value %q for %s (want %s)", raw, key, wanted(spec)))
 	}
-	err = configurable(t).ApplySettings(userConfig, t.Game, map[string]string{key: v})
+	err = configurable(t).ApplySettings(home, t.Game, map[string]string{key: v})
 	if err != nil {
 		return config.Value{}, err
 	}
-	return Get(userConfig, t, key)
+	return Get(home, t, key)
 }
 
 func wanted(spec config.Spec) string {
@@ -58,19 +58,19 @@ func wanted(spec config.Spec) string {
 }
 
 // Unset resets key at t to the emulator's default, or for a game to the emulator's value.
-func Unset(userConfig string, t config.Target, key string) error {
+func Unset(home emulators.Home, t config.Target, key string) error {
 	if _, err := spec(t, key); err != nil {
 		return err
 	}
-	return configurable(t).ApplySettings(userConfig, t.Game, map[string]string{key: ""})
+	return configurable(t).ApplySettings(home, t.Game, map[string]string{key: ""})
 }
 
 // Get returns key's value at t, read from the emulator's config: for a game, its own, else the emulator's.
-func Get(userConfig string, t config.Target, key string) (config.Value, error) {
+func Get(home emulators.Home, t config.Target, key string) (config.Value, error) {
 	if _, err := spec(t, key); err != nil {
 		return config.Value{}, err
 	}
-	values, err := read(userConfig, t)
+	values, err := read(home, t)
 	if err != nil {
 		return config.Value{}, err
 	}
@@ -78,12 +78,12 @@ func Get(userConfig string, t config.Target, key string) (config.Value, error) {
 }
 
 // All returns every setting t offers, with its value.
-func All(userConfig string, t config.Target) ([]config.Value, error) {
+func All(home emulators.Home, t config.Target) ([]config.Value, error) {
 	offered, err := Offered(t)
 	if err != nil || len(offered) == 0 {
 		return []config.Value{}, err
 	}
-	values, err := read(userConfig, t)
+	values, err := read(home, t)
 	if err != nil {
 		return nil, err
 	}
@@ -96,15 +96,15 @@ func All(userConfig string, t config.Target) ([]config.Value, error) {
 
 // read returns the values at t by key. A game's is its own when it sets one, else the emulator's: what the game
 // runs with.
-func read(userConfig string, t config.Target) (map[string]config.Value, error) {
+func read(home emulators.Home, t config.Target) (map[string]config.Value, error) {
 	c := configurable(t)
-	emulator, err := c.ReadSettings(userConfig, "")
+	emulator, err := c.ReadSettings(home, "")
 	if err != nil {
 		return nil, err
 	}
 	var game map[string]string
 	if t.Scope == config.Game {
-		if game, err = c.ReadSettings(userConfig, t.Game); err != nil {
+		if game, err = c.ReadSettings(home, t.Game); err != nil {
 			return nil, err
 		}
 	}

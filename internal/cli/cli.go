@@ -54,6 +54,11 @@ func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 	return emulators.NewBuilds(c), nil
 }
 
+// home returns where emulators keep their own config and data.
+func (e *Env) home() emulators.Home {
+	return emulators.Home{Config: e.Dirs.UserConfig, Data: e.Dirs.UserData}
+}
+
 // systems returns every system, reading files with the console keys installed for the emulators.
 func (e *Env) systems() []systems.System {
 	return systems.With(emulators.SystemKeys(e.Dirs.UserData))

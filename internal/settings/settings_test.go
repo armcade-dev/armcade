@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 )
 
@@ -44,7 +45,7 @@ func TestSetValidatesWithTheEmulatorsValues(t *testing.T) {
 		{"docked_mode", "true", errs.NotFound},
 	}
 	for _, tt := range tests {
-		_, err := Set(t.TempDir(), eden, tt.key, tt.raw)
+		_, err := Set(emulators.Home{Config: t.TempDir()}, eden, tt.key, tt.raw)
 		if errs.CodeOf(err) != tt.code || (tt.code == "" && err != nil) {
 			t.Errorf("%s=%q: got %v, want %q", tt.key, tt.raw, err, tt.code)
 		}
@@ -52,16 +53,16 @@ func TestSetValidatesWithTheEmulatorsValues(t *testing.T) {
 }
 
 func TestSettingsLiveInTheEmulatorsConfig(t *testing.T) {
-	userConfig := t.TempDir()
+	home := emulators.Home{Config: t.TempDir()}
 	for key, value := range map[string]string{config.Language: "ja", config.RenderScale: "3"} {
-		if _, err := Set(userConfig, eden, key, value); err != nil {
+		if _, err := Set(home, eden, key, value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := Unset(userConfig, eden, config.RenderScale); err != nil {
+	if err := Unset(home, eden, config.RenderScale); err != nil {
 		t.Fatal(err)
 	}
-	got, err := All(userConfig, eden)
+	got, err := All(home, eden)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,10 +72,10 @@ func TestSettingsLiveInTheEmulatorsConfig(t *testing.T) {
 			t.Errorf("%s = %q, want %q", v.Key, v.Value, want[v.Key])
 		}
 	}
-	if v, err := Get(userConfig, eden, config.Language); err != nil || v.Value != "ja" {
+	if v, err := Get(home, eden, config.Language); err != nil || v.Value != "ja" {
 		t.Errorf("get: %+v, %v", v, err)
 	}
-	if _, err := os.Stat(filepath.Join(userConfig, "eden", "qt-config.ini")); err != nil {
+	if _, err := os.Stat(filepath.Join(home.Config, "eden", "qt-config.ini")); err != nil {
 		t.Errorf("Eden's config: %v", err)
 	}
 }
