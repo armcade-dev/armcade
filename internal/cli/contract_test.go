@@ -44,7 +44,6 @@ func TestJSONContract(t *testing.T) {
 		{"emulators-files-list", []string{"emulators", "files", "list", "eden"}},
 		{"emulators-list", []string{"emulators", "list"}},
 		{"emulators-show", []string{"emulators", "show", "eden"}},
-		{"emulators-use", []string{"emulators", "use", "eden", "v1"}},
 		{"config-set", []string{"config", "set", "--emulator", "eden", "language", "es-ES"}},
 		{"config-get", []string{"config", "get", "--emulator", "eden", "language"}},
 		{"config-specs", []string{"config", "specs", "--emulator", "eden"}},
@@ -52,12 +51,11 @@ func TestJSONContract(t *testing.T) {
 		{"config-specs-game", []string{"config", "specs", "--emulator", "eden", "--game", mk8}},
 		{"systems-use", []string{"systems", "use", "switch", "eden-nightly"}}, // a system's own choice, not the catalog default
 		{"systems-list", []string{"systems", "list"}},
-		{"games-use", []string{"games", "use", mk8, "eden", "v2"}},
+		{"games-use", []string{"games", "use", mk8, "eden"}},
 		{"games-list", []string{"games", "list", roms}},
 		{"games-show", []string{"games", "show", mk8}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
-		{"error-version-current", []string{"emulators", "remove", "eden", "--version", "v1"}},
 		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},
 	}
 	for _, s := range steps {

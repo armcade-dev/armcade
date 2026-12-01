@@ -22,7 +22,7 @@ a catalog entry naming the **adapter** that runs it, the Go code of its program:
 
 | Belongs to the build (what is picked) | Belongs to the adapter (what its builds share) |
 |---|---|
-| Install, update, use, remove; its versions on disk | Config files, per-game files, saves |
+| Install, update, remove; its one version on disk | Config files, per-game files, saves |
 | Where releases come from, per arch; `update` follows only that source, so it never moves to another channel | System files and where they go |
 | What `games use` and `systems use` choose | Launch command, settings it takes, systems it runs |
 
@@ -30,7 +30,7 @@ So a new build (a nightly, another compiler) is catalog data; only a new program
 `emulators files` take a build or an adapter name and answer for the adapter (`"emulator": "eden"`): setting the
 language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`.
 
-What runs a game: its own choice (`games use <path> <emulator> [<version>]`), else its system's
+What runs a game: its own choice (`games use <path> <emulator>`), else its system's
 (`systems use <system> <emulator>`), else the catalog's default for the system on the device's arch
 (`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice whose emulator is gone or not
 built for the device is skipped.
@@ -219,7 +219,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 
 | Piece | How |
 |---|---|
-| Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch` and installs it as `emulators/<name>/<name>-<version>-<arch>.AppImage`. When that version is still installed, it becomes current again without a download |
+| Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch`, extracts it (`--appimage-extract`, offered by both the type 2 runtime and uruntime) and installs its files as `emulators/<name>/<name>-<version>-<arch>/`. When that version is still installed, it becomes current again without a download |
+| Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
+| One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
 | Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service), `github` (ARMSX2, PPSSPP: the newest release whose tag matches the build's `tags`, as stable releases, nightlies and other platforms share one repository). Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
@@ -229,11 +231,10 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 |---|---|
 | Channel | One emulator per channel and compiler (`eden`, `eden-gcc`, `eden-nightly`, `eden-nightly-gcc`), each with its own source; there is no channel setting |
 | Specific version | `emulators install <name> --version <tag>` |
-| Rollback | Versions installed side by side (`emulators/<name>/<name>-<version>-<arch>.AppImage`, read-only so no self-updating AppImage can change one) with a `current-<arch>` link; `emulators use <name> <version>` switches it. `emulators remove <name> [--version <v>]` deletes one version (not the current one) or all; the emulator's own config, saves and NAND stay |
-| File names | The name and version show in a process list (the AppImage runtime runs as the file); the `arch` lets a folder copied between a PC and a handheld serve each with its own builds, as each only sees its own |
+| Rollback | `emulators install <name> --version <tag>` installs the older release in place of the current one. The version lives in `emulators/<name>/<name>-<version>-<arch>/`, pointed at by a `current-<arch>` link. `emulators remove <name>` deletes it; the emulator's own config, saves and NAND stay |
+| File names | The name and version show in a process list (the emulator runs from its version's folder); the `arch` lets a folder copied between a PC and a handheld serve each with its own builds, as each only sees its own |
 | Config format changes | Each adapter declares the version range it knows; outside it, it applies what it can and `doctor`/the UI warn that some settings may not apply |
 | Build not upstream | `emulators install <name> --from <file> [--version <name>]`: named `local-<sha256 prefix>` by default |
-| Version per game | `games use <path> <emulator> <version>`: `run` uses (and installs if needed) that AppImage for the game, `current` stays as it is |
 
 ## Emulators
 

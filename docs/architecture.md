@@ -100,7 +100,7 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 | `emulators install --from` | The AppImage's ELF architecture must match the device's |
 | Adapters | Arch-specific arguments or environment come from `platform`, never from scattered checks |
 | Which emulator | An emulator is offered when the catalog has an asset for the device's arch, and each system's default is per arch, so a system can have its own emulator per arch (ARMSX2 on aarch64, PCSX2 on x86_64) |
-| Installed builds | Named after their arch (`<name>-<version>-<arch>.AppImage`, `current-<arch>`): a folder shared or copied across architectures serves each with its own |
+| Installed builds | Named after their arch (`<name>-<version>-<arch>/`, `current-<arch>`): a folder shared or copied across architectures serves each with its own |
 | `games list` | Not at all: game files are the same on every architecture |
 
 ## Games are paths
@@ -136,9 +136,9 @@ A system's choice (`systems use`) is one file per system the same way:
 logs and as a fallback for unknown codes; plain text output (terminal) is English.
 
 **State**: armcade keeps as little as it can and never a copy of what is elsewhere. Settings live in each
-emulator's config, system files in its folders, installed versions are the AppImages on disk with a `current` link,
-and its only files are one per game or system with a chosen emulator (see [On disk](#on-disk)). The CLI
-keeps nothing in memory between calls. Writes go to a temp file in the same directory, `fsync`, `rename`, `fsync`
+emulator's config, system files in its folders, installed versions are the extracted AppImages on disk with a
+`current` link, and its only files are one per game or system with a chosen emulator (see [On disk](#on-disk)). The
+CLI keeps nothing in memory between calls. Writes go to a temp file in the same directory, `fsync`, `rename`, `fsync`
 of the directory, so a reader never sees a partial file.
 
 ## Writes happen when things change
@@ -202,11 +202,9 @@ emulator:
 
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
-3. Pick the emulator: the one chosen for the game (and its version), else the system's first emulator available on
-   the device's arch.
+3. Pick the emulator: the one chosen for the game, else the system's first emulator available on the device's arch.
 4. System files the emulator requires for this game? → else `system_files_missing`.
-5. Picked version installed (the `current` one unless the game chose another)? → else it is installed first (the
-   latest release, or the chosen version without changing `current`), so a game runs on first use; a failed
+5. Emulator installed? → else its latest release is installed first, so a game runs on first use; a failed
    download is `download_failed`. Checked after the system files: nothing is
    downloaded for a game that cannot run. A version outside the adapter's known range or installed with `--from` is
    logged, not blocked.
@@ -215,16 +213,18 @@ emulator:
 8. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which
    resets affinity to its own per-game `cores` setting (all cores by default).
 
-`run`'s only writes are its own: the result (path, emulator and version, timestamp, `started` or `failed`, error)
-and a log line. `started` means handed to the emulator, not that the game ran: a crash right after shows only as
-the game stopping. Any failure, at any step including `exec`, is recorded and exits non-zero. `exec` makes the
-emulator the process the caller tracks (for Steam: focus, playtime, quit from Steam's menu).
+`run`'s only writes are its own: the result (path, emulator, timestamp, `started` or `failed`, error), a log line,
+and tidying up an emulator an older armcade installed (see
+[sources and versions](emulators.md#sources-and-versions)). `started` means handed to the emulator, not that the
+game ran: a crash right after shows only as the game stopping. Any failure, at any step including `exec`, is
+recorded and exits non-zero. `exec` makes the emulator the process the caller tracks (for Steam: focus, playtime,
+quit from Steam's menu).
 
 ### Emulators
 
 - `armcade emulators install|update`: download the emulator's latest (or a given) upstream release for the device's
-  architecture, install next to previous versions, switch `current`. `emulators use` rolls back. See
-  [sources and versions](emulators.md#sources-and-versions).
+  architecture and replace the installed version: a build has one, which all its games run. Going back is
+  installing an older one with `--version`. See [sources and versions](emulators.md#sources-and-versions).
 
 ### Distribution of the CLI
 
@@ -245,14 +245,14 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── games/<path: - as --, / as ->.json # emulator and version chosen for one game; only for games with a choice
+├── games/<path: - as --, / as ->.json # emulator chosen for one game; only for games with a choice
 ├── systems/<system>.json           # emulator chosen for a system's games; only for systems with a choice
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)
 ├── emulators/<name>/               # the installed versions: nothing else records them
-│   ├── <name>-<version>-<arch>.AppImage   # read-only; kept for rollback and for games chosen to run them
-│   └── current-<arch> -> <name>-<version>-<arch>.AppImage
+│   ├── <name>-<version>-<arch>/           # the installed version: its extracted AppImage, run as AppRun
+│   └── current-<arch> -> <name>-<version>-<arch>
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
 ```
 

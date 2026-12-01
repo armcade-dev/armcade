@@ -5,10 +5,7 @@ package check
 
 import (
 	"errors"
-	"os"
-	"slices"
 
-	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 )
@@ -47,21 +44,6 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 		problems = append(problems, missing)
 	}
 	c.problems[b.ID] = problems
-	return problems, nil
-}
-
-// Pick returns what stops a game's picked emulator, and version when one was chosen, from running it.
-func (c *Checker) Pick(p choices.Pick) ([]*errs.Error, error) {
-	problems, err := c.Emulator(p.Build)
-	if err != nil || p.Version == "" {
-		return problems, err
-	}
-	problems = slices.DeleteFunc(slices.Clone(problems), func(e *errs.Error) bool { return e.Code == errs.EmulatorMissing })
-	if _, err := os.Stat(c.store.Executable(p.Build.ID, p.Version)); err != nil {
-		problems = append(problems, errs.New(errs.EmulatorMissing,
-			errs.Params{"emulator": p.Build.ID, "version": p.Version},
-			p.Build.Name+" "+p.Version+" is not installed"))
-	}
 	return problems, nil
 }
 

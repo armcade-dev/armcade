@@ -27,8 +27,8 @@ type dolphinBuild struct {
 	} `json:"artifacts"`
 }
 
-// Release returns the track's latest build. The service gives no other: an older version is not_found (installed
-// versions stay usable through emulators use).
+// Release returns the track's latest build. The service gives no other: an older version is not_found, so Dolphin
+// cannot be rolled back by installing an older release.
 func (d Dolphin) Release(ctx context.Context, version string) (Release, error) {
 	endpoint := fmt.Sprintf("%s/update/latest/%s/", d.URL, d.Track)
 	resp, err := get(ctx, d.Client, endpoint, errs.NotFoundOf("release", "dolphin "+d.Track))

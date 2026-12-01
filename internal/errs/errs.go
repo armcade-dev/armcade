@@ -15,7 +15,6 @@ const (
 	NotAGame            = "not_a_game"
 	EmulatorUnsupported = "emulator_unsupported"
 	VersionInvalid      = "version_invalid"
-	VersionCurrent      = "version_current"
 	StateCorrupt        = "state_corrupt"
 	IOFailed            = "io_failed"
 	Cancelled           = "cancelled"

@@ -11,7 +11,6 @@
           "wii"
         ],
         "installed": false,
-        "versions": [],
         "problems": [
           {
             "code": "emulator_missing",
@@ -31,7 +30,6 @@
           "wii"
         ],
         "installed": false,
-        "versions": [],
         "problems": [
           {
             "code": "emulator_missing",
@@ -54,12 +52,6 @@
           "version": "v1",
           "installed_at": "$TIME"
         },
-        "versions": [
-          {
-            "version": "v1",
-            "installed_at": "$TIME"
-          }
-        ],
         "problems": [
           {
             "code": "system_files_missing",
@@ -81,7 +73,6 @@
           "switch"
         ],
         "installed": false,
-        "versions": [],
         "problems": [
           {
             "code": "emulator_missing",
@@ -110,7 +101,6 @@
           "switch"
         ],
         "installed": false,
-        "versions": [],
         "problems": [
           {
             "code": "emulator_missing",
@@ -139,7 +129,6 @@
           "switch"
         ],
         "installed": false,
-        "versions": [],
         "problems": [
           {
             "code": "emulator_missing",
@@ -168,7 +157,6 @@
           "psp"
         ],
         "installed": false,
-        "versions": [],
         "problems": [
           {
             "code": "emulator_missing",

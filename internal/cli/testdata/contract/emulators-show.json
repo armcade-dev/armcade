@@ -12,12 +12,6 @@
       "version": "v1",
       "installed_at": "$TIME"
     },
-    "versions": [
-      {
-        "version": "v1",
-        "installed_at": "$TIME"
-      }
-    ],
     "problems": [
       {
         "code": "system_files_missing",

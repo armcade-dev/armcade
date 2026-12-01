@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -18,8 +17,7 @@ import (
 func newEmulatorsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("emulators", "Install and inspect emulators",
 		newEmulatorsListCmd(env), newEmulatorsShowCmd(env), logged(newEmulatorsInstallCmd(env)),
-		logged(newEmulatorsUpdateCmd(env)),
-		logged(newEmulatorsUseCmd(env)), newEmulatorsFilesCmd(env), logged(newEmulatorsRemoveCmd(env)))
+		logged(newEmulatorsUpdateCmd(env)), newEmulatorsFilesCmd(env), logged(newEmulatorsRemoveCmd(env)))
 }
 
 type emulatorsListOutput struct {
@@ -113,7 +111,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 // installFile installs a local AppImage of b, as download does a release.
 func installFile(env *Env, b emulators.Build, from, version string) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
-	inst, _, err := store.Installed(b.ID)
+	_, had, err := store.Installed(b.ID)
 	if err != nil {
 		return emulators.Version{}, err
 	}
@@ -121,51 +119,37 @@ func installFile(env *Env, b emulators.Build, from, version string) (emulators.V
 	if err != nil {
 		return v, err
 	}
-	return v, firstInstalled(env, b, inst)
+	return v, firstInstalled(env, b, had)
 }
 
-// firstInstalled sets what a build's first install brings, when inst (before it) held no version: player 1 on
-// Steam's pad, unless a controller is set already (by another build of the same program, or the user).
-func firstInstalled(env *Env, b emulators.Build, inst emulators.Installed) error {
-	if len(inst.Versions) > 0 {
+// firstInstalled sets what a build's first install brings, when it had no version before: player 1 on Steam's pad,
+// unless a controller is set already (by another build of the same program, or the user).
+func firstInstalled(env *Env, b emulators.Build, had bool) error {
+	if had {
 		return nil
 	}
 	return settings.SetDefaultController(env.home(), b.Emulator.ID())
 }
 
-// installRelease makes b's release for this device current, downloading it from upstream unless that version is
-// still installed.
+// installRelease installs b's release for this device (the latest when version is ""), replacing the installed
+// version, unless it is that one already.
 func installRelease(ctx context.Context, env *Env, b emulators.Build, version string) (emulators.Version, error) {
 	release, err := upstream.Resolve(ctx, env.HTTP, b.ID, b.Source, env.Arch, version)
 	if err != nil {
 		return emulators.Version{}, err
 	}
-	return download(ctx, env, b, release, true)
+	return download(ctx, env, b, release)
 }
 
-// installAside installs version of b for the games chosen to run it, keeping its current version current.
-func installAside(ctx context.Context, env *Env, b emulators.Build, version string) error {
-	release, err := upstream.Resolve(ctx, env.HTTP, b.ID, b.Source, env.Arch, version)
-	if err != nil {
-		return err
-	}
-	_, err = download(ctx, env, b, release, false)
-	return err
-}
-
-// download installs release of b, making it current when current is set, unless that version is installed already.
-func download(ctx context.Context, env *Env, b emulators.Build, release upstream.Build,
-	current bool) (emulators.Version, error) {
+// download installs release of b, replacing the installed version, unless it is that one already.
+func download(ctx context.Context, env *Env, b emulators.Build, release upstream.Build) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
-	inst, _, err := store.Installed(b.ID)
+	installed, had, err := store.Installed(b.ID)
 	if err != nil {
 		return emulators.Version{}, err
 	}
-	if i := slices.IndexFunc(inst.Versions, func(v emulators.Version) bool { return v.Version == release.Version }); i >= 0 {
-		if !current {
-			return inst.Versions[i], nil
-		}
-		return store.Use(b, release.Version)
+	if had && installed.Version == release.Version {
+		return installed, nil
 	}
 	body, size, err := upstream.Download(ctx, env.HTTP, release.URL)
 	if err != nil {
@@ -173,37 +157,11 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 	}
 	defer func() { _ = body.Close() }() // read only
 	p := newProgress(env, "download", b.ID, fmt.Sprintf("downloading %s %s", b.Name, release.Version), size)
-	v, err := store.Install(b, p.reader(body), release.Version, current)
+	v, err := store.Install(b, p.reader(body), release.Version)
 	if err != nil {
 		return v, err
 	}
-	return v, firstInstalled(env, b, inst)
-}
-
-type useOutput struct {
-	Emulator string `json:"emulator"`
-	Current  string `json:"current"` // the version just made current
-}
-
-func (o useOutput) String() string { return o.Emulator + " " + o.Current + " is current" }
-
-func newEmulatorsUseCmd(env *Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "use <name> <version>",
-		Short: "Switch an emulator to another installed version (rollback); games chosen to run a version keep it",
-		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			b, err := availableBuild(cmd.Context(), env, args[0])
-			if err != nil {
-				return err
-			}
-			v, err := emulators.NewStore(env.Dirs, env.Arch).Use(b, args[1])
-			if err != nil {
-				return err
-			}
-			return env.Print(useOutput{Emulator: b.ID, Current: v.Version})
-		},
-	}
+	return v, firstInstalled(env, b, had)
 }
 
 // availableBuild returns the emulator named id when it is built for the device.
@@ -225,21 +183,14 @@ func availableBuild(ctx context.Context, env *Env, id string) (emulators.Build, 
 
 type removeOutput struct {
 	Emulator string `json:"emulator"`
-	Version  string `json:"version,omitempty"` // empty: every version
 }
 
-func (o removeOutput) String() string {
-	if o.Version == "" {
-		return "removed " + o.Emulator
-	}
-	return "removed " + o.Emulator + " " + o.Version
-}
+func (o removeOutput) String() string { return "removed " + o.Emulator }
 
 func newEmulatorsRemoveCmd(env *Env) *cobra.Command {
-	var version string
-	cmd := &cobra.Command{
-		Use:   "remove <name> [--version <v>]",
-		Short: "Remove one installed version of an emulator, or all of them; its games' saves and settings stay",
+	return &cobra.Command{
+		Use:   "remove <name>",
+		Short: "Remove an emulator; its games' saves and settings stay",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			builds, err := env.builds(cmd.Context())
@@ -250,14 +201,12 @@ func newEmulatorsRemoveCmd(env *Env) *cobra.Command {
 			if !ok {
 				return errs.NotFoundOf("emulator", args[0])
 			}
-			if err := emulators.NewStore(env.Dirs, env.Arch).Remove(b, version); err != nil {
+			if err := emulators.NewStore(env.Dirs, env.Arch).Remove(b); err != nil {
 				return err
 			}
-			return env.Print(removeOutput{b.ID, version})
+			return env.Print(removeOutput{b.ID})
 		},
 	}
-	cmd.Flags().StringVar(&version, "version", "", "the version to remove (default: every version)")
-	return cmd
 }
 
 // updateResult is what update did, or with --check would do, to one installed emulator.
@@ -367,7 +316,7 @@ func update(ctx context.Context, env *Env, t updateTarget, check bool) (updateRe
 	if check || release.Version == t.current {
 		return r, nil
 	}
-	if _, err := download(ctx, env, t.build, release, true); err != nil {
+	if _, err := download(ctx, env, t.build, release); err != nil {
 		return updateResult{}, err
 	}
 	r.Updated = true
@@ -385,14 +334,10 @@ func (o emulatorShowOutput) String() string {
 	if o.Current != nil {
 		current = o.Current.Version
 	}
-	versions := make([]string, len(o.Versions))
-	for i, v := range o.Versions {
-		versions[i] = v.Version
-	}
 	var b strings.Builder
 	for _, f := range [][2]string{
 		{"emulator", fmt.Sprintf("%s (%s)", o.ID, o.Name)}, {"adapter", o.Adapter}, {"systems", joinIDs(o.Systems)},
-		{"current", current}, {"versions", strings.Join(versions, ", ")}, {"status", problemsText(o.Problems)},
+		{"version", current}, {"status", problemsText(o.Problems)},
 	} {
 		fmt.Fprintf(&b, "%-9s %s\n", f[0]+":", cmp.Or(f[1], "-"))
 	}
@@ -405,7 +350,7 @@ func (o emulatorShowOutput) String() string {
 func newEmulatorsShowCmd(env *Env) *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <name>",
-		Short: "Show an emulator: its installed versions, what stops it from running and the system files it reads",
+		Short: "Show an emulator: its installed version, what stops it from running and the system files it reads",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			b, err := availableBuild(cmd.Context(), env, args[0])

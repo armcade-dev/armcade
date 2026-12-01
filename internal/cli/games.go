@@ -87,11 +87,11 @@ func annotate(list []games.Game, checker *check.Checker, chosen choices.Store) e
 		if !ok {
 			continue
 		}
-		problems, err := checker.Pick(pick)
+		problems, err := checker.Emulator(pick.Build)
 		if err != nil {
 			return err
 		}
-		list[i].Emulator, list[i].EmulatorVersion, list[i].EmulatorChoice = pick.Build.ID, pick.Version, pick.Source
+		list[i].Emulator, list[i].EmulatorChoice = pick.Build.ID, pick.Source
 		list[i].Problems = problems
 	}
 	return nil
@@ -121,28 +121,23 @@ func (o gamesListOutput) String() string {
 type gameUseOutput struct {
 	Path     string `json:"path"`
 	Emulator string `json:"emulator"`
-	Version  string `json:"version,omitempty"` // "" runs the current one
-	Choice   string `json:"choice"`            // game, system or default
+	Choice   string `json:"choice"` // game, system or default
 }
 
 func (o gameUseOutput) String() string {
-	version := o.Version
-	if version == "" {
-		version = "its current version"
-	}
-	return fmt.Sprintf("%s runs with %s, %s (%s)", o.Path, o.Emulator, version, o.Choice)
+	return fmt.Sprintf("%s runs with %s (%s)", o.Path, o.Emulator, o.Choice)
 }
 
 func newGamesUseCmd(env *Env) *cobra.Command {
 	var reset bool
 	cmd := &cobra.Command{
-		Use:   "use <path> <emulator> [<version>] | use <path> --default",
-		Short: "Run a game with an emulator, or one of its versions, instead of its system's",
+		Use:   "use <path> <emulator> | use <path> --default",
+		Short: "Run a game with an emulator (eden, eden-nightly…) instead of its system's",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if reset {
 				return cobra.ExactArgs(1)(cmd, args)
 			}
-			return cobra.RangeArgs(2, 3)(cmd, args)
+			return cobra.ExactArgs(2)(cmd, args)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			game, err := gameToChoose(env, args[0])
@@ -157,7 +152,7 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			if reset {
 				err = chosen.ForgetGame(game.Path)
 			} else {
-				err = useForGame(cmd.Context(), env, chosen, game, args[1:])
+				err = useForGame(cmd.Context(), env, chosen, game, args[1])
 			}
 			if err != nil {
 				return err
@@ -166,7 +161,7 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return env.Print(gameUseOutput{game.Path, pick.Build.ID, pick.Version, pick.Source})
+			return env.Print(gameUseOutput{game.Path, pick.Build.ID, pick.Source})
 		},
 	}
 	cmd.Flags().BoolVar(&reset, "default", false, "forget the game's choice: its system's runs it again")
@@ -193,20 +188,13 @@ func gameToChoose(env *Env, path string) (systems.File, error) {
 	return game, nil
 }
 
-// useForGame records args (emulator, optional version) as the game's choice.
-func useForGame(ctx context.Context, env *Env, chosen choices.Store, game systems.File, args []string) error {
-	b, err := buildFor(ctx, env, args[0], game.System)
+// useForGame records emulator as the game's choice.
+func useForGame(ctx context.Context, env *Env, chosen choices.Store, game systems.File, emulator string) error {
+	b, err := buildFor(ctx, env, emulator, game.System)
 	if err != nil {
 		return err
 	}
-	c := choices.Choice{Emulator: b.ID}
-	if len(args) == 2 {
-		if err := emulators.CheckVersion(args[1]); err != nil {
-			return err
-		}
-		c.Version = args[1]
-	}
-	return chosen.UseForGame(game.Path, c)
+	return chosen.UseForGame(game.Path, choices.Choice{Emulator: b.ID})
 }
 
 // buildFor returns the emulator named id when it is built for the device and runs games of system.
@@ -230,13 +218,9 @@ type gameShowOutput struct {
 
 func (o gameShowOutput) String() string {
 	var b strings.Builder
-	version := o.EmulatorVersion
-	if version == "" {
-		version = "current version"
-	}
 	fields := [][2]string{
 		{"title", o.Title}, {"system", string(o.System)}, {"identity", cmp.Or(o.Identity, "unknown")},
-		{"emulator", fmt.Sprintf("%s, %s (%s)", cmp.Or(o.Emulator, "none"), version, o.EmulatorChoice)},
+		{"emulator", fmt.Sprintf("%s (%s)", cmp.Or(o.Emulator, "none"), o.EmulatorChoice)},
 		{"status", problemsText(o.Problems)}, {"path", o.Path},
 	}
 	for _, x := range o.Extras {

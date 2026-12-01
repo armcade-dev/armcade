@@ -179,24 +179,29 @@ func TestEmulatorsInstallReusesAnInstalledVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{
-		{"emulators", "install", "eden"},
-		{"emulators", "install", "eden", "--from", self, "--version", "mine"},
-		{"emulators", "install", "eden"},
-	} {
-		if r := runEnv(t, env, nil, args...); r.code != ExitOK {
-			t.Fatalf("%v: code %d, stderr %q", args, r.code, r.stderr)
+	steps := []struct {
+		args      []string
+		downloads int32 // so far
+	}{
+		{[]string{"emulators", "install", "eden"}, 1},
+		{[]string{"emulators", "install", "eden"}, 1}, // v0.2.1 is installed
+		{[]string{"emulators", "install", "eden", "--from", self, "--version", "mine"}, 1},
+		{[]string{"emulators", "install", "eden"}, 2}, // mine replaced v0.2.1
+	}
+	for _, s := range steps {
+		if r := runEnv(t, env, nil, s.args...); r.code != ExitOK {
+			t.Fatalf("%v: code %d, stderr %q", s.args, r.code, r.stderr)
+		}
+		if n := downloads.Load(); n != s.downloads {
+			t.Errorf("after %v: downloaded %d times, want %d", s.args, n, s.downloads)
 		}
 	}
-	if n := downloads.Load(); n != 1 {
-		t.Errorf("downloaded %d times, want once: v0.2.1 was still installed", n)
-	}
 	if r := runEnv(t, env, nil, "emulators", "list"); !strings.Contains(r.stdout, "v0.2.1") {
-		t.Errorf("want v0.2.1 current again, got %q", r.stdout)
+		t.Errorf("want v0.2.1 installed again, got %q", r.stdout)
 	}
 }
 
-func TestEmulatorsUseAndRemove(t *testing.T) {
+func TestEmulatorsRemove(t *testing.T) {
 	dirs := testDirs(t)
 	self, err := os.Executable()
 	if err != nil {
@@ -208,11 +213,8 @@ func TestEmulatorsUseAndRemove(t *testing.T) {
 	}{
 		{[]string{"emulators", "install", "eden", "--from", self, "--version", "v1"}, ""},
 		{[]string{"emulators", "install", "eden", "--from", self, "--version", "v2"}, ""},
-		{[]string{"emulators", "use", "eden", "v1"}, ""},
-		{[]string{"emulators", "use", "eden", "v9"}, errs.NotFound},
-		{[]string{"emulators", "use", "cemu", "v1"}, errs.NotFound},
-		{[]string{"emulators", "remove", "eden", "--version", "v1"}, errs.VersionCurrent},
-		{[]string{"emulators", "remove", "eden", "--version", "v2"}, ""},
+		{[]string{"emulators", "remove", "cemu"}, errs.NotFound},
+		{[]string{"emulators", "remove", "eden", "--version", "v1"}, errs.Usage}, // one version per build
 		{[]string{"emulators", "remove", "eden"}, ""},
 		{[]string{"emulators", "remove", "eden"}, errs.EmulatorMissing},
 	}

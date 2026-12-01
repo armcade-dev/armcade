@@ -165,16 +165,16 @@ func TestGamesUse(t *testing.T) {
 	}
 
 	steps := []struct {
-		args            []string
-		code            string // "" when it succeeds
-		choice, version string // what games list says afterwards
+		args   []string
+		code   string // "" when it succeeds
+		choice string // what games list says afterwards
 	}{
-		{nil, "", "default", ""},
-		{[]string{"games", "use", mk8, "eden", "v0.3.0-nightly"}, "", "game", "v0.3.0-nightly"},
-		{[]string{"games", "use", mk8, "cemu"}, errs.NotFound, "game", "v0.3.0-nightly"},
-		{[]string{"games", "use", mk8, "eden", "../x"}, errs.VersionInvalid, "game", "v0.3.0-nightly"},
-		{[]string{"games", "use", filepath.Join(roms, "notes.txt"), "eden"}, errs.GameUnknown, "game", "v0.3.0-nightly"},
-		{[]string{"games", "use", mk8, "--default"}, "", "default", ""},
+		{nil, "", "default"},
+		{[]string{"games", "use", mk8, "eden"}, "", "game"},
+		{[]string{"games", "use", mk8, "cemu"}, errs.NotFound, "game"},
+		{[]string{"games", "use", mk8, "eden", "v0.3.0"}, errs.Usage, "game"}, // a build runs every game with one version
+		{[]string{"games", "use", filepath.Join(roms, "notes.txt"), "eden"}, errs.GameUnknown, "game"},
+		{[]string{"games", "use", mk8, "--default"}, "", "default"},
 	}
 	for _, s := range steps {
 		if s.args != nil {
@@ -183,8 +183,8 @@ func TestGamesUse(t *testing.T) {
 				t.Errorf("%v: got %+v, want code %q", s.args, d, s.code)
 			}
 		}
-		if g := listed(); g.Emulator != "eden" || g.EmulatorChoice != s.choice || g.EmulatorVersion != s.version {
-			t.Errorf("after %v: games list says %s %q (%s)", s.args, g.Emulator, g.EmulatorVersion, g.EmulatorChoice)
+		if g := listed(); g.Emulator != "eden" || g.EmulatorChoice != s.choice {
+			t.Errorf("after %v: games list says %s (%s)", s.args, g.Emulator, g.EmulatorChoice)
 		}
 	}
 }

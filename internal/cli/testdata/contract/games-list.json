@@ -9,7 +9,6 @@
         "identity": "switch:0100152000022000",
         "extras": [],
         "emulator": "eden",
-        "emulator_version": "v2",
         "emulator_choice": "game",
         "problems": [
           {
@@ -21,14 +20,6 @@
               ]
             },
             "message": "Eden needs system files: firmware"
-          },
-          {
-            "code": "emulator_missing",
-            "params": {
-              "emulator": "eden",
-              "version": "v2"
-            },
-            "message": "Eden v2 is not installed"
           }
         ]
       }

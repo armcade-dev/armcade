@@ -28,12 +28,9 @@ func newRunCmd(env *Env) *cobra.Command {
 			return cobra.ExactArgs(1)(cmd, args)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			install := func(b emulators.Build, version string) error { // on first use
-				if version == "" {
-					_, err := installRelease(cmd.Context(), env, b, "")
-					return err
-				}
-				return installAside(cmd.Context(), env, b, version)
+			install := func(b emulators.Build) error { // on first use
+				_, err := installRelease(cmd.Context(), env, b, "")
+				return err
 			}
 			builds, err := env.builds(cmd.Context())
 			if err != nil {

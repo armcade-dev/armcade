@@ -33,16 +33,16 @@ func testStore(t *testing.T) Store {
 func TestPick(t *testing.T) {
 	s := testStore(t)
 	steps := []struct {
-		do                        func() error
-		emulator, version, source string
+		do               func() error
+		emulator, source string
 	}{
-		{nil, "eden", "", FromDefault},
-		{func() error { return s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}) }, "eden-nightly", "", FromSystem},
-		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden", Version: "v0.2.1"}) }, "eden", "v0.2.1", FromGame},
-		{func() error { return s.UseForGame(celeste, Choice{Emulator: "gone"}) }, "eden-nightly", "", FromSystem},
-		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden-x86"}) }, "eden-nightly", "", FromSystem},
-		{func() error { return s.ForgetSystem(systems.SwitchID) }, "eden", "", FromDefault},
-		{func() error { return s.ForgetGame(celeste) }, "eden", "", FromDefault},
+		{nil, "eden", FromDefault},
+		{func() error { return s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}) }, "eden-nightly", FromSystem},
+		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden"}) }, "eden", FromGame},
+		{func() error { return s.UseForGame(celeste, Choice{Emulator: "gone"}) }, "eden-nightly", FromSystem},
+		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden-x86"}) }, "eden-nightly", FromSystem},
+		{func() error { return s.ForgetSystem(systems.SwitchID) }, "eden", FromDefault},
+		{func() error { return s.ForgetGame(celeste) }, "eden", FromDefault},
 	}
 	for i, st := range steps {
 		if st.do != nil {
@@ -51,8 +51,8 @@ func TestPick(t *testing.T) {
 			}
 		}
 		p, ok, err := s.Pick(celeste, systems.SwitchID)
-		if err != nil || !ok || p.Build.ID != st.emulator || p.Version != st.version || p.Source != st.source {
-			t.Errorf("step %d: got %+v, %v, %v; want %s %q (%s)", i, p, ok, err, st.emulator, st.version, st.source)
+		if err != nil || !ok || p.Build.ID != st.emulator || p.Source != st.source {
+			t.Errorf("step %d: got %+v, %v, %v; want %s (%s)", i, p, ok, err, st.emulator, st.source)
 		}
 	}
 	for _, dir := range []string{s.Games, s.Systems} {
@@ -69,6 +69,20 @@ func TestOneFilePerGameNamedAfterItsPath(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(s.Games, "-run-media-armada-SD-ROMs-switch-Celeste.nsp.json")); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestAVersionAnOlderArmcadeChoseIsIgnored(t *testing.T) {
+	s := testStore(t)
+	if err := os.MkdirAll(s.Games, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := `{"emulator": "eden-nightly", "version": "v0.1"}`
+	if err := os.WriteFile(s.gameFile(celeste), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok, err := s.Pick(celeste, systems.SwitchID); err != nil || !ok || p.Build.ID != "eden-nightly" {
+		t.Errorf("got %+v, %v, %v; want eden-nightly", p, ok, err)
 	}
 }
 

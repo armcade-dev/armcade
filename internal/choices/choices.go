@@ -17,10 +17,10 @@ import (
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// Choice is an emulator and optionally one of its versions ("" runs the current one).
+// Choice is an emulator build (eden, eden-nightly): it runs with whatever version of it is installed. Files an older
+// armcade wrote may also hold a version, which is ignored.
 type Choice struct {
 	Emulator string `json:"emulator"`
-	Version  string `json:"version,omitempty"`
 }
 
 // Where a pick comes from.
@@ -32,9 +32,8 @@ const (
 
 // Pick is what runs a game.
 type Pick struct {
-	Build   emulators.Build
-	Version string // "" runs the current version
-	Source  string
+	Build  emulators.Build
+	Source string
 }
 
 // Store reads and writes the choices, for builds that run on Arch.
@@ -90,7 +89,7 @@ func (s Store) read(file string, system systems.ID, source string) (Pick, bool, 
 	if !ok || !b.RunsOn(s.Arch) || !b.Runs(system) {
 		return Pick{}, false, nil
 	}
-	return Pick{Build: b, Version: c.Version, Source: source}, true, nil
+	return Pick{Build: b, Source: source}, true, nil
 }
 
 // UseForGame makes c run the game at path.

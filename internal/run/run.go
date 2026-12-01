@@ -29,8 +29,8 @@ type Runner struct {
 	// PickSystem is what runs games of a system with no choice of their own: what boots its BIOS.
 	PickSystem func(system systems.ID) (choices.Pick, bool, error)
 	Check      func(emulators.Build) ([]*errs.Error, error) // what stops it from running (package check)
-	// Install installs a missing emulator, or version of it ("" for its latest); nil reports it instead.
-	Install func(b emulators.Build, version string) error
+	// Install installs a missing emulator (its latest release); nil reports it instead.
+	Install func(b emulators.Build) error
 	// Prepare writes the config the emulator needs to run the game unattended (emulators.Preparer); nil skips it.
 	Prepare func(emulators.Build) error
 	Store   emulators.Store
@@ -43,7 +43,7 @@ type Runner struct {
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
 // emulators chosen for them, the real environment and exec.
 func New(among []systems.System, store emulators.Store, chosen choices.Store,
-	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build, string) error,
+	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build) error,
 	home emulators.Home, logs string) Runner {
 	return Runner{
 		Prepare: func(b emulators.Build) error {
@@ -70,19 +70,17 @@ type Plan struct {
 	Game     systems.File
 	Build    emulators.Build
 	Emulator string
-	Version  string // the emulator version run
 	Args     []string
 	Env      []string // full environment
 }
 
 // Result is the outcome of the last run, read by the plugin after the game stops.
 type Result struct {
-	Path            string      `json:"path"`
-	Emulator        string      `json:"emulator,omitempty"`
-	EmulatorVersion string      `json:"emulator_version,omitempty"`
-	At              time.Time   `json:"at"`
-	Status          string      `json:"status"` // started (handed to the emulator) or failed
-	Error           *errs.Error `json:"error,omitempty"`
+	Path     string      `json:"path"`
+	Emulator string      `json:"emulator,omitempty"`
+	At       time.Time   `json:"at"`
+	Status   string      `json:"status"` // started (handed to the emulator) or failed
+	Error    *errs.Error `json:"error,omitempty"`
 }
 
 // Run statuses.
@@ -149,37 +147,27 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	if len(blocking) > 0 {
 		return Plan{}, blocking[0]
 	}
-	exe, version, err := r.executable(pick)
+	exe, err := r.executable(build)
 	if errs.CodeOf(err) == errs.EmulatorMissing && r.Install != nil {
-		if err := r.Install(build, pick.Version); err != nil {
+		if err := r.Install(build); err != nil {
 			return Plan{}, err
 		}
-		exe, version, err = r.executable(pick)
+		exe, err = r.executable(build)
 	}
 	if err != nil {
 		return Plan{}, err
 	}
 	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Store.Arch})
-	return Plan{Game: game, Build: build, Emulator: build.ID, Version: version, Args: cmd.Args,
-		Env: environment(r.Environ, cmd.Env)}, nil
+	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
+		nil
 }
 
-// executable returns the AppImage of the picked version, the current one when none is picked, and that version.
-func (r Runner) executable(p choices.Pick) (exe, version string, err error) {
-	if p.Version == "" {
-		inst, ok, err := r.Store.Installed(p.Build.ID)
-		if err != nil || !ok {
-			_, err = r.Store.CurrentExecutable(p.Build) // emulator_missing
-			return "", "", err
-		}
-		return r.Store.Executable(p.Build.ID, inst.Current), inst.Current, nil
+// executable returns what runs b's installed version, tidying up first what an older armcade installed (Ready).
+func (r Runner) executable(b emulators.Build) (string, error) {
+	if err := r.Store.Ready(b); err != nil {
+		return "", err
 	}
-	exe = r.Store.Executable(p.Build.ID, p.Version)
-	if _, err := os.Stat(exe); err != nil {
-		return "", "", errs.New(errs.EmulatorMissing, errs.Params{"emulator": p.Build.ID, "version": p.Version},
-			p.Build.Name+" "+p.Version+" is not installed")
-	}
-	return exe, p.Version, nil
+	return r.Store.CurrentExecutable(b)
 }
 
 // Run plans the game and execs its emulator. It returns only on failure; the result is recorded either way.
@@ -208,8 +196,7 @@ func (r Runner) RunBIOS(system systems.ID) error {
 
 // start prepares the emulator's config, records the run and execs it.
 func (r Runner) start(plan Plan, path string) error {
-	result := Result{Path: path, Emulator: plan.Emulator, EmulatorVersion: plan.Version, At: r.Now().UTC(),
-		Status: Started}
+	result := Result{Path: path, Emulator: plan.Emulator, At: r.Now().UTC(), Status: Started}
 	if r.Prepare != nil {
 		if err := r.Prepare(plan.Build); err != nil {
 			return r.fail(result, err)

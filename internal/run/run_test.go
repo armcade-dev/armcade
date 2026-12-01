@@ -124,7 +124,7 @@ func TestRunExecsEdenWithACleanEnvironment(t *testing.T) {
 	}
 
 	last, found, err := f.runner.Last()
-	if err != nil || !found || last.Status != Started || last.Emulator != "eden" || last.EmulatorVersion != "v1" || last.Path != f.game || !last.At.Equal(now) {
+	if err != nil || !found || last.Status != Started || last.Emulator != "eden" || last.Path != f.game || !last.At.Equal(now) {
 		t.Errorf("last run %+v, found=%v, err=%v", last, found, err)
 	}
 }
@@ -231,7 +231,7 @@ func TestRunInstallsAMissingEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
 	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
 	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
-	f.runner.Install = func(b emulators.Build, _ string) error {
+	f.runner.Install = func(b emulators.Build) error {
 		self, _ := os.Executable()
 		_, err := f.runner.Store.InstallFile(b, self, "v1")
 		return err
@@ -250,45 +250,11 @@ func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 		}, nil
 	}
 	installs := 0
-	f.runner.Install = func(emulators.Build, string) error { installs++; return nil }
+	f.runner.Install = func(emulators.Build) error { installs++; return nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.SystemFilesMissing || installs != 0 {
 		t.Errorf("got %v after %d installs; want %s and none", err, installs, errs.SystemFilesMissing)
 	}
 }
-
-func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
-	f := newFixture(t, false, nil)
-	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
-	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
-	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.EmulatorMissing {
-		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
-	}
-}
-
-func TestRunUsesAndInstallsTheVersionChosenForTheGame(t *testing.T) {
-	f := newFixture(t, true, nil) // v1 current
-	game, err := systems.Recognise(systems.All(), f.game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.chosen.UseForGame(game.Path, choices.Choice{Emulator: "eden", Version: "v2"}); err != nil {
-		t.Fatal(err)
-	}
-	var installed []string
-	f.runner.Install = func(b emulators.Build, version string) error {
-		installed = append(installed, version)
-		self, _ := os.Executable()
-		_, err := f.runner.Store.InstallFile(b, self, version)
-		return err
-	}
-	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {
-		t.Fatalf("got %v and %d exec calls", err, len(*f.calls))
-	}
-	if want := f.runner.Store.Executable("eden", "v2"); (*f.calls)[0].argv0 != want || !slices.Equal(installed, []string{"v2"}) {
-		t.Errorf("ran %q after installing %v; want %q after installing v2", (*f.calls)[0].argv0, installed, want)
-	}
-}
-
 func TestRunBIOSBootsItWithTheSystemsEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
 	armsx2 := emulators.Build{ID: "armsx2", Name: "ARMSX2", Emulator: emulators.ARMSX2{}, Source: eden.Source}
@@ -323,5 +289,44 @@ func TestRunBIOSRefusesAnEmulatorThatCannotBootOne(t *testing.T) {
 	}
 	if last, _, _ := f.runner.Last(); last.Path != "bios:switch" || last.Status != Failed {
 		t.Errorf("last run %+v", last)
+	}
+}
+
+func TestRunExtractsAVersionInstalledAsAnAppImage(t *testing.T) {
+	f := newFixture(t, false, nil)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.ReadFile(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(f.runner.Store.Dirs.Emulators(), "eden")
+	name := "eden-v1-" + string(f.runner.Store.Arch)
+	write(t, filepath.Join(dir, name+".AppImage"), self) // as an older armcade installed it
+	if err := os.Chmod(filepath.Join(dir, name+".AppImage"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(name+".AppImage", filepath.Join(dir, "current-"+string(f.runner.Store.Arch))); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {
+		t.Fatalf("got %v and %d exec calls", err, len(*f.calls))
+	}
+	if want := filepath.Join(dir, name, "AppRun"); (*f.calls)[0].argv0 != want {
+		t.Errorf("ran %q, want %q", (*f.calls)[0].argv0, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, name+".AppImage")); err == nil {
+		t.Error("the AppImage is kept once extracted")
+	}
+}
+
+func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
+	f := newFixture(t, false, nil)
+	missing := errs.New(errs.EmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
+	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.EmulatorMissing {
+		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
 	}
 }

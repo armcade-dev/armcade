@@ -27,9 +27,9 @@ armcade
 │
 ├── games
 │   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  recognise games and their system
-│   ├── use <path> <emulator> [<version>] | use <path> --default
-│   │                                         v1  run this game with another emulator or version (installed by
-│   │                                             run when missing, current unchanged); --default forgets it
+│   ├── use <path> <emulator> | use <path> --default
+│   │                                         v1  run this game with another emulator (installed by run when
+│   │                                             missing); --default forgets it
 │   └── show <path>                           v1  system, emulator, effective settings, what is missing to run
 │
 ├── systems
@@ -41,19 +41,17 @@ armcade
 │
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
-│                                                 its adapter: installed versions, current, problems
+│                                                 its adapter: installed version, problems
 │   ├── show <name>                           v1  version, required system files (present, version, region)
 │   ├── install <name> [--version <v>] [--from <file>]   v1  latest upstream release of that emulator, the one
-│                                                 tagged <v>, or a local AppImage; a build's first install sets
-│                                                 controller steam
+│                                                 tagged <v>, or a local AppImage, replacing the installed one;
+│                                                 a build's first install sets controller steam
 │   ├── update [<name>] [--check]             v1  job: latest release of each emulator's own source, so a nightly
 │                                                 stays a nightly; --check only reports (no name: every installed
-│                                                 emulator; older versions are kept)
+│                                                 emulator); the old version is deleted
 │   ├── files list <name>                     v1  system files it reads (key, required, accepts) and where it has them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
-│   ├── use <name> <version>                  v1  switch current (rollback); games chosen to run a version keep it
-│   └── remove <name> [--version <v>]         v1  one version (not the current one) or all; the
-│                                                 emulator's config and saves stay
+│   └── remove <name>                         v1  delete the emulator; its config and saves stay
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin; stores the token only; writes all emulators
@@ -66,8 +64,8 @@ armcade
 │                                                 console's menu, where its own settings are (a PS2's language);
 │                                                 emulator_unsupported when that emulator cannot (ARMSX2 can)
 ├── run --last                                v1  result of the last run (for the plugin's toast): path, emulator,
-│                                                 emulator_version, at, status (started|failed), error
-├── logs [--follow]                           v1  what armcade changed or ran (install, update, use, remove, files
+│                                                 at, status (started|failed), error
+├── logs [--follow]                           v1  what armcade changed or ran (install, update, remove, files
 │                                                 add, config set|unset, systems|games use, run): a line when each
 │                                                 starts and one when it ends; logs/armcade.log, 1 MiB then
 │                                                 armcade.log.1; --follow prints new lines until stopped (text only)
@@ -101,8 +99,7 @@ GameCube, Wii or PSP), and stores nothing.
 ```
 
 `emulator` is what `run` would use: `emulator_choice` says why (`game`, `system` or `default`, see `games use` and
-`systems use`) and
-`emulator_version` is set when the game runs a version other than the current one. `problems` lists what `run` would
+`systems use`). `problems` lists what `run` would
 have to solve or fail on today (`emulator_missing`, which `run` installs;
 `system_files_missing`, `firmware_outdated`), with the same codes and params as the errors, so the user sees them
 before playing. Empty
@@ -169,12 +166,11 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
-| `emulator_missing` | `emulator`, `version` (when one was chosen) | Emulator, or that version of it, not installed |
+| `emulator_missing` | `emulator` | Emulator not installed |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator`, or `key` and `path` | The file to install is not an AppImage (ELF executable), or not what its system file key says |
 | `version_invalid` | `version` | A version name that cannot name a file |
-| `version_current` | `emulator`, `version` | Removing the current version alone |
 | `system_files_missing` | `emulator`, `keys` | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
