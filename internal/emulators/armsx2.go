@@ -16,6 +16,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/ini"
+	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -261,4 +262,59 @@ func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error 
 			}
 		}
 	})
+}
+
+// armsx2Secrets is where ARMSX2 keeps its RetroAchievements token, out of PCSX2.ini (a token found in PCSX2.ini is
+// moved there by ARMSX2 itself).
+func armsx2Secrets(home Home) string { return filepath.Join(armsx2Root(home), "inis", "secrets.ini") }
+
+// SetAchievements writes the account into PCSX2.ini ([Achievements] Username, Enabled) and secrets.ini (Token).
+// Hardcore ([Achievements] ChallengeMode) is left as it is.
+func (ARMSX2) SetAchievements(home Home, a Achievements) error {
+	if _, err := os.Stat(armsx2Secrets(home)); errors.Is(err, fs.ErrNotExist) {
+		if err := state.WriteFile(armsx2Secrets(home), nil, 0o600); err != nil { // the token's file: the user's only
+			return err
+		}
+	}
+	err := editINI(armsx2Secrets(home), func(f *ini.File) {
+		if a.Token == "" {
+			f.DeleteFunc("Achievements", func(k string) bool { return k == "Token" })
+			return
+		}
+		f.Set("Achievements", "Token", a.Token)
+	})
+	if err != nil {
+		return err
+	}
+	return editARMSX2(home, func(f *ini.File) {
+		f.DeleteFunc("Achievements", func(k string) bool { return k == "Token" || k == "LoginTimestamp" })
+		if a.User == "" {
+			f.DeleteFunc("Achievements", func(k string) bool { return k == "Username" })
+			f.Set("Achievements", "Enabled", "false")
+			return
+		}
+		f.Set("Achievements", "Username", a.User)
+		f.Set("Achievements", "Enabled", "true")
+	})
+}
+
+// ReadAchievements reads the account from PCSX2.ini and secrets.ini; a token still in PCSX2.ini counts.
+func (ARMSX2) ReadAchievements(home Home) (AchievementsState, error) {
+	f, err := armsx2Config(home)
+	if err != nil {
+		return AchievementsState{}, err
+	}
+	data, err := os.ReadFile(armsx2Secrets(home))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return AchievementsState{}, err
+	}
+	var s AchievementsState
+	s.Account.User, _ = f.Get("Achievements", "Username")
+	if s.Account.Token, _ = ini.Parse(data).Get("Achievements", "Token"); s.Account.Token == "" {
+		s.Account.Token, _ = f.Get("Achievements", "Token")
+	}
+	enabled, _ := f.Get("Achievements", "Enabled")
+	hardcore, _ := f.Get("Achievements", "ChallengeMode")
+	s.Enabled, s.Hardcore = strings.EqualFold(enabled, "true"), strings.EqualFold(hardcore, "true")
+	return s, nil
 }
