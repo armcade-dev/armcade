@@ -276,3 +276,13 @@ func keys(settings []config.Setting) []string {
 	}
 	return out
 }
+
+// SetDefaultController binds player 1 of emulator to Steam's virtual pad, the only one games Steam launches see, so
+// they are playable without a settings screen; an emulator without a controller setting is left as is.
+func SetDefaultController(home emulators.Home, emulator string) error {
+	_, err := Set(home, config.EmulatorTarget(emulator), config.Controller, "steam")
+	if code := errs.CodeOf(err); code == errs.SettingUnsupported || code == errs.SettingScope {
+		return nil
+	}
+	return err
+}

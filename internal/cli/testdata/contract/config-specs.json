@@ -24,7 +24,7 @@
         ],
         "help": "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches",
         "native": "qt-config.ini [Controls] player_0_*",
-        "value": ""
+        "value": "steam"
       },
       {
         "key": "language",

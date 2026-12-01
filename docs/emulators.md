@@ -121,6 +121,10 @@ one has, `not_found`.
 | `language`, `region`, `render_scale`, `async_shaders`; Eden's `console_mode`, `cpu_backend`; Dolphin's `precompile_shaders` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
+A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
+Steam launches see only its virtual pad, so they are playable before any settings screen. Later installs and updates
+leave it alone; another build of the same program (`eden-nightly` after `eden`) sets it again.
+
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
 every emulator that supports them.
 

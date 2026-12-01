@@ -44,7 +44,8 @@ armcade
 │                                                 its adapter: installed versions, current, problems
 │   ├── show <name>                           v1  version, required system files (present, version, region)
 │   ├── install <name> [--version <v>] [--from <file>]   v1  latest upstream release of that emulator, the one
-│                                                 tagged <v>, or a local AppImage
+│                                                 tagged <v>, or a local AppImage; a build's first install sets
+│                                                 controller steam
 │   ├── update [<name>] [--check]             v1  job: latest release of each emulator's own source, so a nightly
 │                                                 stays a nightly; --check only reports (no name: every installed
 │                                                 emulator; older versions are kept)

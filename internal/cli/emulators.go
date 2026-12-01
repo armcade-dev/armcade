@@ -9,6 +9,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/settings"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
@@ -93,7 +94,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			}
 			var v emulators.Version
 			if from != "" {
-				v, err = emulators.NewStore(env.Dirs, env.Arch).InstallFile(b, from, version)
+				v, err = installFile(env, b, from, version)
 			} else {
 				v, err = installRelease(cmd.Context(), env, b, version)
 			}
@@ -107,6 +108,29 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 	cmd.Flags().StringVar(&version, "version", "",
 		"release to download (default: the latest); with --from, the name to give it (default: local-<sha256>)")
 	return cmd
+}
+
+// installFile installs a local AppImage of b, as download does a release.
+func installFile(env *Env, b emulators.Build, from, version string) (emulators.Version, error) {
+	store := emulators.NewStore(env.Dirs, env.Arch)
+	inst, _, err := store.Installed(b.ID)
+	if err != nil {
+		return emulators.Version{}, err
+	}
+	v, err := store.InstallFile(b, from, version)
+	if err != nil {
+		return v, err
+	}
+	return v, firstInstalled(env, b, inst)
+}
+
+// firstInstalled sets what a build's first install brings, when inst (before it) held no version: player 1 on
+// Steam's pad, unless a controller is set already (by another build of the same program, or the user).
+func firstInstalled(env *Env, b emulators.Build, inst emulators.Installed) error {
+	if len(inst.Versions) > 0 {
+		return nil
+	}
+	return settings.SetDefaultController(env.home(), b.Emulator.ID())
 }
 
 // installRelease makes b's release for this device current, downloading it from upstream unless that version is
@@ -149,7 +173,11 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 	}
 	defer func() { _ = body.Close() }() // read only
 	p := newProgress(env, "download", b.ID, fmt.Sprintf("downloading %s %s", b.Name, release.Version), size)
-	return store.Install(b, p.reader(body), release.Version, current)
+	v, err := store.Install(b, p.reader(body), release.Version, current)
+	if err != nil {
+		return v, err
+	}
+	return v, firstInstalled(env, b, inst)
 }
 
 type useOutput struct {
