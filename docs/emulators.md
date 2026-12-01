@@ -118,7 +118,7 @@ one has, `not_found`.
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller` | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders` | Emulator, game |
 | `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
@@ -135,7 +135,9 @@ Rules:
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
   resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
   1–10 whole, DuckStation 1–16 whole, ARMSX2
-  quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores.
+  quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores. `aspect_ratio` is `auto` (the game's
+  own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2 and DuckStation; not Eden nor PPSSPP, whose
+  consoles are 16:9 already.
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
   its config.
@@ -255,8 +257,10 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - System files: `bios` (required), copied into `[Folders] Bios` (`bios/`) with its `.nvm`/`.mec` and named in
   `[Filenames] BIOS`; a file without a ROMDIR `RESET` entry is not a BIOS (`invalid_file`).
 - Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`, as ARMSX2's own list (0.25–3 by quarters, 3.5,
-  4–8; above 8 only with its extended multipliers); `controller steam` → `[Pad1]` (unset, pad 1 has no
-  binding: ARMSX2 writes no default of its own), a DualShock 2 bound as
+  4–8; above 8 only with its extended multipliers); `aspect_ratio` → `[EmuCore/GS] AspectRatio` by name
+  (`Auto 4:3/3:2`, its default: 4:3, 3:2 for progressive games, the patch's with a widescreen patch);
+  `controller steam` → `[Pad1]` (unset, pad 1 has no binding: ARMSX2 writes no default of its own), a DualShock 2
+  bound as
   ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL
   player index, not by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual
   one on every handheld (Dolphin, which binds by name, gets a different one per handheld).
@@ -287,7 +291,8 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   `[Video_Settings]`: `off` is Dolphin's default (`0`, the game waits for each new shader: stutter the first time an
   effect shows), `on` its hybrid ubershaders (`2`). Own: `precompile_shaders` (`on`, `off`) → `[Settings]
   WaitForShadersBeforeStarting`, for a game `[Video_Settings]`: the shaders cached by earlier runs built before the
-  game starts (none on the first run); off is Dolphin's default.
+  game starts (none on the first run); off is Dolphin's default. `aspect_ratio` → `GFX.ini [Settings] AspectRatio`, for
+  a game `[Video_Settings]`: `AspectMode`'s index (`auto` 0, `16:9` 1, `4:3` 2, `stretch` 3).
 - Launch: `-b -C <override>… -e <game>`: no main window, with overrides for that run only (`-C
   <System>.<Section>.<Key>=<Value>`, not saved): `Dolphin.Display.Fullscreen=True`;
   `Dolphin.Analytics.PermissionAsked=True` (no analytics prompt on the first run; analytics stay off, Dolphin's
@@ -325,7 +330,8 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   that variable is set.
 - Settings: `controller steam` → `[Pad1]`, an `AnalogController` bound as its automatic mapping binds an SDL gamepad
   (`SDL-0/A` is Cross, by SDL player index); `render_scale` → `[GPU] ResolutionScale`, 1–16 (its 0, auto, is left
-  out), for a game in `gamesettings/<serial>.ini`, which holds only what the game sets.
+  out); `aspect_ratio` → `[Display] AspectRatio` by name (`Auto (Game Native)`, `4:3`, `16:9`, `Stretch To Fill`);
+  both for a game too, in `gamesettings/<serial>.ini`, which holds only what the game sets.
 - Before each run (`Preparer`): `[Main] SetupWizardIncomplete=false` (its first-run wizard), `NoDesktopFile=true`
   (its AppImage's offer to add a launcher), `ConfirmPowerOff=false`, `[AutoUpdater] CheckAtStartup=false`. No
   settings version: a file armcade creates loads as is.

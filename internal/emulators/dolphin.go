@@ -91,6 +91,10 @@ var dolphinSettings = []dolphinSetting{
 			Options: []string{"on", "off"},
 			Help:    "build the shaders cached by earlier runs before the game starts: a longer start, less stutter",
 		}},
+	// AspectMode (VideoCommon/VideoConfig.h): Auto, ForceWide, ForceStandard, Stretch.
+	{config.AspectRatio, "", map[string]string{"auto": "0", "16:9": "1", "4:3": "2", "stretch": "3"}, "auto",
+		dolphinPlace{"GFX.ini", "Settings", "AspectRatio"},
+		dolphinPlace{"", "Video_Settings", "AspectRatio"}, nil},
 	// The GameCube IPL's languages.
 	{config.Language, systems.GameCubeID, map[string]string{
 		"en-US": "0", "de-DE": "1", "fr-FR": "2", "es-ES": "3", "it-IT": "4", "nl-NL": "5",

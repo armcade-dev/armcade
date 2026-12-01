@@ -420,3 +420,44 @@ func TestFractionalRenderScalesMapToWhatEachEmulatorStores(t *testing.T) {
 		t.Errorf("ARMSX2's 2.500000 read as %q, want 2.5", got[config.RenderScale])
 	}
 }
+
+func TestDolphinAspectRatioIsItsAspectMode(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	if err := (Dolphin{}).ApplySettings(home, Place{}, map[string]string{config.AspectRatio: "stretch"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Dolphin{}).ApplySettings(home, Place{Game: "gc:GALE01"},
+		map[string]string{config.AspectRatio: "4:3"}); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		filepath.Join(home.Config, "dolphin-emu", "GFX.ini"):                  "[Settings]\nAspectRatio=3\n",
+		filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GALE01.ini"): "[Video_Settings]\nAspectRatio=2\n",
+	}
+	for path, want := range files {
+		if data, _ := os.ReadFile(path); string(data) != want {
+			t.Errorf("%s:\n%s\nwant\n%s", path, data, want)
+		}
+	}
+	own, _ := Dolphin{}.ReadSettings(home, Place{})
+	game, _ := Dolphin{}.ReadSettings(home, Place{Game: "gc:GALE01"})
+	if own[config.AspectRatio] != "stretch" || game[config.AspectRatio] != "4:3" {
+		t.Errorf("read back %v and %v", own, game)
+	}
+}
+
+func TestARMSX2AspectRatioIsItsName(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	for value, stored := range map[string]string{"auto": "Auto 4:3/3:2", "4:3": "4:3", "16:9": "16:9", "stretch": "Stretch"} {
+		if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.AspectRatio: value}); err != nil {
+			t.Fatal(err)
+		}
+		f, _ := armsx2Config(home)
+		if got, _ := f.Get("EmuCore/GS", "AspectRatio"); got != stored {
+			t.Errorf("%s: stored %q, want %q", value, got, stored)
+		}
+		if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.AspectRatio] != value {
+			t.Errorf("%s: read back %v", value, got)
+		}
+	}
+}

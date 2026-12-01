@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `aspect_ratio` setting (`auto`, `4:3`, `16:9`, `stretch`) for Dolphin, ARMSX2 and DuckStation, per game too
+  (except ARMSX2).
 - Eden's `gpu_accuracy` setting (`low`, `medium`, `high`), per game too: some games need `high` to draw right.
 
 ### Fixed

@@ -208,14 +208,21 @@ var armsx2Scales = []string{
 	"0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "2.25", "2.5", "2.75", "3", "3.5", "4", "5", "6", "7", "8",
 }
 
-// Settings: player 1's pad, and the internal resolution, for ARMSX2 only (its per-game files are named after the
-// game's ELF CRC).
+// armsx2AspectRatios are aspect_ratio's values as ARMSX2 names them (GSOptions::AspectRatioNames). Its auto is
+// 4:3, or 3:2 for progressive games, and the patch's ratio with a widescreen patch.
+var armsx2AspectRatios = map[string]string{"auto": "Auto 4:3/3:2", "4:3": "4:3", "16:9": "16:9", "stretch": "Stretch"}
+
+// Settings: player 1's pad, the internal resolution and the aspect ratio, for ARMSX2 only (its per-game files are
+// named after the game's ELF CRC).
 func (ARMSX2) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
 	scale.Default, scale.Scopes, scale.Options = "1", []config.Scope{config.Emulator}, armsx2Scales
+	ratio := vocabulary(config.AspectRatio)
+	ratio.Default, ratio.Scopes = "auto", []config.Scope{config.Emulator}
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "PCSX2.ini [Pad1]"},
 		{Spec: scale, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"},
+		{Spec: ratio, Native: "PCSX2.ini [EmuCore/GS] AspectRatio"},
 	}
 }
 
@@ -239,6 +246,11 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 			}
 		}
 	}
+	if raw, ok := f.Get("EmuCore/GS", "AspectRatio"); ok {
+		if option, ok := optionOf(armsx2AspectRatios, raw); ok {
+			values[config.AspectRatio] = option
+		}
+	}
 	return values, nil
 }
 
@@ -260,6 +272,9 @@ func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error 
 			} else {
 				f.Set("EmuCore/GS", "upscale_multiplier", scale)
 			}
+		}
+		if ratio, ok := values[config.AspectRatio]; ok {
+			setOrDelete(f, "EmuCore/GS", "AspectRatio", armsx2AspectRatios[ratio])
 		}
 	})
 }

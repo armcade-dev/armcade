@@ -32,8 +32,8 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 
 - [x] Asynchronous shaders (`async_shaders`: Eden `use_asynchronous_shaders`, Dolphin hybrid ubershaders).
 - [x] CPU backend (Eden `cpu_backend`: NCE / Dynarmic), per game: the TOTK case.
-- [ ] Aspect ratio (`aspect_ratio`: `auto`, `4:3`, `16:9`, `stretch`), per game: 4:3 games on a 16:9 screen.
-  Dolphin, ARMSX2, DuckStation, PPSSPP; not Eden (Switch games are 16:9).
+- [x] Aspect ratio (`aspect_ratio`: `auto`, `4:3`, `16:9`, `stretch`), per game: 4:3 games on a 16:9 screen.
+  Dolphin, ARMSX2 (not per game yet), DuckStation; not Eden nor PPSSPP (Switch and PSP are 16:9 already).
 - [ ] Widescreen patches (`widescreen`: Dolphin's hack, ARMSX2's patches, DuckStation's hack), per game: without
   them, a 16:9 `aspect_ratio` only stretches the picture.
 - [x] GPU accuracy (Eden `gpu_accuracy`: low, medium, high), per game: some games need `high`.

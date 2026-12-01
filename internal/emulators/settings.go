@@ -333,3 +333,22 @@ func qtUnquote(v string) string {
 	}
 	return strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(v[1 : len(v)-1])
 }
+
+// optionOf returns armcade's value of what an emulator stored, values mapping one to the other.
+func optionOf(values map[string]string, stored string) (string, bool) {
+	for option, v := range values {
+		if v == stored {
+			return option, true
+		}
+	}
+	return "", false
+}
+
+// setOrDelete sets section's key to value, or deletes it when value is "": the emulator's default then applies.
+func setOrDelete(f *ini.File, section, key, value string) {
+	if value == "" {
+		f.DeleteFunc(section, func(k string) bool { return k == key })
+		return
+	}
+	f.Set(section, key, value)
+}
