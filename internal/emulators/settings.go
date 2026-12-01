@@ -334,6 +334,9 @@ func qtUnquote(v string) string {
 	return strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(v[1 : len(v)-1])
 }
 
+// onOff maps an on/off setting to the booleans DuckStation and ARMSX2 write.
+var onOff = map[string]string{"on": "true", "off": "false"}
+
 // optionOf returns armcade's value of what an emulator stored, values mapping one to the other.
 func optionOf(values map[string]string, stored string) (string, bool) {
 	for option, v := range values {

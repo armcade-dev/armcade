@@ -34,8 +34,8 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 - [x] CPU backend (Eden `cpu_backend`: NCE / Dynarmic), per game: the TOTK case.
 - [x] Aspect ratio (`aspect_ratio`: `auto`, `4:3`, `16:9`, `stretch`), per game: 4:3 games on a 16:9 screen.
   Dolphin, ARMSX2 (not per game yet), DuckStation; not Eden nor PPSSPP (Switch and PSP are 16:9 already).
-- [ ] Widescreen patches (`widescreen`: Dolphin's hack, ARMSX2's patches, DuckStation's hack), per game: without
-  them, a 16:9 `aspect_ratio` only stretches the picture.
+- [x] Widescreen (`widescreen`: Dolphin's hack for a GameCube game, ARMSX2's patches, not per game yet,
+  DuckStation's hack): without it, a 16:9 `aspect_ratio` only stretches the picture.
 - [x] GPU accuracy (Eden `gpu_accuracy`: low, medium, high), per game: some games need `high`.
 - [ ] VSync off in every emulator, set by armcade rather than a setting: gamescope shows whole frames, so the
   emulator's VSync only adds latency. Check frame pacing on the Odin (one game per emulator, on and off) first.

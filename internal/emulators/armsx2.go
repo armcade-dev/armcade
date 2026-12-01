@@ -219,10 +219,13 @@ func (ARMSX2) Settings() []config.Setting {
 	scale.Default, scale.Scopes, scale.Options = "1", []config.Scope{config.Emulator}, armsx2Scales
 	ratio := vocabulary(config.AspectRatio)
 	ratio.Default, ratio.Scopes = "auto", []config.Scope{config.Emulator}
+	widescreen := vocabulary(config.Widescreen)
+	widescreen.Default, widescreen.Scopes = "off", []config.Scope{config.Emulator}
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "PCSX2.ini [Pad1]"},
 		{Spec: scale, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"},
 		{Spec: ratio, Native: "PCSX2.ini [EmuCore/GS] AspectRatio"},
+		{Spec: widescreen, Native: "PCSX2.ini [EmuCore] EnableWideScreenPatches"},
 	}
 }
 
@@ -251,6 +254,11 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 			values[config.AspectRatio] = option
 		}
 	}
+	if raw, ok := f.Get("EmuCore", "EnableWideScreenPatches"); ok {
+		if option, ok := optionOf(onOff, raw); ok {
+			values[config.Widescreen] = option
+		}
+	}
 	return values, nil
 }
 
@@ -275,6 +283,9 @@ func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error 
 		}
 		if ratio, ok := values[config.AspectRatio]; ok {
 			setOrDelete(f, "EmuCore/GS", "AspectRatio", armsx2AspectRatios[ratio])
+		}
+		if wide, ok := values[config.Widescreen]; ok {
+			setOrDelete(f, "EmuCore", "EnableWideScreenPatches", onOff[wide])
 		}
 	})
 }

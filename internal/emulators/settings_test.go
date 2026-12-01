@@ -461,3 +461,39 @@ func TestARMSX2AspectRatioIsItsName(t *testing.T) {
 		}
 	}
 }
+
+func TestDolphinWidescreenIsItsHackForAGameCubeGame(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	if err := (Dolphin{}).ApplySettings(home, Place{Game: "gc:GALE01", System: systems.GameCubeID},
+		map[string]string{config.Widescreen: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GALE01.ini")
+	if data, _ := os.ReadFile(path); string(data) != "[Video_Settings]\nwideScreenHack=True\n" {
+		t.Errorf("game file:\n%s", data)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, Place{Game: "gc:GALE01", System: systems.GameCubeID}); got[config.Widescreen] != "on" {
+		t.Errorf("read back %v", got)
+	}
+	// GFX.ini is shared with the Wii, whose games are 16:9 already: only a GameCube game takes it.
+	for _, s := range (Dolphin{}).Settings() {
+		if s.Key == config.Widescreen && (!slices.Equal(s.Scopes, []config.Scope{config.Game}) ||
+			!slices.Equal(s.Systems, []systems.ID{systems.GameCubeID})) {
+			t.Errorf("widescreen offered at %v for %v, want only for a GameCube game", s.Scopes, s.Systems)
+		}
+	}
+}
+
+func TestARMSX2WidescreenIsItsPatches(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.Widescreen: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := armsx2Config(home)
+	if got, _ := f.Get("EmuCore", "EnableWideScreenPatches"); got != "true" {
+		t.Errorf("stored %q, want true", got)
+	}
+	if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.Widescreen] != "on" {
+		t.Errorf("read back %v", got)
+	}
+}

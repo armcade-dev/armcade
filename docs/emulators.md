@@ -119,7 +119,7 @@ one has, `not_found`.
 |---|---|
 | `updates.dir`, `controller` | Emulator |
 | `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders` | Emulator, game |
-| `widescreen` (later) | Emulator, game; offered for a game only where a patch exists |
+| `widescreen` | Emulator, game (Dolphin: a GameCube game only; ARMSX2: emulator only) |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
 Steam launches see only its virtual pad, so they are playable before any settings screen. Later installs and updates
@@ -137,7 +137,9 @@ Rules:
   1–10 whole, DuckStation 1–16 whole, ARMSX2
   quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores. `aspect_ratio` is `auto` (the game's
   own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2 and DuckStation; not Eden nor PPSSPP, whose
-  consoles are 16:9 already.
+  consoles are 16:9 already. `widescreen` (`on`, `off`) draws a 4:3 game in 16:9 through each emulator's own hack
+  or patches: Dolphin, ARMSX2, DuckStation. With `aspect_ratio` `16:9` (or ARMSX2's `auto`), the picture fills the
+  screen; some games glitch at the edges.
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
   its config.
@@ -259,6 +261,7 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`, as ARMSX2's own list (0.25–3 by quarters, 3.5,
   4–8; above 8 only with its extended multipliers); `aspect_ratio` → `[EmuCore/GS] AspectRatio` by name
   (`Auto 4:3/3:2`, its default: 4:3, 3:2 for progressive games, the patch's with a widescreen patch);
+  `widescreen` → `[EmuCore] EnableWideScreenPatches` (ARMSX2's per-game files drop that key for named patches);
   `controller steam` → `[Pad1]` (unset, pad 1 has no binding: ARMSX2 writes no default of its own), a DualShock 2
   bound as
   ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL
@@ -292,7 +295,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   effect shows), `on` its hybrid ubershaders (`2`). Own: `precompile_shaders` (`on`, `off`) → `[Settings]
   WaitForShadersBeforeStarting`, for a game `[Video_Settings]`: the shaders cached by earlier runs built before the
   game starts (none on the first run); off is Dolphin's default. `aspect_ratio` → `GFX.ini [Settings] AspectRatio`, for
-  a game `[Video_Settings]`: `AspectMode`'s index (`auto` 0, `16:9` 1, `4:3` 2, `stretch` 3).
+  a game `[Video_Settings]`: `AspectMode`'s index (`auto` 0, `16:9` 1, `4:3` 2, `stretch` 3). `widescreen` →
+  `[Video_Settings] wideScreenHack` of a GameCube game only: `GFX.ini` is shared with the Wii, whose games are
+  16:9 already (the Wii's own `SYSCONF` setting).
 - Launch: `-b -C <override>… -e <game>`: no main window, with overrides for that run only (`-C
   <System>.<Section>.<Key>=<Value>`, not saved): `Dolphin.Display.Fullscreen=True`;
   `Dolphin.Analytics.PermissionAsked=True` (no analytics prompt on the first run; analytics stay off, Dolphin's
@@ -331,6 +336,7 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Settings: `controller steam` → `[Pad1]`, an `AnalogController` bound as its automatic mapping binds an SDL gamepad
   (`SDL-0/A` is Cross, by SDL player index); `render_scale` → `[GPU] ResolutionScale`, 1–16 (its 0, auto, is left
   out); `aspect_ratio` → `[Display] AspectRatio` by name (`Auto (Game Native)`, `4:3`, `16:9`, `Stretch To Fill`);
+  `widescreen` → `[GPU] WidescreenHack`;
   both for a game too, in `gamesettings/<serial>.ini`, which holds only what the game sets.
 - Before each run (`Preparer`): `[Main] SetupWizardIncomplete=false` (its first-run wizard), `NoDesktopFile=true`
   (its AppImage's offer to add a launcher), `ConfirmPowerOff=false`, `[AutoUpdater] CheckAtStartup=false`. No

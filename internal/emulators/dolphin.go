@@ -60,7 +60,7 @@ type dolphinSetting struct {
 	def      string            // Dolphin's default, in armcade's values
 	emulator dolphinPlace
 	game     dolphinPlace
-	own      *config.Spec // Dolphin's own setting; nil for one of the vocabulary
+	own      *config.Spec // Dolphin's own setting, or a vocabulary one Dolphin narrows; nil for the vocabulary's
 }
 
 // dolphinPlace is an INI key in one of Dolphin's files, or a SYSCONF entry when file is "SYSCONF".
@@ -95,6 +95,11 @@ var dolphinSettings = []dolphinSetting{
 	{config.AspectRatio, "", map[string]string{"auto": "0", "16:9": "1", "4:3": "2", "stretch": "3"}, "auto",
 		dolphinPlace{"GFX.ini", "Settings", "AspectRatio"},
 		dolphinPlace{"", "Video_Settings", "AspectRatio"}, nil},
+	// Its widescreen hack, for a GameCube game only: GFX.ini is shared with the Wii, whose games are 16:9 already
+	// (its own SYSCONF setting).
+	{config.Widescreen, systems.GameCubeID, map[string]string{"on": "True", "off": "False"}, "off",
+		dolphinPlace{"GFX.ini", "Settings", "wideScreenHack"},
+		dolphinPlace{"", "Video_Settings", "wideScreenHack"}, gameOnly(config.Widescreen)},
 	// The GameCube IPL's languages.
 	{config.Language, systems.GameCubeID, map[string]string{
 		"en-US": "0", "de-DE": "1", "fr-FR": "2", "es-ES": "3", "it-IT": "4", "nl-NL": "5",
@@ -131,6 +136,13 @@ func (Dolphin) Settings() []config.Setting {
 		out = append(out, setting)
 	}
 	return out
+}
+
+// gameOnly returns the vocabulary's spec of key, offered for a game only.
+func gameOnly(key string) *config.Spec {
+	spec := vocabulary(key)
+	spec.Scopes = []config.Scope{config.Game}
+	return &spec
 }
 
 // spec returns the setting's spec: Dolphin's own, or the vocabulary's.

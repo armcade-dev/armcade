@@ -53,6 +53,7 @@ const (
 	Controller   = "controller"
 	AsyncShaders = "async_shaders"
 	AspectRatio  = "aspect_ratio"
+	Widescreen   = "widescreen"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -89,6 +90,8 @@ func Specs() []Spec {
 		{Key: AspectRatio, Kind: KindEnum, Scopes: []Scope{Emulator, Game},
 			Options: []string{"auto", "4:3", "16:9", "stretch"},
 			Help:    "shape of the picture: the game's own (auto), forced 4:3 or 16:9, or stretched to the screen"},
+		{Key: Widescreen, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: []string{"on", "off"},
+			Help: "draw 4:3 games in 16:9, showing more of the scene; some games glitch at the edges"},
 	}
 }
 

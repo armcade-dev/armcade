@@ -152,10 +152,13 @@ func (DuckStation) Settings() []config.Setting {
 	})
 	ratio := vocabulary(config.AspectRatio)
 	ratio.Default = "auto"
+	widescreen := vocabulary(config.Widescreen)
+	widescreen.Default = "off"
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "settings.ini [Pad1]"},
 		{Spec: scale, Native: "settings.ini [GPU] ResolutionScale"},
 		{Spec: ratio, Native: "settings.ini [Display] AspectRatio"},
+		{Spec: widescreen, Native: "settings.ini [GPU] WidescreenHack"},
 	}
 }
 
@@ -199,6 +202,11 @@ func (DuckStation) ReadSettings(home Home, at Place) (map[string]string, error) 
 			values[config.AspectRatio] = option
 		}
 	}
+	if raw, ok := f.Get("GPU", "WidescreenHack"); ok {
+		if option, ok := optionOf(onOff, raw); ok {
+			values[config.Widescreen] = option
+		}
+	}
 	return values, nil
 }
 
@@ -228,6 +236,9 @@ func (DuckStation) ApplySettings(home Home, at Place, values map[string]string) 
 		}
 		if ratio, ok := values[config.AspectRatio]; ok {
 			setOrDelete(f, "Display", "AspectRatio", duckstationAspectRatios[ratio])
+		}
+		if wide, ok := values[config.Widescreen]; ok {
+			setOrDelete(f, "GPU", "WidescreenHack", onOff[wide])
 		}
 	})
 }
