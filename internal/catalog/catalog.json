@@ -71,6 +71,24 @@
         "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
       }
     },
+    "duckstation": {
+      "adapter": "duckstation",
+      "name": "DuckStation",
+      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "stenzek/duckstation", "tags": "^latest$", "rolling": true},
+      "assets": {
+        "aarch64": "^DuckStation-arm64\\.AppImage$",
+        "x86_64": "^DuckStation-x64\\.AppImage$"
+      }
+    },
+    "duckstation-preview": {
+      "adapter": "duckstation",
+      "name": "DuckStation preview",
+      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "stenzek/duckstation", "tags": "^preview$", "rolling": true},
+      "assets": {
+        "aarch64": "^DuckStation-arm64\\.AppImage$",
+        "x86_64": "^DuckStation-x64\\.AppImage$"
+      }
+    },
     "ppsspp": {
       "adapter": "ppsspp",
       "name": "PPSSPP",
@@ -86,6 +104,7 @@
     "gc": {"aarch64": "dolphin", "x86_64": "dolphin"},
     "wii": {"aarch64": "dolphin", "x86_64": "dolphin"},
     "ps2": {"aarch64": "armsx2"},
-    "psp": {"aarch64": "ppsspp", "x86_64": "ppsspp"}
+    "psp": {"aarch64": "ppsspp", "x86_64": "ppsspp"},
+    "psx": {"aarch64": "duckstation", "x86_64": "duckstation"}
   }
 }

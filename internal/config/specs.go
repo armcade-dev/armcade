@@ -63,7 +63,7 @@ var Languages = []string{
 // RenderScales are the values of render_scale: every multiple any emulator offers, each offering its own.
 var RenderScales = []string{
 	"0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "2.25", "2.5", "2.75", "3", "3.5", "4", "5", "6", "7", "8",
-	"9", "10", "11", "12",
+	"9", "10", "11", "12", "13", "14", "15", "16",
 }
 
 // Regions are the values of region.

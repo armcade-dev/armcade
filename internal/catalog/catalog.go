@@ -43,6 +43,9 @@ type Upstream struct {
 	Repo  string         `json:"repo,omitempty"`  // forgejo, github: "owner/name"
 	Track string         `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
 	Tags  *regexp.Regexp `json:"tags,omitempty"`  // github: the tags of the releases the build follows
+	// Rolling is for a github tag moved to each new build ("latest", "preview"): a build's version is when it was
+	// published, and only the newest is offered.
+	Rolling bool `json:"rolling,omitempty"`
 }
 
 // Source provides the catalog. Embedded is the one used today; a remote source can replace it without

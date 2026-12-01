@@ -61,11 +61,15 @@ var (
 	_ Preparer        = Eden{}
 	_ Preparer        = ARMSX2{}
 	_ BIOSBooter      = ARMSX2{}
+	_ Configurable    = DuckStation{}
+	_ SystemFilesUser = DuckStation{}
+	_ Preparer        = DuckStation{}
+	_ BIOSBooter      = DuckStation{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}}
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}}
 }
 
 // Find returns the adapter with id.

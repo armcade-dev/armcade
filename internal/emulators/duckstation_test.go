@@ -1,0 +1,76 @@
+package emulators
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/errs"
+)
+
+func TestDuckStationRunsUnattendedInItsOwnDataFolder(t *testing.T) {
+	cmd := DuckStation{}.Command(LaunchRequest{Executable: "/e/ds.AppImage", Game: "/g/Crash.cue"})
+	if want := []string{"/e/ds.AppImage", "-batch", "-nogui", "-fullscreen", "--", "/g/Crash.cue"}; !slices.Equal(cmd.Args, want) ||
+		!slices.Equal(cmd.Env, []string{"XDG_CONFIG_HOME="}) {
+		t.Errorf("command %+v", cmd)
+	}
+	if bios := (DuckStation{}).BIOSCommand(LaunchRequest{Executable: "/e/ds.AppImage"}); bios.Args[len(bios.Args)-1] != "-bios" {
+		t.Errorf("bios command %+v", bios)
+	}
+	home := Home{Data: t.TempDir()}
+	if err := (DuckStation{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home.Data, "duckstation", "settings.ini"))
+	for _, want := range []string{"SetupWizardIncomplete=false", "NoDesktopFile=true", "ConfirmPowerOff=false",
+		"[AutoUpdater]\nCheckAtStartup=false"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("settings.ini lacks %q:\n%s", want, data)
+		}
+	}
+}
+
+func TestDuckStationInstallsBIOSesOfThePlayStationsSize(t *testing.T) {
+	home := Home{Data: t.TempDir()}
+	dumps := t.TempDir()
+	bios := filepath.Join(dumps, "scph5502.bin")
+	writeFile(t, bios, strings.Repeat("\x00", 512<<10))
+	if err := (DuckStation{}).InstallSystemFile(home, "bios", bios); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (DuckStation{}).InstalledSystemFiles(home); got["bios"] != filepath.Join(home.Data, "duckstation", "bios", "scph5502.bin") {
+		t.Errorf("installed %v", got)
+	}
+	notes := filepath.Join(dumps, "notes.txt")
+	writeFile(t, notes, "hi")
+	if err := (DuckStation{}).InstallSystemFile(home, "bios", notes); errs.CodeOf(err) != errs.InvalidFile {
+		t.Errorf("a file that is not a BIOS: %v", err)
+	}
+}
+
+func TestDuckStationSettingsForItselfAndAGame(t *testing.T) {
+	home := Home{Data: t.TempDir()}
+	const crash = "psx:SCUS-94426"
+	if err := (DuckStation{}).ApplySettings(home, Place{}, map[string]string{config.Controller: "steam",
+		config.RenderScale: "5"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (DuckStation{}).ApplySettings(home, Place{Game: crash}, map[string]string{config.RenderScale: "16"}); err != nil {
+		t.Fatal(err)
+	}
+	game, _ := os.ReadFile(filepath.Join(home.Data, "duckstation", "gamesettings", "SCUS-94426.ini"))
+	if string(game) != "[GPU]\nResolutionScale=16\n" {
+		t.Errorf("game file:\n%s", game)
+	}
+	own, _ := DuckStation{}.ReadSettings(home, Place{})
+	g, _ := DuckStation{}.ReadSettings(home, Place{Game: crash})
+	if own[config.Controller] != "steam" || own[config.RenderScale] != "5" || g[config.RenderScale] != "16" {
+		t.Errorf("read back %v and %v", own, g)
+	}
+	if _, err := (DuckStation{}).ReadSettings(home, Place{Game: "psx:../../x"}); err == nil {
+		t.Error("a game that is not a PlayStation serial read a file")
+	}
+}

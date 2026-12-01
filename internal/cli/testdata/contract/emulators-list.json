@@ -41,6 +41,62 @@
         ]
       },
       {
+        "id": "duckstation",
+        "name": "DuckStation",
+        "adapter": "duckstation",
+        "systems": [
+          "psx"
+        ],
+        "installed": false,
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "duckstation"
+            },
+            "message": "DuckStation is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "duckstation",
+              "keys": [
+                "bios"
+              ]
+            },
+            "message": "DuckStation needs system files: bios"
+          }
+        ]
+      },
+      {
+        "id": "duckstation-preview",
+        "name": "DuckStation preview",
+        "adapter": "duckstation",
+        "systems": [
+          "psx"
+        ],
+        "installed": false,
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "duckstation-preview"
+            },
+            "message": "DuckStation preview is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "duckstation",
+              "keys": [
+                "bios"
+              ]
+            },
+            "message": "DuckStation needs system files: bios"
+          }
+        ]
+      },
+      {
         "id": "eden",
         "name": "Eden",
         "adapter": "eden",

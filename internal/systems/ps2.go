@@ -57,20 +57,25 @@ func (PS2) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 		return File{}, false, nil // a PlayStation 1 disc
 	}
 	f := File{Path: path, System: PS2ID, Kind: KindGame}
-	if serial := ps2Serial(string(m[1])); serial != "" {
+	if serial := playstationSerial(string(m[1])); serial != "" {
 		f.Identity = identity(PS2ID, serial)
 	}
 	return f, true, nil
 }
 
-var ps2SerialForm = regexp.MustCompile(`^[A-Z]{4}-\d{5}$`)
+var playstationSerialForm = regexp.MustCompile(`^[A-Z]{4}-\d{5}$`)
 
-// ps2Serial turns the boot path ("cdrom0:\SLUS_200.62;1") into the disc's serial ("SLUS-20062").
-func ps2Serial(boot string) string {
-	name := path.Base(strings.ReplaceAll(strings.TrimPrefix(boot, "cdrom0:"), `\`, "/"))
+// cdromDevice is a boot path's device: "cdrom0:" on PS2 discs, "cdrom:" on PlayStation ones, some of which give the
+// file right after it, with no backslash ("cdrom:SLUS_000.67;1").
+var cdromDevice = regexp.MustCompile(`(?i)^cdrom\d?:`)
+
+// playstationSerial turns a PlayStation or PS2 boot path ("cdrom0:\SLUS_200.62;1") into the disc's serial
+// ("SLUS-20062").
+func playstationSerial(boot string) string {
+	name := path.Base(strings.ReplaceAll(cdromDevice.ReplaceAllString(boot, ""), `\`, "/"))
 	name, _, _ = strings.Cut(name, ";")
 	serial := strings.Replace(strings.ReplaceAll(strings.ToUpper(name), ".", ""), "_", "-", 1)
-	if !ps2SerialForm.MatchString(serial) {
+	if !playstationSerialForm.MatchString(serial) {
 		return ""
 	}
 	return serial

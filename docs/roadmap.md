@@ -63,6 +63,10 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   (Dolphin `-C` overrides, Eden and ARMSX2 prepared before each run).
 - [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin
   and ARMSX2 are there to write the account into (Eden has no achievements).
+- [x] **DuckStation** (PlayStation): rolling `latest` and `preview` AppImages (aarch64, x86_64); BIN/CUE, CHD, ISO by
+  serial; BIOS as a required system file; `controller`, `render_scale`, per game too; `run --bios psx`.
+  - [ ] `.m3u` multi-disc games, PBP, ECM.
+  - [ ] Validate on the Odin.
 - [x] **PPSSPP** (PSP): official AppImages (aarch64, x86_64); ISO, CSO, CHD by `PARAM.SFO`'s `DISC_ID`;
   `render_scale` and `language`, per game too.
   - [ ] ZSO (LZ4) and PSN `EBOOT.PBP`.
