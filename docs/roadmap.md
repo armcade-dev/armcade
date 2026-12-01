@@ -61,8 +61,12 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] PCSX2 for x86_64.
 - [x] No dialog over games: each emulator's first-run, quit-confirmation, update and panic dialogs kept off
   (Dolphin `-C` overrides, Eden and ARMSX2 prepared before each run).
-- [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin
-  and ARMSX2 are there to write the account into (Eden has no achievements).
+- [x] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), the
+  account written into ARMSX2 and PPSSPP (Eden has no achievements; Dolphin's AppImage cannot reach HTTPS).
+  - [ ] Validate on the Odin with a real account.
+  - [ ] `hardcore` as armcade's choice, written into every emulator.
+  - [ ] DuckStation: its token is encrypted with a key from `/etc/machine-id` and the user.
+  - [ ] Dolphin, once its AppImage verifies HTTPS (an upstream fix in `Common/HttpRequest.cpp`).
 - [x] **DuckStation** (PlayStation): rolling `latest` and `preview` AppImages (aarch64, x86_64); BIN/CUE, CHD, ISO by
   serial; BIOS as a required system file; `controller`, `render_scale`, per game too; `run --bios psx`.
   - [ ] `.m3u` multi-disc games, PBP, ECM.

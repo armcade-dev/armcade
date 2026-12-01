@@ -47,5 +47,8 @@ func (d Dirs) Logs() string { return filepath.Join(d.Data, "logs") }
 // Games holds one file per game the user chose an emulator or version for.
 func (d Dirs) Games() string { return filepath.Join(d.Config, "games") }
 
+// Secrets holds the RetroAchievements account (its login token), readable by the user only.
+func (d Dirs) Secrets() string { return filepath.Join(d.Config, "secrets.json") }
+
 // Systems holds one file per system the user chose an emulator for.
 func (d Dirs) Systems() string { return filepath.Join(d.Config, "systems") }

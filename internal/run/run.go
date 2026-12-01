@@ -44,14 +44,9 @@ type Runner struct {
 // emulators chosen for them, the real environment and exec.
 func New(among []systems.System, store emulators.Store, chosen choices.Store,
 	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build) error,
-	home emulators.Home, logs string) Runner {
+	prepare func(emulators.Build) error, logs string) Runner {
 	return Runner{
-		Prepare: func(b emulators.Build) error {
-			if p, ok := b.Emulator.(emulators.Preparer); ok {
-				return p.Prepare(home)
-			}
-			return nil
-		},
+		Prepare:    prepare,
 		Systems:    among,
 		Pick:       chosen.PickFor(),
 		PickSystem: chosen.SystemPick,

@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "data": {
+    "signed_in": true,
+    "user": "Ana",
+    "score": 120,
+    "softcore_score": 7,
+    "emulators": [
+      {
+        "emulator": "armsx2",
+        "signed_in": true,
+        "achievements": true,
+        "hardcore": false
+      },
+      {
+        "emulator": "ppsspp",
+        "signed_in": true,
+        "achievements": true,
+        "hardcore": true
+      }
+    ]
+  }
+}

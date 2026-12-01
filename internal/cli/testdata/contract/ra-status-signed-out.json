@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "data": {
+    "signed_in": false,
+    "emulators": [
+      {
+        "emulator": "armsx2",
+        "signed_in": false,
+        "achievements": false,
+        "hardcore": false
+      },
+      {
+        "emulator": "ppsspp",
+        "signed_in": false,
+        "achievements": false,
+        "hardcore": true
+      }
+    ]
+  }
+}

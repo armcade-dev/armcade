@@ -18,6 +18,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/retroachievements"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
@@ -43,6 +44,8 @@ type Env struct {
 	Device  device.Source // what device show reads; a fake one in tests
 	// FreeSpace returns the bytes free for a user on the file system holding path; injected so tests fake it.
 	FreeSpace func(path string) (uint64, error)
+	Stdin     io.Reader // secrets (a password) are read from it, never from arguments
+	RAURL     string    // RetroAchievements' server; a test server in tests
 }
 
 // builds returns the emulators the catalog lists.
@@ -100,14 +103,15 @@ func NewRootCmd(env *Env) *cobra.Command {
 	}
 	root.PersistentFlags().BoolVar(&env.JSON, "json", false, "print machine-readable JSON (used by the Decky plugin)")
 	root.AddCommand(newVersionCmd(env), newGamesCmd(env), newSystemsCmd(env), newEmulatorsCmd(env), newConfigCmd(env),
-		newDeviceCmd(env), newDoctorCmd(env), logged(newRunCmd(env)), newLogsCmd(env),
+		newDeviceCmd(env), newDoctorCmd(env), logged(newRunCmd(env)), newLogsCmd(env), newRetroAchievementsCmd(env),
 		newSelfCmd(env))
 	return root
 }
 
 // Run executes armcade with args and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	env := &Env{Stdout: stdout, Stderr: stderr, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient()}
+	env := &Env{Stdout: stdout, Stderr: stderr, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient(),
+		Stdin: os.Stdin, RAURL: retroachievements.URL}
 	env.Device = device.Source{Root: os.DirFS("/"), Getenv: os.Getenv, PageSize: os.Getpagesize(), Arch: env.Arch}
 	env.FreeSpace = freeSpace
 	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters

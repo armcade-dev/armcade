@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "data": {
+    "user": "Ana",
+    "score": 120,
+    "softcore_score": 7,
+    "emulators": [
+      "armsx2",
+      "ppsspp"
+    ]
+  }
+}
