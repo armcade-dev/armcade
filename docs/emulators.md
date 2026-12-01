@@ -134,7 +134,7 @@ Rules:
 - Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
   resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
-  1–10 whole, ARMSX2
+  1–10 whole, DuckStation 1–16 whole, ARMSX2
   quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores.
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
@@ -163,6 +163,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | Dolphin | — (GameCube IPL optional) | — | No |
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
+| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | `~/.local/share/duckstation/bios/`, next to the others: DuckStation picks one per game's region | Yes |
 
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
    key, required, what it accepts) and the user says which path is which. A key the emulator does not read is
@@ -222,7 +223,7 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 | Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch`, extracts it (`--appimage-extract`, offered by both the type 2 runtime and uruntime) and installs its files as `emulators/<name>/<name>-<version>-<arch>/`. When that version is still installed, it becomes current again without a download |
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service), `github` (ARMSX2, PPSSPP: the newest release whose tag matches the build's `tags`, as stable releases, nightlies and other platforms share one repository). Rate limits are no issue: one API call per install |
+| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service), `github` (ARMSX2, PPSSPP, DuckStation: the newest release whose tag matches the build's `tags`, as stable releases, nightlies and other platforms share one repository; a `rolling` tag, moved to each new build as DuckStation's `latest` and `preview`, is versioned by its publication time, `20261126.0140`, and offers its newest build only). Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -305,6 +306,32 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   (Mario Kart Wii, Smash Bros. Brawl) see both and follow the one pressed. Checked on the Odin with Mario Kart Wii.
 - Gecko codes enabled by name without the `[author]` suffix; in hardcore only
   `[Gecko_RetroAchievements_Verified]` codes are allowed.
+
+### DuckStation (PlayStation)
+
+- Source: GitHub releases of `stenzek/duckstation`. Linux AppImages (aarch64, x86_64) are only on two rolling tags,
+  moved to each new build: `latest` (`duckstation`) and `preview` (`duckstation-preview`); the versioned releases
+  (`v0.1-12777`) carry Windows and macOS only. Versions are publication times (`20261126.0140`): only the newest
+  installs, older installed ones stay usable through `emulators use`.
+- License: CC BY-NC-ND. Unmodified releases may be redistributed; armcade redistributes nothing, it downloads them
+  from upstream on the device and configures that copy, as its user would.
+- Games: BIN/CUE (the `.cue`, package `cue`; its `.bin` is not listed), CHD and ISO, recognised by their
+  `PLAYSTATION` volume whose `SYSTEM.CNF` boots with `BOOT` (PS2 discs say `BOOT2`), or a `PSX.EXE` for early
+  games without one; the identity is the serial (`psx:SCUS-94426`). Not yet: `.m3u` for multi-disc games, PBP,
+  ECM.
+- Data: `~/.local/share/duckstation` (`settings.ini`, `bios/`, `gamesettings/<serial>.ini`), or
+  `$XDG_CONFIG_HOME/duckstation` when that is set: armcade launches it with `XDG_CONFIG_HOME` empty, so it is
+  always the former. It ignores `XDG_DATA_HOME` (`~/.local/share` itself), which armcade follows: they agree unless
+  that variable is set.
+- Settings: `controller steam` → `[Pad1]`, an `AnalogController` bound as its automatic mapping binds an SDL gamepad
+  (`SDL-0/A` is Cross, by SDL player index); `render_scale` → `[GPU] ResolutionScale`, 1–16 (its 0, auto, is left
+  out), for a game in `gamesettings/<serial>.ini`, which holds only what the game sets.
+- Before each run (`Preparer`): `[Main] SetupWizardIncomplete=false` (its first-run wizard), `NoDesktopFile=true`
+  (its AppImage's offer to add a launcher), `ConfirmPowerOff=false`, `[AutoUpdater] CheckAtStartup=false`. No
+  settings version: a file armcade creates loads as is.
+- Launch: `-batch -nogui -fullscreen -- <game>`; `run --bios psx` with `-bios`: the PlayStation's own menu.
+- RetroAchievements: `[Cheevos] Username`, `Enabled`, and `Token` encrypted (AES-128-CBC, keyed by SHA-256 of
+  `/etc/machine-id` and the user, base64), as DuckStation stores it. Written once RetroAchievements is in `main`.
 
 ### PPSSPP (PSP)
 

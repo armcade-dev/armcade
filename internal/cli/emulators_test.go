@@ -44,8 +44,8 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 		return list[i]
 	}
 	before := emulatorsList(t, runIn(t, dirs, "--json", "emulators", "list"))
-	if len(before) != 7 || eden(before).Adapter != "eden" || eden(before).Installed {
-		t.Fatalf("before install, want the catalog's seven builds, eden not installed: %+v", before)
+	if len(before) != 9 || eden(before).Adapter != "eden" || eden(before).Installed {
+		t.Fatalf("before install, want the catalog's nine builds, eden not installed: %+v", before)
 	}
 
 	if r := runIn(t, dirs, "emulators", "install", "eden", "--from", self, "--version", "v0.2.1"); r.code != ExitOK {
