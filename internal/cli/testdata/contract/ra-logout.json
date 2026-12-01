@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "data": {
+    "emulators": [
+      "armsx2",
+      "ppsspp"
+    ]
+  }
+}

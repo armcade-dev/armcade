@@ -21,16 +21,21 @@ UI › RetroAchievements: user + password (Steam keyboard)
   → token written right away into every supporting emulator
 ```
 
-| Emulator | Where the account goes |
+| Emulator | Where the account goes (adapters implementing `AchievementsUser`) |
 |---|---|
-| ARMSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`, `ChallengeMode`; token in `inis/secrets.ini` `[Achievements] Token` |
-| Dolphin | `[Achievements]` `Username`, `ApiToken`; supported, but the official AppImage cannot reach HTTPS (see [Dolphin](#dolphin)) |
+| ARMSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`; token in `inis/secrets.ini` `[Achievements] Token` (ARMSX2 itself moves a token found in `PCSX2.ini` there). Hardcore: `ChallengeMode`, off by default |
+| PPSSPP | `ppsspp.ini` `[Achievements] AchievementsUserName`, `AchievementsEnable`; token alone in `PSP/SYSTEM/ppsspp_retroachievements.dat`, 0600. Hardcore: `AchievementsChallengeMode`, on by default |
+| Dolphin | Not written: the official AppImage cannot reach HTTPS (see [Dolphin](#dolphin)). It would be `[Achievements]` `Username`, `ApiToken` |
 | Eden | — (RetroAchievements has no Switch sets) |
 
-- One sign-in for all present and future emulators (all use `rcheevos`).
-- `achievements` and `hardcore` are the user's choices, written with the account into every emulator.
-- A token cleared by an emulator (e.g. after a failed login) is restored by `doctor`.
-- `ra logout` and `self uninstall` remove the account from every emulator.
+- One sign-in for all present and future emulators (all use `rcheevos`): `login` writes every supporting
+  adapter's config, installed or not, so one installed later already has it.
+- A token an emulator cleared (it signs out after a refused login) is written back by `run` before the game starts,
+  when armcade holds an account.
+- `ra logout` signs every supporting emulator out and turns achievements off; `self uninstall` deletes
+  `secrets.json` with the rest of armcade's folders (emulators keep the account: later).
+- Hardcore is the emulator's own setting, shown by `ra status`; armcade does not change it yet. The defaults differ
+  (ARMSX2 off, PPSSPP on): a `hardcore` choice written into every emulator comes later.
 - The plugin backend must not log `callable` arguments (the password passes through it on its way to stdin).
 
 ## Hardcore

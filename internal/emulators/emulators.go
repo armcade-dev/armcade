@@ -30,6 +30,26 @@ type Preparer interface {
 	Prepare(home Home) error
 }
 
+// AchievementsUser is an emulator that signs in to RetroAchievements with the account armcade holds, which it
+// writes into the emulator's config. The emulator submits achievements itself, under its own name: armcade only
+// gives it the account.
+type AchievementsUser interface {
+	// SetAchievements signs the emulator in with a, enabling achievements; a zero a signs it out and disables them.
+	SetAchievements(home Home, a Achievements) error
+	// ReadAchievements returns the account the emulator holds and whether achievements and hardcore are on.
+	ReadAchievements(home Home) (AchievementsState, error)
+}
+
+// Achievements is a RetroAchievements account: a user and its login token.
+type Achievements struct{ User, Token string }
+
+// AchievementsState is what an emulator holds of RetroAchievements.
+type AchievementsState struct {
+	Account  Achievements
+	Enabled  bool
+	Hardcore bool // hardcore mode, the emulator's own choice: armcade does not change it
+}
+
 // BIOSBooter is an emulator that boots a console's BIOS without a game: its own menu, where the console's settings
 // are changed. The request's Game is empty.
 type BIOSBooter interface {
@@ -52,19 +72,21 @@ type Command struct {
 
 // Every adapter implements the interfaces of what it does: a mismatch fails to build, not silently at run time.
 var (
-	_ Configurable    = Eden{}
-	_ SystemFilesUser = Eden{}
-	_ Configurable    = Dolphin{}
-	_ Configurable    = ARMSX2{}
-	_ Configurable    = PPSSPP{}
-	_ SystemFilesUser = ARMSX2{}
-	_ Preparer        = Eden{}
-	_ Preparer        = ARMSX2{}
-	_ BIOSBooter      = ARMSX2{}
-	_ Configurable    = DuckStation{}
-	_ SystemFilesUser = DuckStation{}
-	_ Preparer        = DuckStation{}
-	_ BIOSBooter      = DuckStation{}
+	_ Configurable     = Eden{}
+	_ SystemFilesUser  = Eden{}
+	_ Configurable     = Dolphin{}
+	_ Configurable     = ARMSX2{}
+	_ Configurable     = PPSSPP{}
+	_ SystemFilesUser  = ARMSX2{}
+	_ Preparer         = Eden{}
+	_ Preparer         = ARMSX2{}
+	_ BIOSBooter       = ARMSX2{}
+	_ Configurable     = DuckStation{}
+	_ SystemFilesUser  = DuckStation{}
+	_ Preparer         = DuckStation{}
+	_ BIOSBooter       = DuckStation{}
+	_ AchievementsUser = ARMSX2{}
+	_ AchievementsUser = PPSSPP{}
 )
 
 // All returns every adapter.

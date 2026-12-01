@@ -12,6 +12,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/ini"
+	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -132,4 +133,54 @@ func (PPSSPP) ApplySettings(home Home, at Place, values map[string]string) error
 			}
 		}
 	})
+}
+
+// ppssppToken is where PPSSPP keeps its RetroAchievements token: the token alone, next to ppsspp.ini.
+func ppssppToken(userConfig string) string {
+	return filepath.Join(userConfig, "ppsspp", "PSP", "SYSTEM", "ppsspp_retroachievements.dat")
+}
+
+// SetAchievements writes the account into ppsspp.ini ([Achievements] AchievementsUserName, AchievementsEnable) and
+// the token file. Hardcore (AchievementsChallengeMode, on by default in PPSSPP) is left as it is.
+func (PPSSPP) SetAchievements(home Home, a Achievements) error {
+	token := ppssppToken(home.Config)
+	if a.Token == "" {
+		if err := os.Remove(token); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	} else if err := state.WriteFile(token, []byte(a.Token), 0o600); err != nil {
+		return err
+	}
+	path, _ := ppssppFile(home.Config, "")
+	return editINI(path, func(f *ini.File) {
+		if a.User == "" {
+			f.DeleteFunc("Achievements", func(k string) bool { return k == "AchievementsUserName" })
+			f.Set("Achievements", "AchievementsEnable", "False")
+			return
+		}
+		f.Set("Achievements", "AchievementsUserName", a.User)
+		f.Set("Achievements", "AchievementsEnable", "True")
+	})
+}
+
+// ReadAchievements reads the account from ppsspp.ini and the token file.
+func (PPSSPP) ReadAchievements(home Home) (AchievementsState, error) {
+	path, _ := ppssppFile(home.Config, "")
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return AchievementsState{}, err
+	}
+	token, err := os.ReadFile(ppssppToken(home.Config))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return AchievementsState{}, err
+	}
+	f := ini.Parse(data)
+	var s AchievementsState
+	s.Account.User, _ = f.Get("Achievements", "AchievementsUserName")
+	s.Account.Token = strings.TrimSpace(string(token))
+	enabled, _ := f.Get("Achievements", "AchievementsEnable")
+	hardcore, ok := f.Get("Achievements", "AchievementsChallengeMode")
+	s.Enabled = strings.EqualFold(enabled, "true")
+	s.Hardcore = !ok || strings.EqualFold(hardcore, "true") // PPSSPP's default is on
+	return s, nil
 }

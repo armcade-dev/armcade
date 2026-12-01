@@ -60,21 +60,27 @@ func TestJSONContract(t *testing.T) {
 	}
 	for _, s := range steps {
 		r := runIn(t, dirs, append([]string{"--json"}, s.args...)...)
-		got := indent(t, timestamp.ReplaceAllLiteralString(replacer.Replace(r.stdout), `"$TIME"`))
-		path := filepath.Join("testdata", "contract", s.name+".json")
-		if *updateGolden {
-			if err := os.WriteFile(path, got, 0o644); err != nil {
-				t.Fatal(err)
-			}
-			continue
+		golden(t, s.name, s.args, timestamp.ReplaceAllLiteralString(replacer.Replace(r.stdout), `"$TIME"`))
+	}
+}
+
+// golden checks out, what args printed, against testdata/contract/<name>.json, or rewrites it with -update.
+func golden(t *testing.T, name string, args []string, out string) {
+	t.Helper()
+	got := indent(t, out)
+	path := filepath.Join("testdata", "contract", name+".json")
+	if *updateGolden {
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
 		}
-		want, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("%s: %v (run go test ./internal/cli -run TestJSONContract -update)", s.name, err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Errorf("%s: %v printed\n%s\nwant (%s)\n%s", s.name, s.args, got, path, want)
-		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%s: %v (run go test ./internal/cli -run TestJSONContract -update)", name, err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("%s: %v printed\n%s\nwant (%s)\n%s", name, args, got, path, want)
 	}
 }
 

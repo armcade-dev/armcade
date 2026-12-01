@@ -54,9 +54,12 @@ armcade
 │   └── remove <name>                         v1  delete the emulator; its config and saves stay
 │
 ├── retroachievements (alias: ra)
-│   ├── login --username <u>                  v1  password from stdin; stores the token only; writes all emulators
-│   ├── status                                v1  user, score, hardcore
-│   └── logout                                v1  removes the account from every emulator
+│   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
+│   │                                             into every emulator that supports it (ARMSX2, PPSSPP), installed
+│   │                                             or not: {user, score, softcore_score, emulators}
+│   ├── status                                v1  signed_in, user, score and softcore_score (omitted offline), and
+│   │                                             per emulator signed_in (with this account), achievements, hardcore
+│   └── logout                                v1  signs every emulator out (achievements off), forgets the account
 │
 ├── run <path>                                v1  checks, installs a missing emulator, builds the emulator
 │                                                 command, exec

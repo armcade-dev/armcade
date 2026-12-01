@@ -32,6 +32,7 @@ const (
 	BuildUnavailable    = "build_unavailable"
 	VulkanMissing       = "vulkan_missing"
 	DiskLow             = "disk_low"
+	AuthFailed          = "auth_failed"
 )
 
 // Params are the values the plugin interpolates into its translated text.
