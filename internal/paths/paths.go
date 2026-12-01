@@ -52,3 +52,17 @@ func (d Dirs) Secrets() string { return filepath.Join(d.Config, "secrets.json") 
 
 // Systems holds one file per system the user chose an emulator for.
 func (d Dirs) Systems() string { return filepath.Join(d.Config, "systems") }
+
+// Resolve returns path absolute, cleaned and with its symlinks resolved. A game is its path, so a file reached
+// through a link (on ArmadaOS /run/media/SANDISK is one to /run/media/armada/SANDISK) must have one path only. A
+// path that does not resolve, such as a missing file, stays absolute and cleaned, for its caller to report.
+func Resolve(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		return resolved, nil
+	}
+	return abs, nil
+}

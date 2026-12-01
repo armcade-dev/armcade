@@ -17,6 +17,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/settings"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
@@ -170,7 +171,7 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 
 // gameToChoose recognises the game at path.
 func gameToChoose(env *Env, path string) (systems.File, error) {
-	abs, err := filepath.Abs(path)
+	abs, err := paths.Resolve(path)
 	if err != nil {
 		return systems.File{}, err
 	}

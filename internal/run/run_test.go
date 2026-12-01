@@ -182,6 +182,18 @@ func TestRunRecordsTheAbsolutePathOfARelativeOne(t *testing.T) {
 	}
 }
 
+func TestRunRecordsTheRealPathOfALinkedGame(t *testing.T) {
+	f := newFixture(t, true, nil)
+	link := filepath.Join(t.TempDir(), "SD")
+	if err := os.Symlink(filepath.Dir(f.game), link); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.runner.Run(filepath.Join(link, filepath.Base(f.game)))
+	if last, _, _ := f.runner.Last(); last.Path != f.game {
+		t.Errorf("recorded %q, want %q", last.Path, f.game)
+	}
+}
+
 func TestRunStartsEvenIfTheResultCannotBeRecorded(t *testing.T) {
 	f := newFixture(t, true, nil)
 	f.runner.Logs = "/proc/armcade-cannot-write-here"

@@ -15,6 +15,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -167,7 +168,7 @@ func (r Runner) executable(b emulators.Build) (string, error) {
 
 // Run plans the game and execs its emulator. It returns only on failure; the result is recorded either way.
 func (r Runner) Run(path string) error {
-	path, err := filepath.Abs(path)
+	path, err := paths.Resolve(path)
 	if err != nil {
 		return err
 	}
