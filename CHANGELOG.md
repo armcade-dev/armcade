@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `aspect_ratio` setting (`auto`, `4:3`, `16:9`, `stretch`) for Dolphin, ARMSX2 and DuckStation, per game too
+  (except ARMSX2).
+- `widescreen` setting (`on`, `off`): Dolphin's hack for a GameCube game, ARMSX2's patches, DuckStation's hack.
+- Eden's `gpu_accuracy` setting (`low`, `medium`, `high`), per game too: some games need `high` to draw right.
+
 ### Fixed
 
 - Game paths are resolved through symlinks, so a game reached by a linked folder (`/run/media/SANDISK` on ArmadaOS)

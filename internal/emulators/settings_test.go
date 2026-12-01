@@ -138,7 +138,7 @@ func TestEdenReadsBackWhatItWrote(t *testing.T) {
 	userConfig := t.TempDir()
 	want := map[string]string{
 		config.UpdatesDir: `/sd/Updates, "new"`, config.Language: "es-419", config.Region: "japan", config.RenderScale: "3",
-		"console_mode": "handheld", config.Controller: "steam",
+		"console_mode": "handheld", config.Controller: "steam", "gpu_accuracy": "high",
 	}
 	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, want); err != nil {
 		t.Fatal(err)
@@ -233,6 +233,17 @@ func TestEdenWritesBooleansAsItReadsThem(t *testing.T) {
 	}
 	if got, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, Place{}); got["async_shaders"] != "on" {
 		t.Errorf("read back %v", got)
+	}
+}
+
+func TestEdenGPUAccuracyIsItsIndex(t *testing.T) {
+	userConfig := t.TempDir()
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, map[string]string{"gpu_accuracy": "high"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(userConfig, "eden", edenConfig))
+	if !strings.Contains(string(data), "[Renderer]") || !strings.Contains(string(data), "gpu_accuracy=2") {
+		t.Errorf("want GpuAccuracy::High (2) under [Renderer]:\n%s", data)
 	}
 }
 
@@ -407,5 +418,82 @@ func TestFractionalRenderScalesMapToWhatEachEmulatorStores(t *testing.T) {
 	writeFile(t, pcsx2, "[EmuCore/GS]\nupscale_multiplier=2.500000\n") // as ARMSX2 writes it
 	if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.RenderScale] != "2.5" {
 		t.Errorf("ARMSX2's 2.500000 read as %q, want 2.5", got[config.RenderScale])
+	}
+}
+
+func TestDolphinAspectRatioIsItsAspectMode(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	if err := (Dolphin{}).ApplySettings(home, Place{}, map[string]string{config.AspectRatio: "stretch"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Dolphin{}).ApplySettings(home, Place{Game: "gc:GALE01"},
+		map[string]string{config.AspectRatio: "4:3"}); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		filepath.Join(home.Config, "dolphin-emu", "GFX.ini"):                  "[Settings]\nAspectRatio=3\n",
+		filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GALE01.ini"): "[Video_Settings]\nAspectRatio=2\n",
+	}
+	for path, want := range files {
+		if data, _ := os.ReadFile(path); string(data) != want {
+			t.Errorf("%s:\n%s\nwant\n%s", path, data, want)
+		}
+	}
+	own, _ := Dolphin{}.ReadSettings(home, Place{})
+	game, _ := Dolphin{}.ReadSettings(home, Place{Game: "gc:GALE01"})
+	if own[config.AspectRatio] != "stretch" || game[config.AspectRatio] != "4:3" {
+		t.Errorf("read back %v and %v", own, game)
+	}
+}
+
+func TestARMSX2AspectRatioIsItsName(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	for value, stored := range map[string]string{"auto": "Auto 4:3/3:2", "4:3": "4:3", "16:9": "16:9", "stretch": "Stretch"} {
+		if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.AspectRatio: value}); err != nil {
+			t.Fatal(err)
+		}
+		f, _ := armsx2Config(home)
+		if got, _ := f.Get("EmuCore/GS", "AspectRatio"); got != stored {
+			t.Errorf("%s: stored %q, want %q", value, got, stored)
+		}
+		if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.AspectRatio] != value {
+			t.Errorf("%s: read back %v", value, got)
+		}
+	}
+}
+
+func TestDolphinWidescreenIsItsHackForAGameCubeGame(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	if err := (Dolphin{}).ApplySettings(home, Place{Game: "gc:GALE01", System: systems.GameCubeID},
+		map[string]string{config.Widescreen: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GALE01.ini")
+	if data, _ := os.ReadFile(path); string(data) != "[Video_Settings]\nwideScreenHack=True\n" {
+		t.Errorf("game file:\n%s", data)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, Place{Game: "gc:GALE01", System: systems.GameCubeID}); got[config.Widescreen] != "on" {
+		t.Errorf("read back %v", got)
+	}
+	// GFX.ini is shared with the Wii, whose games are 16:9 already: only a GameCube game takes it.
+	for _, s := range (Dolphin{}).Settings() {
+		if s.Key == config.Widescreen && (!slices.Equal(s.Scopes, []config.Scope{config.Game}) ||
+			!slices.Equal(s.Systems, []systems.ID{systems.GameCubeID})) {
+			t.Errorf("widescreen offered at %v for %v, want only for a GameCube game", s.Scopes, s.Systems)
+		}
+	}
+}
+
+func TestARMSX2WidescreenIsItsPatches(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.Widescreen: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := armsx2Config(home)
+	if got, _ := f.Get("EmuCore", "EnableWideScreenPatches"); got != "true" {
+		t.Errorf("stored %q, want true", got)
+	}
+	if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.Widescreen] != "on" {
+		t.Errorf("read back %v", got)
 	}
 }

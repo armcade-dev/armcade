@@ -136,6 +136,24 @@
         "native": "qt-config.ini [Cpu] cpu_backend",
         "value": "",
         "from": "emulator"
+      },
+      {
+        "key": "gpu_accuracy",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "medium",
+        "help": "how exactly the Switch's GPU is emulated: low is fastest, high fixes games that draw wrong",
+        "native": "qt-config.ini [Renderer] gpu_accuracy",
+        "value": "",
+        "from": "emulator"
       }
     ]
   }

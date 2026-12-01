@@ -32,7 +32,15 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 
 - [x] Asynchronous shaders (`async_shaders`: Eden `use_asynchronous_shaders`, Dolphin hybrid ubershaders).
 - [x] CPU backend (Eden `cpu_backend`: NCE / Dynarmic), per game: the TOTK case.
-- [ ] Candidates to review: GPU accuracy, VSync, speed limit, aspect ratio, shader cache.
+- [x] Aspect ratio (`aspect_ratio`: `auto`, `4:3`, `16:9`, `stretch`), per game: 4:3 games on a 16:9 screen.
+  Dolphin, ARMSX2 (not per game yet), DuckStation; not Eden nor PPSSPP (Switch and PSP are 16:9 already).
+- [x] Widescreen (`widescreen`: Dolphin's hack for a GameCube game, ARMSX2's patches, not per game yet,
+  DuckStation's hack): without it, a 16:9 `aspect_ratio` only stretches the picture.
+- [x] GPU accuracy (Eden `gpu_accuracy`: low, medium, high), per game: some games need `high`.
+- [ ] VSync off in every emulator, set by armcade rather than a setting: gamescope shows whole frames, so the
+  emulator's VSync only adds latency. Check frame pacing on the Odin (one game per emulator, on and off) first.
+- Not settings: speed limit (Steam caps the frame rate; fast-forward belongs to hotkeys) and shader cache (on in
+  every emulator, nothing gained turning it off).
 
 ## 4. Missing commands
 
@@ -75,12 +83,6 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   `render_scale` and `language`, per game too.
   - [ ] ZSO (LZ4) and PSN `EBOOT.PBP`.
   - [ ] Validate on the Odin.
-- [ ] **hakuX** (Xbox) on aarch64: HLE, so no BIOS, MCPX ROM or HDD image; ISO and XISO; title ID from the disc's
-  `default.xbe` certificate. No Linux release upstream: our port (branch `eg/linux-aarch64` of a hakuX clone) runs
-  Halo's menu headless on the Odin at full speed. Left before an adapter:
-  - [ ] SDL3 front end: window (under gamescope), controller input, audio.
-  - [ ] Zero-copy guest RAM through `VK_EXT_external_memory_host` (Turnip has it).
-  - [ ] Where the builds come from: our fork's releases, or upstream if it takes the port.
 
 ## 6. Controllers
 

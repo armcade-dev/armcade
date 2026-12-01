@@ -74,3 +74,40 @@ func TestDuckStationSettingsForItselfAndAGame(t *testing.T) {
 		t.Error("a game that is not a PlayStation serial read a file")
 	}
 }
+
+func TestDuckStationAspectRatioIsItsName(t *testing.T) {
+	home := Home{Data: t.TempDir()}
+	const crash = "psx:SCUS-94426"
+	if err := (DuckStation{}).ApplySettings(home, Place{}, map[string]string{config.AspectRatio: "stretch"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (DuckStation{}).ApplySettings(home, Place{Game: crash}, map[string]string{config.AspectRatio: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	own, _ := os.ReadFile(filepath.Join(home.Data, "duckstation", "settings.ini"))
+	game, _ := os.ReadFile(filepath.Join(home.Data, "duckstation", "gamesettings", "SCUS-94426.ini"))
+	if !strings.Contains(string(own), "[Display]\nAspectRatio=Stretch To Fill\n") ||
+		string(game) != "[Display]\nAspectRatio=Auto (Game Native)\n" {
+		t.Errorf("settings.ini:\n%s\ngame file:\n%s", own, game)
+	}
+	o, _ := DuckStation{}.ReadSettings(home, Place{})
+	g, _ := DuckStation{}.ReadSettings(home, Place{Game: crash})
+	if o[config.AspectRatio] != "stretch" || g[config.AspectRatio] != "auto" {
+		t.Errorf("read back %v and %v", o, g)
+	}
+}
+
+func TestDuckStationWidescreenIsItsHack(t *testing.T) {
+	home := Home{Data: t.TempDir()}
+	const crash = "psx:SCUS-94426"
+	if err := (DuckStation{}).ApplySettings(home, Place{Game: crash}, map[string]string{config.Widescreen: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	game, _ := os.ReadFile(filepath.Join(home.Data, "duckstation", "gamesettings", "SCUS-94426.ini"))
+	if string(game) != "[GPU]\nWidescreenHack=true\n" {
+		t.Errorf("game file:\n%s", game)
+	}
+	if g, _ := (DuckStation{}).ReadSettings(home, Place{Game: crash}); g[config.Widescreen] != "on" {
+		t.Errorf("read back %v", g)
+	}
+}

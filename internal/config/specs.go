@@ -52,6 +52,8 @@ const (
 	RenderScale  = "render_scale"
 	Controller   = "controller"
 	AsyncShaders = "async_shaders"
+	AspectRatio  = "aspect_ratio"
+	Widescreen   = "widescreen"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -85,6 +87,11 @@ func Specs() []Spec {
 			Help: "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches"},
 		{Key: AsyncShaders, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: []string{"on", "off"},
 			Help: "build shaders in the background, so the game does not stop for them: less stutter"},
+		{Key: AspectRatio, Kind: KindEnum, Scopes: []Scope{Emulator, Game},
+			Options: []string{"auto", "4:3", "16:9", "stretch"},
+			Help:    "shape of the picture: the game's own (auto), forced 4:3 or 16:9, or stretched to the screen"},
+		{Key: Widescreen, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: []string{"on", "off"},
+			Help: "draw 4:3 games in 16:9, showing more of the scene; some games glitch at the edges"},
 	}
 }
 
