@@ -55,6 +55,8 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
 
 Each one is an adapter plus its builds in the catalog, and a system that recognises its games by content.
 
+- [ ] **Eden**: v0.2.1 aborts Super Mario Bros. Wonder at boot, the nightly runs it (checked on the Odin in the
+  log only). Check it on screen; drop the game's nightly choice once a release fixes it.
 - [x] **Dolphin** (GameCube, Wii): builds `dolphin` and `dolphin-dev`; recognise RVZ, ISO, GCZ, WBFS by game ID;
   language per system (GameCube and Wii store it differently); per-game `GameSettings/<ID>.ini`; Steam's pad.
   - [x] Validated on the Odin: Mario Kart Wii with the pad (evdev), render scale, language, async shaders.

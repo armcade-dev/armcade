@@ -378,7 +378,9 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Settings: `async_shaders` → `[Renderer] use_asynchronous_shaders`. Own: `console_mode` (`docked`, `handheld`) →
   `[System] use_docked_mode`; `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
   default on aarch64 only, as Eden has it there only. Some games break under NCE (Tears of the Kingdom with the
-  `clang-pgo` nightly): `config set --emulator eden --game <path> cpu_backend dynarmic`. `gpu_accuracy` (`low`,
+  `clang-pgo` nightly): `config set --emulator eden --game <path> cpu_backend dynarmic`. v0.2.1 aborts Super Mario
+  Bros. Wonder 2 s into its boot (break `0xE401`, with NCE or Dynarmic, with or without its update); the nightly
+  runs it: `games use <path> eden-nightly-gcc`. `gpu_accuracy` (`low`,
   `medium`, `high`) → `[Renderer] gpu_accuracy`, `GpuAccuracy`'s index; Eden's default is `medium` (`low` only on
   Android).
 - `controller steam` binds player 1 (`[Controls] player_0_*`) to Steam's virtual gamepad, the pad games launched
