@@ -49,15 +49,18 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 
 - [x] **Dolphin** (GameCube, Wii): builds `dolphin` and `dolphin-dev`; recognise RVZ, ISO, GCZ, WBFS by game ID;
   language per system (GameCube and Wii store it differently); per-game `GameSettings/<ID>.ini`; Steam's pad.
-  - [ ] Validate on the Odin: launch, settings applied, the pad's axes.
+  - [x] Validated on the Odin: Mario Kart Wii with the pad (evdev), render scale, language, async shaders.
 - [ ] **ARMSX2** (PS2) on aarch64: BIOS as a required system file; disc serial as identity; builds `armsx2` and
   `armsx2-nightly`; `render_scale`.
   - [x] Steam's pad.
-  - [ ] Language (in the BIOS's NVRAM), per-game settings.
+  - [x] Language: set in the PS2's own menu, booted with `run --bios ps2` (kept in the BIOS's `.nvm`).
+  - [ ] Per-game settings (files named after the game's ELF CRC).
   - [x] CHD dumps, through libchdr.
   - [ ] CSO and ZSO dumps.
-  - [ ] Validate on the Odin.
+  - [x] Validated on the Odin: Gradius V (CHD) with the pad, BIOS, render scale.
   - [ ] PCSX2 for x86_64.
+- [x] No dialog over games: each emulator's first-run, quit-confirmation, update and panic dialogs kept off
+  (Dolphin `-C` overrides, Eden and ARMSX2 prepared before each run).
 - [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin
   and ARMSX2 are there to write the account into (Eden has no achievements).
 - [ ] **PPSSPP** (PSP): ISO, CSO, CHD; game ID from `PARAM.SFO`; confirm an aarch64 Linux build to download.
