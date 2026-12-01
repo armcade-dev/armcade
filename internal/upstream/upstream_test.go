@@ -218,3 +218,26 @@ func TestGitHubPicksTheNewestReleaseWhoseTagMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestGitHubVersionsARollingTagByWhenItWasPublished(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[
+		  {"tag_name": "preview", "published_at": "2026-12-01T13:38:33Z", "assets": []},
+		  {"tag_name": "latest", "published_at": "2026-11-26T01:40:51Z", "assets": [
+		    {"name": "DuckStation-arm64.AppImage", "browser_download_url": "https://dl/a"}]},
+		  {"tag_name": "v0.1-12777", "published_at": "2026-11-19T03:13:53Z", "assets": []}]`)
+	}))
+	t.Cleanup(srv.Close)
+	r, _ := For(catalog.Upstream{Type: "github", URL: srv.URL, Repo: "stenzek/duckstation",
+		Tags: regexp.MustCompile(`^latest$`), Rolling: true}, srv.Client())
+	rel, err := r.Release(t.Context(), "")
+	if err != nil || rel.Version != "20261126.0140" || len(rel.Assets) != 1 {
+		t.Fatalf("got %+v, %v", rel, err)
+	}
+	if same, err := r.Release(t.Context(), "20261126.0140"); err != nil || same.Version != rel.Version {
+		t.Errorf("the newest by its version: %+v, %v", same, err)
+	}
+	if _, err := r.Release(t.Context(), "20261119.0313"); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("an older build: %v, want not_found", err)
+	}
+}

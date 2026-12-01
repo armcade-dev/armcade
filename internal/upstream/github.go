@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 )
@@ -19,20 +20,25 @@ type GitHub struct {
 	URL    string // API base: https://api.github.com
 	Repo   string // "owner/name"
 	Tags   *regexp.Regexp
+	// Rolling: the tag is moved to each new build (DuckStation's "latest"), so it names no version: a build's is
+	// the time it was published ("20261126.0140", UTC), and only the newest is offered.
+	Rolling bool
 }
 
 type githubRelease struct {
-	TagName string `json:"tag_name"`
-	Draft   bool   `json:"draft"`
-	Assets  []struct {
+	TagName     string    `json:"tag_name"`
+	Draft       bool      `json:"draft"`
+	PublishedAt time.Time `json:"published_at"`
+	Assets      []struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
 	} `json:"assets"`
 }
 
-// Release returns the release tagged version, or the newest one whose tag matches Tags when version is "".
+// Release returns the release tagged version, or the newest one whose tag matches Tags when version is "". A rolling
+// tag offers its newest build only: another version is not_found (installed ones stay usable through emulators use).
 func (g GitHub) Release(ctx context.Context, version string) (Release, error) {
-	if version != "" {
+	if version != "" && !g.Rolling {
 		endpoint := fmt.Sprintf("%s/repos/%s/releases/tags/%s", g.URL, g.Repo, url.PathEscape(version))
 		var r githubRelease
 		if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" "+version), &r); err != nil {
@@ -40,6 +46,15 @@ func (g GitHub) Release(ctx context.Context, version string) (Release, error) {
 		}
 		return r.release(), nil
 	}
+	newest, err := g.newest(ctx)
+	if err == nil && version != "" && version != newest.Version {
+		return Release{}, errs.NotFoundOf("release", g.Repo+" "+version+" (only the newest build is offered)")
+	}
+	return newest, err
+}
+
+// newest returns the newest release whose tag matches Tags; a rolling one is versioned by its publication time.
+func (g GitHub) newest(ctx context.Context) (Release, error) {
 	endpoint := fmt.Sprintf("%s/repos/%s/releases?per_page=50", g.URL, g.Repo)
 	var list []githubRelease
 	if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" latest"), &list); err != nil {
@@ -47,7 +62,11 @@ func (g GitHub) Release(ctx context.Context, version string) (Release, error) {
 	}
 	for _, r := range list { // newest first
 		if !r.Draft && (g.Tags == nil || g.Tags.MatchString(r.TagName)) {
-			return r.release(), nil
+			out := r.release()
+			if g.Rolling {
+				out.Version = r.PublishedAt.UTC().Format("20060102.1504")
+			}
+			return out, nil
 		}
 	}
 	return Release{}, errs.NotFoundOf("release", g.Repo+" latest matching "+fmt.Sprint(g.Tags))
