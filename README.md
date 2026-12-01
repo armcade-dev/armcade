@@ -7,7 +7,7 @@ Think [EmuDeck](https://www.emudeck.com/) or [RetroDECK](https://retrodeck.net/)
 (x86_64 next) running a SteamOS-like session (gamescope + Steam game mode). This repo is the `armcade` CLI; the UI is a
 [Decky](https://decky.xyz/) plugin, [armcade-decky](https://github.com/armcade-dev/armcade-decky).
 
-> **Status: early design.** Nothing to install yet. Design: [docs/architecture.md](docs/architecture.md); what is
+> **Status: early development.** No release yet. Design: [docs/architecture.md](docs/architecture.md); what is
 > left: [docs/roadmap.md](docs/roadmap.md).
 
 ## Why
@@ -34,7 +34,9 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 
 | System | Emulator |
 |---|---|
+| PlayStation | [DuckStation](https://github.com/stenzek/duckstation) |
 | PlayStation 2 | [ARMSX2](https://github.com/ARMSX2/ARMSX2) |
+| PSP | [PPSSPP](https://www.ppsspp.org/) |
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
 
@@ -43,6 +45,7 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 | Device | OS | Status |
 |---|---|---|
 | AYN Thor | [ArmadaOS](https://armadaos.dev/) | Reference device |
+| AYN Odin 3 | [ArmadaOS](https://armadaos.dev/) | Test device |
 
 Any aarch64 SteamOS-like system with Decky Loader should work; device specifics (page size, controller names) are
 detected, not hard-coded.
