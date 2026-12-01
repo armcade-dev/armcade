@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      # Includes the CLI contract goldens (TestJSONContract): an output that changes fails here.
+      - run: make test
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go mod tidy -diff
+
+  # The release binaries: static, cgo cross-compiled with zig, one job per architecture.
+  build:
+    needs: tidy
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [arm64, amd64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - run: make build-${{ matrix.arch }}
+      - run: file dist/armcade-linux-${{ matrix.arch }} | grep 'statically linked'
