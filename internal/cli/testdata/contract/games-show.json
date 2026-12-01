@@ -50,6 +50,11 @@
         "key": "cpu_backend",
         "value": "",
         "from": "emulator"
+      },
+      {
+        "key": "gpu_accuracy",
+        "value": "",
+        "from": "emulator"
       }
     ]
   }

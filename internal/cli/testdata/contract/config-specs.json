@@ -152,6 +152,23 @@
         "help": "run the game's code natively (nce, fastest) or recompiled (dynarmic, for games nce breaks)",
         "native": "qt-config.ini [Cpu] cpu_backend",
         "value": ""
+      },
+      {
+        "key": "gpu_accuracy",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "medium",
+        "help": "how exactly the Switch's GPU is emulated: low is fastest, high fixes games that draw wrong",
+        "native": "qt-config.ini [Renderer] gpu_accuracy",
+        "value": ""
       }
     ]
   }

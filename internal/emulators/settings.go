@@ -84,6 +84,12 @@ var edenEnums = []edenEnum{
 	{config.AsyncShaders, "Renderer", "use_asynchronous_shaders", map[string]string{"on": "true", "off": "false"},
 		"off", nil},
 	edenCPUBackend(runtime.GOARCH),
+	{"gpu_accuracy", "Renderer", "gpu_accuracy", map[string]string{"low": "0", "medium": "1", "high": "2"}, "medium",
+		&config.Spec{
+			Key: "gpu_accuracy", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+			Options: []string{"low", "medium", "high"},
+			Help:    "how exactly the Switch's GPU is emulated: low is fastest, high fixes games that draw wrong",
+		}},
 }
 
 // edenCPUBackend is how Eden runs the game's code: natively (NCE, aarch64 only, its default there) or recompiled

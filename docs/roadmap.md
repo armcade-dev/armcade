@@ -36,7 +36,7 @@ Unified keys only where they mean the same in every emulator; the rest stay emul
   Dolphin, ARMSX2, DuckStation, PPSSPP; not Eden (Switch games are 16:9).
 - [ ] Widescreen patches (`widescreen`: Dolphin's hack, ARMSX2's patches, DuckStation's hack), per game: without
   them, a 16:9 `aspect_ratio` only stretches the picture.
-- [ ] GPU accuracy (Eden `gpu_accuracy`: normal, high, extreme), per game: some games need `high`.
+- [x] GPU accuracy (Eden `gpu_accuracy`: low, medium, high), per game: some games need `high`.
 - [ ] VSync off in every emulator, set by armcade rather than a setting: gamescope shows whole frames, so the
   emulator's VSync only adds latency. Check frame pacing on the Odin (one game per emulator, on and off) first.
 - Not settings: speed limit (Steam caps the frame rate; fast-forward belongs to hotkeys) and shader cache (on in

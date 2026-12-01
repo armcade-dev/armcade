@@ -138,7 +138,7 @@ func TestEdenReadsBackWhatItWrote(t *testing.T) {
 	userConfig := t.TempDir()
 	want := map[string]string{
 		config.UpdatesDir: `/sd/Updates, "new"`, config.Language: "es-419", config.Region: "japan", config.RenderScale: "3",
-		"console_mode": "handheld", config.Controller: "steam",
+		"console_mode": "handheld", config.Controller: "steam", "gpu_accuracy": "high",
 	}
 	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, want); err != nil {
 		t.Fatal(err)
@@ -233,6 +233,17 @@ func TestEdenWritesBooleansAsItReadsThem(t *testing.T) {
 	}
 	if got, _ := (Eden{}).ReadSettings(Home{Config: userConfig}, Place{}); got["async_shaders"] != "on" {
 		t.Errorf("read back %v", got)
+	}
+}
+
+func TestEdenGPUAccuracyIsItsIndex(t *testing.T) {
+	userConfig := t.TempDir()
+	if err := (Eden{}).ApplySettings(Home{Config: userConfig}, Place{}, map[string]string{"gpu_accuracy": "high"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(userConfig, "eden", edenConfig))
+	if !strings.Contains(string(data), "[Renderer]") || !strings.Contains(string(data), "gpu_accuracy=2") {
+		t.Errorf("want GpuAccuracy::High (2) under [Renderer]:\n%s", data)
 	}
 }
 
