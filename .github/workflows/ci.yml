@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches: ['**'] # a tag runs these checks through release.yml
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -44,6 +46,8 @@ jobs:
         arch: [arm64, amd64]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version comes from git describe --tags
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -52,3 +56,8 @@ jobs:
           version: 0.17.1
       - run: make build-${{ matrix.arch }}
       - run: file dist/armcade-linux-${{ matrix.arch }} | grep 'statically linked'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: armcade-linux-${{ matrix.arch }}
+          path: dist/armcade-linux-${{ matrix.arch }}
+          retention-days: 7
