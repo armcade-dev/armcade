@@ -161,6 +161,25 @@
             "message": "Eden needs system files: prod_keys, firmware"
           }
         ]
+      },
+      {
+        "id": "ppsspp",
+        "name": "PPSSPP",
+        "adapter": "ppsspp",
+        "systems": [
+          "psp"
+        ],
+        "installed": false,
+        "versions": [],
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "ppsspp"
+            },
+            "message": "PPSSPP is not installed"
+          }
+        ]
       }
     ]
   }

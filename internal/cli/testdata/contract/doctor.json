@@ -68,6 +68,20 @@
             "message": "no emulator runs ps2 games on x86_64"
           }
         ]
+      },
+      {
+        "system": "psp",
+        "emulator": "ppsspp",
+        "choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "ppsspp"
+            },
+            "message": "PPSSPP is not installed"
+          }
+        ]
       }
     ],
     "device": []

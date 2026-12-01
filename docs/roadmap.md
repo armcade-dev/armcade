@@ -63,7 +63,10 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   (Dolphin `-C` overrides, Eden and ARMSX2 prepared before each run).
 - [ ] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), once Dolphin
   and ARMSX2 are there to write the account into (Eden has no achievements).
-- [ ] **PPSSPP** (PSP): ISO, CSO, CHD; game ID from `PARAM.SFO`; confirm an aarch64 Linux build to download.
+- [x] **PPSSPP** (PSP): official AppImages (aarch64, x86_64); ISO, CSO, CHD by `PARAM.SFO`'s `DISC_ID`;
+  `render_scale` and `language`, per game too.
+  - [ ] ZSO (LZ4) and PSN `EBOOT.PBP`.
+  - [ ] Validate on the Odin.
 - [ ] **hakuX** (Xbox) on aarch64: HLE, so no BIOS, MCPX ROM or HDD image; ISO and XISO; title ID from the disc's
   `default.xbe` certificate. No Linux release upstream: our port (branch `eg/linux-aarch64` of a hakuX clone) runs
   Halo's menu headless on the Odin at full speed. Left before an adapter:

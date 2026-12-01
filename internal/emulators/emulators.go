@@ -56,6 +56,7 @@ var (
 	_ SystemFilesUser = Eden{}
 	_ Configurable    = Dolphin{}
 	_ Configurable    = ARMSX2{}
+	_ Configurable    = PPSSPP{}
 	_ SystemFilesUser = ARMSX2{}
 	_ Preparer        = Eden{}
 	_ Preparer        = ARMSX2{}
@@ -64,7 +65,7 @@ var (
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}}
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}}
 }
 
 // Find returns the adapter with id.

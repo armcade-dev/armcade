@@ -133,7 +133,8 @@ Rules:
 - No raw emulator keys yet; when they come (`eden:Section/key`), one clashing with a key armcade writes is refused.
 - Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
-  resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, ARMSX2
+  resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
+  1–10 whole, ARMSX2
   quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores.
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
@@ -161,6 +162,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | ARMSX2 | `bios`: PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder + `[Filenames] BIOS` | Yes |
 | Dolphin | — (GameCube IPL optional) | — | No |
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
+| PPSSPP | — (HLE: no PSP firmware) | — | No |
 
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
    key, required, what it accepts) and the user says which path is which. A key the emulator does not read is
@@ -218,7 +220,7 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 | Piece | How |
 |---|---|
 | Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch` and installs it as `emulators/<name>/<name>-<version>-<arch>.AppImage`. When that version is still installed, it becomes current again without a download |
-| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service), `github` (ARMSX2: the newest release whose tag matches the build's `tags`, as stable releases, nightlies and other platforms share one repository). Rate limits are no issue: one API call per install |
+| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service), `github` (ARMSX2, PPSSPP: the newest release whose tag matches the build's `tags`, as stable releases, nightlies and other platforms share one repository). Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -302,6 +304,26 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   (Mario Kart Wii, Smash Bros. Brawl) see both and follow the one pressed. Checked on the Odin with Mario Kart Wii.
 - Gecko codes enabled by name without the `[author]` suffix; in hardcore only
   `[Gecko_RetroAchievements_Verified]` codes are allowed.
+
+### PPSSPP (PSP)
+
+- Source: GitHub releases of `hrydgard/ppsspp`, tags `v1.20.4`; official `anylinux` AppImages for aarch64 and
+  x86_64 since 1.20.2. No nightly build: its development builds are on its own build server, not on GitHub.
+- Games: UMD dumps as ISO, CSO (package `cso`) or CHD, recognised by their `PSP GAME` volume and identified by the
+  `DISC_ID` of `PSP_GAME/PARAM.SFO` (`psp:ULUS10041`). Not yet: ZSO (LZ4) and PSN `EBOOT.PBP`.
+- Config: its memory stick is `~/.config/ppsspp`: `PSP/SYSTEM/ppsspp.ini`, and a game's own settings
+  `PSP/SYSTEM/<DISC_ID>_ppsspp.ini`, read over `ppsspp.ini` (a key it lacks keeps PPSSPP's value). When a game with
+  its own file stops, PPSSPP rewrites that file with every per-game key at the value it ran with, so from then on
+  the game keeps its own copy of each.
+- Settings, for PPSSPP or a game, in the same section and key of either file: `render_scale` → `[Graphics]
+  InternalResolution` (1–10; its 0, auto, and its default on a screen 1000 px wide or more, 2, are left to it);
+  `language` → `[SystemParam] GameLanguage` (the PSP's 12 languages; its -1, the default, follows PPSSPP's UI
+  language).
+- No `controller`: PPSSPP maps any SDL gamepad by itself, Steam's virtual one included.
+- Launch: `--fullscreen --pause-menu-exit <game>`: the pause menu's Exit quits to Steam instead of PPSSPP's game
+  browser. Nothing modal at start or on quit: a first run only shows an on-screen hint, and its exit confirmation
+  (after 5 minutes unsaved) is a popup in its own pad-driven menu.
+- No system files: PPSSPP emulates the PSP's firmware.
 
 ### Eden (Switch)
 

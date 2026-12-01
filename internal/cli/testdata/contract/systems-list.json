@@ -20,6 +20,11 @@
       {
         "system": "ps2",
         "choice": "default"
+      },
+      {
+        "system": "psp",
+        "emulator": "ppsspp",
+        "choice": "default"
       }
     ]
   }
