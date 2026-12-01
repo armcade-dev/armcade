@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/titles"
 )
@@ -109,25 +110,21 @@ func reason(err error) string {
 	return ReasonUnreadable
 }
 
-// files returns the regular, non-hidden files in dir, in lexical order. dir may be a symlink (mount points often
-// are) and is followed; returned paths keep dir as given. Symlinked files are listed when they point at a regular
-// file; symlinked folders are not followed, so link loops cannot happen.
+// files returns the regular, non-hidden files in dir, by their real paths (paths.Resolve), sorted and each once.
+// dir may be a symlink (mount points often are). Symlinked files are listed when they point at a regular file;
+// symlinked folders are not followed, so link loops cannot happen.
 func files(dir string, recursive bool) ([]string, error) {
-	root, err := filepath.Abs(dir)
+	root, err := paths.Resolve(dir)
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return nil, errs.NotFoundOf("dir", root)
-	}
-	if info, err := os.Stat(resolved); err != nil || !info.IsDir() {
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
 		return nil, errs.NotFoundOf("dir", root)
 	}
 
-	var paths []string
-	err = filepath.WalkDir(resolved, func(path string, d fs.DirEntry, err error) error {
-		if path == resolved {
+	var found []string
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if path == root {
 			return err
 		}
 		hidden := strings.HasPrefix(d.Name(), ".")
@@ -140,14 +137,14 @@ func files(dir string, recursive bool) ([]string, error) {
 		if err != nil || hidden || !isRegularFile(path, d) {
 			return nil
 		}
-		rel, err := filepath.Rel(resolved, path)
-		if err != nil {
+		if path, err = paths.Resolve(path); err != nil {
 			return err
 		}
-		paths = append(paths, filepath.Join(root, rel))
+		found = append(found, path)
 		return nil
 	})
-	return paths, err
+	slices.Sort(found)
+	return slices.Compact(found), err
 }
 
 func isRegularFile(path string, d fs.DirEntry) bool {

@@ -1,6 +1,7 @@
 package paths
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -35,5 +36,28 @@ func TestFromEnv(t *testing.T) {
 func TestFromEnvWithoutHome(t *testing.T) {
 	if _, err := FromEnv(env(nil), ""); err == nil {
 		t.Error("want an error without HOME or XDG variables")
+	}
+}
+
+func TestResolveFollowsSymlinks(t *testing.T) {
+	real := t.TempDir()
+	if err := os.WriteFile(filepath.Join(real, "a.iso"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "SD")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(link)
+	tests := []struct{ path, want string }{
+		{filepath.Join(link, "a.iso"), filepath.Join(real, "a.iso")},
+		{"a.iso", filepath.Join(real, "a.iso")},
+		{link + "/./x/../a.iso", filepath.Join(real, "a.iso")},
+		{filepath.Join(link, "missing.iso"), filepath.Join(link, "missing.iso")}, // kept for its caller to report
+	}
+	for _, tt := range tests {
+		if got, err := Resolve(tt.path); err != nil || got != tt.want {
+			t.Errorf("Resolve(%q) = %q, %v; want %q", tt.path, got, err, tt.want)
+		}
 	}
 }

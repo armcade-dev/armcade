@@ -266,3 +266,25 @@ func TestGamesShow(t *testing.T) {
 		}
 	}
 }
+
+// A game reached through a symlinked folder is the same game: games list gives its real path, and a choice made
+// through the link holds for the real path.
+func TestGamesThroughALinkAreTheirRealPath(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	link := filepath.Join(t.TempDir(), "SD")
+	if err := os.Symlink(roms, link); err != nil {
+		t.Fatal(err)
+	}
+	mk8 := "Mario Kart 8 Deluxe (Europe).nsp"
+	if d := decode(t, runIn(t, dirs, "--json", "games", "use", filepath.Join(link, mk8), "eden").stdout); !d.OK {
+		t.Fatalf("games use through the link: %+v", d)
+	}
+	var l games.Listing
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", link).stdout).Data, &l); err != nil {
+		t.Fatal(err)
+	}
+	if g := l.Games[0]; g.Path != filepath.Join(roms, mk8) || g.EmulatorChoice != "game" {
+		t.Errorf("got %s (choice %s), want %s with its own choice", g.Path, g.EmulatorChoice, filepath.Join(roms, mk8))
+	}
+}

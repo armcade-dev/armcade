@@ -95,15 +95,15 @@ func TestListMissingFolder(t *testing.T) {
 	}
 }
 
-func TestListFollowsASymlinkedFolderAndKeepsItsPath(t *testing.T) {
+func TestListFollowsASymlinkedFolderAndGivesRealPaths(t *testing.T) {
 	resolved := tree(t, map[string][]byte{"A.nsp": systemstest.SwitchGame("0100000000010000")})
 	link := filepath.Join(t.TempDir(), "SD")
 	if err := os.Symlink(resolved, link); err != nil {
 		t.Fatal(err)
 	}
 	l := list(t, link, true)
-	if len(l.Games) != 1 || l.Games[0].Path != filepath.Join(link, "A.nsp") {
-		t.Errorf("got %+v, want A.nsp under %s", l.Games, link)
+	if len(l.Games) != 1 || l.Games[0].Path != filepath.Join(resolved, "A.nsp") {
+		t.Errorf("got %+v, want A.nsp under %s", l.Games, resolved)
 	}
 }
 
@@ -116,8 +116,19 @@ func TestListIncludesSymlinkedFilesButNotSymlinkedFolders(t *testing.T) {
 	if err := os.Symlink(root, filepath.Join(root, "loop")); err != nil {
 		t.Fatal(err)
 	}
-	if got := titlesOf(list(t, root, true)); !slices.Equal(got, []string{"B"}) {
-		t.Errorf("got %v, want only B", got)
+	l := list(t, root, true)
+	if len(l.Games) != 1 || l.Games[0].Path != filepath.Join(elsewhere, "B.nsp") {
+		t.Errorf("got %+v, want only B, at its real path", l.Games)
+	}
+}
+
+func TestListGivesAFileAndALinkToItOnce(t *testing.T) {
+	root := tree(t, map[string][]byte{"A.nsp": systemstest.SwitchGame("0100000000010000")})
+	if err := os.Symlink(filepath.Join(root, "A.nsp"), filepath.Join(root, "Z.nsp")); err != nil {
+		t.Fatal(err)
+	}
+	if got := titlesOf(list(t, root, false)); !slices.Equal(got, []string{"A"}) {
+		t.Errorf("got %v, want only A", got)
 	}
 }
 

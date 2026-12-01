@@ -5,3 +5,9 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Fixed
+
+- Game paths are resolved through symlinks, so a game reached by a linked folder (`/run/media/SANDISK` on ArmadaOS)
+  has one path: `games list` gives real paths, and `games use` keeps one choice per file. A choice made before
+  through a link is no longer found: make it again.
