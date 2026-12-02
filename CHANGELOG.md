@@ -41,6 +41,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- `emulators update --check` asks every upstream at once and gives each 10 s: a forge that does not answer (Eden's,
+  from the Odin) took over 100 s, holding the plugin's pages.
 - Game paths are resolved through symlinks, so a game reached by a linked folder (`/run/media/SANDISK` on ArmadaOS)
   has one path: `games list` gives real paths, and `games use` keeps one choice per file. A choice made before
   through a link is no longer found: make it again.

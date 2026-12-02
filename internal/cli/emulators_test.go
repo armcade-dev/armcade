@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -277,5 +279,46 @@ func TestEmulatorsShow(t *testing.T) {
 	if d := decode(t, runIn(t, dirs, "--json", "emulators", "show", "cemu").stdout); d.Error == nil ||
 		d.Error.Code != errs.NotFound {
 		t.Errorf("unknown emulator: %+v", d)
+	}
+}
+
+func TestEmulatorsUpdateCheckGivesUpOnAForgeThatDoesNotAnswer(t *testing.T) {
+	srv, _ := edenForge(t)
+	hung := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select { // answers late: a forge unreachable from the device
+		case <-r.Context().Done():
+			return
+		case <-time.After(5 * time.Second):
+		}
+		_, _ = io.WriteString(w, `{"tag_name": "v9", "assets": []}`)
+	}))
+	t.Cleanup(hung.Close)
+	env := edenEnv(t, srv)
+	cat := env.Catalog.(fixedCatalog)
+	hungEden := cat.Emulators["eden"]
+	hungEden.Upstream.URL = hung.URL
+	cat.Emulators["eden-hung"] = hungEden
+	env.Catalog = cat
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"eden", "eden-hung"} {
+		if r := runEnv(t, env, nil, "emulators", "install", id, "--from", self, "--version", "v0.2.0"); r.code != ExitOK {
+			t.Fatalf("install %s: %q", id, r.stderr)
+		}
+	}
+	defer func(old time.Duration) { updateCheckTimeout = old }(updateCheckTimeout)
+	updateCheckTimeout = 100 * time.Millisecond
+	_, envelope := job(t, runEnv(t, env, nil, "--json", "emulators", "update", "--check").stdout)
+	var got updateOutput
+	if err := json.Unmarshal(envelope.Data, &got); err != nil || len(got.Emulators) != 2 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if r := got.Emulators[0]; r.Emulator != "eden" || r.Latest != "v0.2.1" || r.Error != nil {
+		t.Errorf("the forge that answers: %+v", r)
+	}
+	if r := got.Emulators[1]; r.Emulator != "eden-hung" || r.Error == nil || r.Error.Code != errs.DownloadFailed {
+		t.Errorf("the forge that does not answer: %+v, want download_failed", r)
 	}
 }

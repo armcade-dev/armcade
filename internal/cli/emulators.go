@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -253,16 +255,31 @@ func newEmulatorsUpdateCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out := updateOutput{Emulators: []updateResult{}}
-			for _, t := range targets {
-				r, err := update(cmd.Context(), env, t, check)
+			out := updateOutput{Emulators: make([]updateResult, len(targets))}
+			failed := make([]error, len(targets))
+			if check { // only reads: every upstream at once, each given updateCheckTimeout
+				var wg sync.WaitGroup
+				for i, t := range targets {
+					wg.Go(func() {
+						ctx, cancel := context.WithTimeout(cmd.Context(), updateCheckTimeout)
+						defer cancel()
+						out.Emulators[i], failed[i] = update(ctx, env, t, true)
+					})
+				}
+				wg.Wait()
+			} else {
+				for i, t := range targets {
+					out.Emulators[i], failed[i] = update(cmd.Context(), env, t, false)
+				}
+			}
+			for i, err := range failed {
 				if err != nil && len(args) == 1 {
 					return err
 				}
 				if err != nil { // one failing must not hide what happened to the others
-					r = updateResult{Emulator: t.build.ID, Current: t.current, Error: asError(err, false)}
+					t := targets[i]
+					out.Emulators[i] = updateResult{Emulator: t.build.ID, Current: t.current, Error: asError(err, false)}
 				}
-				out.Emulators = append(out.Emulators, r)
 			}
 			return env.Print(out)
 		},
@@ -270,6 +287,10 @@ func newEmulatorsUpdateCmd(env *Env) *cobra.Command {
 	cmd.Flags().BoolVar(&check, "check", false, "only report whether a newer release exists")
 	return cmd
 }
+
+// updateCheckTimeout bounds each upstream's answer to update --check, which the plugin runs on its pages: a forge
+// that does not answer from the device (git.eden-emu.dev from the Odin) must not hold them for minutes.
+var updateCheckTimeout = 10 * time.Second
 
 // updateTarget is an installed emulator and its current version.
 type updateTarget struct {
