@@ -232,6 +232,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `already_exists` | `path` | The destination folder already has a file of that name (`games copy`, `games move`) |
+| `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games show`; fails `run`) |
 | `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |

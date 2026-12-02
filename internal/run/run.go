@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -137,6 +138,7 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	if err != nil {
 		return Plan{}, err
 	}
+	problems = slices.Concat(problems, check.Game(game.System, game.Path)) // r.Check's slice may be cached
 	blocking := slices.DeleteFunc(slices.Clone(problems), func(p *errs.Error) bool {
 		return p.Code == errs.EmulatorMissing && r.Install != nil
 	})

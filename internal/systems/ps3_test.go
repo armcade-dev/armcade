@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -68,5 +69,41 @@ func TestPS3RefusesAFolderThatIsNotADiscGame(t *testing.T) {
 	})
 	if _, err := Recognise([]System{PS3{}}, dir); errs.CodeOf(err) != errs.GameUnknown {
 		t.Errorf("got %v, want game_unknown", err)
+	}
+}
+
+func TestPS3DiscKeyMissing(t *testing.T) {
+	// A Redump ISO's first sector lists its plain regions: two or more leave encrypted ones between them.
+	encrypted := systemstest.PS3Disc("BLUS30187", "Blur")
+	copy(encrypted, []byte{0, 0, 0, 2})
+	watermarked := slices.Clone(encrypted)
+	copy(watermarked[0xF70:], "Encrypted 3K BLD")
+	for name, tt := range map[string]struct {
+		data    []byte
+		sibling string
+		want    bool
+	}{
+		"encrypted, no key":       {encrypted, "", true},
+		"encrypted, a .dkey":      {encrypted, "Blur.dkey", false},
+		"encrypted, a .key":       {encrypted, "Blur.key", false},
+		"a 3k3y watermark":        {watermarked, "", false},
+		"plain (no region table)": {systemstest.PS3Disc("BLUS30187", "Blur"), "", false},
+	} {
+		dir := t.TempDir()
+		iso := filepath.Join(dir, "Blur.iso")
+		if err := os.WriteFile(iso, tt.data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if tt.sibling != "" {
+			if err := os.WriteFile(filepath.Join(dir, tt.sibling), []byte("key"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := DiscKeyMissing(iso); got != tt.want {
+			t.Errorf("%s: got %v, want %v", name, got, tt.want)
+		}
+	}
+	if DiscKeyMissing(t.TempDir()) {
+		t.Error("a folder game has no disc key to miss")
 	}
 }

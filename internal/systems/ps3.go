@@ -2,10 +2,14 @@ package systems
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"io"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/iso9660"
@@ -97,3 +101,24 @@ var titleMarks = strings.NewReplacer("™", "", "®", "", "©", "")
 
 // ps3TitleID is a PS3 game's TITLE_ID: four letters, then five digits ("BCES00611").
 var ps3TitleID = regexp.MustCompile(`^[A-Z]{4}\d{5}$`)
+
+// DiscKeyMissing reports whether the PS3 ISO at path is encrypted (its first sector lists two or more plain
+// regions, leaving encrypted ones between them, as Redump dumps are) with no disc key RPCS3 reads: a <name>.dkey or
+// <name>.key next to it, or a 3k3y watermark ("Encrypted 3K BLD" with its key, or "Decrypted 3K BLD") at 0xF70.
+func DiscKeyMissing(path string) bool {
+	head := make([]byte, 0xF80)
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }() // read only
+	if _, err := io.ReadFull(f, head); err != nil || binary.BigEndian.Uint32(head) < 2 ||
+		bytes.Contains(head[0xF70:], []byte("3K BLD")) {
+		return false
+	}
+	stem := strings.TrimSuffix(path, filepath.Ext(path))
+	return !slices.ContainsFunc([]string{".dkey", ".key"}, func(ext string) bool {
+		_, err := os.Stat(stem + ext)
+		return err == nil
+	})
+}

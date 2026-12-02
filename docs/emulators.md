@@ -373,7 +373,8 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Games: disc dumps as a JB folder (its marker `PS3_GAME/PARAM.SFO`, `CATEGORY` `DG`) or an ISO (`PS3_DISC.SFB`
   and `PS3_GAME/PARAM.SFO`), identified by `TITLE_ID` (`ps3:BLUS30187`) and titled by `TITLE`. A Redump ISO is
   encrypted, but its file tree and `PARAM.SFO` sit in the plain region its first sector lists, so it is recognised;
-  RPCS3 needs its disc key next to it to run it. Not yet: PSN packages (PKG + RAP).
+  RPCS3 needs its disc key next to it (`<name>.dkey` or `.key`, or a 3k3y watermark at 0xF70): without it, the
+  game has the problem `disc_key_missing`. Not yet: PSN packages (PKG + RAP).
 - Config: `~/.config/rpcs3`: `config.yml`, a game's own `custom_configs/config_<TITLE_ID>.yml`, and the UI's
   `GuiConfigs/CurrentSettings.ini`.
 - Settings, for RPCS3 or a game (`custom_configs/config_<TITLE_ID>.yml`, read over `config.yml`, holding only what

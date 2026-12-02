@@ -562,3 +562,19 @@ func TestFilesAddRunsTheEmulatorItInstalls(t *testing.T) {
 		t.Errorf("got %+v, want emulator_unsupported for x86_64", d)
 	}
 }
+
+func TestGamesShowReportsAMissingDiscKey(t *testing.T) {
+	iso := filepath.Join(t.TempDir(), "Blur.iso")
+	disc := systemstest.PS3Disc("BLUS30187", "Blur")
+	copy(disc, []byte{0, 0, 0, 2}) // encrypted regions, as a Redump dump
+	write(t, iso, string(disc))
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, armcade(t, "--json", "games", "show", iso).stdout).Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(g.Problems, func(p *errs.Error) bool {
+		return p.Code == errs.DiscKeyMissing && p.Params["path"] == iso
+	}) {
+		t.Errorf("problems %+v, want disc_key_missing", g.Problems)
+	}
+}
