@@ -48,6 +48,13 @@ type System interface {
 	Match(r io.ReaderAt, size int64, path string) (f File, ok bool, err error)
 }
 
+// DirSystem is a system whose games can be folders too: a PS3 game dumped as its files.
+type DirSystem interface {
+	System
+	// MatchDir reads the folder at path and returns the game it is, or ok=false when it is none of this system's.
+	MatchDir(path string) (f File, ok bool, err error)
+}
+
 // All returns every supported system, without keys: what needs them to be read is identified by name only.
 func All() []System { return With(Keys{}) }
 
@@ -61,8 +68,19 @@ func With(keys Keys) []System {
 	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}}
 }
 
-// Recognise identifies the game file at path among the given systems.
+// Recognise identifies the game at path among the given systems: a file, or a folder a DirSystem matches.
 func Recognise(among []System, path string) (File, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return File{}, errs.New(errs.GameMissing, errs.Params{"path": path}, "game file not found: "+path)
+	}
+	if err != nil {
+		return File{}, err
+	}
+	if info.IsDir() {
+		return recogniseDir(among, path)
+	}
+
 	ext := strings.ToLower(filepath.Ext(path))
 	candidates := slices.DeleteFunc(slices.Clone(among), func(s System) bool {
 		return !slices.Contains(s.Extensions(), ext)
@@ -72,20 +90,31 @@ func Recognise(among []System, path string) (File, error) {
 	}
 
 	f, err := os.Open(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return File{}, errs.New(errs.GameMissing, errs.Params{"path": path}, "game file not found: "+path)
-	}
 	if err != nil {
 		return File{}, err
 	}
 	defer func() { _ = f.Close() }() // read only: nothing to flush
-	info, err := f.Stat()
-	if err != nil {
-		return File{}, err
-	}
 
 	for _, s := range candidates {
 		file, ok, err := s.Match(f, info.Size(), path)
+		if err != nil {
+			return File{}, err
+		}
+		if ok {
+			return file, nil
+		}
+	}
+	return File{}, unknown(path)
+}
+
+// recogniseDir identifies the game folder at path among the systems whose games can be folders.
+func recogniseDir(among []System, path string) (File, error) {
+	for _, s := range among {
+		d, ok := s.(DirSystem)
+		if !ok {
+			continue
+		}
+		file, ok, err := d.MatchDir(path)
 		if err != nil {
 			return File{}, err
 		}

@@ -105,8 +105,9 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 
 ## Games are paths
 
-A game is its file: `armcade run <path>`, `armcade games use <path> …`. There is no game registry and no discovery
-state; `games list <dir>` reads a folder on demand and stores nothing. The only thing armcade keeps about a game is
+A game is its file, or its folder when its system dumps games as files: `armcade run <path>`,
+`armcade games use <path> …`. There is no game registry and no discovery state; `games list <dir>` reads a folder
+on demand and stores nothing. The only thing armcade keeps about a game is
 the emulator or version the user chose for it, in one file named after its path, like Claude Code's project
 folders (dashes doubled, then slashes made dashes), written by `games use` and removed by `games use --default`.
 A system's choice (`systems use`) is one file per system the same way:

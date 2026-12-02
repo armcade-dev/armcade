@@ -137,3 +137,51 @@ func TestListEmptyFolderHasNoGamesNotNil(t *testing.T) {
 		t.Errorf("got %#v, want an empty, non-nil slice", l.Games)
 	}
 }
+
+// folders is a system whose games are folders holding a GAME.ID file with their ID; "?" reads as broken.
+type folders struct{ systems.PS2 }
+
+func (folders) ID() systems.ID { return "folders" }
+
+func (folders) MatchDir(path string) (systems.File, bool, error) {
+	id, err := os.ReadFile(filepath.Join(path, "GAME.ID"))
+	switch {
+	case err != nil:
+		return systems.File{}, false, nil
+	case string(id) == "?":
+		return systems.File{}, false, errs.New(errs.Internal, nil, "broken")
+	}
+	return systems.File{Path: path, System: "folders", Kind: systems.KindGame, Identity: "folders:" + string(id)},
+		true, nil
+}
+
+func TestListGivesAGameFolderAsOneGameWithoutWalkingIntoIt(t *testing.T) {
+	root := tree(t, map[string][]byte{
+		"Blur/GAME.ID":                        []byte("BLUS30187"),
+		"Blur/PS3_GAME/USRDIR/game.nsp":       systemstest.SwitchGame(mk8), // a game's file, not a game
+		"PS3/LittleBigPlanet/GAME.ID":         []byte("BCES00141"),
+		"PS3/Broken/GAME.ID":                  []byte("?"),
+		"PS3/Broken/PS3_GAME/USRDIR/game.nsp": systemstest.SwitchGame(mk8),
+		"Photos/holiday.jpg":                  []byte("jpeg"),
+	})
+	among := []systems.System{systems.Switch{}, folders{}}
+	for recursive, want := range map[bool][]string{
+		false: {filepath.Join(root, "Blur")},
+		true:  {filepath.Join(root, "Blur"), filepath.Join(root, "PS3/LittleBigPlanet")},
+	} {
+		l, err := List(root, Options{Recursive: recursive, Systems: among})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, g := range l.Games {
+			got = append(got, g.Path)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("recursive %v: got %v, want %v", recursive, got, want)
+		}
+		if recursive && !slices.Contains(l.Skipped, Skipped{filepath.Join(root, "PS3/Broken"), ReasonUnreadable}) {
+			t.Errorf("an unreadable game folder is skipped as unreadable, not walked into: %+v", l.Skipped)
+		}
+	}
+}
