@@ -189,6 +189,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `not_found` | `kind`, `id` (`emulator` for a version) | Unknown emulator, version, setting or file |
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
+| `already_exists` | `path` | The destination folder already has a file of that name (`games copy`, `games move`) |
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
