@@ -52,7 +52,8 @@ func For(u catalog.Upstream, client *http.Client) (Releases, error) {
 	case "dolphin":
 		return Dolphin{Client: client, URL: u.URL, Track: u.Track}, nil
 	case "github":
-		return GitHub{Client: client, URL: u.URL, Repo: u.Repo, Tags: u.Tags, Rolling: u.Rolling}, nil
+		return GitHub{Client: client, URL: u.URL, Repo: u.Repo, Tags: u.Tags, Rolling: u.Rolling,
+			Named: u.Named}, nil
 	}
 	return nil, fmt.Errorf("unsupported upstream type %q", u.Type)
 }

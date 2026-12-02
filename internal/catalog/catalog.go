@@ -42,10 +42,13 @@ type Upstream struct {
 	URL   string         `json:"url"`             // base URL (github: its API, https://api.github.com)
 	Repo  string         `json:"repo,omitempty"`  // forgejo, github: "owner/name"
 	Track string         `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
-	Tags  *regexp.Regexp `json:"tags,omitempty"`  // github: the tags of the releases the build follows
+	Tags  *regexp.Regexp `json:"tags,omitempty"`  // github: the tags of the releases followed (none: GitHub's latest)
 	// Rolling is for a github tag moved to each new build ("latest", "preview"): a build's version is when it was
 	// published, and only the newest is offered.
 	Rolling bool `json:"rolling,omitempty"`
+	// Named is for github releases whose tag names no version but whose name does (RPCS3: "build-<commit>",
+	// "0.0.44-20683"): a build's version is its release's name, and only the newest is offered.
+	Named bool `json:"named,omitempty"`
 }
 
 // Source provides the catalog. Embedded is the one used today; a remote source can replace it without
