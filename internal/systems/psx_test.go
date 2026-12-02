@@ -3,6 +3,7 @@ package systems
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
@@ -48,5 +49,41 @@ func TestPSXReadsABinCueByItsSheet(t *testing.T) {
 	}
 	if _, err := Recognise([]System{PSX{}}, filepath.Join(dir, "Crash.bin")); err == nil {
 		t.Error("the .bin is recognised on its own: it would be listed next to its .cue")
+	}
+}
+
+// binCue writes g.cue naming g.bin, and g.bin, into dir; it returns the sheet.
+func binCue(t *testing.T, dir string) string {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "g.bin"), systemstest.RawBin(systemstest.PSXDisc("SCES_003.44")),
+		0o600); err != nil {
+		t.Fatal(err)
+	}
+	sheet := filepath.Join(dir, "g.cue")
+	if err := os.WriteFile(sheet, []byte("FILE \"g.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n"),
+		0o600); err != nil {
+		t.Fatal(err)
+	}
+	return sheet
+}
+
+func TestPSXPartsAreItsTracksAndItsSBI(t *testing.T) {
+	dir := t.TempDir()
+	sheet := binCue(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, "g.sbi"), []byte("SBI"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Recognise([]System{PSX{}}, sheet)
+	want := []string{filepath.Join(dir, "g.bin"), filepath.Join(dir, "g.sbi")}
+	if err != nil || !slices.Equal(f.Parts, want) {
+		t.Errorf("got %+v, %v; want parts %v", f, err, want)
+	}
+}
+
+func TestPSXWithoutASidecarHasNoParts(t *testing.T) {
+	f, err := Recognise([]System{PSX{}}, write(t, "g.chd", systemstest.CHD(systemstest.PSXDisc("SCUS_944.26"),
+		"MODE2_RAW")))
+	if err != nil || len(f.Parts) != 0 {
+		t.Errorf("got %+v, %v; want no parts", f, err)
 	}
 }

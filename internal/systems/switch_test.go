@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -61,7 +62,7 @@ func TestSwitchRecognise(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := File{Path: path, System: "switch", Kind: tt.kind, Identity: tt.identity, Base: tt.base}
-			if f != want {
+			if !reflect.DeepEqual(f, want) {
 				t.Errorf("got %+v, want %+v", f, want)
 			}
 		})
