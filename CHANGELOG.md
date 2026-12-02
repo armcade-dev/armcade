@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `games list --long` and `games show` give each game's `files` (a `.cue`'s tracks, a PlayStation game's `.sbi`),
+  their `size` and the `systems` its name allows.
+- `games show` reports `emulator_unsupported` when no emulator runs the game's system on the device, instead of no
+  problems; it reads only the game, not its folder, unless its system has updates and DLC (Switch).
 - `aspect_ratio` setting (`auto`, `4:3`, `16:9`, `stretch`) for Dolphin, ARMSX2 and DuckStation, per game too
   (except ARMSX2).
 - `widescreen` setting (`on`, `off`): Dolphin's hack for a GameCube game, ARMSX2's patches, DuckStation's hack.
@@ -16,6 +20,12 @@ All notable changes to this project are documented in this file. The format is b
   shows each emulator's own without bundling logos.
 - `games show` takes several paths and gives one entry per path (`{games: […]}`), a path that cannot be shown as
   `{path, error}`: a whole library in one process.
+
+### Changed
+
+- `games list` lists by name and opens nothing: each file's `path`, `title` and the `systems` its name allows.
+  `--long` (`-l`) recognises each one by content, as `games list` did; `--all` needs it. What runs a game
+  (`emulator`, `emulator_choice`, `problems`) is only in `games show`.
 
 ### Fixed
 

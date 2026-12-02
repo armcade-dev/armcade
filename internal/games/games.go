@@ -15,7 +15,8 @@ import (
 	"github.com/armcade-dev/armcade/internal/titles"
 )
 
-// Game is a playable game file, with the updates and DLC found for it.
+// Game is a playable game file, with the updates and DLC found for it. What runs it is not here: that depends on
+// the device, not on the file.
 type Game struct {
 	Path     string       `json:"path"`
 	System   systems.ID   `json:"system"`
@@ -25,11 +26,6 @@ type Game struct {
 	Extras   []string     `json:"extras"`
 	Files    []string     `json:"files"` // every existing file of the game, Path first: a .cue's tracks, its .sbi
 	Size     int64        `json:"size"`  // bytes of Files
-	// Emulator, its choice and Problems are filled by the caller (packages choices and check): listing only reads
-	// the folder.
-	Emulator       string        `json:"emulator,omitempty"`
-	EmulatorChoice string        `json:"emulator_choice,omitempty"` // game, system or default
-	Problems       []*errs.Error `json:"problems"`
 }
 
 // Candidate is a file whose name some system allows: maybe a game, as nothing was read.
@@ -85,12 +81,7 @@ func List(dir string, opts Options) (Listing, error) {
 		case err != nil:
 			listing.Skipped = append(listing.Skipped, Skipped{path, reason(err)})
 		case f.Kind == systems.KindGame:
-			files, size := unit(f)
-			listing.Games = append(listing.Games, Game{
-				Path: f.Path, System: f.System, Systems: systems.Candidates(opts.Systems, f.Path),
-				Title: titles.Clean(f.Path), Identity: f.Identity, Extras: []string{}, Files: files, Size: size,
-				Problems: []*errs.Error{},
-			})
+			listing.Games = append(listing.Games, Of(f, opts.Systems))
 		default:
 			extras = append(extras, f)
 		}
@@ -123,6 +114,16 @@ func Candidates(dir string, opts Options) ([]Candidate, error) {
 // byTitle orders games by title, without case, then by path.
 func byTitle(titleA, pathA, titleB, pathB string) int {
 	return cmp.Or(cmp.Compare(strings.ToLower(titleA), strings.ToLower(titleB)), cmp.Compare(pathA, pathB))
+}
+
+// Of returns the game f is, alone: its extras are found by listing its folder (List). among are the systems its
+// name is checked against.
+func Of(f systems.File, among []systems.System) Game {
+	files, size := unit(f)
+	return Game{
+		Path: f.Path, System: f.System, Systems: systems.Candidates(among, f.Path), Title: titles.Clean(f.Path),
+		Identity: f.Identity, Extras: []string{}, Files: files, Size: size,
+	}
 }
 
 // unit returns the existing files of game f, its path first, and their bytes.

@@ -4,30 +4,9 @@
     "games": [
       {
         "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
-        "system": "switch",
+        "title": "Mario Kart 8 Deluxe",
         "systems": [
           "switch"
-        ],
-        "title": "Mario Kart 8 Deluxe",
-        "identity": "switch:0100152000022000",
-        "extras": [],
-        "files": [
-          "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
-        ],
-        "size": 113,
-        "emulator": "eden",
-        "emulator_choice": "game",
-        "problems": [
-          {
-            "code": "system_files_missing",
-            "params": {
-              "emulator": "eden",
-              "keys": [
-                "firmware"
-              ]
-            },
-            "message": "Eden needs system files: firmware"
-          }
         ]
       }
     ]

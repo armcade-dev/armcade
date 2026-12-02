@@ -8,10 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
+	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/switchfs"
+	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
@@ -32,7 +37,7 @@ func gameDir(t *testing.T) string {
 
 func TestGamesListJSON(t *testing.T) {
 	dir := gameDir(t)
-	r := armcade(t, "--json", "games", "ls", dir)
+	r := armcade(t, "--json", "games", "ls", "--long", dir)
 	d := decode(t, r.stdout)
 	var l games.Listing
 	if err := json.Unmarshal(d.Data, &l); err != nil {
@@ -44,7 +49,7 @@ func TestGamesListJSON(t *testing.T) {
 }
 
 func TestGamesListAllShowsSkipped(t *testing.T) {
-	r := armcade(t, "games", "list", "--all", gameDir(t))
+	r := armcade(t, "games", "list", "--long", "--all", gameDir(t))
 	if r.code != ExitOK || !strings.Contains(r.stdout, "Mario Kart 8 Deluxe") || !strings.Contains(r.stdout, "skipped: unknown") {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
 	}
@@ -72,13 +77,12 @@ func TestGamesListEmptyFolder(t *testing.T) {
 	}
 }
 
-func TestGamesListReportsTheEmulatorAndItsProblems(t *testing.T) {
-	r := armcade(t, "--json", "games", "ls", gameDir(t))
-	var l games.Listing
-	if err := json.Unmarshal(decode(t, r.stdout).Data, &l); err != nil {
+func TestGamesShowReportsTheEmulatorAndItsProblems(t *testing.T) {
+	r := armcade(t, "--json", "games", "show", filepath.Join(gameDir(t), "Mario Kart 8 Deluxe (Europe).nsp"))
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &g); err != nil {
 		t.Fatal(err)
 	}
-	g := l.Games[0]
 	if g.Emulator != "eden" || len(g.Problems) != 2 ||
 		g.Problems[0].Code != errs.EmulatorMissing || g.Problems[1].Code != errs.SystemFilesMissing {
 		t.Errorf("got emulator %q, problems %+v", g.Emulator, g.Problems)
@@ -130,12 +134,13 @@ func TestSwitchSetupEndToEnd(t *testing.T) {
 			if entries, _ := os.ReadDir(registered); len(entries) != len(firmware) {
 				t.Errorf("%d firmware files copied, want %d", len(entries), len(firmware))
 			}
-			var l games.Listing
-			if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", roms).stdout).Data, &l); err != nil {
+			var g gameShowOutput
+			mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+			if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", mk8).stdout).Data, &g); err != nil {
 				t.Fatal(err)
 			}
-			if len(l.Games) != 1 || len(l.Games[0].Problems) != 0 {
-				t.Errorf("want the game ready, got %+v", l.Games)
+			if len(g.Problems) != 0 {
+				t.Errorf("want the game ready, got %+v", g)
 			}
 		})
 	}
@@ -155,19 +160,19 @@ func TestGamesUse(t *testing.T) {
 	dirs := testDirs(t)
 	roms := gameDir(t)
 	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
-	listed := func() games.Game {
+	shown := func() gameShowOutput {
 		t.Helper()
-		var l games.Listing
-		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", roms).stdout).Data, &l); err != nil {
+		var g gameShowOutput
+		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", mk8).stdout).Data, &g); err != nil {
 			t.Fatal(err)
 		}
-		return l.Games[0]
+		return g
 	}
 
 	steps := []struct {
 		args   []string
 		code   string // "" when it succeeds
-		choice string // what games list says afterwards
+		choice string // what games show says afterwards
 	}{
 		{nil, "", "default"},
 		{[]string{"games", "use", mk8, "eden"}, "", "game"},
@@ -183,8 +188,8 @@ func TestGamesUse(t *testing.T) {
 				t.Errorf("%v: got %+v, want code %q", s.args, d, s.code)
 			}
 		}
-		if g := listed(); g.Emulator != "eden" || g.EmulatorChoice != s.choice {
-			t.Errorf("after %v: games list says %s (%s)", s.args, g.Emulator, g.EmulatorChoice)
+		if g := shown(); g.Emulator != "eden" || g.EmulatorChoice != s.choice {
+			t.Errorf("after %v: games show says %s (%s)", s.args, g.Emulator, g.EmulatorChoice)
 		}
 	}
 }
@@ -226,7 +231,7 @@ func TestGamesListIdentifiesXCIsWithTheInstalledKeys(t *testing.T) {
 	identity := func() string {
 		t.Helper()
 		var l games.Listing
-		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "list", roms).stdout).Data, &l); err != nil {
+		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "list", "--long", roms).stdout).Data, &l); err != nil {
 			t.Fatal(err)
 		}
 		return l.Games[0].Identity
@@ -315,7 +320,106 @@ func TestGamesThroughALinkAreTheirRealPath(t *testing.T) {
 	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", link).stdout).Data, &l); err != nil {
 		t.Fatal(err)
 	}
-	if g := l.Games[0]; g.Path != filepath.Join(roms, mk8) || g.EmulatorChoice != "game" {
+	if g := l.Games[0]; g.Path != filepath.Join(roms, mk8) {
+		t.Errorf("listed %s, want %s", g.Path, filepath.Join(roms, mk8))
+	}
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", filepath.Join(link, mk8)).stdout).Data,
+		&g); err != nil {
+		t.Fatal(err)
+	}
+	if g.Path != filepath.Join(roms, mk8) || g.EmulatorChoice != "game" {
 		t.Errorf("got %s (choice %s), want %s with its own choice", g.Path, g.EmulatorChoice, filepath.Join(roms, mk8))
+	}
+}
+
+func listKeys(t *testing.T, r result) []map[string]json.RawMessage {
+	t.Helper()
+	var l struct {
+		Games []map[string]json.RawMessage `json:"games"`
+	}
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &l); err != nil {
+		t.Fatal(err)
+	}
+	return l.Games
+}
+
+func TestGamesListIsByNameUnlessLong(t *testing.T) {
+	dir := gameDir(t)
+	byName := listKeys(t, armcade(t, "--json", "games", "list", dir))
+	if len(byName) != 1 || len(byName[0]) != 3 || byName[0]["path"] == nil || byName[0]["title"] == nil ||
+		byName[0]["systems"] == nil {
+		t.Errorf("by name: got %v, want only path, title and systems", byName)
+	}
+	long := listKeys(t, armcade(t, "--json", "games", "list", dir, "--long"))
+	if len(long) != 1 {
+		t.Fatalf("--long: got %v", long)
+	}
+	var files []string
+	var size int64
+	_ = json.Unmarshal(long[0]["files"], &files)
+	_ = json.Unmarshal(long[0]["size"], &size)
+	if long[0]["system"] == nil || long[0]["identity"] == nil || len(files) != 1 ||
+		files[0] != filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp") || size <= 0 {
+		t.Errorf("--long: got %v", long[0])
+	}
+	for _, key := range []string{"emulator", "emulator_choice", "problems"} {
+		if long[0][key] != nil {
+			t.Errorf("--long gives %s: that is games show's", key)
+		}
+	}
+}
+
+func TestGamesListAllNeedsLong(t *testing.T) {
+	r := armcade(t, "--json", "games", "list", "--all", gameDir(t))
+	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.Usage {
+		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+}
+
+func TestGamesListSystemFiltersCandidates(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "a.nsp"), "")
+	write(t, filepath.Join(dir, "b.chd"), "")
+	for system, want := range map[string]string{"switch": "a.nsp", "psp": "b.chd"} {
+		got := listKeys(t, armcade(t, "--json", "games", "list", "--system", system, dir))
+		var path string
+		if len(got) == 1 {
+			_ = json.Unmarshal(got[0]["path"], &path)
+		}
+		if path != filepath.Join(dir, want) {
+			t.Errorf("--system %s: got %v, want %s", system, got, want)
+		}
+	}
+}
+
+func TestAnnotateReportsASystemWithoutAnEmulator(t *testing.T) {
+	dir := t.TempDir()
+	chosen := choices.Store{Games: dir, Systems: dir, Builds: emulators.NewBuilds(catalog.Catalog{}),
+		Arch: platform.Current()}
+	out, err := annotate(games.Game{Path: "/roms/Patapon.iso", System: systems.PSPID}, testEnv(testDirs(t)).checker(),
+		chosen)
+	if err != nil || out.Emulator != "" || len(out.Problems) != 1 || out.Problems[0].Code != errs.EmulatorUnsupported ||
+		out.Problems[0].Params["system"] != systems.PSPID {
+		t.Errorf("got %+v, %v; want emulator_unsupported for psp", out, err)
+	}
+}
+
+func TestGamesShowDoesNotReadTheSiblingsOfAGameWithoutExtras(t *testing.T) {
+	dir := t.TempDir()
+	patapon := filepath.Join(dir, "Patapon.iso")
+	write(t, patapon, string(systemstest.PSPDisc("UCES00995")))
+	if err := os.Chmod(dir, 0o300); err != nil { // its files open, but the folder cannot be listed
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	r := armcade(t, "--json", "games", "show", patapon)
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &g); err != nil || r.code != ExitOK {
+		t.Fatalf("got code %d, %v, stdout %q", r.code, err, r.stdout)
+	}
+	info, _ := os.Stat(patapon)
+	if !slices.Equal(g.Files, []string{patapon}) || g.Size != info.Size() || len(g.Extras) != 0 {
+		t.Errorf("got files %v, size %d, extras %v", g.Files, g.Size, g.Extras)
 	}
 }
