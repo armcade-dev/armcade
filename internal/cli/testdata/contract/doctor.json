@@ -106,6 +106,19 @@
             "message": "DuckStation needs system files: bios"
           }
         ]
+      },
+      {
+        "system": "ps3",
+        "problems": [
+          {
+            "code": "emulator_unsupported",
+            "params": {
+              "arch": "$ARCH",
+              "system": "ps3"
+            },
+            "message": "no emulator runs ps3 games on x86_64"
+          }
+        ]
       }
     ],
     "device": []

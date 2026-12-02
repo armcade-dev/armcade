@@ -537,3 +537,17 @@ func TestGamesRemoveRefusesAFolderThatIsNoGame(t *testing.T) {
 		t.Errorf("the folder lost its files: %v", err)
 	}
 }
+
+func TestGamesRemoveRefusesAGameFolderHoldingOtherGames(t *testing.T) {
+	ps3 := filepath.Join(t.TempDir(), "ps3")
+	for rel, data := range systemstest.PS3Files("BLUS30187", "Blur") { // unpacked straight into the system's folder
+		write(t, filepath.Join(ps3, rel), data)
+		write(t, filepath.Join(ps3, "LittleBigPlanet", rel), data)
+	}
+	if d := decode(t, armcade(t, "--json", "games", "remove", ps3).stdout); d.Error == nil || d.Error.Code != errs.HoldsGames {
+		t.Errorf("got %+v, want holds_games", d)
+	}
+	if _, err := os.Stat(filepath.Join(ps3, "LittleBigPlanet", "PS3_DISC.SFB")); err != nil {
+		t.Errorf("the other game is gone: %v", err)
+	}
+}

@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- PS3 games with RPCS3 (aarch64): a disc dumped as a JB folder or an ISO, recognised by its `PARAM.SFO` and titled
+  by it. A game can now be a folder: `games list` gives it as one game, by a marker file inside it, and `games
+  copy|move|remove` handle it whole.
 - `games copy`, `games move` and `games remove`: copy, move or delete a game with all its files into a folder the
   caller names, as jobs with progress; a half copy is never listed, and a cancelled one leaves nothing. A moved
   game keeps the emulator chosen for it. New error code `already_exists`.

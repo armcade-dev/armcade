@@ -97,6 +97,14 @@
         "aarch64": "^PPSSPP-v.+-anylinux-aarch64\\.AppImage$",
         "x86_64": "^PPSSPP-v.+-anylinux-x86_64\\.AppImage$"
       }
+    },
+    "rpcs3": {
+      "adapter": "rpcs3",
+      "name": "RPCS3",
+      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "RPCS3/rpcs3-binaries-linux-arm64", "named": true},
+      "assets": {
+        "aarch64": "^rpcs3-v.+_linux_aarch64\\.AppImage$"
+      }
     }
   },
   "defaults": {
@@ -105,6 +113,7 @@
     "wii": {"aarch64": "dolphin", "x86_64": "dolphin"},
     "ps2": {"aarch64": "armsx2"},
     "psp": {"aarch64": "ppsspp", "x86_64": "ppsspp"},
-    "psx": {"aarch64": "duckstation", "x86_64": "duckstation"}
+    "psx": {"aarch64": "duckstation", "x86_64": "duckstation"},
+    "ps3": {"aarch64": "rpcs3"}
   }
 }

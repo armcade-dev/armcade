@@ -70,7 +70,7 @@ type Keys struct {
 
 // With returns every supported system, reading files with keys.
 func With(keys Keys) []System {
-	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}}
+	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}}
 }
 
 // Recognise identifies the game at path among the given systems: a file, or a folder a FolderSystem's marker

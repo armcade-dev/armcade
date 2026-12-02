@@ -172,6 +172,9 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
   folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
 - `data.path` and `files` are real paths (`<destdir>` through a link is resolved), as `games list` gives them.
+- A folder game is handled only whole and alone: one holding another game folder or a file a system takes by name
+  is `holds_games`, and a `<destdir>` inside the game is `usage`. A folder game reached through a symlink is not
+  listed (links to folders are not followed), but copy, move and remove follow it to the real folder.
 - Progress: JSON-lines, step `copy`, `item` the source path, by bytes.
 - Not handled: a track shared by two `.cue` files goes with the first one removed.
 
@@ -228,6 +231,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `already_exists` | `path` | The destination folder already has a file of that name (`games copy`, `games move`) |
+| `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |

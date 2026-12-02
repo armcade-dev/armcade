@@ -63,6 +63,9 @@ func transferGame(cmd *cobra.Command, env *Env, path, destdir string, move bool)
 		return err
 	}
 	g := games.Of(game, env.systems())
+	if err := games.CheckWhole(g, env.systems()); err != nil {
+		return err
+	}
 	p := newProgress(env, "copy", g.Path, "copying "+g.Title, g.Size)
 	t := games.Transfer{
 		Free:     func(dir string) (uint64, error) { return env.FreeSpace(existing(dir)) },
@@ -104,7 +107,11 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := games.Remove(games.Of(game, env.systems())); err != nil {
+			g := games.Of(game, env.systems())
+			if err := games.CheckWhole(g, env.systems()); err != nil {
+				return err
+			}
+			if err := games.Remove(g); err != nil {
 				return err
 			}
 			return printForgotten(env, chosen.ForgetGame(game.Path), game.Path)
