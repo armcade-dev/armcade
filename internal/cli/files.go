@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -94,6 +95,16 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 			}
 			user := e.(emulators.SystemFilesUser) // parseFiles accepts no key otherwise
 			for _, p := range picked {
+				if runner, ok := e.(emulators.SystemFileRunner); ok {
+					exe, err := emulatorExecutable(cmd.Context(), env, e)
+					if err != nil {
+						return err
+					}
+					if err := runner.InstallSystemFileWith(cmd.Context(), env.home(), exe, p.key, p.path); err != nil {
+						return err
+					}
+					continue
+				}
 				if err := user.InstallSystemFile(env.home(), p.key, p.path); err != nil {
 					return err
 				}
@@ -105,6 +116,27 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 			return env.Print(out)
 		},
 	}
+}
+
+// emulatorExecutable returns what runs e's build of the same name, installing its latest release first when it is
+// not installed, as run does: an emulator that installs its own system files (RPCS3's firmware) needs to run.
+func emulatorExecutable(ctx context.Context, env *Env, e emulators.Emulator) (string, error) {
+	b, err := availableBuild(ctx, env, e.ID())
+	if err != nil {
+		return "", err
+	}
+	store := emulators.NewStore(env.Dirs, env.Arch)
+	if err := store.Ready(b); err != nil {
+		return "", err
+	}
+	exe, err := store.CurrentExecutable(b)
+	if errs.CodeOf(err) == errs.EmulatorMissing {
+		if _, err := installRelease(ctx, env, b, ""); err != nil {
+			return "", err
+		}
+		exe, err = store.CurrentExecutable(b)
+	}
+	return exe, err
 }
 
 type pickedFile struct{ key, path string }

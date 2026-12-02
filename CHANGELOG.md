@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `emulators files add rpcs3 firmware=PS3UPDAT.PUP` installs the PS3 firmware: armcade runs RPCS3 headless to do
+  it, installing RPCS3 first when it is not.
 - PS3 games with RPCS3 (aarch64): a disc dumped as a JB folder or an ISO, recognised by its `PARAM.SFO` and titled
   by it. A game can now be a folder: `games list` gives it as one game, by a marker file inside it, and `games
   copy|move|remove` handle it whole.

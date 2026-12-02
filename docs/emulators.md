@@ -379,6 +379,11 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 - Launch: `--no-gui --fullscreen <folder or ISO>`. Before each run (`Preparer`) its welcome, firmware notice, boot
   and exit confirmations and update check are turned off in `CurrentSettings.ini`. The first boot of a game
   compiles its PPU modules for minutes.
+- System files: `firmware` (required), the PS3 system software update (`PS3UPDAT.PUP`, magic `SCEUF`). RPCS3
+  installs it itself: `emulators files add rpcs3 firmware=<PUP>` runs the installed build (installing its latest
+  release first when there is none) with `--headless --installfw`, Qt's `offscreen` platform (no display: it works
+  from the plugin's backend) and no `LD_LIBRARY_PATH`, in seconds. It exits 143 whether it installed or not, so a
+  `dev_flash/vsh/etc/version.txt` written by that run is the proof; otherwise `invalid_file`.
 - Validated on the Odin 3 (0.0.44-20683): LittleBigPlanet plays fairly smoothly (~26 % CPU, 7.2 GB RAM peak). Its
   SDL gamepad fails on aarch64 (the AppImage's SDL lacks camera support, which RPCS3 asks for); evdev works.
 

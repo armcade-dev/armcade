@@ -1,8 +1,17 @@
 package emulators
 
 import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
+	"time"
 
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -41,4 +50,75 @@ func (RPCS3) Prepare(home Home) error {
 			f.Set(k[0], k[1], k[2])
 		}
 	})
+}
+
+// SystemFiles: the PS3 firmware, which RPCS3 needs to boot any game.
+func (RPCS3) SystemFiles() []SystemFile {
+	return []SystemFile{{Key: "firmware", Required: true,
+		Help: "the PS3 system software update, PS3UPDAT.PUP, as Sony publishes it"}}
+}
+
+// rpcs3Flash is where RPCS3 keeps the installed firmware; version.txt in it names its version.
+func rpcs3Flash(home Home) string { return filepath.Join(home.Config, "rpcs3", "dev_flash") }
+
+func rpcs3FirmwareVersion(home Home) string {
+	return filepath.Join(rpcs3Flash(home), "vsh", "etc", "version.txt")
+}
+
+// InstalledSystemFiles gives the firmware's folder once RPCS3 has installed one.
+func (RPCS3) InstalledSystemFiles(home Home) (map[string]string, error) {
+	if _, err := os.Stat(rpcs3FirmwareVersion(home)); err != nil {
+		return map[string]string{}, nil //nolint:nilerr // no firmware yet
+	}
+	return map[string]string{"firmware": rpcs3Flash(home)}, nil
+}
+
+// InstallSystemFile is never called: RPCS3 installs its firmware itself (InstallSystemFileWith).
+func (RPCS3) InstallSystemFile(Home, string, string) error {
+	return errors.New("rpcs3: the firmware is installed by running RPCS3")
+}
+
+// rpcs3InstallTimeout bounds a firmware install: it takes seconds, and a hung RPCS3 must not hold the caller.
+const rpcs3InstallTimeout = 5 * time.Minute
+
+// InstallSystemFileWith installs the firmware with exe: RPCS3 with --headless --installfw extracts it without any
+// window (Qt's offscreen platform: no display is needed, so it works from the plugin's backend), in seconds; its
+// PPU modules compile on the first game's boot. RPCS3 exits 143 whether it installed or not, so success is a new
+// version.txt.
+func (r RPCS3) InstallSystemFileWith(ctx context.Context, home Home, exe, key, path string) error {
+	invalid := errs.New(errs.InvalidFile, errs.Params{"key": key, "path": path},
+		path+" is not a PS3 firmware update RPCS3 installs")
+	if magic, err := readMagic(path, 5); err != nil || string(magic) != "SCEUF" {
+		return invalid
+	}
+	before, errBefore := os.Stat(rpcs3FirmwareVersion(home))
+	ctx, cancel := context.WithTimeout(ctx, rpcs3InstallTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "--headless", "--installfw", path)
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		key, _, _ := strings.Cut(kv, "=")
+		return key == "LD_LIBRARY_PATH" || key == "LD_PRELOAD" || key == "QT_QPA_PLATFORM" || key == "XDG_CONFIG_HOME"
+	}), "QT_QPA_PLATFORM=offscreen", "XDG_CONFIG_HOME="+home.Config)
+	_ = cmd.Run() // its exit code says nothing: version.txt does
+	if ctx.Err() != nil {
+		return errs.New(errs.Cancelled, nil, "cancelled")
+	}
+	// Written by this run: a version.txt already there, untouched, names the firmware installed before.
+	after, err := os.Stat(rpcs3FirmwareVersion(home))
+	if err != nil || (errBefore == nil && after.ModTime().Equal(before.ModTime())) {
+		return invalid
+	}
+	return nil
+}
+
+// readMagic returns the first n bytes of the file at path.
+func readMagic(path string, n int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }() // read only
+	b := make([]byte, n)
+	_, err = io.ReadFull(f, b)
+	return b, err
 }
