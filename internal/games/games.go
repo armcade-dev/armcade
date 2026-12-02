@@ -17,16 +17,26 @@ import (
 
 // Game is a playable game file, with the updates and DLC found for it.
 type Game struct {
-	Path     string     `json:"path"`
-	System   systems.ID `json:"system"`
-	Title    string     `json:"title"`
-	Identity string     `json:"identity,omitempty"`
-	Extras   []string   `json:"extras"`
+	Path     string       `json:"path"`
+	System   systems.ID   `json:"system"`
+	Systems  []systems.ID `json:"systems"` // the systems its name allows, as Candidate's
+	Title    string       `json:"title"`
+	Identity string       `json:"identity,omitempty"`
+	Extras   []string     `json:"extras"`
+	Files    []string     `json:"files"` // every existing file of the game, Path first: a .cue's tracks, its .sbi
+	Size     int64        `json:"size"`  // bytes of Files
 	// Emulator, its choice and Problems are filled by the caller (packages choices and check): listing only reads
 	// the folder.
 	Emulator       string        `json:"emulator,omitempty"`
 	EmulatorChoice string        `json:"emulator_choice,omitempty"` // game, system or default
 	Problems       []*errs.Error `json:"problems"`
+}
+
+// Candidate is a file whose name some system allows: maybe a game, as nothing was read.
+type Candidate struct {
+	Path    string       `json:"path"`
+	Title   string       `json:"title"`
+	Systems []systems.ID `json:"systems"`
 }
 
 // Skipped is a file that is not listed as a game, and why.
@@ -75,20 +85,55 @@ func List(dir string, opts Options) (Listing, error) {
 		case err != nil:
 			listing.Skipped = append(listing.Skipped, Skipped{path, reason(err)})
 		case f.Kind == systems.KindGame:
+			files, size := unit(f)
 			listing.Games = append(listing.Games, Game{
-				Path: f.Path, System: f.System, Title: titles.Clean(f.Path), Identity: f.Identity,
-				Extras: []string{}, Problems: []*errs.Error{},
+				Path: f.Path, System: f.System, Systems: systems.Candidates(opts.Systems, f.Path),
+				Title: titles.Clean(f.Path), Identity: f.Identity, Extras: []string{}, Files: files, Size: size,
+				Problems: []*errs.Error{},
 			})
 		default:
 			extras = append(extras, f)
 		}
 	}
 	listing.Skipped = append(listing.Skipped, attach(listing.Games, extras)...)
-
-	slices.SortFunc(listing.Games, func(a, b Game) int {
-		return cmp.Or(cmp.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)), cmp.Compare(a.Path, b.Path))
+	listing.Skipped = slices.DeleteFunc(listing.Skipped, func(sk Skipped) bool {
+		return slices.ContainsFunc(listing.Games, func(g Game) bool { return slices.Contains(g.Files, sk.Path) })
 	})
+
+	slices.SortFunc(listing.Games, func(a, b Game) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
 	return listing, nil
+}
+
+// Candidates lists the files in dir whose name a system among opts.Systems allows, without reading any.
+func Candidates(dir string, opts Options) ([]Candidate, error) {
+	paths, err := files(dir, opts.Recursive, func(string) bool { return false })
+	if err != nil {
+		return nil, err
+	}
+	found := []Candidate{} // [] rather than null in JSON
+	for _, path := range paths {
+		if ids := systems.Candidates(opts.Systems, path); len(ids) > 0 {
+			found = append(found, Candidate{Path: path, Title: titles.Clean(path), Systems: ids})
+		}
+	}
+	slices.SortFunc(found, func(a, b Candidate) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
+	return found, nil
+}
+
+// byTitle orders games by title, without case, then by path.
+func byTitle(titleA, pathA, titleB, pathB string) int {
+	return cmp.Or(cmp.Compare(strings.ToLower(titleA), strings.ToLower(titleB)), cmp.Compare(pathA, pathB))
+}
+
+// unit returns the existing files of game f, its path first, and their bytes.
+func unit(f systems.File) ([]string, int64) {
+	files, size := []string{}, int64(0)
+	for _, path := range append([]string{f.Path}, f.Parts...) {
+		if info, err := os.Stat(path); err == nil && !slices.Contains(files, path) {
+			files, size = append(files, path), size+info.Size()
+		}
+	}
+	return files, size
 }
 
 // attach adds each update or DLC to every game with its base identity, and returns the ones without a game.

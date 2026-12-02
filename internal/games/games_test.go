@@ -1,8 +1,10 @@
 package games
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -183,5 +185,72 @@ func TestListGivesAGameFolderAsOneGameWithoutWalkingIntoIt(t *testing.T) {
 		if recursive && !slices.Contains(l.Skipped, Skipped{filepath.Join(root, "PS3/Broken"), ReasonUnreadable}) {
 			t.Errorf("an unreadable game folder is skipped as unreadable, not walked into: %+v", l.Skipped)
 		}
+	}
+}
+
+func TestCandidatesListByNameWithoutReadingContent(t *testing.T) {
+	dir := tree(t, map[string][]byte{
+		"b/Patapon (Europe).chd": []byte("not a chd"), // content is never read
+		"a.nsp":                  nil,
+		"notes.txt":              nil,
+	})
+	got, err := Candidates(dir, Options{Recursive: true, Systems: systems.All()})
+	want := []Candidate{
+		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}},
+		{filepath.Join(dir, "b/Patapon (Europe).chd"), "Patapon",
+			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID}},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestCandidatesOfAFolderWithoutGamesIsEmptyNotNil(t *testing.T) {
+	got, err := Candidates(tree(t, map[string][]byte{"notes.txt": nil}), Options{Systems: systems.All()})
+	if err != nil || got == nil || len(got) != 0 {
+		t.Errorf("got %#v, %v; want an empty list", got, err)
+	}
+}
+
+// psxBinCue is a PlayStation BIN/CUE: g.cue naming tracks (g.bin holds the disc), as a tree's files.
+func psxBinCue(tracks ...string) map[string][]byte {
+	sheet := ""
+	for i, track := range tracks {
+		mode := "MODE2/2352"
+		if i > 0 {
+			mode = "AUDIO"
+		}
+		sheet += fmt.Sprintf("FILE %q BINARY\n  TRACK %02d %s\n    INDEX 01 00:00:00\n", track, i+1, mode)
+	}
+	return map[string][]byte{"g.cue": []byte(sheet), "g.bin": systemstest.RawBin(systemstest.PSXDisc("SCES_003.44"))}
+}
+
+func TestListGivesAGamesFilesAndSize(t *testing.T) {
+	files := psxBinCue("g.bin")
+	files["g.sbi"], files["other.sbi"] = []byte("SBI"), []byte("SBI")
+	dir := tree(t, files)
+	l, err := List(dir, Options{Systems: systems.All()})
+	if err != nil || len(l.Games) != 1 {
+		t.Fatalf("got %+v, %v", l, err)
+	}
+	g := l.Games[0]
+	want := []string{filepath.Join(dir, "g.cue"), filepath.Join(dir, "g.bin"), filepath.Join(dir, "g.sbi")}
+	size := int64(len(files["g.cue"]) + len(files["g.bin"]) + 3)
+	if !slices.Equal(g.Files, want) || g.Size != size || !slices.Equal(g.Systems, []systems.ID{systems.PSXID}) {
+		t.Errorf("got files %v, size %d, systems %v; want %v, %d, [psx]", g.Files, g.Size, g.Systems, want, size)
+	}
+	if want := []Skipped{{filepath.Join(dir, "other.sbi"), ReasonUnknown}}; !slices.Equal(l.Skipped, want) {
+		t.Errorf("skipped %+v, want only %+v: a game's own files are not skipped", l.Skipped, want)
+	}
+}
+
+func TestListLeavesOutATrackThatIsMissing(t *testing.T) {
+	dir := tree(t, psxBinCue("g.bin", "g2.bin"))
+	l, err := List(dir, Options{Systems: systems.All()})
+	if err != nil || len(l.Games) != 1 {
+		t.Fatalf("got %+v, %v", l, err)
+	}
+	if want := []string{filepath.Join(dir, "g.cue"), filepath.Join(dir, "g.bin")}; !slices.Equal(l.Games[0].Files, want) {
+		t.Errorf("files %v, want %v", l.Games[0].Files, want)
 	}
 }
