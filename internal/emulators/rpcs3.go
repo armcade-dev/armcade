@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -91,7 +92,7 @@ func (r RPCS3) InstallSystemFileWith(ctx context.Context, home Home, exe, key, p
 	if magic, err := readMagic(path, 5); err != nil || string(magic) != "SCEUF" {
 		return invalid
 	}
-	before, errBefore := os.Stat(rpcs3FirmwareVersion(home))
+	before, hadBefore := changed(rpcs3FirmwareVersion(home))
 	ctx, cancel := context.WithTimeout(ctx, rpcs3InstallTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, "--headless", "--installfw", path)
@@ -103,12 +104,25 @@ func (r RPCS3) InstallSystemFileWith(ctx context.Context, home Home, exe, key, p
 	if ctx.Err() != nil {
 		return errs.New(errs.Cancelled, nil, "cancelled")
 	}
-	// Written by this run: a version.txt already there, untouched, names the firmware installed before.
-	after, err := os.Stat(rpcs3FirmwareVersion(home))
-	if err != nil || (errBefore == nil && after.ModTime().Equal(before.ModTime())) {
+	// Written by this run: a version.txt already there, untouched, names the firmware installed before. Its change
+	// time tells, not its modification time: RPCS3 extracts files with the times the PUP holds.
+	after, has := changed(rpcs3FirmwareVersion(home))
+	if !has || (hadBefore && after.Equal(before)) {
 		return invalid
 	}
 	return nil
+}
+
+// changed returns when the file at path last changed (its ctime, which only the kernel sets), and whether it exists.
+func changed(path string) (time.Time, bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return time.Time{}, false
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		return time.Unix(st.Ctim.Sec, st.Ctim.Nsec), true
+	}
+	return info.ModTime(), true
 }
 
 // readMagic returns the first n bytes of the file at path.

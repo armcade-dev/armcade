@@ -51,7 +51,9 @@ func fakeRPCS3(t *testing.T, installs bool) (exe, record string) {
 	exe, record = filepath.Join(dir, "rpcs3"), filepath.Join(dir, "record")
 	script := "#!/bin/sh\necho \"$* $QT_QPA_PLATFORM\" > " + record + "\n"
 	if installs {
-		script += "v=\"$XDG_CONFIG_HOME/rpcs3/dev_flash/vsh/etc\"\nmkdir -p \"$v\" && echo release:04.9300: > \"$v/version.txt\"\n"
+		// RPCS3 extracts the firmware's files with the times the PUP holds: version.txt is dated by its build.
+		script += "v=\"$XDG_CONFIG_HOME/rpcs3/dev_flash/vsh/etc\"\nmkdir -p \"$v\" && echo release:04.9300: > \"$v/version.txt\"\n" +
+			"touch -d 2026-01-08T11:51:55 \"$v/version.txt\"\n"
 	}
 	script += "exit 143\n"
 	if err := os.WriteFile(exe, []byte(script), 0o700); err != nil {
@@ -112,5 +114,15 @@ func TestRPCS3RefusedOverAnInstalledFirmwareIsInvalid(t *testing.T) {
 	refuses, _ := fakeRPCS3(t, false)
 	if err := (RPCS3{}).InstallSystemFileWith(t.Context(), home, refuses, "firmware", pup(t, "SCEUF")); errs.CodeOf(err) != errs.InvalidFile {
 		t.Errorf("got %v, want invalid_file: the firmware already there is not this one", err)
+	}
+}
+
+func TestRPCS3ReinstallingTheSameFirmwareIsInstalled(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	exe, _ := fakeRPCS3(t, true)
+	for i := range 2 {
+		if err := (RPCS3{}).InstallSystemFileWith(t.Context(), home, exe, "firmware", pup(t, "SCEUF")); err != nil {
+			t.Fatalf("install %d: %v", i+1, err)
+		}
 	}
 }
