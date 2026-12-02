@@ -83,19 +83,22 @@ func newGamesListCmd(env *Env) *cobra.Command {
 // annotate returns what games show says of game: the emulator chosen for it and what stops it from running. A
 // system with no emulator on the device is a problem, so the game never reads as ready.
 func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (gameShowOutput, error) {
-	out := gameShowOutput{Game: game, Problems: []*errs.Error{}, Settings: []config.Value{}}
+	out := gameShowOutput{Game: game, Problems: slices.Concat([]*errs.Error{}, check.Game(game.System, game.Path)),
+		Settings: []config.Value{}}
 	pick, ok, err := chosen.Pick(game.Path, game.System)
 	if err != nil {
 		return gameShowOutput{}, err
 	}
 	if !ok {
-		out.Problems = []*errs.Error{errs.New(errs.EmulatorUnsupported, errs.Params{"system": game.System},
-			"no emulator runs "+string(game.System)+" games on this device")}
+		out.Problems = append(out.Problems, errs.New(errs.EmulatorUnsupported, errs.Params{"system": game.System},
+			"no emulator runs "+string(game.System)+" games on this device"))
 		return out, nil
 	}
-	if out.Problems, err = checker.Emulator(pick.Build); err != nil {
+	problems, err := checker.Emulator(pick.Build)
+	if err != nil {
 		return gameShowOutput{}, err
 	}
+	out.Problems = slices.Concat([]*errs.Error{}, problems, out.Problems) // problems is the checker's cache: not appended to
 	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
 	return out, nil
 }

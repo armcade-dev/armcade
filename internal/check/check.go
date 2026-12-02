@@ -8,6 +8,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 // Checker answers for one command run. It caches what it reads, so asking for every game of a folder reads each
@@ -54,4 +55,13 @@ func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
 		return nil, nil
 	}
 	return user.InstalledSystemFiles(c.home)
+}
+
+// Game returns what stops the game at path from running whatever runs it: a PS3 ISO's missing disc key.
+func Game(system systems.ID, path string) []*errs.Error {
+	if system == systems.PS3ID && systems.DiscKeyMissing(path) {
+		return []*errs.Error{errs.New(errs.DiscKeyMissing, errs.Params{"path": path},
+			"an encrypted PS3 ISO needs its disc key next to it (a .dkey with the ISO's name): "+path)}
+	}
+	return nil
 }

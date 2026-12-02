@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `disc_key_missing`: an encrypted PS3 ISO without its disc key next to it is a problem in `games show` and stops
+  `run`, instead of RPCS3 failing to read it.
 - RPCS3 settings: `render_scale`, `aspect_ratio`, `language`, `region`, per game too, and `controller steam` (player
   1 on Steam's virtual pad through evdev, set on RPCS3's first install).
 - `emulators files add rpcs3 firmware=PS3UPDAT.PUP` installs the PS3 firmware: armcade runs RPCS3 headless to do
