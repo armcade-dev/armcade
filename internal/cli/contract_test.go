@@ -54,6 +54,7 @@ func TestJSONContract(t *testing.T) {
 		{"games-use", []string{"games", "use", mk8, "eden"}},
 		{"games-list", []string{"games", "list", roms}},
 		{"games-show", []string{"games", "show", mk8}},
+		{"games-show-many", []string{"games", "show", mk8, filepath.Join(roms, "gone.nsp")}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
 		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},
