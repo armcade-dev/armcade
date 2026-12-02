@@ -241,3 +241,29 @@ func TestGitHubVersionsARollingTagByWhenItWasPublished(t *testing.T) {
 		t.Errorf("an older build: %v, want not_found", err)
 	}
 }
+
+func TestGitHubWithoutTagsReadsTheLatestReleaseVersionedByName(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /repos/RPCS3/rpcs3-binaries-linux-arm64/releases", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[{"tag_name": "build-ffeb16fe", "name": "0.0.37-18146", "assets": []}]`) // by tag
+	})
+	mux.HandleFunc("GET /repos/RPCS3/rpcs3-binaries-linux-arm64/releases/latest",
+		func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `{"tag_name": "build-26c0f450", "name": "0.0.44-20683", "assets": [
+			  {"name": "rpcs3-v0.0.44-20683-26c0f450_linux_aarch64.AppImage", "browser_download_url": "https://dl/a"}]}`)
+		})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	r, _ := For(catalog.Upstream{Type: "github", URL: srv.URL, Repo: "RPCS3/rpcs3-binaries-linux-arm64", Named: true},
+		srv.Client())
+	rel, err := r.Release(t.Context(), "")
+	if err != nil || rel.Version != "0.0.44-20683" || len(rel.Assets) != 1 {
+		t.Fatalf("got %+v, %v", rel, err)
+	}
+	if same, err := r.Release(t.Context(), "0.0.44-20683"); err != nil || same.Version != rel.Version {
+		t.Errorf("the newest by its version: %+v, %v", same, err)
+	}
+	if _, err := r.Release(t.Context(), "0.0.37-18146"); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("an older build: %v, want not_found", err)
+	}
+}
