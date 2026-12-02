@@ -10,7 +10,8 @@
     "installed": true,
     "current": {
       "version": "v1",
-      "installed_at": "$TIME"
+      "installed_at": "$TIME",
+      "icon": "$HOME/data/armcade/emulators/eden/eden-v1-$ARCH/emulator.png"
     },
     "problems": [
       {

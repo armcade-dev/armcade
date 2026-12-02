@@ -209,6 +209,43 @@ func TestStatuses(t *testing.T) {
 	}
 }
 
+// The icon is the file .DirIcon leads to inside the version's folder; none, or one outside it, is no icon.
+func TestInstalledGivesTheIconItsAppImageCarries(t *testing.T) {
+	s := testStore(t)
+	installVersions(t, s, "v1")
+	dir := s.versionDir(eden.ID, "v1")
+	icon := func() string {
+		v, _, err := s.Installed(eden.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Icon
+	}
+	want, err := filepath.EvalSymlinks(filepath.Join(dir, "emulator.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := icon(); got != want {
+		t.Errorf("icon %q, want %q", got, want)
+	}
+	link := filepath.Join(dir, dirIcon)
+	outside := filepath.Join(t.TempDir(), "other.png")
+	if err := os.WriteFile(outside, []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, target := range map[string]string{"outside its folder": outside, "missing": "nope.png", "a folder": "."} {
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+		if got := icon(); got != "" {
+			t.Errorf("icon %s: got %q, want none", name, got)
+		}
+	}
+}
+
 func TestRemove(t *testing.T) {
 	s := testStore(t)
 	installVersions(t, s, "v1")

@@ -11,7 +11,8 @@ import (
 )
 
 // Main runs the package's tests, unless the binary was started as an AppImage asked to extract itself: then it
-// writes squashfs-root/AppRun (a copy of itself), as AppImage runtimes extract, and exits.
+// writes squashfs-root/AppRun (a copy of itself) and an icon behind .DirIcon, as AppImage runtimes extract, and
+// exits.
 func Main(m *testing.M) {
 	if len(os.Args) == 2 && os.Args[1] == "--appimage-extract" {
 		if err := extract("squashfs-root"); err != nil {
@@ -41,5 +42,11 @@ func extract(root string) error {
 		return err
 	}
 	_, err = io.Copy(out, in)
-	return errors.Join(err, out.Close())
+	if err = errors.Join(err, out.Close()); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(root, "emulator.png"), []byte("png"), 0o644); err != nil {
+		return err
+	}
+	return os.Symlink("emulator.png", filepath.Join(root, ".DirIcon"))
 }
