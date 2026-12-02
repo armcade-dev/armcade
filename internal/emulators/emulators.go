@@ -2,6 +2,7 @@
 package emulators
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"slices"
@@ -88,6 +89,7 @@ var (
 	_ AchievementsUser = ARMSX2{}
 	_ AchievementsUser = PPSSPP{}
 	_ Preparer         = RPCS3{}
+	_ SystemFileRunner = RPCS3{}
 )
 
 // All returns every adapter.
@@ -122,6 +124,13 @@ type SystemFilesUser interface {
 	InstalledSystemFiles(home Home) (map[string]string, error)
 	// InstallSystemFile copies the file or folder at path where it reads key, replacing what is there.
 	InstallSystemFile(home Home, key, path string) error
+}
+
+// SystemFileRunner is a SystemFilesUser that installs its files by running itself (RPCS3 installs the PS3 firmware
+// it is given): armcade hands it the executable of an installed build instead of calling InstallSystemFile.
+type SystemFileRunner interface {
+	SystemFilesUser
+	InstallSystemFileWith(ctx context.Context, home Home, exe, key, path string) error
 }
 
 // SwitchProdKeys is the system file key Switch emulators read prod.keys under.

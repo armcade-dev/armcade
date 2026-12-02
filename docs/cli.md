@@ -198,7 +198,8 @@ With `--json`, every command prints one envelope:
                         "message": "Game file not found"}}
 ```
 
-Jobs (`emulators install|update`, `games copy|move`, and `run` when it installs) print JSON-lines: progress lines
+Jobs (`emulators install|update`, `games copy|move`, and `run` or `emulators files add` when they install an
+emulator) print JSON-lines: progress lines
 first, the envelope last.
 
 ```json
