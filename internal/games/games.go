@@ -115,7 +115,8 @@ func byTitle(titleA, pathA, titleB, pathB string) int {
 func Of(f systems.File, among []systems.System) Game {
 	files, size := unit(f)
 	return Game{
-		Path: f.Path, System: f.System, Systems: nameSystems(among, f.Path), Title: titles.Clean(f.Path),
+		Path: f.Path, System: f.System, Systems: nameSystems(among, f.Path),
+		Title:    cmp.Or(f.Title, titles.Clean(f.Path)),
 		Identity: f.Identity, Extras: []string{}, Files: files, Size: size,
 	}
 }

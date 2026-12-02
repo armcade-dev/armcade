@@ -307,3 +307,11 @@ func TestListLeavesOutATrackThatIsMissing(t *testing.T) {
 		t.Errorf("files %v, want %v", l.Games[0].Files, want)
 	}
 }
+
+func TestListTitlesAGameByWhatItSays(t *testing.T) {
+	root := tree(t, map[string][]byte{"BLUS30187.iso": systemstest.PS3Disc("BLUS30187", "Blur")})
+	l, err := List(root, Options{Systems: []systems.System{systems.PS3{}}})
+	if err != nil || !slices.Equal(titlesOf(l), []string{"Blur"}) {
+		t.Errorf("got %v, %v; want the PARAM.SFO's title, not the file name", titlesOf(l), err)
+	}
+}

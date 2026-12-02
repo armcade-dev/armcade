@@ -37,6 +37,7 @@ type File struct {
 	// Parts are the unit's other paths, besides Path: a .cue's tracks, a sidecar next to the game. Some may be
 	// missing.
 	Parts []string
+	Title string // the title the game itself gives, when it gives one; "" otherwise
 }
 
 // identity is how a game is named across armcade: its system and the ID its content carries ("gc:GALE01").
