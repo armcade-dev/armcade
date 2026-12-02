@@ -57,7 +57,7 @@ armcade
 │                                                 a build's first install sets controller steam
 │   ├── update [<name>] [--check]             v1  job: latest release of each emulator's own source, so a nightly
 │                                                 stays a nightly; --check only reports (no name: every installed
-│                                                 emulator, all at once, each upstream given 10 s: one that does
+│                                                 emulator, all at once, each upstream given 5 s: one that does
 │                                                 not answer is that emulator's error); the old version is deleted
 │   ├── files list <name>                     v1  system files it reads (key, required, accepts) and where it has them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them

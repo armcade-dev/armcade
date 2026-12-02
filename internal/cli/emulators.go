@@ -290,7 +290,7 @@ func newEmulatorsUpdateCmd(env *Env) *cobra.Command {
 
 // updateCheckTimeout bounds each upstream's answer to update --check, which the plugin runs on its pages: a forge
 // that does not answer from the device (git.eden-emu.dev from the Odin) must not hold them for minutes.
-var updateCheckTimeout = 10 * time.Second
+var updateCheckTimeout = 5 * time.Second
 
 // updateTarget is an installed emulator and its current version.
 type updateTarget struct {
