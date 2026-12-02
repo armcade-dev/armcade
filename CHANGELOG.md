@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `games copy`, `games move` and `games remove`: copy, move or delete a game with all its files into a folder the
+  caller names, as jobs with progress; a half copy is never listed, and a cancelled one leaves nothing. A moved
+  game keeps the emulator chosen for it. New error code `already_exists`.
 - `games list --long` and `games show` give each game's `files` (a `.cue`'s tracks, a PlayStation game's `.sbi`),
   their `size` and the `systems` its name allows.
 - `games show` reports `emulator_unsupported` when no emulator runs the game's system on the device, instead of no

@@ -32,10 +32,13 @@ armcade
 │   ├── use <path> <emulator> | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing); --default forgets it
-│   └── show <path>...                        v1  what --long says, plus emulator, effective settings, what is
-│                                                 missing to run;
-│                                                 several paths: {games: […]}, one entry per path in order, a path
-│                                                 that cannot be shown as {path, error} (one process for a library)
+│   ├── show <path>...                        v1  what --long says, plus emulator, effective settings, what is
+│   │                                             missing to run;
+│   │                                             several paths: {games: […]}, one entry per path in order, a path
+│   │                                             that cannot be shown as {path, error} (one process for a library)
+│   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, files}
+│   ├── move <path> <destdir>                 job: the same, then remove the source; its choice follows it
+│   └── remove <path>                         delete the game's files and forget its choice
 │
 ├── systems
 │   ├── list                                  v1  each system and the emulator its games run with (system's choice
@@ -144,6 +147,33 @@ trailing article back in front and their ` - ` as `: ` (`Legend of Zelda, The - 
 Legend of Zelda: The Wind Waker`); capitals stay as they come. The plugin uses it for the shortcut name and the
 artwork search.
 
+### `games copy`, `games move`, `games remove`
+
+File operations that need to know what a game is, on paths the caller names: where games live is the caller's
+policy (the plugin installs into `<root>/ROMs/<system>/`). The path is recognised first, so only a game, an update or
+a DLC is copied or deleted, with every file of it (`files`, as `games list --long` gives them).
+
+- `copy` keeps the names. Each file goes to a hidden temporary name in `<destdir>` (`games list` skips hidden
+  names), and they are renamed at the end, the game's path last: a half copy is never listed. A copy stopped by
+  SIGTERM removes what it wrote (`cancelled`); temporary files a killed one left are removed by the next copy into
+  that folder. It fails with `already_exists` before writing anything when a name is taken, and with `disk_low`
+  when the folder's volume has less free space than the game's `size`.
+- `move` renames on one file system. Across file systems it copies, checks each copy's size, and only then removes
+  the source: a move that fails or is cancelled leaves the game where it was. The emulator chosen for the game
+  (`games use`) follows it.
+- `remove` deletes the files, the game's path first, and forgets its choice. A path already gone is only forgotten,
+  so a caller can clean up after a game deleted by hand.
+- `data.path` and `files` are real paths (`<destdir>` through a link is resolved), as `games list` gives them.
+- Progress: JSON-lines, step `copy`, `item` the source path, by bytes.
+- Not handled: a track shared by two `.cue` files goes with the first one removed.
+
+```json
+{"type": "progress", "step": "copy", "item": "/run/media/armada/USB/psx/CTR (Europe).chd", "progress": 0.42}
+{"ok": true, "data": {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).chd",
+                      "files": ["/run/media/armada/SD/ROMs/psx/CTR (Europe).chd",
+                                "/run/media/armada/SD/ROMs/psx/CTR (Europe).sbi"]}}
+```
+
 ## Output
 
 stdout carries the result, stderr carries logs. Exit code 0 on success, 1 on error, 2 on usage error.
@@ -157,7 +187,7 @@ With `--json`, every command prints one envelope:
                         "message": "Game file not found"}}
 ```
 
-Jobs (`emulators install|update`, and `run` when it installs; later `games list`) print JSON-lines: progress lines
+Jobs (`emulators install|update`, `games copy|move`, and `run` when it installs) print JSON-lines: progress lines
 first, the envelope last.
 
 ```json
