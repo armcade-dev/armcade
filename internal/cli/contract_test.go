@@ -56,6 +56,8 @@ func TestJSONContract(t *testing.T) {
 		{"games-list-long", []string{"games", "list", roms, "--long"}},
 		{"games-show", []string{"games", "show", mk8}},
 		{"games-show-many", []string{"games", "show", mk8, filepath.Join(roms, "gone.nsp")}},
+		{"games-copy", []string{"games", "copy", mk8, filepath.Join(roms, "copy")}},
+		{"games-remove", []string{"games", "remove", filepath.Join(roms, "copy", "Mario Kart 8 Deluxe (Europe).nsp")}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
 		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},

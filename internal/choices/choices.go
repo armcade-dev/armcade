@@ -100,6 +100,15 @@ func (s Store) UseForGame(path string, c Choice) error {
 // ForgetGame removes the game's choice, so its system's runs it again.
 func (s Store) ForgetGame(path string) error { return remove(s.gameFile(path)) }
 
+// MoveGame gives the game now at to the choice the game at from had, when it had one.
+func (s Store) MoveGame(from, to string) error {
+	err := os.Rename(s.gameFile(from), s.gameFile(to))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 // UseForSystem makes c run the games of system that have no choice of their own.
 func (s Store) UseForSystem(system systems.ID, c Choice) error {
 	return state.Write(s.systemFile(system), c, 0o600)

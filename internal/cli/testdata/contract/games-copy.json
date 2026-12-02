@@ -1,0 +1,21 @@
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
+  "progress": 0
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
+  "progress": 1
+}
+{
+  "ok": true,
+  "data": {
+    "path": "$ROMS/copy/Mario Kart 8 Deluxe (Europe).nsp",
+    "files": [
+      "$ROMS/copy/Mario Kart 8 Deluxe (Europe).nsp"
+    ]
+  }
+}

@@ -33,6 +33,7 @@ const (
 	VulkanMissing       = "vulkan_missing"
 	DiskLow             = "disk_low"
 	AuthFailed          = "auth_failed"
+	AlreadyExists       = "already_exists"
 )
 
 // Params are the values the plugin interpolates into its translated text.

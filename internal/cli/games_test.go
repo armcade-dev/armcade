@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -421,5 +423,106 @@ func TestGamesShowDoesNotReadTheSiblingsOfAGameWithoutExtras(t *testing.T) {
 	info, _ := os.Stat(patapon)
 	if !slices.Equal(g.Files, []string{patapon}) || g.Size != info.Size() || len(g.Extras) != 0 {
 		t.Errorf("got files %v, size %d, extras %v", g.Files, g.Size, g.Extras)
+	}
+}
+
+// jsonLines splits a job's --json output into its progress lines and its envelope.
+func jsonLines(t *testing.T, out string) ([]progressLine, decoded) {
+	t.Helper()
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	var progress []progressLine
+	for _, l := range lines[:len(lines)-1] {
+		var p progressLine
+		if err := json.Unmarshal([]byte(l), &p); err != nil || p.Type != "progress" {
+			t.Fatalf("not a progress line: %q", l)
+		}
+		progress = append(progress, p)
+	}
+	return progress, decode(t, lines[len(lines)-1])
+}
+
+func TestGamesCopyJSON(t *testing.T) {
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	link := filepath.Join(t.TempDir(), "SD") // the destination through a link: the copy's path is the real one
+	if err := os.Symlink(roms, link); err != nil {
+		t.Fatal(err)
+	}
+	r := armcade(t, "--json", "games", "copy", mk8, filepath.Join(link, "copy"))
+	progress, d := jsonLines(t, r.stdout)
+	var c games.Copied
+	if err := json.Unmarshal(d.Data, &c); err != nil || r.code != ExitOK {
+		t.Fatalf("code %d, %v, stdout %q", r.code, err, r.stdout)
+	}
+	want := filepath.Join(roms, "copy", "Mario Kart 8 Deluxe (Europe).nsp")
+	if c.Path != want || !slices.Equal(c.Files, []string{want}) {
+		t.Errorf("got %+v, want %s", c, want)
+	}
+	if len(progress) == 0 || progress[0].Step != "copy" || progress[0].Item != mk8 ||
+		progress[len(progress)-1].Progress != 1 {
+		t.Errorf("progress %+v", progress)
+	}
+	if again := armcade(t, "--json", "games", "copy", mk8, roms); decode(t, again.stdout).Error.Code != errs.AlreadyExists {
+		t.Errorf("into its own folder: %q", again.stdout)
+	}
+}
+
+func TestGamesMoveCarriesTheChoice(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	runIn(t, dirs, "games", "use", mk8, "eden")
+	_, d := jsonLines(t, runIn(t, dirs, "--json", "games", "move", mk8, filepath.Join(roms, "moved")).stdout)
+	var c games.Copied
+	if err := json.Unmarshal(d.Data, &c); err != nil || !d.OK {
+		t.Fatalf("move: %+v, %v", d, err)
+	}
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", c.Path).stdout).Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	if g.EmulatorChoice != "game" {
+		t.Errorf("the moved game: choice %q, want game", g.EmulatorChoice)
+	}
+	if d := decode(t, runIn(t, dirs, "--json", "games", "show", mk8).stdout); d.Error == nil ||
+		d.Error.Code != errs.GameMissing {
+		t.Errorf("the old path: %+v", d)
+	}
+}
+
+func TestGamesRemove(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	update := filepath.Join(roms, "MK8 Update.nsp")
+	write(t, update, string(systemstest.SwitchGame("0100152000022800")))
+	if d := decode(t, runIn(t, dirs, "--json", "games", "remove", update).stdout); !d.OK {
+		t.Errorf("an update: %+v", d)
+	}
+	if _, err := os.Stat(update); !errors.Is(err, fs.ErrNotExist) {
+		t.Error("the update is still there")
+	}
+	notes := filepath.Join(roms, "notes.txt")
+	if d := decode(t, runIn(t, dirs, "--json", "games", "remove", notes).stdout); d.Error == nil ||
+		d.Error.Code != errs.GameUnknown {
+		t.Errorf("not a game: %+v", d)
+	}
+	if _, err := os.Stat(notes); err != nil {
+		t.Error("a file that is no game was removed")
+	}
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	runIn(t, dirs, "games", "use", mk8, "eden")
+	if err := os.Remove(mk8); err != nil {
+		t.Fatal(err)
+	}
+	if d := decode(t, runIn(t, dirs, "--json", "games", "remove", mk8).stdout); !d.OK {
+		t.Errorf("a game already gone: %+v", d)
+	}
+	write(t, mk8, string(systemstest.SwitchGame("0100152000022000")))
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", mk8).stdout).Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	if g.EmulatorChoice == "game" {
+		t.Error("removing a game gone by hand did not forget its choice")
 	}
 }

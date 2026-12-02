@@ -99,3 +99,23 @@ func TestFileNamesKeepPathsApart(t *testing.T) {
 		}
 	}
 }
+
+func TestMoveGameCarriesItsChoice(t *testing.T) {
+	s := testStore(t)
+	moved := "/roms/switch/Celeste moved.nsp"
+	if err := s.MoveGame(celeste, moved); err != nil {
+		t.Fatalf("a game without a choice: %v", err)
+	}
+	if err := s.UseForGame(celeste, Choice{Emulator: "eden-nightly"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveGame(celeste, moved); err != nil {
+		t.Fatal(err)
+	}
+	if p, _, _ := s.Pick(moved, systems.SwitchID); p.Source != FromGame || p.Build.ID != "eden-nightly" {
+		t.Errorf("the moved game: got %+v, want its own choice", p)
+	}
+	if p, _, _ := s.Pick(celeste, systems.SwitchID); p.Source == FromGame {
+		t.Errorf("the old path still has a choice: %+v", p)
+	}
+}
