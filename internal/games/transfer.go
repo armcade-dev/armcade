@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 )
@@ -23,7 +24,7 @@ type Copied struct {
 // full disk and another file system.
 type Transfer struct {
 	Free     func(path string) (uint64, error)   // bytes a user may write on the file system holding path
-	Rename   func(oldpath, newpath string) error // os.Rename
+	Rename   func(oldpath, newpath string) error // os.Rename; also names a copy's files once all are written
 	Progress func(done int64)                    // bytes copied so far; may be nil
 }
 
@@ -70,8 +71,9 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 	}
 	// The game's own path last: until it appears, the copy is not a game.
 	for i := len(temps) - 1; i >= 0; i-- {
-		if err := os.Rename(temps[i], out.Files[i]); err != nil {
+		if err := t.Rename(temps[i], out.Files[i]); err != nil {
 			clean()
+			_ = Remove(Game{Files: out.Files[i+1:]}) // the names targets found free: ours, so a retry is not blocked
 			return Copied{}, err
 		}
 	}
@@ -134,7 +136,14 @@ func (t Transfer) copyFile(ctx context.Context, src, dst string, done *int64) (e
 	if ctx.Err() != nil {
 		return errs.New(errs.Cancelled, nil, "cancelled")
 	}
-	return out.Sync()
+	if err := out.Sync(); err != nil {
+		return err
+	}
+	// Flushing a big file to a slow card takes seconds: a SIGTERM meanwhile still cancels.
+	if ctx.Err() != nil {
+		return errs.New(errs.Cancelled, nil, "cancelled")
+	}
+	return nil
 }
 
 func (t Transfer) report(done int64) {
@@ -154,6 +163,70 @@ func removeStale(dir string) error {
 			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// Move moves every file of g into destdir, created when missing, keeping their names. On one file system the files
+// are renamed, g's path last; across file systems they are copied (as Copy), checked by size, and only then removed
+// from where they were, so a move that fails or is cancelled leaves the game where it was.
+func (t Transfer) Move(ctx context.Context, g Game, destdir string) (Copied, error) {
+	if err := os.MkdirAll(destdir, 0o755); err != nil {
+		return Copied{}, err
+	}
+	out, err := targets(g, destdir)
+	if err != nil {
+		return Copied{}, err
+	}
+	var moved []int
+	for i := len(g.Files) - 1; i >= 0; i-- { // the game's own path last
+		err := t.Rename(g.Files[i], out.Files[i])
+		if err == nil {
+			moved = append(moved, i)
+			continue
+		}
+		for _, j := range moved { // put back what was moved: the game stays whole where it was
+			_ = t.Rename(out.Files[j], g.Files[j])
+		}
+		if len(moved) == 0 && errors.Is(err, syscall.EXDEV) {
+			return t.moveByCopy(ctx, g, destdir)
+		}
+		return Copied{}, err
+	}
+	t.report(g.Size)
+	return out, nil
+}
+
+// moveByCopy moves g to another file system: a copy, checked file by file against its source's size, then the
+// sources removed.
+func (t Transfer) moveByCopy(ctx context.Context, g Game, destdir string) (Copied, error) {
+	out, err := t.Copy(ctx, g, destdir)
+	if err != nil {
+		return Copied{}, err
+	}
+	if ctx.Err() != nil { // stopped while the copy finished: the game stays where it was
+		_ = Remove(Game{Files: out.Files})
+		return Copied{}, errs.New(errs.Cancelled, nil, "cancelled")
+	}
+	for i, src := range g.Files {
+		a, errA := os.Stat(src)
+		b, errB := os.Stat(out.Files[i])
+		if err := errors.Join(errA, errB); err != nil || a.Size() != b.Size() {
+			_ = Remove(Game{Files: out.Files}) // the sources are still there: drop the bad copy
+			return Copied{}, errs.New(errs.IOFailed, errs.Params{"path": out.Files[i], "op": "copy"},
+				"the copy of "+src+" differs in size")
+		}
+	}
+	return out, Remove(g)
+}
+
+// Remove deletes every file of g, g's path first, so a game half removed is no longer listed. A file already gone
+// is not an error.
+func Remove(g Game) error {
+	for _, f := range g.Files {
+		if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
 		}
 	}
 	return nil

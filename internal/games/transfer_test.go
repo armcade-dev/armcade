@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -147,5 +149,162 @@ func TestCopyIntoAFileFails(t *testing.T) {
 	}
 	if _, err := roomy().Copy(t.Context(), g, file); !errors.As(err, new(*fs.PathError)) {
 		t.Errorf("got %v, want a path error (io_failed)", err)
+	}
+}
+
+// otherFileSystem is a Transfer moving to another file system: a game's renames fail, while a copy's own renames,
+// within its folder, work.
+func otherFileSystem() Transfer {
+	tr := roomy()
+	tr.Rename = func(oldpath, newpath string) error {
+		if strings.HasPrefix(filepath.Base(oldpath), tempPrefix) {
+			return os.Rename(oldpath, newpath)
+		}
+		return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: syscall.EXDEV}
+	}
+	return tr
+}
+
+// contents reads every file of g.
+func contents(t *testing.T, g Game) [][]byte {
+	t.Helper()
+	var out [][]byte
+	for _, f := range g.Files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+func gone(paths []string) bool {
+	for _, p := range paths {
+		if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+	}
+	return true
+}
+
+func TestMoveRenamesOnOneFileSystem(t *testing.T) {
+	g := psxGame(t)
+	before := contents(t, g)
+	dest := filepath.Join(t.TempDir(), "psx")
+	got, err := roomy().Move(t.Context(), g, dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Path != filepath.Join(dest, "g.cue") || len(got.Files) != 3 || !gone(g.Files) {
+		t.Fatalf("got %+v; sources gone: %v", got, gone(g.Files))
+	}
+	for i, f := range got.Files {
+		if b, _ := os.ReadFile(f); !bytes.Equal(b, before[i]) {
+			t.Errorf("%s differs from its source", f)
+		}
+	}
+}
+
+func TestMoveAcrossFileSystemsCopiesThenRemoves(t *testing.T) {
+	g := psxGame(t)
+	before := contents(t, g)
+	dest := t.TempDir()
+	got, err := otherFileSystem().Move(t.Context(), g, dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !gone(g.Files) || len(got.Files) != 3 {
+		t.Fatalf("got %+v; sources gone: %v", got, gone(g.Files))
+	}
+	for i, f := range got.Files {
+		if b, _ := os.ReadFile(f); !bytes.Equal(b, before[i]) {
+			t.Errorf("%s differs from its source", f)
+		}
+	}
+}
+
+func TestMoveAcrossFileSystemsWithoutRoomKeepsTheSource(t *testing.T) {
+	g := psxGame(t)
+	before := contents(t, g)
+	tr := otherFileSystem()
+	tr.Free = func(string) (uint64, error) { return 0, nil }
+	if _, err := tr.Move(t.Context(), g, t.TempDir()); errs.CodeOf(err) != errs.DiskLow {
+		t.Fatalf("got %v, want disk_low", err)
+	}
+	if after := contents(t, g); !slices.EqualFunc(before, after, bytes.Equal) {
+		t.Error("the source changed")
+	}
+}
+
+func TestMoveAcrossFileSystemsCancelledKeepsTheSource(t *testing.T) {
+	g := psxGame(t)
+	before := contents(t, g)
+	dest := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	tr := otherFileSystem()
+	tr.Progress = func(done int64) {
+		if done > 0 {
+			cancel()
+		}
+	}
+	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+		t.Fatalf("got %v, want cancelled", err)
+	}
+	if after := contents(t, g); !slices.EqualFunc(before, after, bytes.Equal) || len(names(t, dest)) != 0 {
+		t.Errorf("source changed or dest holds %v", names(t, dest))
+	}
+}
+
+func TestRemoveDeletesEveryFileOfTheGame(t *testing.T) {
+	g := psxGame(t)
+	if err := Remove(g); err != nil || !gone(g.Files) {
+		t.Fatalf("got %v; files gone: %v", err, gone(g.Files))
+	}
+	if err := Remove(g); err != nil {
+		t.Errorf("removing it again: %v", err)
+	}
+}
+
+func TestMoveCancelledOnceTheCopyIsDoneKeepsTheSource(t *testing.T) {
+	g := psxGame(t)
+	before := contents(t, g)
+	dest := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	tr := roomy()
+	tr.Rename = func(oldpath, newpath string) error {
+		if !strings.HasPrefix(filepath.Base(oldpath), tempPrefix) {
+			return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: syscall.EXDEV}
+		}
+		cancel() // SIGTERM while the copy finishes (its last sync, its renames)
+		return os.Rename(oldpath, newpath)
+	}
+	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+		t.Fatalf("got %v, want cancelled", err)
+	}
+	if after := contents(t, g); !slices.EqualFunc(before, after, bytes.Equal) || len(names(t, dest)) != 0 {
+		t.Errorf("source changed or dest holds %v", names(t, dest))
+	}
+}
+
+func TestCopyFailingToRenameLeavesNothing(t *testing.T) {
+	g := psxGame(t)
+	dest := t.TempDir()
+	tr := roomy()
+	renames := 0
+	tr.Rename = func(oldpath, newpath string) error {
+		if renames++; renames == 2 {
+			return &os.LinkError{Op: "rename", Old: oldpath, New: newpath, Err: syscall.EIO}
+		}
+		return os.Rename(oldpath, newpath)
+	}
+	if _, err := tr.Copy(t.Context(), g, dest); err == nil {
+		t.Fatal("want the rename's error")
+	}
+	if n := names(t, dest); len(n) != 0 {
+		t.Errorf("dest holds %v: a retry would be already_exists", n)
+	}
+	if _, err := roomy().Copy(t.Context(), g, dest); err != nil {
+		t.Errorf("a retry: %v", err)
 	}
 }
