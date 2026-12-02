@@ -267,6 +267,37 @@ func TestGamesShow(t *testing.T) {
 	}
 }
 
+// Several paths give one entry each, in order: a path that cannot be shown carries its error and the rest still show.
+func TestGamesShowSeveral(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	gone := filepath.Join(roms, "nope.nsp")
+	var out struct {
+		Games []struct {
+			Path   string      `json:"path"`
+			System string      `json:"system"`
+			Error  *errs.Error `json:"error"`
+		} `json:"games"`
+	}
+	data := decode(t, runIn(t, dirs, "--json", "games", "show", gone, mk8, filepath.Join(roms, "notes.txt")).stdout).Data
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Games) != 3 {
+		t.Fatalf("got %d entries, want 3", len(out.Games))
+	}
+	if e := out.Games[0]; e.Error == nil || e.Error.Code != errs.GameMissing || e.Path != gone {
+		t.Errorf("missing game: got %+v", e)
+	}
+	if e := out.Games[1]; e.Error != nil || e.Path != mk8 || e.System != "switch" {
+		t.Errorf("game: got %+v", e)
+	}
+	if e := out.Games[2]; e.Error == nil || e.Error.Code != errs.GameUnknown {
+		t.Errorf("not a game: got %+v", e)
+	}
+}
+
 // A game reached through a symlinked folder is the same game: games list gives its real path, and a choice made
 // through the link holds for the real path.
 func TestGamesThroughALinkAreTheirRealPath(t *testing.T) {

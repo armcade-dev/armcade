@@ -30,7 +30,9 @@ armcade
 │   ├── use <path> <emulator> | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing); --default forgets it
-│   └── show <path>                           v1  system, emulator, effective settings, what is missing to run
+│   └── show <path>...                        v1  system, emulator, effective settings, what is missing to run;
+│                                                 several paths: {games: […]}, one entry per path in order, a path
+│                                                 that cannot be shown as {path, error} (one process for a library)
 │
 ├── systems
 │   ├── list                                  v1  each system and the emulator its games run with (system's choice

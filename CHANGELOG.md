@@ -12,6 +12,8 @@ All notable changes to this project are documented in this file. The format is b
   (except ARMSX2).
 - `widescreen` setting (`on`, `off`): Dolphin's hack for a GameCube game, ARMSX2's patches, DuckStation's hack.
 - Eden's `gpu_accuracy` setting (`low`, `medium`, `high`), per game too: some games need `high` to draw right.
+- `games show` takes several paths and gives one entry per path (`{games: […]}`), a path that cannot be shown as
+  `{path, error}`: a whole library in one process.
 
 ### Fixed
 
