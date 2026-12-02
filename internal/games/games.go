@@ -136,7 +136,8 @@ func unit(f systems.File) ([]string, int64) {
 	}
 	files, size := []string{}, int64(0)
 	for _, path := range append([]string{f.Path}, f.Parts...) {
-		if info, err := os.Stat(path); err == nil && !slices.Contains(files, path) {
+		// Regular files only: a .cue may name "." or "..", which must never become part of a game to copy or remove.
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && !slices.Contains(files, path) {
 			files, size = append(files, path), size+info.Size()
 		}
 	}

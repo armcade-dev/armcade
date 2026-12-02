@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -306,5 +307,192 @@ func TestCopyFailingToRenameLeavesNothing(t *testing.T) {
 	}
 	if _, err := roomy().Copy(t.Context(), g, dest); err != nil {
 		t.Errorf("a retry: %v", err)
+	}
+}
+
+// folderGame writes a folder game (the folders system of games_test.go) and returns it recognised.
+func folderGame(t *testing.T) Game {
+	t.Helper()
+	root := tree(t, map[string][]byte{
+		"Blur/GAME/ID.TXT":           []byte("BLUS30187"),
+		"Blur/PS3_GAME/USRDIR/a.pak": bytes.Repeat([]byte("x"), 5000),
+		"Blur/PS3_GAME/ICON0.PNG":    []byte("png"),
+	})
+	f, err := systems.Recognise([]systems.System{folders{}}, filepath.Join(root, "Blur"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Of(f, []systems.System{folders{}})
+}
+
+// sameTree reports whether the regular files under a and b are the same, by relative path and content.
+func sameTree(t *testing.T, a, b string) bool {
+	t.Helper()
+	read := func(root string) map[string]string {
+		out := map[string]string{}
+		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.Type().IsRegular() {
+				rel, _ := filepath.Rel(root, path)
+				data, _ := os.ReadFile(path)
+				out[rel] = string(data)
+			}
+			return nil
+		})
+		return out
+	}
+	x, y := read(a), read(b)
+	return len(x) == 3 && maps.Equal(x, y)
+}
+
+func TestCopyAFolderGame(t *testing.T) {
+	g := folderGame(t)
+	dest := t.TempDir()
+	var last int64
+	tr := roomy()
+	tr.Progress = func(done int64) { last = done }
+	got, err := tr.Copy(t.Context(), g, dest)
+	want := filepath.Join(dest, "Blur")
+	if err != nil || got.Path != want || !slices.Equal(got.Files, []string{want}) {
+		t.Fatalf("got %+v, %v; want %s", got, err, want)
+	}
+	if !sameTree(t, g.Path, want) || last != g.Size || !slices.Equal(names(t, dest), []string{"Blur"}) {
+		t.Errorf("tree differs, progress %d of %d, or dest holds %v", last, g.Size, names(t, dest))
+	}
+}
+
+func TestCopyAFolderGameCancelledLeavesNothing(t *testing.T) {
+	g := folderGame(t)
+	dest := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	tr := roomy()
+	tr.Progress = func(done int64) {
+		if done > 0 {
+			cancel()
+		}
+	}
+	if _, err := tr.Copy(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+		t.Fatalf("got %v, want cancelled", err)
+	}
+	if n := names(t, dest); len(n) != 0 {
+		t.Errorf("dest holds %v", n)
+	}
+}
+
+func TestMoveAFolderGameOnOneFileSystem(t *testing.T) {
+	g := folderGame(t)
+	before := t.TempDir()
+	if _, err := roomy().Copy(t.Context(), g, before); err != nil { // a reference copy to compare with
+		t.Fatal(err)
+	}
+	got, err := roomy().Move(t.Context(), g, filepath.Join(t.TempDir(), "ps3"))
+	if err != nil || !gone(g.Files) || !sameTree(t, filepath.Join(before, "Blur"), got.Path) {
+		t.Errorf("got %+v, %v; source gone %v", got, err, gone(g.Files))
+	}
+}
+
+func TestMoveAFolderGameAcrossFileSystems(t *testing.T) {
+	g := folderGame(t)
+	before := t.TempDir()
+	if _, err := roomy().Copy(t.Context(), g, before); err != nil {
+		t.Fatal(err)
+	}
+	got, err := otherFileSystem().Move(t.Context(), g, t.TempDir())
+	if err != nil || !gone(g.Files) || !sameTree(t, filepath.Join(before, "Blur"), got.Path) {
+		t.Errorf("got %+v, %v; source gone %v", got, err, gone(g.Files))
+	}
+}
+
+func TestMoveAFolderGameCancelledKeepsTheSource(t *testing.T) {
+	g := folderGame(t)
+	before := t.TempDir()
+	if _, err := roomy().Copy(t.Context(), g, before); err != nil {
+		t.Fatal(err)
+	}
+	dest := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	tr := otherFileSystem()
+	tr.Progress = func(done int64) {
+		if done > 0 {
+			cancel()
+		}
+	}
+	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+		t.Fatalf("got %v, want cancelled", err)
+	}
+	if !sameTree(t, filepath.Join(before, "Blur"), g.Path) || len(names(t, dest)) != 0 {
+		t.Errorf("source changed or dest holds %v", names(t, dest))
+	}
+}
+
+func TestRemoveAFolderGame(t *testing.T) {
+	g := folderGame(t)
+	if err := Remove(g); err != nil || !gone(g.Files) {
+		t.Errorf("got %v; gone %v", err, gone(g.Files))
+	}
+}
+
+func TestAGameNeverHoldsAFolderACueNames(t *testing.T) {
+	files := psxBinCue("g.bin")
+	files["g.cue"] = append(files["g.cue"], []byte("FILE \"..\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n")...)
+	root := tree(t, map[string][]byte{"other/keep.txt": []byte("keep")})
+	dir := filepath.Join(root, "psx")
+	for name, data := range files {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, err := systems.Recognise(systems.All(), filepath.Join(dir, "g.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := Of(f, systems.All())
+	if want := []string{filepath.Join(dir, "g.cue"), filepath.Join(dir, "g.bin")}; !slices.Equal(g.Files, want) {
+		t.Errorf("files %v, want %v", g.Files, want)
+	}
+	if err := Remove(g); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "other", "keep.txt")); err != nil {
+		t.Errorf("removing the game removed a folder its .cue names: %v", err)
+	}
+}
+
+func TestCopyOrMoveIntoTheGameItselfIsRefused(t *testing.T) {
+	g := folderGame(t)
+	inside := filepath.Join(g.Path, "PS3_GAME", "copy")
+	for name, op := range map[string]func() (Copied, error){
+		"copy": func() (Copied, error) { return roomy().Copy(t.Context(), g, inside) },
+		"move": func() (Copied, error) { return roomy().Move(t.Context(), g, inside) },
+	} {
+		if _, err := op(); errs.CodeOf(err) != errs.Usage {
+			t.Errorf("%s: got %v, want usage", name, err)
+		}
+		if _, err := os.Stat(inside); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s created %s inside the game", name, inside)
+		}
+	}
+}
+
+func TestCheckWholeRefusesAFolderHoldingOtherGames(t *testing.T) {
+	among := []systems.System{systems.Switch{}, folders{}}
+	root := tree(t, map[string][]byte{
+		"ps3/GAME/ID.TXT":         []byte("BLUS30187"), // a dump unpacked into the system's folder
+		"ps3/Blur/GAME/ID.TXT":    []byte("BLES00759"),
+		"alone/GAME/ID.TXT":       []byte("BCES00611"),
+		"alone/PS3_GAME/data.bin": []byte("data"),
+		"nsp/GAME/ID.TXT":         []byte("BCUS98208"),
+		"nsp/deep/Mario.nsp":      nil,
+	})
+	for name, want := range map[string]string{"ps3": errs.HoldsGames, "nsp": errs.HoldsGames, "alone": ""} {
+		f, err := systems.Recognise(among, filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := errs.CodeOf(CheckWhole(Of(f, among), among)); got != want {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
 	}
 }

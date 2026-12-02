@@ -526,3 +526,14 @@ func TestGamesRemove(t *testing.T) {
 		t.Error("removing a game gone by hand did not forget its choice")
 	}
 }
+
+func TestGamesRemoveRefusesAFolderThatIsNoGame(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Photos")
+	write(t, filepath.Join(dir, "holiday.jpg"), "jpeg")
+	if d := decode(t, armcade(t, "--json", "games", "remove", dir).stdout); d.Error == nil || d.Error.Code != errs.GameUnknown {
+		t.Errorf("got %+v, want game_unknown", d)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "holiday.jpg")); err != nil {
+		t.Errorf("the folder lost its files: %v", err)
+	}
+}

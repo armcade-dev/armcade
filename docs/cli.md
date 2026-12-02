@@ -160,14 +160,16 @@ policy (the plugin installs into `<root>/ROMs/<system>/`). The path is recognise
 a DLC is copied or deleted, with every file of it (`files`, as `games list --long` gives them).
 
 - `copy` keeps the names. Each file goes to a hidden temporary name in `<destdir>` (`games list` skips hidden
-  names), and they are renamed at the end, the game's path last: a half copy is never listed. A copy stopped by
+  names), and they are renamed at the end, the game's path last: a half copy is never listed. A folder game is
+  copied as its tree into one hidden folder, renamed once. A copy stopped by
   SIGTERM removes what it wrote (`cancelled`); temporary files a killed one left are removed by the next copy into
   that folder. It fails with `already_exists` before writing anything when a name is taken, and with `disk_low`
   when the folder's volume has less free space than the game's `size`.
 - `move` renames on one file system. Across file systems it copies, checks each copy's size, and only then removes
   the source: a move that fails or is cancelled leaves the game where it was. The emulator chosen for the game
   (`games use`) follows it.
-- `remove` deletes the files, the game's path first, and forgets its choice. A path already gone is only forgotten,
+- `remove` deletes the files, the game's path first (a folder game with its tree, only once recognised as a game: a
+  folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
 - `data.path` and `files` are real paths (`<destdir>` through a link is resolved), as `games list` gives them.
 - Progress: JSON-lines, step `copy`, `item` the source path, by bytes.
