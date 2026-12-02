@@ -56,7 +56,13 @@ type Options struct {
 
 // List recognises the games in dir.
 func List(dir string, opts Options) (Listing, error) {
-	paths, err := files(dir, opts.Recursive)
+	// A folder is a game when a system recognises it, or nearly does (an unreadable one is listed as skipped):
+	// either way its files are its own, not games.
+	isGame := func(dir string) bool {
+		_, err := systems.Recognise(opts.Systems, dir)
+		return errs.CodeOf(err) != errs.GameUnknown
+	}
+	paths, err := files(dir, opts.Recursive, isGame)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -110,10 +116,11 @@ func reason(err error) string {
 	return ReasonUnreadable
 }
 
-// files returns the regular, non-hidden files in dir, by their real paths (paths.Resolve), sorted and each once.
-// dir may be a symlink (mount points often are). Symlinked files are listed when they point at a regular file;
-// symlinked folders are not followed, so link loops cannot happen.
-func files(dir string, recursive bool) ([]string, error) {
+// files returns the regular, non-hidden files in dir and its game folders (isGame, not walked into, even when not
+// recursive), by their real paths (paths.Resolve), sorted and each once. dir may be a symlink (mount points often
+// are). Symlinked files are listed when they point at a regular file; symlinked folders are not followed, so link
+// loops cannot happen.
+func files(dir string, recursive bool, isGame func(dir string) bool) ([]string, error) {
 	root, err := paths.Resolve(dir)
 	if err != nil {
 		return nil, err
@@ -129,8 +136,15 @@ func files(dir string, recursive bool) ([]string, error) {
 		}
 		hidden := strings.HasPrefix(d.Name(), ".")
 		if d.IsDir() {
-			if err != nil || hidden || !recursive {
+			if err != nil || hidden {
 				return fs.SkipDir // an unreadable subfolder must not stop the listing
+			}
+			if isGame(path) {
+				found = append(found, path) // under the resolved root and not a link: already its real path
+				return fs.SkipDir
+			}
+			if !recursive {
+				return fs.SkipDir
 			}
 			return nil
 		}

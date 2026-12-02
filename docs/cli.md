@@ -97,7 +97,8 @@ Later candidates: `saves backup|restore`, CHD conversion, RetroAchievements hash
 ### `games list`
 
 Reads `<dir>` (recursive by default), recognises each game by content, not only by extension (an `.iso` can be PS2,
-GameCube, Wii or PSP), and stores nothing.
+GameCube, Wii or PSP), and stores nothing. A game can be a folder, for systems that dump games as their files
+(`systems.DirSystem`): it is listed as one game, even without `--recursive`, and never walked into.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/switch/Mario Kart 8 Deluxe.nsp",

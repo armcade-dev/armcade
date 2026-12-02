@@ -2,8 +2,13 @@ package systems
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
@@ -30,5 +35,49 @@ func TestEachSystemMatchesOnlyItsOwnFiles(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// folders is a system whose games are folders holding a GAME.ID file with their ID; "?" reads as broken.
+type folders struct{ PS2 }
+
+func (folders) ID() ID { return "folders" }
+
+func (folders) MatchDir(path string) (File, bool, error) {
+	id, err := os.ReadFile(filepath.Join(path, "GAME.ID"))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return File{}, false, nil
+	case err != nil:
+		return File{}, false, err
+	case string(id) == "?":
+		return File{}, false, errors.New("broken")
+	}
+	return File{Path: path, System: "folders", Kind: KindGame, Identity: identity("folders", string(id))}, true, nil
+}
+
+func TestRecogniseAFolderGameThroughItsSystem(t *testing.T) {
+	root := t.TempDir()
+	game, plain := filepath.Join(root, "Blur"), filepath.Join(root, "Photos.2026")
+	for _, dir := range []string{game, plain} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(game, "GAME.ID"), []byte("BLUS30187"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	among := []System{PS2{}, folders{}}
+	if f, err := Recognise(among, game); err != nil || f.Identity != "folders:BLUS30187" || f.Path != game {
+		t.Errorf("game folder: got %+v, %v", f, err)
+	}
+	if _, err := Recognise(among, plain); errs.CodeOf(err) != errs.GameUnknown {
+		t.Errorf("plain folder: got %v, want game_unknown", err)
+	}
+	if _, err := Recognise([]System{PS2{}}, game); errs.CodeOf(err) != errs.GameUnknown {
+		t.Errorf("no system takes folders: got %v, want game_unknown", err)
+	}
+	if _, err := Recognise(among, filepath.Join(root, "gone.txt")); errs.CodeOf(err) != errs.GameMissing {
+		t.Errorf("missing path of no system's extension: got %v, want game_missing", err)
 	}
 }
