@@ -83,7 +83,7 @@ func newGamesListCmd(env *Env) *cobra.Command {
 // annotate returns what games show says of game: the emulator chosen for it and what stops it from running. A
 // system with no emulator on the device is a problem, so the game never reads as ready.
 func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (gameShowOutput, error) {
-	out := gameShowOutput{Game: game, Problems: slices.Concat([]*errs.Error{}, check.Game(game.System, game.Path)),
+	out := gameShowOutput{Game: game, Problems: append([]*errs.Error{}, check.Game(game.System, game.Path)...),
 		Settings: []config.Value{}}
 	pick, ok, err := chosen.Pick(game.Path, game.System)
 	if err != nil {
@@ -98,7 +98,8 @@ func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (ga
 	if err != nil {
 		return gameShowOutput{}, err
 	}
-	out.Problems = slices.Concat([]*errs.Error{}, problems, out.Problems) // problems is the checker's cache: not appended to
+	// A new list, never nil (JSON [], not null), not problems: that slice is the checker's cache.
+	out.Problems = append(append([]*errs.Error{}, problems...), out.Problems...)
 	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
 	return out, nil
 }

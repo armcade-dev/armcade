@@ -136,13 +136,10 @@ func TestSwitchSetupEndToEnd(t *testing.T) {
 			if entries, _ := os.ReadDir(registered); len(entries) != len(firmware) {
 				t.Errorf("%d firmware files copied, want %d", len(entries), len(firmware))
 			}
-			var g gameShowOutput
 			mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
-			if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", mk8).stdout).Data, &g); err != nil {
-				t.Fatal(err)
-			}
-			if len(g.Problems) != 0 {
-				t.Errorf("want the game ready, got %+v", g)
+			// Pinned raw: the plugin reads problems as a list, so a ready game's is [] and never null.
+			if out := runIn(t, dirs, "--json", "games", "show", mk8).stdout; !strings.Contains(out, `"problems":[]`) {
+				t.Errorf("want the game ready, got %s", out)
 			}
 		})
 	}
