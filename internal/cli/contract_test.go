@@ -30,7 +30,7 @@ func TestJSONContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", filepath.Dir(keys), "$DUMPS",
-		`"`+string(platform.Current())+`"`, `"$ARCH"`)
+		`"`+string(platform.Current())+`"`, `"$ARCH"`, "-"+string(platform.Current())+"/", "-$ARCH/")
 
 	steps := []struct {
 		name string

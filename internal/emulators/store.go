@@ -27,7 +27,8 @@ const (
 	appImageExt    = ".AppImage"
 	stagePattern   = ".install-*" + appImageExt
 	extractPattern = ".extract-*"
-	entryPoint     = "AppRun" // what an AppImage runs, at the root of what it holds
+	entryPoint     = "AppRun"   // what an AppImage runs, at the root of what it holds
+	dirIcon        = ".DirIcon" // its icon, there too: a file, or a link to one further in
 )
 
 // A version names a file: no separators, no leading dot, nothing that can climb out of the emulator's folder.
@@ -37,6 +38,7 @@ var validVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
 type Version struct {
 	Version     string    `json:"version"`
 	InstalledAt time.Time `json:"installed_at"`
+	Icon        string    `json:"icon,omitempty"` // the emulator's own icon file, when its AppImage carries one
 	packed      bool      // still the AppImage an older armcade installed: Ready extracts it
 }
 
@@ -115,7 +117,32 @@ func (s Store) Installed(id string) (Version, bool, error) {
 	if err != nil {
 		return Version{}, false, err
 	}
-	return Version{Version: version, InstalledAt: info.ModTime().UTC(), packed: packed}, true, nil
+	v := Version{Version: version, InstalledAt: info.ModTime().UTC(), packed: packed}
+	if !packed {
+		v.Icon = s.icon(id, version)
+	}
+	return v, true, nil
+}
+
+// icon returns the icon file of an extracted version, or "" when it has none. An emulator shows with its own icon
+// this way, read from what the user installed, without armcade shipping anyone's logo. A link that leaves the
+// version's folder is not followed: the path is handed to whoever draws it.
+func (s Store) icon(id, version string) string {
+	root, err := filepath.EvalSymlinks(s.versionDir(id, version))
+	if err != nil {
+		return ""
+	}
+	path, err := filepath.EvalSymlinks(filepath.Join(root, dirIcon))
+	if err != nil {
+		return ""
+	}
+	if rel, err := filepath.Rel(root, path); err != nil || !filepath.IsLocal(rel) {
+		return ""
+	}
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	return path
 }
 
 // Status is one emulator and what is installed of it.

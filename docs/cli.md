@@ -43,7 +43,8 @@ armcade
 │
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
-│                                                 its adapter: installed version, problems
+│                                                 its adapter: installed version, its icon (the file its AppImage
+│                                                 carries, if any), problems
 │   ├── show <name>                           v1  version, required system files (present, version, region)
 │   ├── install <name> [--version <v>] [--from <file>]   v1  latest upstream release of that emulator, the one
 │                                                 tagged <v>, or a local AppImage, replacing the installed one;
