@@ -116,8 +116,14 @@ allows, not a verdict) and the `title` of the name. `--system <s>` keeps the one
 With `--long` (`-l`) each one is recognised by content, not only by extension (an `.iso` can be PS2, GameCube, Wii
 or PSP): what is not a game drops out (`--all` lists it as `skipped`, and needs `--long`), updates and DLC go under
 their game's `extras`, and each game says its `files` (every existing file of the game, `path` first: a `.cue`'s
-tracks, a PlayStation game's `.sbi`) and their `size` in bytes. A game can be a folder, for systems that dump games
-as their files (`systems.DirSystem`): it is listed as one game, even without `--recursive`, and never walked into.
+tracks, a PlayStation game's `.sbi`) and their `size` in bytes.
+
+A game can be a folder, for systems that dump games as their files (`systems.FolderSystem`). Such a system names
+markers, paths inside the folder (a PS3 disc: `PS3_GAME/PARAM.SFO`), compared without case, as dumps copied from
+exFAT or NTFS differ. A folder holding one is a candidate by name, its `title` the folder's name and its `systems`
+the ones whose marker it holds, and is never walked into, even without `--recursive`; when `<dir>` is one, it is the
+only entry. `--long` passes the marker to the system, which says whether it is a game (one it refuses is `skipped`
+as `unknown`): its `files` is the folder alone and its `size` that of its tree.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).cue", "system": "psx", "systems": ["psx"], "title": "CTR",

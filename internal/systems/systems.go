@@ -51,11 +51,12 @@ type System interface {
 	Match(r io.ReaderAt, size int64, path string) (f File, ok bool, err error)
 }
 
-// DirSystem is a system whose games can be folders too: a PS3 game dumped as its files.
-type DirSystem interface {
+// FolderSystem is a system whose games can be folders too: a PS3 disc dumped as its files. Markers are paths inside
+// such a folder (PS3: "PS3_GAME/PARAM.SFO"); a folder holding one is worth reading, and the marker file goes through
+// the system's Match, with the folder as its path.
+type FolderSystem interface {
 	System
-	// MatchDir reads the folder at path and returns the game it is, or ok=false when it is none of this system's.
-	MatchDir(path string) (f File, ok bool, err error)
+	Markers() []string
 }
 
 // All returns every supported system, without keys: what needs them to be read is identified by name only.
@@ -71,7 +72,8 @@ func With(keys Keys) []System {
 	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}}
 }
 
-// Recognise identifies the game at path among the given systems: a file, or a folder a DirSystem matches.
+// Recognise identifies the game at path among the given systems: a file, or a folder a FolderSystem's marker
+// says is a game.
 func Recognise(among []System, path string) (File, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -110,7 +112,7 @@ func Recognise(among []System, path string) (File, error) {
 // Candidates returns the systems among whose extensions take path's, in among's order: what the name allows, not
 // what the file is.
 func Candidates(among []System, path string) []ID {
-	var ids []ID
+	ids := []ID{}
 	for _, s := range among {
 		if takes(s, path) {
 			ids = append(ids, s.ID())
@@ -127,22 +129,75 @@ func takes(s System, path string) bool {
 // HasExtras reports whether a system's games have updates and DLC as files of their own, found next to the game.
 func HasExtras(id ID) bool { return id == SwitchID }
 
-// recogniseDir identifies the game folder at path among the systems whose games can be folders.
+// recogniseDir identifies the game folder at path: the first system among whose marker it holds and whose Match
+// accepts that marker.
 func recogniseDir(among []System, path string) (File, error) {
 	for _, s := range among {
-		d, ok := s.(DirSystem)
+		fsys, ok := s.(FolderSystem)
 		if !ok {
 			continue
 		}
-		file, ok, err := d.MatchDir(path)
-		if err != nil {
-			return File{}, err
-		}
-		if ok {
-			return file, nil
+		for _, m := range fsys.Markers() {
+			marker := findMarker(path, m)
+			if marker == "" {
+				continue
+			}
+			file, ok, err := matchMarker(fsys, marker, path)
+			if err != nil || ok {
+				return file, err
+			}
 		}
 	}
 	return File{}, unknown(path)
+}
+
+// matchMarker passes the marker file to s's Match, with the folder dir as the game's path.
+func matchMarker(s System, marker, dir string) (File, bool, error) {
+	f, err := os.Open(marker)
+	if err != nil {
+		return File{}, false, err
+	}
+	defer func() { _ = f.Close() }() // read only
+	info, err := f.Stat()
+	if err != nil {
+		return File{}, false, err
+	}
+	return s.Match(f, info.Size(), dir)
+}
+
+// FolderCandidates returns the systems among whose markers dir holds, without opening any: what the folder may be,
+// not what it is. It is empty, not nil, when none.
+func FolderCandidates(among []System, dir string) []ID {
+	ids := []ID{}
+	for _, s := range among {
+		if fsys, ok := s.(FolderSystem); ok && slices.ContainsFunc(fsys.Markers(), func(m string) bool {
+			return findMarker(dir, m) != ""
+		}) {
+			ids = append(ids, s.ID())
+		}
+	}
+	return ids
+}
+
+// findMarker returns the path of marker ("PS3_GAME/PARAM.SFO") inside dir, its names compared without case (a dump
+// copied from exFAT or NTFS may differ), or "" when dir does not hold it as a regular file.
+func findMarker(dir, marker string) string {
+	path := dir
+	for _, name := range strings.Split(marker, "/") {
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			return ""
+		}
+		i := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return strings.EqualFold(e.Name(), name) })
+		if i < 0 {
+			return ""
+		}
+		path = filepath.Join(path, entries[i].Name())
+	}
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	return path
 }
 
 func unknown(path string) error {
