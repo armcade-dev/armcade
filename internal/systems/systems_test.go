@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -79,5 +80,23 @@ func TestRecogniseAFolderGameThroughItsSystem(t *testing.T) {
 	}
 	if _, err := Recognise(among, filepath.Join(root, "gone.txt")); errs.CodeOf(err) != errs.GameMissing {
 		t.Errorf("missing path of no system's extension: got %v, want game_missing", err)
+	}
+}
+
+func TestCandidatesAreTheSystemsTheNameAllows(t *testing.T) {
+	for path, want := range map[string][]ID{
+		"/roms/Patapon (Europe).chd": {PS2ID, PSPID, PSXID},
+		"/roms/Mario Kart.NSP":       {SwitchID},
+		"/roms/notes.txt":            {},
+	} {
+		if got := Candidates(All(), path); !slices.Equal(got, want) {
+			t.Errorf("Candidates(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
+func TestOnlySwitchHasExtras(t *testing.T) {
+	if !HasExtras(SwitchID) || HasExtras(PSPID) {
+		t.Error("want extras for switch only")
 	}
 }

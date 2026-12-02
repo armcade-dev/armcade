@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/check"
@@ -30,74 +31,95 @@ func newGamesCmd(env *Env) *cobra.Command {
 
 func newGamesListCmd(env *Env) *cobra.Command {
 	var (
-		recursive, all bool
-		system         string
+		recursive, all, long bool
+		system               string
 	)
 	cmd := &cobra.Command{
 		Use:     "list <dir>",
 		Aliases: []string{"ls"},
-		Short:   "List the games in a folder and their system",
+		Short:   "List the games in a folder: by name, or recognised by content with --long",
 		Args:    cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			selected, err := selectSystems(env, system)
+		RunE: func(_ *cobra.Command, args []string) error {
+			if system != "" {
+				if _, err := findSystem(system); err != nil {
+					return err
+				}
+			}
+			if all && !long {
+				return errs.UsageOf("--all needs --long")
+			}
+			opts := games.Options{Recursive: recursive, Systems: env.systems()}
+			if !long {
+				found, err := games.Candidates(args[0], opts)
+				if err != nil {
+					return err
+				}
+				found = slices.DeleteFunc(found, func(c games.Candidate) bool {
+					return system != "" && !slices.Contains(c.Systems, systems.ID(system))
+				})
+				return env.Print(gamesCandidatesOutput{Games: found})
+			}
+			listing, err := games.List(args[0], opts)
 			if err != nil {
 				return err
 			}
-			listing, err := games.List(args[0], games.Options{Recursive: recursive, Systems: selected})
-			if err != nil {
-				return err
-			}
+			listing.Games = slices.DeleteFunc(listing.Games, func(g games.Game) bool {
+				return system != "" && g.System != systems.ID(system)
+			})
 			if !all {
 				listing.Skipped = nil
-			}
-			builds, err := env.builds(cmd.Context())
-			if err != nil {
-				return err
-			}
-			if err := annotate(listing.Games, env.checker(), env.choices(builds)); err != nil {
-				return err
 			}
 			return env.Print(gamesListOutput(listing))
 		},
 	}
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
+	cmd.Flags().BoolVarP(&long, "long", "l", false, "recognise each game by content: its system, identity, files")
 	cmd.Flags().StringVar(&system, "system", "", "only this system (e.g. switch)")
-	cmd.Flags().BoolVar(&all, "all", false, "also list files that are not games, and why")
+	cmd.Flags().BoolVar(&all, "all", false, "with --long, also list files that are not games, and why")
 	return cmd
 }
 
-// selectSystems returns every system, or only the one named, reading files with the installed keys.
-func selectSystems(env *Env, id string) ([]systems.System, error) {
-	all := env.systems()
-	if id == "" {
-		return all, nil
+// annotate returns what games show says of game: the emulator chosen for it and what stops it from running. A
+// system with no emulator on the device is a problem, so the game never reads as ready.
+func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (gameShowOutput, error) {
+	out := gameShowOutput{Game: game, Problems: []*errs.Error{}, Settings: []config.Value{}}
+	pick, ok, err := chosen.Pick(game.Path, game.System)
+	if err != nil {
+		return gameShowOutput{}, err
 	}
-	if _, err := findSystem(id); err != nil {
-		return nil, err
+	if !ok {
+		out.Problems = []*errs.Error{errs.New(errs.EmulatorUnsupported, errs.Params{"system": game.System},
+			"no emulator runs "+string(game.System)+" games on this device")}
+		return out, nil
 	}
-	return slices.DeleteFunc(all, func(s systems.System) bool { return string(s.ID()) != id }), nil
+	if out.Problems, err = checker.Emulator(pick.Build); err != nil {
+		return gameShowOutput{}, err
+	}
+	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
+	return out, nil
 }
 
-// annotate fills each game's emulator, as chosen, and what stops it from running.
-func annotate(list []games.Game, checker *check.Checker, chosen choices.Store) error {
-	for i, g := range list {
-		pick, ok, err := chosen.Pick(g.Path, g.System)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			continue
-		}
-		problems, err := checker.Emulator(pick.Build)
-		if err != nil {
-			return err
-		}
-		list[i].Emulator, list[i].EmulatorChoice = pick.Build.ID, pick.Source
-		list[i].Problems = problems
-	}
-	return nil
+// gamesCandidatesOutput is games list without --long: the files whose name a system allows.
+type gamesCandidatesOutput struct {
+	Games []games.Candidate `json:"games"`
 }
 
+func (o gamesCandidatesOutput) String() string {
+	if len(o.Games) == 0 {
+		return "no games found"
+	}
+	rows := make([][]string, len(o.Games))
+	for i, c := range o.Games {
+		ids := make([]string, len(c.Systems))
+		for j, id := range c.Systems {
+			ids[j] = string(id)
+		}
+		rows[i] = []string{c.Title, strings.Join(ids, ","), c.Path}
+	}
+	return table([]string{"TITLE", "SYSTEMS", "PATH"}, rows)
+}
+
+// gamesListOutput is games list --long: the games recognised, and with --all the files skipped.
 type gamesListOutput games.Listing
 
 func (o gamesListOutput) String() string {
@@ -110,12 +132,12 @@ func (o gamesListOutput) String() string {
 		if n := len(g.Extras); n > 0 {
 			extras = fmt.Sprintf("+%d", n)
 		}
-		rows = append(rows, []string{g.Title, string(g.System), extras, problemsText(g.Problems), g.Path})
+		rows = append(rows, []string{g.Title, string(g.System), extras, strconv.FormatInt(g.Size, 10), g.Path})
 	}
 	for _, s := range o.Skipped {
-		rows = append(rows, []string{"", "", "", "skipped: " + s.Reason, s.Path})
+		rows = append(rows, []string{"", "skipped: " + s.Reason, "", "", s.Path})
 	}
-	return table([]string{"TITLE", "SYSTEM", "EXTRAS", "STATUS", "PATH"}, rows)
+	return table([]string{"TITLE", "SYSTEM", "EXTRAS", "SIZE", "PATH"}, rows)
 }
 
 // gameUseOutput is what now runs a game.
@@ -211,10 +233,14 @@ func buildFor(ctx context.Context, env *Env, id string, system systems.ID) (emul
 	return b, nil
 }
 
-// gameShowOutput is everything about one game: what games list says of it, and the settings it runs with.
+// gameShowOutput is everything about one game: what games list --long says of it, what runs it on this device and
+// the settings it runs with.
 type gameShowOutput struct {
 	games.Game
-	Settings []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
+	Emulator       string         `json:"emulator,omitempty"`
+	EmulatorChoice string         `json:"emulator_choice,omitempty"` // game, system or default
+	Problems       []*errs.Error  `json:"problems"`
+	Settings       []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
 }
 
 func (o gameShowOutput) String() string {
@@ -272,35 +298,46 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			"running; several paths give one entry each",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// Each folder is listed once, to find the updates and DLC next to a game, as games list does.
+			// A game whose system has updates and DLC as files has its folder listed, once per folder, to find them
+			// next to it; any other game is read alone, without opening the rest of its folder.
 			folders := map[string]games.Listing{}
-			show := func(path string) (gameShowOutput, error) {
-				game, err := gameToChoose(env, path)
-				if err != nil {
-					return gameShowOutput{}, err
+			entry := func(game systems.File) (games.Game, error) {
+				if !systems.HasExtras(game.System) {
+					return games.Of(game, env.systems()), nil
 				}
 				dir := filepath.Dir(game.Path)
 				listing, listed := folders[dir]
 				if !listed {
+					var err error
 					if listing, err = games.List(dir, games.Options{Systems: env.systems()}); err != nil {
-						return gameShowOutput{}, err
+						return games.Game{}, err
 					}
 					folders[dir] = listing
 				}
 				i := slices.IndexFunc(listing.Games, func(g games.Game) bool { return g.Path == game.Path })
 				if i < 0 {
-					return gameShowOutput{}, errs.New(errs.GameUnknown, errs.Params{"path": game.Path},
+					return games.Game{}, errs.New(errs.GameUnknown, errs.Params{"path": game.Path},
 						"not a game: "+game.Path)
+				}
+				return listing.Games[i], nil
+			}
+			show := func(path string) (gameShowOutput, error) {
+				game, err := gameToChoose(env, path)
+				if err != nil {
+					return gameShowOutput{}, err
+				}
+				g, err := entry(game)
+				if err != nil {
+					return gameShowOutput{}, err
 				}
 				builds, err := env.builds(cmd.Context())
 				if err != nil {
 					return gameShowOutput{}, err
 				}
-				list := []games.Game{listing.Games[i]}
-				if err := annotate(list, env.checker(), env.choices(builds)); err != nil {
+				out, err := annotate(g, env.checker(), env.choices(builds))
+				if err != nil {
 					return gameShowOutput{}, err
 				}
-				out := gameShowOutput{Game: list[0], Settings: []config.Value{}}
 				if b, ok := builds.Find(out.Emulator); ok {
 					if out.Settings, err = gameSettings(env, b.Emulator, out.Identity, out.System); err != nil {
 						return gameShowOutput{}, err

@@ -26,11 +26,14 @@ armcade
 │                                                 that takes the value and get fails when they differ
 │
 ├── games
-│   ├── list (ls) <dir> [--recursive] [--system <s>] [--all]   v1  recognise games and their system
+│   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--all]
+│   │                                         v1  games by name (nothing opened); --long recognises each one:
+│   │                                             system, identity, files, size, extras
 │   ├── use <path> <emulator> | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing); --default forgets it
-│   └── show <path>...                        v1  system, emulator, effective settings, what is missing to run;
+│   └── show <path>...                        v1  what --long says, plus emulator, effective settings, what is
+│                                                 missing to run;
 │                                                 several paths: {games: […]}, one entry per path in order, a path
 │                                                 that cannot be shown as {path, error} (one process for a library)
 │
@@ -96,32 +99,44 @@ Later candidates: `saves backup|restore`, CHD conversion, RetroAchievements hash
 
 ### `games list`
 
-Reads `<dir>` (recursive by default), recognises each game by content, not only by extension (an `.iso` can be PS2,
-GameCube, Wii or PSP), and stores nothing. A game can be a folder, for systems that dump games as their files
-(`systems.DirSystem`): it is listed as one game, even without `--recursive`, and never walked into.
+Reads `<dir>` (recursive by default) and stores nothing. As `ls` and `ls -l`: recognising reads content, which
+costs from 1 ms (a Switch file) to 75 ms (a PSP CHD) a game on the Odin, so a caller that syncs a library asks for
+it only for files it does not know yet.
+
+Without `--long` nothing is opened: the files whose extension a system takes, with those `systems` (what the name
+allows, not a verdict) and the `title` of the name. `--system <s>` keeps the ones `s` takes.
 
 ```json
-{"path": "/run/media/armada/SD/ROMs/switch/Mario Kart 8 Deluxe.nsp",
- "system": "switch", "title": "Mario Kart 8 Deluxe", "emulator": "eden", "emulator_choice": "default",
- "identity": "switch:0100152000022000", "extras": [],
- "problems": [{"code": "system_files_missing",
-               "params": {"emulator": "eden", "keys": ["prod_keys", "firmware"]}}]}
+{"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"]}
 ```
 
-`emulator` is what `run` would use: `emulator_choice` says why (`game`, `system` or `default`, see `games use` and
-`systems use`). `problems` lists what `run` would
-have to solve or fail on today (`emulator_missing`, which `run` installs;
-`system_files_missing`, `firmware_outdated`), with the same codes and params as the errors, so the user sees them
-before playing. Empty
-when the game is ready. `emulators list` reports the same problems per emulator.
+With `--long` (`-l`) each one is recognised by content, not only by extension (an `.iso` can be PS2, GameCube, Wii
+or PSP): what is not a game drops out (`--all` lists it as `skipped`, and needs `--long`), updates and DLC go under
+their game's `extras`, and each game says its `files` (every existing file of the game, `path` first: a `.cue`'s
+tracks, a PlayStation game's `.sbi`) and their `size` in bytes. A game can be a folder, for systems that dump games
+as their files (`systems.DirSystem`): it is listed as one game, even without `--recursive`, and never walked into.
+
+```json
+{"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).cue", "system": "psx", "systems": ["psx"], "title": "CTR",
+ "identity": "psx:SCES-02105", "extras": [],
+ "files": ["/…/psx/CTR (Europe).cue", "/…/psx/CTR (Europe).bin", "/…/psx/CTR (Europe).sbi"], "size": 734003200}
+```
+
+What runs a game is not in the listing, as it depends on the device and not on the file: `games show` gives
+`emulator`, the one `run` would use, and `emulator_choice`, why (`game`, `system` or `default`, see `games use` and
+`systems use`). Its `problems` list what `run` would have to solve or fail on today (`emulator_missing`, which
+`run` installs; `system_files_missing`, `firmware_outdated`; `emulator_unsupported` when no emulator runs the
+system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
+when the game is ready. `emulators list` reports the same problems per emulator. `games show` lists the game's
+folder only for a system with updates and DLC as files (Switch); any other game is read alone.
 
 | Case | Result |
 |---|---|
-| BIN/CUE | The `.cue`; its `.bin` files are not listed |
-| Multi-disc | The `.m3u` when present, else disc 1 with the others in `discs` |
+| BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
+| Multi-disc | Each disc is its own game (no `.m3u` support yet) |
 | Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` |
 | Region or revision duplicates | Each file is its own game |
-| Unrecognised file | Not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
+| Unrecognised file | With `--long`, not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
 | BIOS, keys, firmware | Skipped as `unknown` (they are installed with `emulators files add`) |
 
 `title` is the file name without region, revision and disc tags, as stores write it: No-Intro's and Redump's

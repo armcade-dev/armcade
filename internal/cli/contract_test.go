@@ -53,6 +53,7 @@ func TestJSONContract(t *testing.T) {
 		{"systems-list", []string{"systems", "list"}},
 		{"games-use", []string{"games", "use", mk8, "eden"}},
 		{"games-list", []string{"games", "list", roms}},
+		{"games-list-long", []string{"games", "list", roms, "--long"}},
 		{"games-show", []string{"games", "show", mk8}},
 		{"games-show-many", []string{"games", "show", mk8, filepath.Join(roms, "gone.nsp")}},
 		{"run-last-none", []string{"run", "--last"}},

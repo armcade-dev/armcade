@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/cue"
@@ -66,5 +67,24 @@ func TestRefusesWhatIsNotADataDisc(t *testing.T) {
 		t.Errorf("a path out of the folder reads the folder's own file: %v", err)
 	} else {
 		d.Close()
+	}
+}
+
+func TestFilesAreEveryTrackOfTheSheet(t *testing.T) {
+	dir := t.TempDir()
+	sheet := write(t, dir, "g.cue",
+		"FILE \"g (Track 1).bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n"+
+			"FILE \"g (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n"+
+			"FILE \"g (Track 1).bin\" BINARY\n  TRACK 03 AUDIO\n    INDEX 01 00:00:00\n")
+	got, err := cue.Files(sheet)
+	want := []string{filepath.Join(dir, "g (Track 1).bin"), filepath.Join(dir, "g (Track 2).bin")}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("Files = %v, %v; want %v", got, err, want)
+	}
+}
+
+func TestFilesOfASheetWithoutFiles(t *testing.T) {
+	if _, err := cue.Files(write(t, t.TempDir(), "a.cue", "REM nothing\n")); !errors.Is(err, cue.ErrFormat) {
+		t.Errorf("got %v, want ErrFormat", err)
 	}
 }

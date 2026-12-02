@@ -4,9 +4,16 @@
     "games": [
       {
         "system": "switch",
+        "systems": [
+          "switch"
+        ],
         "title": "Mario Kart 8 Deluxe",
         "identity": "switch:0100152000022000",
         "extras": [],
+        "files": [
+          "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
+        ],
+        "size": 113,
         "emulator": "eden",
         "emulator_choice": "game",
         "problems": [

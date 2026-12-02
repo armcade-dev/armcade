@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -87,6 +88,35 @@ func Open(path string) (*Disc, error) {
 		return nil, err
 	}
 	return &Disc{f: f, start: index * m.size, size: m.size, offset: m.offset}, nil
+}
+
+// Files returns every file the sheet at path names, each once and in the sheet's order, in the sheet's folder,
+// whether it exists or not: the files that make up the disc. A sheet naming none is ErrFormat.
+func Files(path string) ([]string, error) {
+	sheet, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = sheet.Close() }() // read only
+	var files []string
+	sc := bufio.NewScanner(io.LimitReader(sheet, maxSheet))
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		if len(fields) == 0 || !strings.EqualFold(fields[0], "FILE") {
+			continue
+		}
+		file := filepath.Join(filepath.Dir(path), filepath.Base(fileName(sc.Text())))
+		if !slices.Contains(files, file) {
+			files = append(files, file)
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, ErrFormat
+	}
+	return files, nil
 }
 
 // fileName returns the file a FILE line names, quoted or not, without its type.

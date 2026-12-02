@@ -42,7 +42,7 @@ Related docs: [CLI](cli.md) · [Emulators, settings and system files](emulators.
 | RetroAchievements | Sign in, write the token into every emulator | Login form |
 | System files | Recognise the files the user picks, install copies where each emulator reads them, check before running | File browser |
 | Game updates, DLC | Point emulators at `updates.dir` | UI |
-| Games | `games list <dir>`: recognise games and their system in a folder | Which folders; shortcut per game (add, rename, remove) |
+| Games | `games list <dir>`: candidates by name; `--long`: recognised, with their files and size; `games show`: what runs them | Which folders; shortcut per game (add, rename, remove) |
 | Run | `run <path>`: check, clean environment, `exec` | Put `run <path>` in the shortcut |
 | Artwork | — | SteamGridDB search, resize, `SetCustomArtworkForApp` |
 | Launch errors | `run --last` | Listen for the game stopping, toast the translated error |
@@ -170,8 +170,9 @@ whole, but commands are not atomic.
 
 ### Sync (plugin)
 
-1. For each folder the user picked: `armcade games list <dir> --json` (JSON-lines progress). Games with
-   `problems` (emulator not installed, system files missing) are shown to the user before their shortcut is added.
+1. For each folder the user picked: `armcade games list <dir> --long --json`, then `armcade games show <path>…
+   --json` for the games found. Games with `problems` (emulator not installed, system files missing) are shown to
+   the user before their shortcut is added.
 2. List Steam's shortcuts whose exe is Armcade's binary and map them to games by the path in their launch options.
    Steam is the source of truth for which shortcuts exist; the CLI stores nothing about them.
 3. For each game without a shortcut:

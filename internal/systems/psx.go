@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -56,7 +57,11 @@ func (PSX) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 	if err != nil {
 		return File{}, false, err
 	}
-	f := File{Path: path, System: PSXID, Kind: KindGame}
+	parts, err := psxParts(path)
+	if err != nil {
+		return File{}, false, err
+	}
+	f := File{Path: path, System: PSXID, Kind: KindGame, Parts: parts}
 	cnf, err := im.ReadFile("SYSTEM.CNF", 1<<16)
 	switch {
 	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, iso9660.ErrFormat):
@@ -75,4 +80,22 @@ func (PSX) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 		f.Identity = identity(PSXID, serial)
 	}
 	return f, true, nil
+}
+
+// psxParts returns the other files of the PlayStation game at path: a .cue's tracks, then the <name>.sbi next to it
+// (LibCrypt protection data) when there is one.
+func psxParts(path string) ([]string, error) {
+	var parts []string
+	if strings.EqualFold(filepath.Ext(path), ".cue") {
+		tracks, err := cue.Files(path)
+		if err != nil {
+			return nil, err
+		}
+		parts = tracks
+	}
+	sbi := strings.TrimSuffix(path, filepath.Ext(path)) + ".sbi"
+	if info, err := os.Stat(sbi); err == nil && info.Mode().IsRegular() {
+		parts = append(parts, sbi)
+	}
+	return parts, nil
 }
