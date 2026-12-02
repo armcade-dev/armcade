@@ -81,10 +81,7 @@ func Recognise(among []System, path string) (File, error) {
 		return recogniseDir(among, path)
 	}
 
-	ext := strings.ToLower(filepath.Ext(path))
-	candidates := slices.DeleteFunc(slices.Clone(among), func(s System) bool {
-		return !slices.Contains(s.Extensions(), ext)
-	})
+	candidates := slices.DeleteFunc(slices.Clone(among), func(s System) bool { return !takes(s, path) })
 	if len(candidates) == 0 {
 		return File{}, unknown(path)
 	}
@@ -106,6 +103,26 @@ func Recognise(among []System, path string) (File, error) {
 	}
 	return File{}, unknown(path)
 }
+
+// Candidates returns the systems among whose extensions take path's, in among's order: what the name allows, not
+// what the file is.
+func Candidates(among []System, path string) []ID {
+	var ids []ID
+	for _, s := range among {
+		if takes(s, path) {
+			ids = append(ids, s.ID())
+		}
+	}
+	return ids
+}
+
+// takes reports whether s reads files with path's extension.
+func takes(s System, path string) bool {
+	return slices.Contains(s.Extensions(), strings.ToLower(filepath.Ext(path)))
+}
+
+// HasExtras reports whether a system's games have updates and DLC as files of their own, found next to the game.
+func HasExtras(id ID) bool { return id == SwitchID }
 
 // recogniseDir identifies the game folder at path among the systems whose games can be folders.
 func recogniseDir(among []System, path string) (File, error) {
