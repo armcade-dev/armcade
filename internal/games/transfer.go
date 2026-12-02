@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 // Copied is where a game's files went: Path is the copy of the game's path, Files every copied file, Path first.
@@ -39,6 +40,9 @@ const chunk = 4 << 20
 // temporary name first; they are renamed only once all are copied, g's path last, so a game is listed whole or not
 // at all. A cancelled or failed copy leaves nothing behind.
 func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, error) {
+	if err := outside(g, destdir); err != nil {
+		return Copied{}, err
+	}
 	if err := os.MkdirAll(destdir, 0o755); err != nil {
 		return Copied{}, err
 	}
@@ -56,7 +60,7 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 	var temps []string
 	clean := func() {
 		for _, tmp := range temps {
-			_ = os.Remove(tmp) // best effort: the next copy into destdir removes what is left
+			_ = os.RemoveAll(tmp) // best effort: the next copy into destdir removes what is left
 		}
 	}
 	var done int64
@@ -64,7 +68,7 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 	for i, src := range g.Files {
 		tmp := filepath.Join(destdir, tempPrefix+filepath.Base(out.Files[i]))
 		temps = append(temps, tmp)
-		if err := t.copyFile(ctx, src, tmp, &done); err != nil {
+		if err := t.copyEntry(ctx, src, tmp, &done); err != nil {
 			clean()
 			return Copied{}, err
 		}
@@ -159,8 +163,8 @@ func removeStale(dir string) error {
 		return err
 	}
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), tempPrefix) && e.Type().IsRegular() {
-			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if strings.HasPrefix(e.Name(), tempPrefix) && (e.Type().IsRegular() || e.IsDir()) {
+			if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
 		}
@@ -172,6 +176,9 @@ func removeStale(dir string) error {
 // are renamed, g's path last; across file systems they are copied (as Copy), checked by size, and only then removed
 // from where they were, so a move that fails or is cancelled leaves the game where it was.
 func (t Transfer) Move(ctx context.Context, g Game, destdir string) (Copied, error) {
+	if err := outside(g, destdir); err != nil {
+		return Copied{}, err
+	}
 	if err := os.MkdirAll(destdir, 0o755); err != nil {
 		return Copied{}, err
 	}
@@ -210,9 +217,9 @@ func (t Transfer) moveByCopy(ctx context.Context, g Game, destdir string) (Copie
 		return Copied{}, errs.New(errs.Cancelled, nil, "cancelled")
 	}
 	for i, src := range g.Files {
-		a, errA := os.Stat(src)
-		b, errB := os.Stat(out.Files[i])
-		if err := errors.Join(errA, errB); err != nil || a.Size() != b.Size() {
+		a, errA := entrySize(src)
+		b, errB := entrySize(out.Files[i])
+		if err := errors.Join(errA, errB); err != nil || a != b {
 			_ = Remove(Game{Files: out.Files}) // the sources are still there: drop the bad copy
 			return Copied{}, errs.New(errs.IOFailed, errs.Params{"path": out.Files[i], "op": "copy"},
 				"the copy of "+src+" differs in size")
@@ -221,13 +228,105 @@ func (t Transfer) moveByCopy(ctx context.Context, g Game, destdir string) (Copie
 	return out, Remove(g)
 }
 
-// Remove deletes every file of g, g's path first, so a game half removed is no longer listed. A file already gone
-// is not an error.
+// Remove deletes every file of g, g's path first, so a game half removed is no longer listed; a folder game goes
+// with its tree, and only a folder game: any other entry is removed as a file. A file already gone is not an
+// error.
 func Remove(g Game) error {
+	if isFolderGame(g) {
+		return os.RemoveAll(g.Files[0])
+	}
 	for _, f := range g.Files {
 		if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
+	}
+	return nil
+}
+
+// copyEntry copies src to dst: a file, or a folder game's tree.
+func (t Transfer) copyEntry(ctx context.Context, src, dst string, done *int64) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return t.copyFile(ctx, src, dst, done)
+	}
+	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err // a folder game copied in part is no copy: stop
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		switch {
+		case d.IsDir():
+			return os.MkdirAll(target, 0o755)
+		case d.Type().IsRegular():
+			return t.copyFile(ctx, path, target, done)
+		}
+		return nil // links and devices are no part of a game dump
+	})
+}
+
+// entrySize returns the bytes of a file, or of a folder's tree.
+func entrySize(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, err
+	}
+	if info.IsDir() {
+		return treeSize(path), nil
+	}
+	return info.Size(), nil
+}
+
+// CheckWhole refuses a folder game that holds other games: a dump unpacked straight into ROMs/ps3 next to other
+// dumps is a game by its marker, but copying, moving or removing it would take the others along. It looks for
+// another game folder (a marker of a system among) or a file a system takes by name, anywhere in the tree.
+func CheckWhole(g Game, among []systems.System) error {
+	if !isFolderGame(g) {
+		return nil
+	}
+	holds := func(inner string) error {
+		return errs.New(errs.HoldsGames, errs.Params{"path": g.Path, "game": inner},
+			g.Path+" holds another game, "+inner+": move or remove them one by one")
+	}
+	return filepath.WalkDir(g.Path, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil || path == g.Path:
+			return err
+		case d.IsDir() && len(systems.FolderCandidates(among, path)) > 0:
+			return holds(path)
+		case d.Type().IsRegular() && len(systems.Candidates(among, path)) > 0:
+			return holds(path)
+		}
+		return nil
+	})
+}
+
+// isFolderGame reports whether g is a folder game: the folder is its only file.
+func isFolderGame(g Game) bool {
+	if len(g.Files) != 1 {
+		return false
+	}
+	info, err := os.Stat(g.Files[0])
+	return err == nil && info.IsDir()
+}
+
+// outside refuses a destdir that is a folder game itself or inside it: the copy would copy itself again and again.
+func outside(g Game, destdir string) error {
+	if !isFolderGame(g) {
+		return nil
+	}
+	dest, err := filepath.Abs(destdir)
+	if err != nil {
+		return err
+	}
+	if dest == g.Path || strings.HasPrefix(dest, g.Path+string(filepath.Separator)) {
+		return errs.UsageOf(destdir + " is inside the game " + g.Path)
 	}
 	return nil
 }

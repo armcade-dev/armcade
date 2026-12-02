@@ -37,6 +37,7 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 | PlayStation | [DuckStation](https://github.com/stenzek/duckstation) |
 | PlayStation 2 | [ARMSX2](https://github.com/ARMSX2/ARMSX2) |
 | PSP | [PPSSPP](https://www.ppsspp.org/) |
+| PlayStation 3 (aarch64) | [RPCS3](https://rpcs3.net/) |
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
 

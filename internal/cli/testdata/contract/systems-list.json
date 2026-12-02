@@ -30,6 +30,10 @@
         "system": "psx",
         "emulator": "duckstation",
         "choice": "default"
+      },
+      {
+        "system": "ps3",
+        "choice": "default"
       }
     ]
   }

@@ -34,6 +34,7 @@ const (
 	DiskLow             = "disk_low"
 	AuthFailed          = "auth_failed"
 	AlreadyExists       = "already_exists"
+	HoldsGames          = "holds_games"
 )
 
 // Params are the values the plugin interpolates into its translated text.

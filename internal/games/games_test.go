@@ -1,7 +1,9 @@
 package games
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -140,29 +142,37 @@ func TestListEmptyFolderHasNoGamesNotNil(t *testing.T) {
 	}
 }
 
-// folders is a system whose games are folders holding a GAME.ID file with their ID; "?" reads as broken.
-type folders struct{ systems.PS2 }
+// folders is a system whose games are folders marked by GAME/ID.TXT, holding their ID: "?" is a folder it refuses,
+// "!" one it cannot read.
+type folders struct{}
 
-func (folders) ID() systems.ID { return "folders" }
+func (folders) ID() systems.ID       { return "folders" }
+func (folders) Extensions() []string { return []string{".folder"} }
+func (folders) Markers() []string    { return []string{"GAME/ID.TXT"} }
 
-func (folders) MatchDir(path string) (systems.File, bool, error) {
-	id, err := os.ReadFile(filepath.Join(path, "GAME.ID"))
-	switch {
-	case err != nil:
-		return systems.File{}, false, nil
-	case string(id) == "?":
-		return systems.File{}, false, errs.New(errs.Internal, nil, "broken")
+func (folders) Match(r io.ReaderAt, size int64, path string) (systems.File, bool, error) {
+	b := make([]byte, size)
+	if _, err := r.ReadAt(b, 0); err != nil && !errors.Is(err, io.EOF) {
+		return systems.File{}, false, err
 	}
-	return systems.File{Path: path, System: "folders", Kind: systems.KindGame, Identity: "folders:" + string(id)},
-		true, nil
+	switch id := string(b); id {
+	case "?":
+		return systems.File{}, false, nil
+	case "!":
+		return systems.File{}, false, errs.New(errs.Internal, nil, "broken")
+	default:
+		return systems.File{Path: path, System: "folders", Kind: systems.KindGame, Identity: "folders:" + id}, true, nil
+	}
 }
 
 func TestListGivesAGameFolderAsOneGameWithoutWalkingIntoIt(t *testing.T) {
 	root := tree(t, map[string][]byte{
-		"Blur/GAME.ID":                        []byte("BLUS30187"),
+		"Blur/GAME/ID.TXT":                    []byte("BLUS30187"),
 		"Blur/PS3_GAME/USRDIR/game.nsp":       systemstest.SwitchGame(mk8), // a game's file, not a game
-		"PS3/LittleBigPlanet/GAME.ID":         []byte("BCES00141"),
-		"PS3/Broken/GAME.ID":                  []byte("?"),
+		"PS3/LittleBigPlanet/game/id.txt":     []byte("BCES00141"),         // a copy from exFAT: another case
+		"PS3/Patch/GAME/ID.TXT":               []byte("?"),
+		"PS3/Patch/PS3_GAME/USRDIR/game.nsp":  systemstest.SwitchGame(mk8),
+		"PS3/Broken/GAME/ID.TXT":              []byte("!"),
 		"PS3/Broken/PS3_GAME/USRDIR/game.nsp": systemstest.SwitchGame(mk8),
 		"Photos/holiday.jpg":                  []byte("jpeg"),
 	})
@@ -182,9 +192,52 @@ func TestListGivesAGameFolderAsOneGameWithoutWalkingIntoIt(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("recursive %v: got %v, want %v", recursive, got, want)
 		}
-		if recursive && !slices.Contains(l.Skipped, Skipped{filepath.Join(root, "PS3/Broken"), ReasonUnreadable}) {
-			t.Errorf("an unreadable game folder is skipped as unreadable, not walked into: %+v", l.Skipped)
+		if !recursive {
+			continue
 		}
+		for _, sk := range []Skipped{{filepath.Join(root, "PS3/Patch"), ReasonUnknown},
+			{filepath.Join(root, "PS3/Broken"), ReasonUnreadable}} {
+			if !slices.Contains(l.Skipped, sk) {
+				t.Errorf("want %+v skipped, not walked into: %+v", sk, l.Skipped)
+			}
+		}
+	}
+}
+
+func TestCandidatesListAGameFolderOnce(t *testing.T) {
+	root := tree(t, map[string][]byte{
+		"Blur (Europe)/GAME/ID.TXT":              []byte("?"), // by name nothing is read: a candidate all the same
+		"Blur (Europe)/PS3_GAME/USRDIR/game.nsp": nil,
+	})
+	got, err := Candidates(root, Options{Recursive: true, Systems: []systems.System{systems.Switch{}, folders{}}})
+	want := []Candidate{{filepath.Join(root, "Blur (Europe)"), "Blur", []systems.ID{"folders"}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestListTheRootWhenItIsAGameFolder(t *testing.T) {
+	root := tree(t, map[string][]byte{"GAME/ID.TXT": []byte("BLUS30187"), "PS3_GAME/game.nsp": systemstest.SwitchGame(mk8)})
+	among := []systems.System{systems.Switch{}, folders{}}
+	l, err := List(root, Options{Recursive: true, Systems: among})
+	if err != nil || len(l.Games) != 1 || l.Games[0].Path != root {
+		t.Errorf("List: got %+v, %v; want the root alone", l.Games, err)
+	}
+	c, err := Candidates(root, Options{Recursive: true, Systems: among})
+	if err != nil || len(c) != 1 || c[0].Path != root {
+		t.Errorf("Candidates: got %+v, %v; want the root alone", c, err)
+	}
+}
+
+func TestOfAFolderIsItsTreeSize(t *testing.T) {
+	root := tree(t, map[string][]byte{"GAME/ID.TXT": []byte("BLUS30187"), "PS3_GAME/USRDIR/a.pak": make([]byte, 1000)})
+	f, err := systems.Recognise([]systems.System{folders{}}, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := Of(f, []systems.System{folders{}}); !slices.Equal(g.Files, []string{root}) || g.Size != 1009 ||
+		!slices.Equal(g.Systems, []systems.ID{"folders"}) {
+		t.Errorf("got files %v, size %d, systems %v; want [root], 1009, [folders]", g.Files, g.Size, g.Systems)
 	}
 }
 
@@ -252,5 +305,13 @@ func TestListLeavesOutATrackThatIsMissing(t *testing.T) {
 	}
 	if want := []string{filepath.Join(dir, "g.cue"), filepath.Join(dir, "g.bin")}; !slices.Equal(l.Games[0].Files, want) {
 		t.Errorf("files %v, want %v", l.Games[0].Files, want)
+	}
+}
+
+func TestListTitlesAGameByWhatItSays(t *testing.T) {
+	root := tree(t, map[string][]byte{"BLUS30187.iso": systemstest.PS3Disc("BLUS30187", "Blur")})
+	l, err := List(root, Options{Systems: []systems.System{systems.PS3{}}})
+	if err != nil || !slices.Equal(titlesOf(l), []string{"Blur"}) {
+		t.Errorf("got %v, %v; want the PARAM.SFO's title, not the file name", titlesOf(l), err)
 	}
 }

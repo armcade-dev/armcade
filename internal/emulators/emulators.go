@@ -87,11 +87,12 @@ var (
 	_ BIOSBooter       = DuckStation{}
 	_ AchievementsUser = ARMSX2{}
 	_ AchievementsUser = PPSSPP{}
+	_ Preparer         = RPCS3{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}}
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}}
 }
 
 // Find returns the adapter with id.

@@ -62,13 +62,7 @@ type Options struct {
 
 // List recognises the games in dir.
 func List(dir string, opts Options) (Listing, error) {
-	// A folder is a game when a system recognises it, or nearly does (an unreadable one is listed as skipped):
-	// either way its files are its own, not games.
-	isGame := func(dir string) bool {
-		_, err := systems.Recognise(opts.Systems, dir)
-		return errs.CodeOf(err) != errs.GameUnknown
-	}
-	paths, err := files(dir, opts.Recursive, isGame)
+	paths, err := files(dir, opts.Recursive, opts.Systems)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -97,13 +91,13 @@ func List(dir string, opts Options) (Listing, error) {
 
 // Candidates lists the files in dir whose name a system among opts.Systems allows, without reading any.
 func Candidates(dir string, opts Options) ([]Candidate, error) {
-	paths, err := files(dir, opts.Recursive, func(string) bool { return false })
+	paths, err := files(dir, opts.Recursive, opts.Systems)
 	if err != nil {
 		return nil, err
 	}
 	found := []Candidate{} // [] rather than null in JSON
 	for _, path := range paths {
-		if ids := systems.Candidates(opts.Systems, path); len(ids) > 0 {
+		if ids := nameSystems(opts.Systems, path); len(ids) > 0 {
 			found = append(found, Candidate{Path: path, Title: titles.Clean(path), Systems: ids})
 		}
 	}
@@ -121,16 +115,30 @@ func byTitle(titleA, pathA, titleB, pathB string) int {
 func Of(f systems.File, among []systems.System) Game {
 	files, size := unit(f)
 	return Game{
-		Path: f.Path, System: f.System, Systems: systems.Candidates(among, f.Path), Title: titles.Clean(f.Path),
+		Path: f.Path, System: f.System, Systems: nameSystems(among, f.Path),
+		Title:    cmp.Or(f.Title, titles.Clean(f.Path)),
 		Identity: f.Identity, Extras: []string{}, Files: files, Size: size,
 	}
 }
 
-// unit returns the existing files of game f, its path first, and their bytes.
+// nameSystems returns the systems among that path's name allows: a file's extension, a folder's markers.
+func nameSystems(among []systems.System, path string) []systems.ID {
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return systems.FolderCandidates(among, path)
+	}
+	return systems.Candidates(among, path)
+}
+
+// unit returns the existing files of game f, its path first, and their bytes: a folder game is the folder alone,
+// its bytes those of its tree.
 func unit(f systems.File) ([]string, int64) {
+	if info, err := os.Stat(f.Path); err == nil && info.IsDir() {
+		return []string{f.Path}, treeSize(f.Path)
+	}
 	files, size := []string{}, int64(0)
 	for _, path := range append([]string{f.Path}, f.Parts...) {
-		if info, err := os.Stat(path); err == nil && !slices.Contains(files, path) {
+		// Regular files only: a .cue may name "." or "..", which must never become part of a game to copy or remove.
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && !slices.Contains(files, path) {
 			files, size = append(files, path), size+info.Size()
 		}
 	}
@@ -162,17 +170,22 @@ func reason(err error) string {
 	return ReasonUnreadable
 }
 
-// files returns the regular, non-hidden files in dir and its game folders (isGame, not walked into, even when not
-// recursive), by their real paths (paths.Resolve), sorted and each once. dir may be a symlink (mount points often
-// are). Symlinked files are listed when they point at a regular file; symlinked folders are not followed, so link
-// loops cannot happen.
-func files(dir string, recursive bool, isGame func(dir string) bool) ([]string, error) {
+// files returns the regular, non-hidden files in dir and its game folders (a marker of a system among, see
+// systems.FolderCandidates: nothing is opened), by their real paths (paths.Resolve), sorted and each once. A game
+// folder is never walked into, even when not recursive, and when dir is one it is the only entry. dir may be a
+// symlink (mount points often are). Symlinked files are listed when they point at a regular file; symlinked folders
+// are not followed, so link loops cannot happen.
+func files(dir string, recursive bool, among []systems.System) ([]string, error) {
 	root, err := paths.Resolve(dir)
 	if err != nil {
 		return nil, err
 	}
 	if info, err := os.Stat(root); err != nil || !info.IsDir() {
 		return nil, errs.NotFoundOf("dir", root)
+	}
+	isGame := func(dir string) bool { return len(systems.FolderCandidates(among, dir)) > 0 }
+	if isGame(root) {
+		return []string{root}, nil
 	}
 
 	var found []string
@@ -213,4 +226,18 @@ func isRegularFile(path string, d fs.DirEntry) bool {
 	}
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular()
+}
+
+// treeSize returns the bytes of the regular files under dir; what cannot be read counts as nothing.
+func treeSize(dir string) int64 {
+	var size int64
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			if info, err := d.Info(); err == nil {
+				size += info.Size()
+			}
+		}
+		return nil // an unreadable subfolder must not stop the count
+	})
+	return size
 }

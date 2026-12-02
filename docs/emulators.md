@@ -365,6 +365,23 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   (after 5 minutes unsaved) is a popup in its own pad-driven menu.
 - No system files: PPSSPP emulates the PSP's firmware.
 
+### RPCS3 (PS3)
+
+- Source: GitHub releases of `RPCS3/rpcs3-binaries-linux-arm64`, one per commit, tagged `build-<commit>` and named
+  by version (`0.0.44-20683`): the version is the release's name (`named`), the newest is GitHub's latest (its list
+  is ordered by tag). aarch64 only for now: its x86_64 builds are in another repository (`rpcs3-binaries-linux`).
+- Games: disc dumps as a JB folder (its marker `PS3_GAME/PARAM.SFO`, `CATEGORY` `DG`) or an ISO (`PS3_DISC.SFB`
+  and `PS3_GAME/PARAM.SFO`), identified by `TITLE_ID` (`ps3:BLUS30187`) and titled by `TITLE`. A Redump ISO is
+  encrypted, but its file tree and `PARAM.SFO` sit in the plain region its first sector lists, so it is recognised;
+  RPCS3 needs its disc key next to it to run it. Not yet: PSN packages (PKG + RAP).
+- Config: `~/.config/rpcs3`: `config.yml`, a game's own `custom_configs/config_<TITLE_ID>.yml`, and the UI's
+  `GuiConfigs/CurrentSettings.ini`.
+- Launch: `--no-gui --fullscreen <folder or ISO>`. Before each run (`Preparer`) its welcome, firmware notice, boot
+  and exit confirmations and update check are turned off in `CurrentSettings.ini`. The first boot of a game
+  compiles its PPU modules for minutes.
+- Validated on the Odin 3 (0.0.44-20683): LittleBigPlanet plays fairly smoothly (~26 % CPU, 7.2 GB RAM peak). Its
+  SDL gamepad fails on aarch64 (the AppImage's SDL lacks camera support, which RPCS3 asks for); evdev works.
+
 ### Eden (Switch)
 
 - Source: Forgejo releases at `git.eden-emu.dev` (its GitHub mirror is blocked by a DMCA notice); assets served from

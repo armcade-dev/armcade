@@ -116,8 +116,14 @@ allows, not a verdict) and the `title` of the name. `--system <s>` keeps the one
 With `--long` (`-l`) each one is recognised by content, not only by extension (an `.iso` can be PS2, GameCube, Wii
 or PSP): what is not a game drops out (`--all` lists it as `skipped`, and needs `--long`), updates and DLC go under
 their game's `extras`, and each game says its `files` (every existing file of the game, `path` first: a `.cue`'s
-tracks, a PlayStation game's `.sbi`) and their `size` in bytes. A game can be a folder, for systems that dump games
-as their files (`systems.DirSystem`): it is listed as one game, even without `--recursive`, and never walked into.
+tracks, a PlayStation game's `.sbi`) and their `size` in bytes.
+
+A game can be a folder, for systems that dump games as their files (`systems.FolderSystem`). Such a system names
+markers, paths inside the folder (a PS3 disc: `PS3_GAME/PARAM.SFO`), compared without case, as dumps copied from
+exFAT or NTFS differ. A folder holding one is a candidate by name, its `title` the folder's name and its `systems`
+the ones whose marker it holds, and is never walked into, even without `--recursive`; when `<dir>` is one, it is the
+only entry. `--long` passes the marker to the system, which says whether it is a game (one it refuses is `skipped`
+as `unknown`): its `files` is the folder alone and its `size` that of its tree.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).cue", "system": "psx", "systems": ["psx"], "title": "CTR",
@@ -154,16 +160,21 @@ policy (the plugin installs into `<root>/ROMs/<system>/`). The path is recognise
 a DLC is copied or deleted, with every file of it (`files`, as `games list --long` gives them).
 
 - `copy` keeps the names. Each file goes to a hidden temporary name in `<destdir>` (`games list` skips hidden
-  names), and they are renamed at the end, the game's path last: a half copy is never listed. A copy stopped by
+  names), and they are renamed at the end, the game's path last: a half copy is never listed. A folder game is
+  copied as its tree into one hidden folder, renamed once. A copy stopped by
   SIGTERM removes what it wrote (`cancelled`); temporary files a killed one left are removed by the next copy into
   that folder. It fails with `already_exists` before writing anything when a name is taken, and with `disk_low`
   when the folder's volume has less free space than the game's `size`.
 - `move` renames on one file system. Across file systems it copies, checks each copy's size, and only then removes
   the source: a move that fails or is cancelled leaves the game where it was. The emulator chosen for the game
   (`games use`) follows it.
-- `remove` deletes the files, the game's path first, and forgets its choice. A path already gone is only forgotten,
+- `remove` deletes the files, the game's path first (a folder game with its tree, only once recognised as a game: a
+  folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
 - `data.path` and `files` are real paths (`<destdir>` through a link is resolved), as `games list` gives them.
+- A folder game is handled only whole and alone: one holding another game folder or a file a system takes by name
+  is `holds_games`, and a `<destdir>` inside the game is `usage`. A folder game reached through a symlink is not
+  listed (links to folders are not followed), but copy, move and remove follow it to the real folder.
 - Progress: JSON-lines, step `copy`, `item` the source path, by bytes.
 - Not handled: a track shared by two `.cue` files goes with the first one removed.
 
@@ -220,6 +231,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `already_exists` | `path` | The destination folder already has a file of that name (`games copy`, `games move`) |
+| `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
