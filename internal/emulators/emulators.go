@@ -90,6 +90,7 @@ var (
 	_ AchievementsUser = PPSSPP{}
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
+	_ Configurable     = RPCS3{}
 )
 
 // All returns every adapter.

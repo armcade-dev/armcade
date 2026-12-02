@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- RPCS3 settings: `render_scale`, `aspect_ratio`, `language`, `region`, per game too, and `controller steam` (player
+  1 on Steam's virtual pad through evdev, set on RPCS3's first install).
 - `emulators files add rpcs3 firmware=PS3UPDAT.PUP` installs the PS3 firmware: armcade runs RPCS3 headless to do
   it, installing RPCS3 first when it is not.
 - PS3 games with RPCS3 (aarch64): a disc dumped as a JB folder or an ISO, recognised by its `PARAM.SFO` and titled

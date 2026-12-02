@@ -87,7 +87,8 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Validate on the Odin.
 - [x] **RPCS3** (PS3): AppImages (aarch64); JB folders and ISOs by `PARAM.SFO`'s `TITLE_ID`; dialogs off.
   - [x] Firmware through `emulators files add`, installed by RPCS3 itself, headless.
-  - [ ] Settings (`config.yml`), the Steam pad (evdev), a missing disc key as a problem.
+  - [x] Settings (`config.yml`, per game too) and the Steam pad (evdev).
+  - [ ] A missing disc key as a problem.
   - [ ] x86_64 (another repository), PSN packages.
 
 ## 6. Controllers

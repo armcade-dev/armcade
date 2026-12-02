@@ -376,6 +376,14 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
   RPCS3 needs its disc key next to it to run it. Not yet: PSN packages (PKG + RAP).
 - Config: `~/.config/rpcs3`: `config.yml`, a game's own `custom_configs/config_<TITLE_ID>.yml`, and the UI's
   `GuiConfigs/CurrentSettings.ini`.
+- Settings, for RPCS3 or a game (`custom_configs/config_<TITLE_ID>.yml`, read over `config.yml`, holding only what
+  the game sets), edited as YAML nodes (`gopkg.in/yaml.v3`: unknown keys and their order kept): `render_scale` →
+  `Video: Resolution Scale` (0.5–3, in 25 % steps; its percent), `aspect_ratio` → `Video: Aspect ratio` (`4:3`,
+  `16:9`), `language` → `System: Language` (RPCS3's names, 15 languages), `region` → `System: License Area`
+  (`SCEJ`, `SCEA`, `SCEE`, `SCEK`, `SCH`, `SCEH`; Australia is Europe's).
+- `controller steam` (RPCS3 only): `input_configs/global/Default.yml` player 1 on evdev, device `Microsoft X-Box 360
+  pad 0` (Steam's virtual pad), with its full mapping; set on RPCS3's first install. Reset, player 1 is removed and
+  RPCS3 writes its default back.
 - Launch: `--no-gui --fullscreen <folder or ISO>`. Before each run (`Preparer`) its welcome, firmware notice, boot
   and exit confirmations and update check are turned off in `CurrentSettings.ini`. The first boot of a game
   compiles its PPU modules for minutes.

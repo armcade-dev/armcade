@@ -1,6 +1,7 @@
 package emulators
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -124,5 +125,116 @@ func TestRPCS3ReinstallingTheSameFirmwareIsInstalled(t *testing.T) {
 		if err := (RPCS3{}).InstallSystemFileWith(t.Context(), home, exe, "firmware", pup(t, "SCEUF")); err != nil {
 			t.Fatalf("install %d: %v", i+1, err)
 		}
+	}
+}
+
+const rpcs3Config = `Core:
+  PPU Decoder: Recompiler (LLVM)
+Video:
+  Renderer: Vulkan
+  Aspect ratio: 16:9
+  VSync Mode: Disabled
+  Resolution Scale: 100
+System:
+  License Area: SCEA
+  Language: English (US)
+  Enter button assignment: Enter with cross
+`
+
+func rpcs3Home(t *testing.T) Home {
+	t.Helper()
+	home := Home{Config: t.TempDir()}
+	path := filepath.Join(home.Config, "rpcs3", "config.yml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(rpcs3Config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return home
+}
+
+func TestRPCS3SettingsKeepTheRestOfConfigYML(t *testing.T) {
+	home := rpcs3Home(t)
+	want := map[string]string{"render_scale": "1.5", "aspect_ratio": "4:3", "language": "es-ES", "region": "europe"}
+	if err := (RPCS3{}).ApplySettings(home, Place{}, want); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home.Config, "rpcs3", "config.yml"))
+	for _, line := range []string{"Resolution Scale: 150", "Aspect ratio: 4:3", "Language: Spanish", "License Area: SCEE",
+		"PPU Decoder: Recompiler (LLVM)", "VSync Mode: Disabled", "Enter button assignment: Enter with cross"} {
+		if !strings.Contains(string(data), line) {
+			t.Errorf("config.yml lacks %q:\n%s", line, data)
+		}
+	}
+	got, err := RPCS3{}.ReadSettings(home, Place{})
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("read %v, %v; want %v", got, err, want)
+	}
+	if err := (RPCS3{}).ApplySettings(home, Place{}, map[string]string{"render_scale": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (RPCS3{}).ReadSettings(home, Place{}); got["render_scale"] != "" {
+		t.Errorf("render_scale reset: still %q", got["render_scale"])
+	}
+}
+
+func TestRPCS3GameSettingsGoToItsCustomConfig(t *testing.T) {
+	home := rpcs3Home(t)
+	at := Place{Game: "ps3:BLUS30187"}
+	if err := (RPCS3{}).ApplySettings(home, at, map[string]string{"language": "ja"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home.Config, "rpcs3", "custom_configs", "config_BLUS30187.yml"))
+	if !strings.Contains(string(data), "System:\n  Language: Japanese") {
+		t.Errorf("the game's file:\n%s", data)
+	}
+	if got, _ := (RPCS3{}).ReadSettings(home, at); !maps.Equal(got, map[string]string{"language": "ja"}) {
+		t.Errorf("the game's settings: %v", got)
+	}
+	if got, _ := (RPCS3{}).ReadSettings(home, Place{}); got["language"] != "en-US" {
+		t.Errorf("RPCS3's language changed: %v", got)
+	}
+}
+
+func TestRPCS3ControllerSteamIsEvdevOnPlayerOne(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	pads := filepath.Join(home.Config, "rpcs3", "input_configs", "global", "Default.yml")
+	if err := os.MkdirAll(filepath.Dir(pads), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pads, []byte("Player 1 Input:\n  Handler: SDL\n  Device: X\n  Config:\n    Cross: South\n"+
+		"Player 2 Input:\n  Handler: \"Null\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (RPCS3{}).ApplySettings(home, Place{}, map[string]string{"controller": "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(pads)
+	for _, line := range []string{"Handler: Evdev", "Device: Microsoft X-Box 360 pad 0", "Cross: A", "Up: Hat0 Y-",
+		"Player 2 Input:"} {
+		if !strings.Contains(string(data), line) {
+			t.Errorf("Default.yml lacks %q:\n%s", line, data)
+		}
+	}
+	if strings.Contains(string(data), "South") {
+		t.Errorf("a stale SDL binding is left:\n%s", data)
+	}
+	if got, _ := (RPCS3{}).ReadSettings(home, Place{}); got["controller"] != "steam" {
+		t.Errorf("read %v", got)
+	}
+}
+
+func TestRPCS3SettingsOffered(t *testing.T) {
+	options := map[string][]string{}
+	for _, s := range (RPCS3{}).Settings() {
+		options[s.Key] = s.Options
+	}
+	if want := []string{"0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "2.25", "2.5", "2.75", "3"}; !slices.Equal(options["render_scale"], want) {
+		t.Errorf("render_scale %v", options["render_scale"])
+	}
+	if !slices.Equal(options["aspect_ratio"], []string{"4:3", "16:9"}) || len(options["language"]) < 10 ||
+		!slices.Contains(options["region"], "japan") || options["controller"] == nil {
+		t.Errorf("settings %v", options)
 	}
 }
