@@ -28,6 +28,12 @@ type GitHub struct {
 	VersionFrom string
 }
 
+// perPage is GitHub's largest page of releases; maxPages bounds the search for a tag at a thousand releases.
+const (
+	perPage  = 100
+	maxPages = 10
+)
+
 type githubRelease struct {
 	TagName     string    `json:"tag_name"`
 	Name        string    `json:"name"`
@@ -68,14 +74,20 @@ func (g GitHub) newest(ctx context.Context) (Release, error) {
 		}
 		return g.release(r), nil
 	}
-	endpoint := fmt.Sprintf("%s/repos/%s/releases?per_page=50", g.URL, g.Repo)
-	var list []githubRelease
-	if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" latest"), &list); err != nil {
-		return Release{}, err
-	}
-	for _, r := range list { // newest first
-		if !r.Draft && g.Tags.MatchString(r.TagName) {
-			return g.release(r), nil
+	// Newest first, a page at a time: ARMSX2's nightlies, one a day, push its stable release past the first page.
+	for page := 1; page <= maxPages; page++ {
+		endpoint := fmt.Sprintf("%s/repos/%s/releases?per_page=%d&page=%d", g.URL, g.Repo, perPage, page)
+		var list []githubRelease
+		if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" latest"), &list); err != nil {
+			return Release{}, err
+		}
+		for _, r := range list {
+			if !r.Draft && g.Tags.MatchString(r.TagName) {
+				return g.release(r), nil
+			}
+		}
+		if len(list) < perPage {
+			break // the last page
 		}
 	}
 	return Release{}, errs.NotFoundOf("release", g.Repo+" latest matching "+fmt.Sprint(g.Tags))
