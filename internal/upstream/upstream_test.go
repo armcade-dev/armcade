@@ -2,11 +2,14 @@ package upstream
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
@@ -280,5 +283,31 @@ func TestOriginsDefaultToTheirOwnService(t *testing.T) {
 		if got, err := For(tt.origin, nil); err != nil || !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%+v: got %+v, %v; want %+v", tt.origin, got, err, tt.want)
 		}
+	}
+}
+
+func TestGitHubLooksForATagPastTheFirstPageOfReleases(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+		var list []string // a nightly a day pushes the stable release onto a later page
+		for i := range perPage {
+			list = append(list, fmt.Sprintf(`{"tag_name": "nightly-%d", "assets": []}`, (page-1)*perPage+i))
+		}
+		if page == 3 {
+			list = []string{`{"tag_name": "2.9.7", "assets": [{"name": "a", "browser_download_url": "https://dl/a"}]}`}
+		}
+		_, _ = io.WriteString(w, "["+strings.Join(list, ",")+"]")
+	}))
+	t.Cleanup(srv.Close)
+	r, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "ARMSX2/ARMSX2",
+		Tags: regexp.MustCompile(`^\d+(\.\d+)+$`)}, srv.Client())
+	if rel, err := r.Release(t.Context(), ""); err != nil || rel.Version != "2.9.7" {
+		t.Errorf("got %+v, %v; want 2.9.7", rel, err)
+	}
+	none, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "ARMSX2/ARMSX2",
+		Tags: regexp.MustCompile(`^v`)}, srv.Client())
+	if _, err := none.Release(t.Context(), ""); errs.CodeOf(err) != errs.NotFound {
+		t.Errorf("no tag matching: %v, want not_found", err)
 	}
 }
