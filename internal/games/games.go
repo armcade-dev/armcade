@@ -172,7 +172,8 @@ func reason(err error) string {
 
 // files returns the regular, non-hidden files in dir and its game folders (a marker of a system among, see
 // systems.FolderCandidates: nothing is opened), by their real paths (paths.Resolve), sorted and each once. A game
-// folder is never walked into, even when not recursive, and when dir is one it is the only entry. dir may be a
+// folder is never walked into, even when not recursive. When dir is one (a dump unpacked straight into a system's
+// folder), it is listed with the game folders in it, and its files, the game's own, are not. dir may be a
 // symlink (mount points often are). Symlinked files are listed when they point at a regular file; symlinked folders
 // are not followed, so link loops cannot happen.
 func files(dir string, recursive bool, among []systems.System) ([]string, error) {
@@ -184,11 +185,11 @@ func files(dir string, recursive bool, among []systems.System) ([]string, error)
 		return nil, errs.NotFoundOf("dir", root)
 	}
 	isGame := func(dir string) bool { return len(systems.FolderCandidates(among, dir)) > 0 }
-	if isGame(root) {
-		return []string{root}, nil
-	}
-
 	var found []string
+	rootIsGame := isGame(root)
+	if rootIsGame {
+		found = append(found, root)
+	}
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if path == root {
 			return err
@@ -207,7 +208,7 @@ func files(dir string, recursive bool, among []systems.System) ([]string, error)
 			}
 			return nil
 		}
-		if err != nil || hidden || !isRegularFile(path, d) {
+		if err != nil || hidden || rootIsGame || !isRegularFile(path, d) {
 			return nil
 		}
 		if path, err = paths.Resolve(path); err != nil {
