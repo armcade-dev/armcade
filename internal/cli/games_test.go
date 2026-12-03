@@ -551,12 +551,12 @@ func TestGamesRemoveRefusesAGameFolderHoldingOtherGames(t *testing.T) {
 
 func TestFilesAddRunsTheEmulatorItInstalls(t *testing.T) {
 	env := testEnv(testDirs(t))
-	env.Arch = platform.AMD64 // no RPCS3 build: the firmware cannot be installed
+	env.Arch = "riscv64" // no RPCS3 build: the firmware cannot be installed
 	firmware := filepath.Join(t.TempDir(), "PS3UPDAT.PUP")
 	write(t, firmware, "SCEUF")
 	d := decode(t, runEnv(t, env, nil, "--json", "emulators", "files", "add", "rpcs3", "firmware="+firmware).stdout)
-	if d.Error == nil || d.Error.Code != errs.EmulatorUnsupported || d.Error.Params["arch"] != string(platform.AMD64) {
-		t.Errorf("got %+v, want emulator_unsupported for x86_64", d)
+	if d.Error == nil || d.Error.Code != errs.EmulatorUnsupported || d.Error.Params["arch"] != "riscv64" {
+		t.Errorf("got %+v, want emulator_unsupported for riscv64", d)
 	}
 }
 

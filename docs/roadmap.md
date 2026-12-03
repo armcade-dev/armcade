@@ -85,7 +85,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   `render_scale` and `language`, per game too.
   - [ ] ZSO (LZ4) and PSN `EBOOT.PBP`.
   - [ ] Validate on the Odin.
-- [x] **RPCS3** (PS3): AppImages (aarch64); JB folders and ISOs by `PARAM.SFO`'s `TITLE_ID`; dialogs off.
+- [x] **RPCS3** (PS3): AppImages (aarch64, x86_64); JB folders and ISOs by `PARAM.SFO`'s `TITLE_ID`; dialogs off.
   - [x] Firmware through `emulators files add`, installed by RPCS3 itself, headless.
   - [x] Settings (`config.yml`, per game too) and the Steam pad (evdev).
   - [x] A missing disc key as a problem (`disc_key_missing`).

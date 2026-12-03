@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- RPCS3 on x86_64: PS3 games run there too, with the builds RPCS3 publishes for it.
 - `disc_key_missing`: an encrypted PS3 ISO without its disc key next to it is a problem in `games show` and stops
   `run`, instead of RPCS3 failing to read it.
 - RPCS3 settings: `render_scale`, `aspect_ratio`, `language`, `region`, per game too, and `controller steam` (player

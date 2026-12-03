@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"testing"
 
@@ -48,7 +49,7 @@ func forge(t *testing.T) *httptest.Server {
 
 func releases(t *testing.T, srv *httptest.Server, repo string) Releases {
 	t.Helper()
-	r, err := For(catalog.Upstream{Type: "forgejo", URL: srv.URL, Repo: repo}, srv.Client())
+	r, err := For(catalog.Origin{Type: "forgejo", URL: srv.URL, Repo: repo}, srv.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestForgejoErrors(t *testing.T) {
 }
 
 func TestUnsupportedUpstream(t *testing.T) {
-	if _, err := For(catalog.Upstream{Type: "gitlab"}, http.DefaultClient); err == nil {
+	if _, err := For(catalog.Origin{Type: "gitlab"}, http.DefaultClient); err == nil {
 		t.Error("want an error")
 	}
 }
@@ -130,11 +131,11 @@ func TestDownload(t *testing.T) {
 func TestResolve(t *testing.T) {
 	srv := forge(t)
 	entry := catalog.Entry{
-		Upstream: catalog.Upstream{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden"},
-		Assets: map[platform.Arch]*regexp.Regexp{
-			platform.ARM64: regexp.MustCompile(`aarch64-clang-pgo\.AppImage$`),
-			platform.AMD64: regexp.MustCompile(`amd64-clang-pgo\.AppImage$`), // not in the release
-		},
+		Origins: []catalog.Origin{{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden",
+			Files: map[platform.Arch]*regexp.Regexp{
+				platform.ARM64: regexp.MustCompile(`aarch64-clang-pgo\.AppImage$`),
+				platform.AMD64: regexp.MustCompile(`amd64-clang-pgo\.AppImage$`), // not in the release
+			}}},
 	}
 	b, err := Resolve(t.Context(), srv.Client(), "eden", entry, platform.ARM64, "")
 	if err != nil || b != (Build{Version: "v0.2.1", URL: "https://dl/x.AppImage"}) {
@@ -166,7 +167,7 @@ func TestDolphinRelease(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	r, err := For(catalog.Upstream{Type: "dolphin", URL: srv.URL, Track: "dev"}, srv.Client())
+	r, err := For(catalog.Origin{Type: "dolphin", URL: srv.URL, Track: "dev"}, srv.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +182,7 @@ func TestDolphinRelease(t *testing.T) {
 	if _, err := r.Release(t.Context(), "2509"); errs.CodeOf(err) != errs.NotFound {
 		t.Errorf("an older version: got %v, want %s", err, errs.NotFound)
 	}
-	other, _ := For(catalog.Upstream{Type: "dolphin", URL: srv.URL, Track: "nope"}, srv.Client())
+	other, _ := For(catalog.Origin{Type: "dolphin", URL: srv.URL, Track: "nope"}, srv.Client())
 	if _, err := other.Release(t.Context(), ""); errs.CodeOf(err) != errs.NotFound {
 		t.Errorf("an unknown track: got %v", err)
 	}
@@ -204,7 +205,7 @@ func TestGitHubPicksTheNewestReleaseWhoseTagMatches(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	for tags, want := range map[string]string{`^\d+(\.\d+)+$`: "2.9.7", `^nightly-`: "nightly-20261129"} {
-		r, _ := For(catalog.Upstream{Type: "github", URL: srv.URL, Repo: "ARMSX2/ARMSX2",
+		r, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "ARMSX2/ARMSX2",
 			Tags: regexp.MustCompile(tags)}, srv.Client())
 		rel, err := r.Release(t.Context(), "")
 		if err != nil || rel.Version != want || len(rel.Assets) != 1 {
@@ -228,8 +229,8 @@ func TestGitHubVersionsARollingTagByWhenItWasPublished(t *testing.T) {
 		  {"tag_name": "v0.1-12777", "published_at": "2026-11-19T03:13:53Z", "assets": []}]`)
 	}))
 	t.Cleanup(srv.Close)
-	r, _ := For(catalog.Upstream{Type: "github", URL: srv.URL, Repo: "stenzek/duckstation",
-		Tags: regexp.MustCompile(`^latest$`), Rolling: true}, srv.Client())
+	r, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "stenzek/duckstation",
+		Tags: regexp.MustCompile(`^latest$`), VersionFrom: "published"}, srv.Client())
 	rel, err := r.Release(t.Context(), "")
 	if err != nil || rel.Version != "20261126.0140" || len(rel.Assets) != 1 {
 		t.Fatalf("got %+v, %v", rel, err)
@@ -254,7 +255,7 @@ func TestGitHubWithoutTagsReadsTheLatestReleaseVersionedByName(t *testing.T) {
 		})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	r, _ := For(catalog.Upstream{Type: "github", URL: srv.URL, Repo: "RPCS3/rpcs3-binaries-linux-arm64", Named: true},
+	r, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "RPCS3/rpcs3-binaries-linux-arm64", VersionFrom: "name"},
 		srv.Client())
 	rel, err := r.Release(t.Context(), "")
 	if err != nil || rel.Version != "0.0.44-20683" || len(rel.Assets) != 1 {
@@ -265,5 +266,19 @@ func TestGitHubWithoutTagsReadsTheLatestReleaseVersionedByName(t *testing.T) {
 	}
 	if _, err := r.Release(t.Context(), "0.0.37-18146"); errs.CodeOf(err) != errs.NotFound {
 		t.Errorf("an older build: %v, want not_found", err)
+	}
+}
+
+func TestOriginsDefaultToTheirOwnService(t *testing.T) {
+	for _, tt := range []struct {
+		origin catalog.Origin
+		want   Releases
+	}{
+		{catalog.Origin{Type: "github", Repo: "a/b"}, GitHub{URL: "https://api.github.com", Repo: "a/b", VersionFrom: "tag"}},
+		{catalog.Origin{Type: "dolphin", Track: "dev"}, Dolphin{URL: "https://dolphin-emu.org", Track: "dev"}},
+	} {
+		if got, err := For(tt.origin, nil); err != nil || !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%+v: got %+v, %v; want %+v", tt.origin, got, err, tt.want)
+		}
 	}
 }

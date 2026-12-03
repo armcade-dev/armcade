@@ -136,7 +136,7 @@ func firstInstalled(env *Env, b emulators.Build, had bool) error {
 // installRelease installs b's release for this device (the latest when version is ""), replacing the installed
 // version, unless it is that one already.
 func installRelease(ctx context.Context, env *Env, b emulators.Build, version string) (emulators.Version, error) {
-	release, err := upstream.Resolve(ctx, env.HTTP, b.ID, b.Source, env.Arch, version)
+	release, err := upstream.Resolve(ctx, env.HTTP, b.ID, b.Entry, env.Arch, version)
 	if err != nil {
 		return emulators.Version{}, err
 	}
@@ -329,7 +329,7 @@ func updateTargets(ctx context.Context, env *Env, args []string) ([]updateTarget
 }
 
 func update(ctx context.Context, env *Env, t updateTarget, check bool) (updateResult, error) {
-	release, err := upstream.Resolve(ctx, env.HTTP, t.build.ID, t.build.Source, env.Arch, "")
+	release, err := upstream.Resolve(ctx, env.HTTP, t.build.ID, t.build.Entry, env.Arch, "")
 	if err != nil {
 		return updateResult{}, err
 	}

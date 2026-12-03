@@ -200,34 +200,37 @@ emulator's business.
 ## Sources and versions
 
 Armcade stores no list of versions: they are read from each emulator's own releases when installing. The
-**catalog** (`internal/catalog/catalog.json`, embedded in the binary) lists the emulators: the adapter of each, the
-forge that publishes its releases and, per `arch`, which release asset is the AppImage; and the default emulator of
-each system per `arch`. An emulator is available on the device when it has an asset for its `arch`.
+**catalog** (`internal/catalog/catalog.json`, embedded in the binary) lists the emulators: the adapter of each, its
+**origins** (where its releases are published) with the file of each `arch` in them, and the default emulator of each
+system per `arch`. An emulator is available on the device when an origin has a file for its `arch`. Most have one
+origin; RPCS3 publishes each `arch` in its own repository, so it has two.
 
 ```json
 "emulators": {
   "eden-nightly-gcc": {
     "adapter": "eden",
     "name": "Eden nightly (GCC)",
-    "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly"},
-    "assets": {
-      "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
-      "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
-    }
+    "origins": [
+      {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly", "files": {
+        "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
+        "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
+      }}
+    ]
   }
 },
 "defaults": {"switch": {"aarch64": "eden", "x86_64": "eden"}}
 ```
 
 Builds are never removed from the catalog, only added: an installed one must keep finding its adapter. An entry whose
-adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
+adapter this armcade lacks is ignored, and so is an origin of a type it cannot read, so a newer remote catalog stays
+readable.
 
 | Piece | How |
 |---|---|
-| Install | `emulators install <name>` asks the forge API for the latest release of its repository (no draft, no prerelease), or the one tagged `--version <tag>`, picks the asset for the device's `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch`, extracts it (`--appimage-extract`, offered by both the type 2 runtime and uruntime) and installs its files as `emulators/<name>/<name>-<version>-<arch>/`. When that version is still installed, it becomes current again without a download |
+| Install | `emulators install <name>` asks the origin publishing the device's `arch` for its latest release, or the one tagged `--version <tag>` where versions are tags, picks the file for that `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch`, extracts it (`--appimage-extract`, offered by both the type 2 runtime and uruntime) and installs its files as `emulators/<name>/<name>-<version>-<arch>/`. When that version is still installed, it becomes current again without a download |
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Forges | One `upstream.Releases` implementation per `type`: `forgejo` (Eden), `dolphin` (its update service), `github` (ARMSX2, PPSSPP, DuckStation: the newest release whose tag matches the build's `tags`, as stable releases, nightlies and other platforms share one repository; a `rolling` tag, moved to each new build as DuckStation's `latest` and `preview`, is versioned by its publication time, `20261126.0140`, and offers its newest build only; without `tags`, GitHub's latest release, for a repository listing its releases out of date order; `named`: versioned by the release's name when its tag names none, RPCS3's `build-<commit>` named `0.0.44-20683`, newest build only). Rate limits are no issue: one API call per install |
+| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -367,9 +370,10 @@ adapter this armcade lacks is ignored, so a newer remote catalog stays readable.
 
 ### RPCS3 (PS3)
 
-- Source: GitHub releases of `RPCS3/rpcs3-binaries-linux-arm64`, one per commit, tagged `build-<commit>` and named
-  by version (`0.0.44-20683`): the version is the release's name (`named`), the newest is GitHub's latest (its list
-  is ordered by tag). aarch64 only for now: its x86_64 builds are in another repository (`rpcs3-binaries-linux`).
+- Source: GitHub releases of `RPCS3/rpcs3-binaries-linux-arm64` (aarch64) and `RPCS3/rpcs3-binaries-linux`
+  (x86_64), two origins publishing the same builds: one per commit, tagged `build-<commit>` and named by version
+  (`0.0.44-20683`). The version is the release's name (`version_from: name`); the newest is GitHub's latest (its
+  list is ordered by tag).
 - Games: disc dumps as a JB folder (its marker `PS3_GAME/PARAM.SFO`, `CATEGORY` `DG`) or an ISO (`PS3_DISC.SFB`
   and `PS3_GAME/PARAM.SFO`), identified by `TITLE_ID` (`ps3:BLUS30187`) and titled by `TITLE`. A Redump ISO is
   encrypted, but its file tree and `PARAM.SFO` sit in the plain region its first sector lists, so it is recognised;

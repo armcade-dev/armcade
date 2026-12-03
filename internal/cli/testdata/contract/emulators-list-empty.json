@@ -229,6 +229,34 @@
             "message": "PPSSPP is not installed"
           }
         ]
+      },
+      {
+        "id": "rpcs3",
+        "name": "RPCS3",
+        "adapter": "rpcs3",
+        "systems": [
+          "ps3"
+        ],
+        "installed": false,
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "rpcs3"
+            },
+            "message": "RPCS3 is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "rpcs3",
+              "keys": [
+                "firmware"
+              ]
+            },
+            "message": "RPCS3 needs system files: firmware"
+          }
+        ]
       }
     ]
   }

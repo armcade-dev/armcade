@@ -15,7 +15,7 @@ type Build struct {
 	ID       string
 	Name     string
 	Emulator Emulator // the adapter
-	Source   catalog.Entry
+	Entry    catalog.Entry
 }
 
 // Builds are the catalog's builds this armcade can run, and each system's default one.
@@ -30,7 +30,7 @@ func NewBuilds(c catalog.Catalog) Builds {
 	b := Builds{defaults: c.Defaults}
 	for id, entry := range c.Emulators {
 		if e, ok := Find(entry.Adapter); ok {
-			b.list = append(b.list, Build{ID: id, Name: cmp.Or(entry.Name, id), Emulator: e, Source: entry})
+			b.list = append(b.list, Build{ID: id, Name: cmp.Or(entry.Name, id), Emulator: e, Entry: entry})
 		}
 	}
 	slices.SortFunc(b.list, func(x, y Build) int { return cmp.Compare(x.ID, y.ID) })
@@ -55,7 +55,10 @@ func (b Builds) Available(arch platform.Arch) []Build {
 }
 
 // RunsOn tells whether the build is published for arch.
-func (x Build) RunsOn(arch platform.Arch) bool { return x.Source.Assets[arch] != nil }
+func (x Build) RunsOn(arch platform.Arch) bool {
+	_, ok := x.Entry.Origin(arch)
+	return ok
+}
 
 // Runs tells whether the build runs games of system.
 func (x Build) Runs(system systems.ID) bool { return slices.Contains(x.Emulator.Systems(), system) }
