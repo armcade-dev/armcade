@@ -216,16 +216,27 @@ func TestCandidatesListAGameFolderOnce(t *testing.T) {
 	}
 }
 
-func TestListTheRootWhenItIsAGameFolder(t *testing.T) {
-	root := tree(t, map[string][]byte{"GAME/ID.TXT": []byte("BLUS30187"), "PS3_GAME/game.nsp": systemstest.SwitchGame(mk8)})
+func TestListTheRootWhenItIsAGameFolderAndTheGameFoldersInIt(t *testing.T) {
+	root := tree(t, map[string][]byte{
+		"GAME/ID.TXT":                 []byte("BLUS30187"),         // a dump unpacked straight into the system's folder
+		"PS3_GAME/game.nsp":           systemstest.SwitchGame(mk8), // its own file, not a game
+		"LittleBigPlanet/GAME/ID.TXT": []byte("BCES00141"),         // other games next to its files
+	})
 	among := []systems.System{systems.Switch{}, folders{}}
-	l, err := List(root, Options{Recursive: true, Systems: among})
-	if err != nil || len(l.Games) != 1 || l.Games[0].Path != root {
-		t.Errorf("List: got %+v, %v; want the root alone", l.Games, err)
-	}
-	c, err := Candidates(root, Options{Recursive: true, Systems: among})
-	if err != nil || len(c) != 1 || c[0].Path != root {
-		t.Errorf("Candidates: got %+v, %v; want the root alone", c, err)
+	want := []string{root, filepath.Join(root, "LittleBigPlanet")}
+	for _, recursive := range []bool{false, true} {
+		l, err := List(root, Options{Recursive: recursive, Systems: among})
+		var got []string
+		for _, g := range l.Games {
+			got = append(got, g.Path)
+		}
+		if err != nil || !slices.Equal(got, want) || len(l.Skipped) != 0 {
+			t.Errorf("List recursive %v: got %v, skipped %v, %v; want %v", recursive, got, l.Skipped, err, want)
+		}
+		c, err := Candidates(root, Options{Recursive: recursive, Systems: among})
+		if err != nil || len(c) != 2 || c[0].Path != root {
+			t.Errorf("Candidates recursive %v: got %+v, %v; want %v", recursive, c, err, want)
+		}
 	}
 }
 

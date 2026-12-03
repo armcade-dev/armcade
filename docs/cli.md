@@ -122,8 +122,8 @@ tracks, a PlayStation game's `.sbi`) and their `size` in bytes.
 A game can be a folder, for systems that dump games as their files (`systems.FolderSystem`). Such a system names
 markers, paths inside the folder (a PS3 disc: `PS3_GAME/PARAM.SFO`), compared without case, as dumps copied from
 exFAT or NTFS differ. A folder holding one is a candidate by name, its `title` the folder's name and its `systems`
-the ones whose marker it holds, and is never walked into, even without `--recursive`; when `<dir>` is one, it is the
-only entry. `--long` passes the marker to the system, which says whether it is a game (one it refuses is `skipped`
+the ones whose marker it holds, and is never walked into, even without `--recursive`; when `<dir>` is one (a dump
+unpacked straight into the system's folder), it is listed with the game folders in it, but not its files. `--long` passes the marker to the system, which says whether it is a game (one it refuses is `skipped`
 as `unknown`): its `files` is the folder alone and its `size` that of its tree.
 
 ```json
