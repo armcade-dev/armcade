@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -29,8 +30,10 @@ type Transfer struct {
 	Progress func(done int64)                    // bytes copied so far; may be nil
 }
 
-// tempPrefix starts the hidden name a file is copied to before it is renamed: games list skips hidden names, so a
-// half copy is never listed, and the next copy into the folder removes what a killed one left.
+// tempPrefix starts the hidden name a file is copied to before it is renamed, followed by the copying process's ID
+// and the file's index (".armcade-copy-4242-0", short whatever the game's names): games list skips hidden names, so
+// a half copy is never listed, and the next copy into the folder removes what a killed one left, sparing a copy
+// still running.
 const tempPrefix = ".armcade-copy-"
 
 // chunk is how much is copied between two checks for cancellation and two progress reports.
@@ -66,7 +69,7 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 	var done int64
 	t.report(0)
 	for i, src := range g.Files {
-		tmp := filepath.Join(destdir, tempPrefix+filepath.Base(out.Files[i]))
+		tmp := filepath.Join(destdir, fmt.Sprintf("%s%d-%d", tempPrefix, os.Getpid(), i))
 		temps = append(temps, tmp)
 		if err := t.copyEntry(ctx, src, tmp, &done); err != nil {
 			clean()
@@ -156,20 +159,31 @@ func (t Transfer) report(done int64) {
 	}
 }
 
-// removeStale removes the temporary files a killed copy left in dir.
+// removeStale removes the temporary files a killed copy left in dir: those of a process that is no more.
 func removeStale(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), tempPrefix) && (e.Type().IsRegular() || e.IsDir()) {
+		if isStale(e.Name()) && (e.Type().IsRegular() || e.IsDir()) {
 			if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// isStale tells whether name is a temporary file whose copy is gone: its process is not running, or it has no
+// process ID (an older armcade's).
+func isStale(name string) bool {
+	rest, ok := strings.CutPrefix(name, tempPrefix)
+	if !ok {
+		return false
+	}
+	pid, err := strconv.Atoi(strings.SplitN(rest, "-", 2)[0])
+	return err != nil || pid <= 0 || errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
 }
 
 // Move moves every file of g into destdir, created when missing, keeping their names. On one file system the files

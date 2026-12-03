@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -127,18 +128,38 @@ func TestCopyCancelledLeavesNothing(t *testing.T) {
 	}
 }
 
-func TestCopyRemovesStaleTemporaryFiles(t *testing.T) {
+func TestCopyRemovesOnlyTheTemporaryFilesOfCopiesGone(t *testing.T) {
 	g := psxGame(t)
 	dest := t.TempDir()
-	stale := filepath.Join(dest, ".armcade-copy-old.bin")
-	if err := os.WriteFile(stale, []byte("half"), 0o600); err != nil {
-		t.Fatal(err)
+	stale := map[string]bool{
+		".armcade-copy-old.bin":                         true,  // an older armcade's
+		".armcade-copy-2147483647-0":                    true,  // a process that is no more
+		fmt.Sprintf(".armcade-copy-%d-0", os.Getppid()): false, // a copy still running: go test's parent lives
+	}
+	for name := range stale {
+		if err := os.WriteFile(filepath.Join(dest, name), []byte("half"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := roomy().Copy(t.Context(), g, dest); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(stale); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("stale temporary file still there: %v", err)
+	for name, gone := range stale {
+		if _, err := os.Stat(filepath.Join(dest, name)); errors.Is(err, fs.ErrNotExist) != gone {
+			t.Errorf("%s: gone %v, want %v", name, !gone, gone)
+		}
+	}
+}
+
+func TestCopyNamesItsTemporaryFilesShort(t *testing.T) {
+	src := t.TempDir()
+	long := filepath.Join(src, strings.Repeat("n", 250)+".iso") // 254 characters: a prefix would pass 255
+	if err := os.WriteFile(long, []byte("game"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := roomy().Copy(t.Context(), Game{Path: long, Files: []string{long}, Size: 4}, t.TempDir())
+	if err != nil || out.Path != filepath.Join(filepath.Dir(out.Path), filepath.Base(long)) {
+		t.Errorf("got %+v, %v", out, err)
 	}
 }
 
