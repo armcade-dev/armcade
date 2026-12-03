@@ -109,14 +109,25 @@
       },
       {
         "system": "ps3",
+        "emulator": "rpcs3",
+        "choice": "default",
         "problems": [
           {
-            "code": "emulator_unsupported",
+            "code": "emulator_missing",
             "params": {
-              "arch": "$ARCH",
-              "system": "ps3"
+              "emulator": "rpcs3"
             },
-            "message": "no emulator runs ps3 games on x86_64"
+            "message": "RPCS3 is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "rpcs3",
+              "keys": [
+                "firmware"
+              ]
+            },
+            "message": "RPCS3 needs system files: firmware"
           }
         ]
       }

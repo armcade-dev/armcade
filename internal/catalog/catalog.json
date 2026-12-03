@@ -115,6 +115,9 @@
       "origins": [
         {"type": "github", "repo": "RPCS3/rpcs3-binaries-linux-arm64", "version_from": "name", "files": {
           "aarch64": "^rpcs3-v.+_linux_aarch64\\.AppImage$"
+        }},
+        {"type": "github", "repo": "RPCS3/rpcs3-binaries-linux", "version_from": "name", "files": {
+          "x86_64": "^rpcs3-v.+_linux64\\.AppImage$"
         }}
       ]
     }
@@ -126,6 +129,6 @@
     "ps2": {"aarch64": "armsx2"},
     "psp": {"aarch64": "ppsspp", "x86_64": "ppsspp"},
     "psx": {"aarch64": "duckstation", "x86_64": "duckstation"},
-    "ps3": {"aarch64": "rpcs3"}
+    "ps3": {"aarch64": "rpcs3", "x86_64": "rpcs3"}
   }
 }

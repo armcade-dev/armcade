@@ -370,9 +370,10 @@ readable.
 
 ### RPCS3 (PS3)
 
-- Source: GitHub releases of `RPCS3/rpcs3-binaries-linux-arm64`, one per commit, tagged `build-<commit>` and named
-  by version (`0.0.44-20683`): the version is the release's name (`version_from: name`), the newest is GitHub's
-  latest (its list is ordered by tag). aarch64 only for now: its x86_64 builds are in another repository (`rpcs3-binaries-linux`).
+- Source: GitHub releases of `RPCS3/rpcs3-binaries-linux-arm64` (aarch64) and `RPCS3/rpcs3-binaries-linux`
+  (x86_64), two origins publishing the same builds: one per commit, tagged `build-<commit>` and named by version
+  (`0.0.44-20683`). The version is the release's name (`version_from: name`); the newest is GitHub's latest (its
+  list is ordered by tag).
 - Games: disc dumps as a JB folder (its marker `PS3_GAME/PARAM.SFO`, `CATEGORY` `DG`) or an ISO (`PS3_DISC.SFB`
   and `PS3_GAME/PARAM.SFO`), identified by `TITLE_ID` (`ps3:BLUS30187`) and titled by `TITLE`. A Redump ISO is
   encrypted, but its file tree and `PARAM.SFO` sit in the plain region its first sector lists, so it is recognised;

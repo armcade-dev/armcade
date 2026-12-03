@@ -7,7 +7,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/platform"
 )
 
-func TestEdenAssetPatterns(t *testing.T) {
+func TestFilePatterns(t *testing.T) {
 	c, err := Embedded{}.Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -35,9 +35,17 @@ func TestEdenAssetPatterns(t *testing.T) {
 		{"dolphin-dev", platform.ARM64, "dolphin-master-2609-332-arm64.AppImage", true},
 		{"dolphin-dev", platform.AMD64, "dolphin-master-2609-332-x64.AppImage", true},
 		{"dolphin-dev", platform.AMD64, "dolphin-master-2609-332-x64.7z", false},
+		{"rpcs3", platform.ARM64, "rpcs3-v0.0.44-20683-26c0f450_linux_aarch64.AppImage", true},
+		{"rpcs3", platform.AMD64, "rpcs3-v0.0.44-20683-26c0f450_linux64.AppImage", true},
+		{"rpcs3", platform.AMD64, "rpcs3-v0.0.44-20683-26c0f450_linux_aarch64.AppImage", false},
 	}
 	for _, tt := range tests {
-		if got := c.Emulators[tt.emulator].Origins[0].Files[tt.arch].MatchString(tt.name); got != tt.match {
+		o, ok := c.Emulators[tt.emulator].Origin(tt.arch)
+		if !ok {
+			t.Errorf("%s: no origin for %s", tt.emulator, tt.arch)
+			continue
+		}
+		if got := o.Files[tt.arch].MatchString(tt.name); got != tt.match {
 			t.Errorf("%s %s %s: match = %v, want %v", tt.emulator, tt.arch, tt.name, got, tt.match)
 		}
 	}
