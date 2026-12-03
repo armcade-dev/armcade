@@ -35,8 +35,9 @@ type fixture struct {
 }
 
 // eden is the one emulator of the fixtures, built for this machine and Switch's default.
-var eden = emulators.Build{ID: "eden", Name: "Eden", Emulator: emulators.Eden{}, Source: catalog.Entry{
-	Adapter: "eden", Assets: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")},
+var eden = emulators.Build{ID: "eden", Name: "Eden", Emulator: emulators.Eden{}, Entry: catalog.Entry{
+	Adapter: "eden", Origins: []catalog.Origin{{Type: "forgejo",
+		Files: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}}},
 }}
 
 // newFixture returns a runner over temp dirs with a Switch game on disk; installEden also installs Eden.
@@ -59,7 +60,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	write(t, game, systemstest.SwitchGame("0100DCA0064A6000"))
 
 	builds := emulators.NewBuilds(catalog.Catalog{
-		Emulators: map[string]catalog.Entry{"eden": eden.Source},
+		Emulators: map[string]catalog.Entry{"eden": eden.Entry},
 		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
 	})
 	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch}
@@ -269,7 +270,7 @@ func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 }
 func TestRunBIOSBootsItWithTheSystemsEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
-	armsx2 := emulators.Build{ID: "armsx2", Name: "ARMSX2", Emulator: emulators.ARMSX2{}, Source: eden.Source}
+	armsx2 := emulators.Build{ID: "armsx2", Name: "ARMSX2", Emulator: emulators.ARMSX2{}, Entry: eden.Entry}
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

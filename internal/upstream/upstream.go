@@ -1,8 +1,9 @@
-// Package upstream reads the releases emulator projects publish and downloads their builds. Each forge type
+// Package upstream reads the releases emulator projects publish and downloads their builds. Each origin type
 // the catalog names has a Releases implementation.
 package upstream
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -44,18 +45,18 @@ type Releases interface {
 	Release(ctx context.Context, version string) (Release, error)
 }
 
-// For returns the reader of u's releases.
-func For(u catalog.Upstream, client *http.Client) (Releases, error) {
-	switch u.Type {
+// For returns the reader of o's releases.
+func For(o catalog.Origin, client *http.Client) (Releases, error) {
+	switch o.Type {
 	case "forgejo":
-		return Forgejo{Client: client, URL: u.URL, Repo: u.Repo}, nil
+		return Forgejo{Client: client, URL: o.URL, Repo: o.Repo}, nil
 	case "dolphin":
-		return Dolphin{Client: client, URL: u.URL, Track: u.Track}, nil
+		return Dolphin{Client: client, URL: cmp.Or(o.URL, "https://dolphin-emu.org"), Track: o.Track}, nil
 	case "github":
-		return GitHub{Client: client, URL: u.URL, Repo: u.Repo, Tags: u.Tags, Rolling: u.Rolling,
-			Named: u.Named}, nil
+		return GitHub{Client: client, URL: cmp.Or(o.URL, "https://api.github.com"), Repo: o.Repo, Tags: o.Tags,
+			VersionFrom: cmp.Or(o.VersionFrom, "tag")}, nil
 	}
-	return nil, fmt.Errorf("unsupported upstream type %q", u.Type)
+	return nil, fmt.Errorf("unsupported origin type %q", o.Type)
 }
 
 // NewClient returns an HTTP client for upstream requests. There is no overall timeout, so large downloads can
@@ -134,11 +135,12 @@ func Resolve(ctx context.Context, client *http.Client, id string, entry catalog.
 		return errs.New(errs.BuildUnavailable, errs.Params{"emulator": id, "version": version, "arch": arch},
 			fmt.Sprintf("no %s build of %s %s", arch, id, version))
 	}
-	pattern, ok := entry.Assets[arch]
+	origin, ok := entry.Origin(arch)
 	if !ok {
 		return Build{}, unavailable(version)
 	}
-	releases, err := For(entry.Upstream, client)
+	pattern := origin.Files[arch]
+	releases, err := For(origin, client)
 	if err != nil {
 		return Build{}, err
 	}

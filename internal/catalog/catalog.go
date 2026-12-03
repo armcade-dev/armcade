@@ -1,6 +1,6 @@
 // Package catalog lists the emulators armcade installs, each a build of a program (eden, eden-nightly-gcc): the
-// adapter that runs it, the upstream project that publishes its releases and, per CPU architecture, which release
-// asset is the AppImage to install, and the emulator each system runs by default. Versions are not listed: they are
+// adapter that runs it, where its releases are published and, per CPU architecture, which file in them is the
+// AppImage to install, and the emulator each system runs by default. Versions are not listed: they are
 // read from upstream when installing. The catalog is data behind Source, embedded today and fetchable later; builds
 // are never removed from it, as installed ones must keep finding their adapter.
 package catalog
@@ -30,25 +30,45 @@ type Catalog struct {
 
 // Entry is one emulator: a build of a program, and where its releases come from.
 type Entry struct {
-	Adapter  string                           `json:"adapter"` // the code that runs it: "eden" for every Eden build
-	Name     string                           `json:"name"`
-	Upstream Upstream                         `json:"upstream"`
-	Assets   map[platform.Arch]*regexp.Regexp `json:"assets"` // release asset name of the AppImage per arch
+	Adapter string   `json:"adapter"` // the code that runs it: "eden" for every Eden build
+	Name    string   `json:"name"`
+	Origins []Origin `json:"origins"` // most builds have one; RPCS3 publishes each arch in its own repository
 }
 
-// Upstream is the project publishing an emulator's releases.
-type Upstream struct {
-	Type  string         `json:"type"`            // how its releases are read: "forgejo", "github", or "dolphin" (its update service)
-	URL   string         `json:"url"`             // base URL (github: its API, https://api.github.com)
-	Repo  string         `json:"repo,omitempty"`  // forgejo, github: "owner/name"
-	Track string         `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
-	Tags  *regexp.Regexp `json:"tags,omitempty"`  // github: the tags of the releases followed (none: GitHub's latest)
-	// Rolling is for a github tag moved to each new build ("latest", "preview"): a build's version is when it was
-	// published, and only the newest is offered.
-	Rolling bool `json:"rolling,omitempty"`
-	// Named is for github releases whose tag names no version but whose name does (RPCS3: "build-<commit>",
-	// "0.0.44-20683"): a build's version is its release's name, and only the newest is offered.
-	Named bool `json:"named,omitempty"`
+// Origin is where a build's releases are published, and the file of each arch in them.
+type Origin struct {
+	Type  string `json:"type"`            // "forgejo", "github" or "dolphin" (its update service)
+	URL   string `json:"url,omitempty"`   // base URL: required for forgejo; github and dolphin default to their own
+	Repo  string `json:"repo,omitempty"`  // forgejo, github: "owner/name"
+	Track string `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
+	// Tags picks the github releases followed among a repository's (none: the one GitHub marks latest).
+	Tags *regexp.Regexp `json:"tags,omitempty"`
+	// VersionFrom is what names a github build's version: its "tag" (the default); its release's "name", for a tag
+	// that names none (RPCS3's "build-<commit>"); or when it was "published", for a tag moved to each new build
+	// (DuckStation's "latest"). Only a tag-versioned build can be installed at an older version.
+	VersionFrom string                           `json:"version_from,omitempty"`
+	Files       map[platform.Arch]*regexp.Regexp `json:"files"` // the AppImage's file name, per arch
+}
+
+// Origin returns the origin publishing the build for arch. One this armcade cannot read (a newer type) is skipped,
+// so a newer catalog's build is only unavailable.
+func (e Entry) Origin(arch platform.Arch) (Origin, bool) {
+	for _, o := range e.Origins {
+		if o.Files[arch] != nil && o.readable() {
+			return o, true
+		}
+	}
+	return Origin{}, false
+}
+
+func (o Origin) readable() bool {
+	switch o.Type {
+	case "forgejo", "dolphin":
+		return true
+	case "github":
+		return o.VersionFrom == "" || o.VersionFrom == "tag" || o.VersionFrom == "name" || o.VersionFrom == "published"
+	}
+	return false
 }
 
 // Source provides the catalog. Embedded is the one used today; a remote source can replace it without

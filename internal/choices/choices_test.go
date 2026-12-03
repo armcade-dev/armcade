@@ -16,11 +16,11 @@ const celeste = "/run/media/armada/SD/ROMs/switch/Celeste.nsp"
 
 func testStore(t *testing.T) Store {
 	t.Helper()
-	everywhere := map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}
+	everywhere := []catalog.Origin{{Type: "forgejo", Files: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}}}
 	builds := emulators.NewBuilds(catalog.Catalog{
 		Emulators: map[string]catalog.Entry{
-			"eden":         {Adapter: "eden", Assets: everywhere},
-			"eden-nightly": {Adapter: "eden", Assets: everywhere},
+			"eden":         {Adapter: "eden", Origins: everywhere},
+			"eden-nightly": {Adapter: "eden", Origins: everywhere},
 			"eden-x86":     {Adapter: "eden"}, // built for no architecture this test runs on
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},

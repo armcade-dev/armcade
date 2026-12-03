@@ -110,8 +110,8 @@ func edenEnv(t *testing.T, srv *httptest.Server) *Env {
 	env.HTTP = srv.Client()
 	env.Catalog = fixedCatalog{SchemaVersion: 1, Emulators: map[string]catalog.Entry{"eden": {
 		Adapter: "eden", Name: "Eden",
-		Upstream: catalog.Upstream{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden"},
-		Assets:   map[platform.Arch]*regexp.Regexp{env.Arch: regexp.MustCompile(`^Eden\.AppImage$`)},
+		Origins: []catalog.Origin{{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden",
+			Files: map[platform.Arch]*regexp.Regexp{env.Arch: regexp.MustCompile(`^Eden\.AppImage$`)}}},
 	}}}
 	return env
 }
@@ -296,7 +296,8 @@ func TestEmulatorsUpdateCheckGivesUpOnAForgeThatDoesNotAnswer(t *testing.T) {
 	env := edenEnv(t, srv)
 	cat := env.Catalog.(fixedCatalog)
 	hungEden := cat.Emulators["eden"]
-	hungEden.Upstream.URL = hung.URL
+	hungEden.Origins = slices.Clone(hungEden.Origins) // the same origin, at a server that never answers
+	hungEden.Origins[0].URL = hung.URL
 	cat.Emulators["eden-hung"] = hungEden
 	env.Catalog = cat
 	self, err := os.Executable()

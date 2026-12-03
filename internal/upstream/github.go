@@ -21,12 +21,11 @@ type GitHub struct {
 	URL    string // API base: https://api.github.com
 	Repo   string // "owner/name"
 	Tags   *regexp.Regexp
-	// Rolling: the tag is moved to each new build (DuckStation's "latest"), so it names no version: a build's is
-	// the time it was published ("20261126.0140", UTC), and only the newest is offered.
-	Rolling bool
-	// Named: the tag names no version (RPCS3's "build-<commit>") but the release's name does ("0.0.44-20683"); a
-	// tag cannot be found by its version, so only the newest is offered.
-	Named bool
+	// VersionFrom names a build's version: "tag"; "name", the release's, when the tag names none (RPCS3's
+	// "build-<commit>" is "0.0.44-20683"); or "published", when the tag is moved to each new build (DuckStation's
+	// "latest"), the time it was published ("20261126.0140", UTC). Only a tag can be looked up by its version: the
+	// others offer the newest build only.
+	VersionFrom string
 }
 
 type githubRelease struct {
@@ -40,11 +39,11 @@ type githubRelease struct {
 	} `json:"assets"`
 }
 
-// Release returns the release tagged version, or the newest one whose tag matches Tags when version is "". A rolling
-// or named repository offers its newest build only: another version is not_found (installed ones stay usable
+// Release returns the release tagged version, or the newest one whose tag matches Tags when version is "". A build
+// not versioned by its tag offers its newest only: another version is not_found (installed ones stay usable
 // through emulators use).
 func (g GitHub) Release(ctx context.Context, version string) (Release, error) {
-	if version != "" && !g.Rolling && !g.Named {
+	if version != "" && g.VersionFrom == "tag" {
 		endpoint := fmt.Sprintf("%s/repos/%s/releases/tags/%s", g.URL, g.Repo, url.PathEscape(version))
 		var r githubRelease
 		if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" "+version), &r); err != nil {
@@ -94,13 +93,13 @@ func (g GitHub) get(ctx context.Context, endpoint string, notFound *errs.Error, 
 	return nil
 }
 
-// release returns r versioned by its tag, its name (Named) or its publication time (Rolling).
+// release returns r versioned as VersionFrom says.
 func (g GitHub) release(r githubRelease) Release {
 	out := Release{Version: r.TagName, Assets: make([]Asset, len(r.Assets))}
-	switch {
-	case g.Named:
+	switch g.VersionFrom {
+	case "name":
 		out.Version = r.Name
-	case g.Rolling:
+	case "published":
 		out.Version = r.PublishedAt.UTC().Format("20060102.1504")
 	}
 	for i, a := range r.Assets {

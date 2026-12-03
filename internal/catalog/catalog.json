@@ -4,107 +4,119 @@
     "eden": {
       "adapter": "eden",
       "name": "Eden",
-      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden"},
-      "assets": {
-        "aarch64": "^Eden-Linux-.+-aarch64-clang-pgo\\.AppImage$",
-        "x86_64": "^Eden-Linux-.+-amd64-clang-pgo\\.AppImage$"
-      }
+      "origins": [
+        {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden", "files": {
+          "aarch64": "^Eden-Linux-.+-aarch64-clang-pgo\\.AppImage$",
+          "x86_64": "^Eden-Linux-.+-amd64-clang-pgo\\.AppImage$"
+        }}
+      ]
     },
     "eden-gcc": {
       "adapter": "eden",
       "name": "Eden (GCC)",
-      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden"},
-      "assets": {
-        "aarch64": "^Eden-Linux-.+-aarch64-gcc-standard\\.AppImage$",
-        "x86_64": "^Eden-Linux-.+-amd64-gcc-standard\\.AppImage$"
-      }
+      "origins": [
+        {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden", "files": {
+          "aarch64": "^Eden-Linux-.+-aarch64-gcc-standard\\.AppImage$",
+          "x86_64": "^Eden-Linux-.+-amd64-gcc-standard\\.AppImage$"
+        }}
+      ]
     },
     "eden-nightly": {
       "adapter": "eden",
       "name": "Eden nightly",
-      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly"},
-      "assets": {
-        "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-clang-pgo\\.AppImage$",
-        "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-clang-pgo\\.AppImage$"
-      }
+      "origins": [
+        {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly", "files": {
+          "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-clang-pgo\\.AppImage$",
+          "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-clang-pgo\\.AppImage$"
+        }}
+      ]
     },
     "eden-nightly-gcc": {
       "adapter": "eden",
       "name": "Eden nightly (GCC)",
-      "upstream": {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly"},
-      "assets": {
-        "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
-        "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
-      }
+      "origins": [
+        {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly", "files": {
+          "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
+          "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
+        }}
+      ]
     },
     "dolphin": {
       "adapter": "dolphin",
       "name": "Dolphin",
-      "upstream": {"type": "dolphin", "url": "https://dolphin-emu.org", "track": "beta"},
-      "assets": {
-        "aarch64": "^dolphin-.+-arm64\\.AppImage$",
-        "x86_64": "^dolphin-.+-x64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "dolphin", "track": "beta", "files": {
+          "aarch64": "^dolphin-.+-arm64\\.AppImage$",
+          "x86_64": "^dolphin-.+-x64\\.AppImage$"
+        }}
+      ]
     },
     "dolphin-dev": {
       "adapter": "dolphin",
       "name": "Dolphin (development)",
-      "upstream": {"type": "dolphin", "url": "https://dolphin-emu.org", "track": "dev"},
-      "assets": {
-        "aarch64": "^dolphin-.+-arm64\\.AppImage$",
-        "x86_64": "^dolphin-.+-x64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "dolphin", "track": "dev", "files": {
+          "aarch64": "^dolphin-.+-arm64\\.AppImage$",
+          "x86_64": "^dolphin-.+-x64\\.AppImage$"
+        }}
+      ]
     },
     "armsx2": {
       "adapter": "armsx2",
       "name": "ARMSX2",
-      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "ARMSX2/ARMSX2", "tags": "^\\d+(\\.\\d+)+$"},
-      "assets": {
-        "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "github", "repo": "ARMSX2/ARMSX2", "tags": "^\\d+(\\.\\d+)+$", "files": {
+          "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
+        }}
+      ]
     },
     "armsx2-nightly": {
       "adapter": "armsx2",
       "name": "ARMSX2 nightly",
-      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "ARMSX2/ARMSX2", "tags": "^nightly-"},
-      "assets": {
-        "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "github", "repo": "ARMSX2/ARMSX2", "tags": "^nightly-", "files": {
+          "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
+        }}
+      ]
     },
     "duckstation": {
       "adapter": "duckstation",
       "name": "DuckStation",
-      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "stenzek/duckstation", "tags": "^latest$", "rolling": true},
-      "assets": {
-        "aarch64": "^DuckStation-arm64\\.AppImage$",
-        "x86_64": "^DuckStation-x64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "github", "repo": "stenzek/duckstation", "tags": "^latest$", "version_from": "published", "files": {
+          "aarch64": "^DuckStation-arm64\\.AppImage$",
+          "x86_64": "^DuckStation-x64\\.AppImage$"
+        }}
+      ]
     },
     "duckstation-preview": {
       "adapter": "duckstation",
       "name": "DuckStation preview",
-      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "stenzek/duckstation", "tags": "^preview$", "rolling": true},
-      "assets": {
-        "aarch64": "^DuckStation-arm64\\.AppImage$",
-        "x86_64": "^DuckStation-x64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "github", "repo": "stenzek/duckstation", "tags": "^preview$", "version_from": "published", "files": {
+          "aarch64": "^DuckStation-arm64\\.AppImage$",
+          "x86_64": "^DuckStation-x64\\.AppImage$"
+        }}
+      ]
     },
     "ppsspp": {
       "adapter": "ppsspp",
       "name": "PPSSPP",
-      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "hrydgard/ppsspp", "tags": "^v\\d+(\\.\\d+)+$"},
-      "assets": {
-        "aarch64": "^PPSSPP-v.+-anylinux-aarch64\\.AppImage$",
-        "x86_64": "^PPSSPP-v.+-anylinux-x86_64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "github", "repo": "hrydgard/ppsspp", "tags": "^v\\d+(\\.\\d+)+$", "files": {
+          "aarch64": "^PPSSPP-v.+-anylinux-aarch64\\.AppImage$",
+          "x86_64": "^PPSSPP-v.+-anylinux-x86_64\\.AppImage$"
+        }}
+      ]
     },
     "rpcs3": {
       "adapter": "rpcs3",
       "name": "RPCS3",
-      "upstream": {"type": "github", "url": "https://api.github.com", "repo": "RPCS3/rpcs3-binaries-linux-arm64", "named": true},
-      "assets": {
-        "aarch64": "^rpcs3-v.+_linux_aarch64\\.AppImage$"
-      }
+      "origins": [
+        {"type": "github", "repo": "RPCS3/rpcs3-binaries-linux-arm64", "version_from": "name", "files": {
+          "aarch64": "^rpcs3-v.+_linux_aarch64\\.AppImage$"
+        }}
+      ]
     }
   },
   "defaults": {
