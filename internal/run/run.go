@@ -1,5 +1,6 @@
 // Package run starts a game: it checks what the game needs, installs its emulator when missing, builds the
-// emulator command and replaces the process with the emulator.
+// emulator command and replaces the process with the emulator (or, for a build that runs from its AppImage, stays
+// as its parent: see supervise).
 package run
 
 import (
@@ -38,8 +39,10 @@ type Runner struct {
 	Store   emulators.Store
 	Environ []string
 	Exec    func(argv0 string, argv, envv []string) error // syscall.Exec in production
-	Now     func() time.Time
-	Logs    string // directory of last-run.json
+	// Supervise starts a mounted build instead of Exec, staying until it is done (Supervise in production).
+	Supervise func(argv0 string, argv, envv []string) error
+	Now       func() time.Time
+	Logs      string // directory of last-run.json
 }
 
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
@@ -57,6 +60,7 @@ func New(among []systems.System, store emulators.Store, chosen choices.Store,
 		Store:      store,
 		Environ:    os.Environ(),
 		Exec:       syscall.Exec,
+		Supervise:  Supervise,
 		Now:        time.Now,
 		Logs:       logs,
 	}
@@ -192,7 +196,7 @@ func (r Runner) RunBIOS(system systems.ID) error {
 	return r.start(plan, path)
 }
 
-// start prepares the emulator's config, records the run and execs it.
+// start prepares the emulator's config, records the run and execs it, or supervises it when its build runs mounted.
 func (r Runner) start(plan Plan, path string) error {
 	result := Result{Path: path, Emulator: plan.Emulator, At: r.Now().UTC(), Status: Started}
 	if r.Prepare != nil {
@@ -201,11 +205,15 @@ func (r Runner) start(plan Plan, path string) error {
 		}
 	}
 	_ = r.record(result) // a diagnostic: a full disk or a read-only log folder must not stop the game
-	if err := r.Exec(plan.Args[0], plan.Args, plan.Env); err != nil {
+	launch := r.Exec
+	if plan.Build.Entry.Mounted() {
+		launch = r.Supervise
+	}
+	if err := launch(plan.Args[0], plan.Args, plan.Env); err != nil {
 		return r.fail(result, errs.New(errs.ExecFailed, errs.Params{"emulator": plan.Emulator, "errno": errno(err)},
 			"cannot start "+plan.Emulator+": "+err.Error()))
 	}
-	return nil // unreachable after a successful exec
+	return nil // unreachable in production: exec replaced the process, Supervise exited with the emulator's status
 }
 
 // errno returns the system error number behind err, or 0 when there is none.

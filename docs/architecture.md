@@ -221,7 +221,8 @@ and tidying up an emulator an older armcade installed (see
 [sources and versions](emulators.md#sources-and-versions)). `started` means handed to the emulator, not that the
 game ran: a crash right after shows only as the game stopping. Any failure, at any step including `exec`, is
 recorded and exits non-zero. `exec` makes the emulator the process the caller tracks (for Steam: focus, playtime,
-quit from Steam's menu).
+quit from Steam's menu). The one exception is a build that runs from its AppImage (DuckStation): `run` stays as its
+parent until it exits, to unmount it after (see [sources and versions](emulators.md#sources-and-versions)).
 
 ### Emulators
 

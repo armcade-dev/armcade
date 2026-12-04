@@ -343,3 +343,22 @@ func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
 		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
 	}
 }
+
+// A mounted build is not exec'd: armcade stays to see its AppImage unmounted (see supervise).
+func TestStartSupervisesAMountedBuild(t *testing.T) {
+	var execd, supervised []string
+	r := Runner{
+		Now: func() time.Time { return now }, Logs: t.TempDir(),
+		Exec:      func(argv0 string, _, _ []string) error { execd = append(execd, argv0); return nil },
+		Supervise: func(argv0 string, _, _ []string) error { supervised = append(supervised, argv0); return nil },
+	}
+	mounted := emulators.Build{ID: "duckstation", Entry: catalog.Entry{Run: catalog.RunTypeMounted}}
+	for _, b := range []emulators.Build{mounted, eden} {
+		if err := r.start(Plan{Build: b, Emulator: b.ID, Args: []string{b.ID}}, "/game"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(supervised, []string{"duckstation"}) || !slices.Equal(execd, []string{"eden"}) {
+		t.Errorf("supervised %v, exec'd %v", supervised, execd)
+	}
+}
