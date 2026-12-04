@@ -11,7 +11,7 @@ import (
 
 func TestAchievementsSignInAndOut(t *testing.T) {
 	ana := Achievements{User: "Ana", Token: "tok"}
-	for _, e := range []AchievementsUser{ARMSX2{}, PPSSPP{}, DuckStation{}} {
+	for _, e := range []AchievementsUser{ARMSX2{}, PPSSPP{}, DuckStation{}, Dolphin{}} {
 		home := Home{Config: t.TempDir(), Data: t.TempDir(), MachineID: machineID(t)}
 		if s, err := e.ReadAchievements(home); err != nil || s.Account != (Achievements{}) || s.Enabled {
 			t.Errorf("%T before: %+v %v", e, s, err)
@@ -119,5 +119,29 @@ func TestDuckStationEncryptsTheTokenAsItDoes(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(settings); strings.Contains(string(data), "AvatarURL") {
 		t.Errorf("settings.ini after sign-out:\n%s", data)
+	}
+}
+
+func TestDolphinSignsInOverHTTPAndHardcoreOnByDefault(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	path := filepath.Join(home.Config, "dolphin-emu", "RetroAchievements.ini")
+	if err := (Dolphin{}).SetAchievements(home, Achievements{User: "Ana", Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if host, _ := ini.Parse(data).Get("Achievements", "HostUrl"); host != "http://retroachievements.org" {
+		t.Errorf("RetroAchievements.ini:\n%s", data)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		t.Errorf("RetroAchievements.ini mode %v, want 0600", info.Mode().Perm())
+	}
+	if s, _ := (Dolphin{}).ReadAchievements(home); !s.Hardcore {
+		t.Errorf("Dolphin's hardcore defaults to on: %+v", s)
+	}
+	if err := (Dolphin{}).SetAchievements(home, Achievements{}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "HostUrl") {
+		t.Errorf("RetroAchievements.ini after sign-out:\n%s", data)
 	}
 }

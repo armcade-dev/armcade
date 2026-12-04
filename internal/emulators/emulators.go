@@ -96,6 +96,7 @@ var (
 	_ AchievementsUser = ARMSX2{}
 	_ AchievementsUser = PPSSPP{}
 	_ AchievementsUser = DuckStation{}
+	_ AchievementsUser = Dolphin{}
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
 	_ Configurable     = RPCS3{}

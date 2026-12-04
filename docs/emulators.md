@@ -372,8 +372,8 @@ remote catalog stays readable.
   `dolphin` follows the `beta` track (releases, `2609b`), `dolphin-dev` the `dev` track (every master commit,
   `2609-332`). The service only gives the latest build, so `--version` takes no older one. Uses the system Vulkan
   driver (no bundled Mesa).
-- RetroAchievements not supported yet: the AppImage cannot reach HTTPS hosts (no CA bundle, see
-  [RetroAchievements](retroachievements.md#dolphin)).
+- RetroAchievements over plain HTTP (`RetroAchievements.ini` `HostUrl`): the AppImage cannot reach HTTPS hosts (no
+  CA bundle, see [RetroAchievements](retroachievements.md#dolphin)).
 - Config: `~/.config/dolphin-emu/` (`Dolphin.ini`, `GFX.ini`, `GCPadNew.ini`, `WiimoteNew.ini`, `Hotkeys.ini`,
   `RetroAchievements.ini`, `Profiles/`), `~/.local/share/dolphin-emu/GameSettings/`, Wii language in the NAND's
   binary `SYSCONF` (`IPL.LNG`).

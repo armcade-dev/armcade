@@ -394,3 +394,54 @@ func setDolphinPad(home Home, pad string) error {
 	}
 	return nil
 }
+
+// dolphinAchievements is where Dolphin keeps its RetroAchievements account, token included.
+func dolphinAchievements(home Home) string {
+	return filepath.Join(home.Config, "dolphin-emu", "RetroAchievements.ini")
+}
+
+// dolphinAchievementsHost is the server Dolphin signs in to, over plain HTTP: its AppImage ships no CA
+// certificates, so it reaches no HTTPS host and clears the token after failing to sign in. The token travels
+// unencrypted (docs/retroachievements.md).
+const dolphinAchievementsHost = "http://retroachievements.org"
+
+// SetAchievements writes the account into RetroAchievements.ini ([Achievements] Username, ApiToken, Enabled) and
+// points Dolphin at dolphinAchievementsHost. Hardcore (HardcoreEnabled, on by default in Dolphin) is left as it is.
+func (Dolphin) SetAchievements(home Home, a Achievements) error {
+	path := dolphinAchievements(home)
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		if err := state.WriteFile(path, nil, 0o600); err != nil { // it holds the token: the user's only
+			return err
+		}
+	}
+	return editINI(path, func(f *ini.File) {
+		if a.User == "" {
+			f.DeleteFunc("Achievements", func(k string) bool {
+				return k == "Username" || k == "ApiToken" || k == "HostUrl"
+			})
+			f.Set("Achievements", "Enabled", "False")
+			return
+		}
+		f.Set("Achievements", "Username", a.User)
+		f.Set("Achievements", "ApiToken", a.Token)
+		f.Set("Achievements", "HostUrl", dolphinAchievementsHost)
+		f.Set("Achievements", "Enabled", "True")
+	})
+}
+
+// ReadAchievements reads the account from RetroAchievements.ini.
+func (Dolphin) ReadAchievements(home Home) (AchievementsState, error) {
+	data, err := os.ReadFile(dolphinAchievements(home))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return AchievementsState{}, err
+	}
+	f := ini.Parse(data)
+	var s AchievementsState
+	s.Account.User, _ = f.Get("Achievements", "Username")
+	s.Account.Token, _ = f.Get("Achievements", "ApiToken")
+	enabled, _ := f.Get("Achievements", "Enabled")
+	hardcore, ok := f.Get("Achievements", "HardcoreEnabled")
+	s.Enabled = strings.EqualFold(enabled, "true")
+	s.Hardcore = !ok || strings.EqualFold(hardcore, "true") // Dolphin's default is on
+	return s, nil
+}
