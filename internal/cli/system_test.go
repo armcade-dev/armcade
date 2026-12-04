@@ -76,3 +76,43 @@ func TestASystemEmulatorIsNotArmcadesToChange(t *testing.T) {
 		t.Errorf("update of everything installed: %+v, want the system's left out", all.Emulators)
 	}
 }
+
+// A system emulator is never installed by armcade, so what a first install sets (player 1 on Steam's pad) is set
+// before its first run instead, once: a controller the user unsets afterwards stays unset.
+func TestASystemEmulatorGetsItsFirstInstallSettingsOnce(t *testing.T) {
+	env := systemDolphinEnv(t)
+	builds, err := env.builds(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dolphin, _ := builds.Find("dolphin-system")
+	controller := func() string {
+		return configValue(t, runEnv(t, env, nil, "--json", "config", "get", "--emulator", "dolphin", "controller")).Value
+	}
+	if got := controller(); got != "" {
+		t.Fatalf("before any run: controller %q", got)
+	}
+	if err := adopt(env, dolphin); err != nil {
+		t.Fatal(err)
+	}
+	if got := controller(); got != "steam" {
+		t.Errorf("after its first run: controller %q, want steam", got)
+	}
+	if r := runEnv(t, env, nil, "config", "unset", "--emulator", "dolphin", "controller"); r.code != ExitOK {
+		t.Fatal(r.stderr)
+	}
+	if err := adopt(env, dolphin); err != nil {
+		t.Fatal(err)
+	}
+	if got := controller(); got != "" {
+		t.Errorf("after a later run: controller %q, want it left unset", got)
+	}
+
+	eden, _ := builds.Find("eden") // armcade's own: set when it is installed, not here
+	if err := adopt(env, eden); err != nil {
+		t.Fatal(err)
+	}
+	if v := configValue(t, runEnv(t, env, nil, "--json", "config", "get", "--emulator", "eden", "controller")); v.Value != "" {
+		t.Errorf("eden: controller %q, want untouched", v.Value)
+	}
+}

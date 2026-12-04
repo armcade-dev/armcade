@@ -50,6 +50,7 @@ commands a package may install it as:
 | Listed | `emulators list` gives it `"install": "system"`, `installed: true` and the version `system`, dated as its program: the package manager knows the real one, armcade does not ask |
 | Default | It runs its systems' games when nothing is chosen, before the catalog's default: it is there already, nothing is downloaded. Another build runs them once chosen (`systems use gc dolphin`); installing one does not choose it |
 | Install, update, remove | The package manager's: these fail with `emulator_unmanaged`, and `emulators update` with no name leaves it out. The builds armcade installs stay installable beside it |
+| First run | A build armcade installs gets `controller steam` and its adapter's defaults on its first install. This one is never installed, so `run` sets them before its first run and leaves a marker, `emulators/<name>/adopted`: a controller unset afterwards stays unset |
 | Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage |
 | Which | Every program has one: whatever the system installed can be used. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official ones are AppImages, which refuse to start from elsewhere): it is `exec`ed like any other, not mounted |
 

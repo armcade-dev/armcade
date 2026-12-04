@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/armcade-dev/armcade/internal/state"
 )
 
 // SystemVersion is the version of a system build: its package manager knows the real one, armcade does not ask.
@@ -53,4 +55,17 @@ func (s System) CurrentExecutable(b Build) (string, error) {
 		return "", NotInstalled(b)
 	}
 	return b.Path, nil
+}
+
+// adoptedMarker is the file in a system build's folder that records armcade set it up (see Adopt).
+const adoptedMarker = "adopted"
+
+// Adopted tells whether Adopt recorded b.
+func (i Installations) Adopted(b Build) bool {
+	return exists(filepath.Join(i.Store.dir(b.ID), adoptedMarker))
+}
+
+// Adopt records that armcade set up b, a build it does not install, as it does one on its first install.
+func (i Installations) Adopt(b Build) error {
+	return state.WriteFile(filepath.Join(i.Store.dir(b.ID), adoptedMarker), nil, 0o644)
 }

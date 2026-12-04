@@ -32,12 +32,18 @@ func newRunCmd(env *Env) *cobra.Command {
 				_, err := installRelease(cmd.Context(), env, b, "")
 				return err
 			}
+			prepare := func(b emulators.Build) error {
+				if err := adopt(env, b); err != nil {
+					return err
+				}
+				return env.prepare(b)
+			}
 			builds, err := env.builds(cmd.Context())
 			if err != nil {
 				return err
 			}
 			runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.choices(builds),
-				env.checker().Emulator, install, env.prepare, env.Dirs.Logs())
+				env.checker().Emulator, install, prepare, env.Dirs.Logs())
 			if bios != "" {
 				system, err := findSystem(bios)
 				if err != nil {
@@ -76,4 +82,17 @@ func (o lastRunOutput) String() string {
 		reason = o.Error.Message
 	}
 	return fmt.Sprintf("%s  failed %s: %s", when, o.Path, reason)
+}
+
+// adopt sets, before a system emulator's first run, what armcade sets on a first install (firstInstalled): it never
+// installs one. Once per build: a marker in the build's folder records it, so what the user changes afterwards stays.
+func adopt(env *Env, b emulators.Build) error {
+	installed := env.installations()
+	if emulators.Managed(b) || installed.Adopted(b) {
+		return nil
+	}
+	if err := firstInstalled(env, b, false); err != nil {
+		return err
+	}
+	return installed.Adopt(b)
 }
