@@ -77,9 +77,15 @@ func (x Build) RunsOn(arch platform.Arch) bool {
 // Runs tells whether the build runs games of system.
 func (x Build) Runs(system systems.ID) bool { return slices.Contains(x.Emulator.Systems(), system) }
 
-// Default returns the build that runs games of system on arch when nothing else is chosen: the catalog's, else the
-// first available one that runs them.
+// Default returns the build that runs games of system on arch when nothing else is chosen: one the system
+// installed, as it is there already; else the catalog's, downloaded when missing; else the first available one that
+// runs them.
 func (b Builds) Default(system systems.ID, arch platform.Arch) (Build, bool) {
+	for _, x := range b.list {
+		if x.Path != "" && x.Runs(system) {
+			return x, true
+		}
+	}
 	if x, ok := b.Find(b.defaults[string(system)][arch]); ok && x.RunsOn(arch) && x.Runs(system) {
 		return x, true
 	}

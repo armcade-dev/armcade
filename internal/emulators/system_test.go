@@ -11,6 +11,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 // withSystemDolphin is a catalog of Dolphin as armcade installs it (aarch64 only) and as the system does.
@@ -84,6 +85,32 @@ func TestInstallationsOfASystemBuild(t *testing.T) {
 	}
 	if _, err := installed.CurrentExecutable(b); errs.CodeOf(err) != errs.CodeEmulatorMissing {
 		t.Errorf("gone: got %v, want %s", err, errs.CodeEmulatorMissing)
+	}
+}
+
+// What the system has installed runs a system's games before anything is downloaded.
+func TestDefaultIsTheSystemBuildWhenThereIsOne(t *testing.T) {
+	c := withSystemDolphin
+	c.Defaults = map[string]map[platform.Arch]string{"gc": {platform.ARM64: "dolphin"}}
+	tests := map[string]struct {
+		paths map[string]string
+		arch  platform.Arch
+		want  string // "" for none
+	}{
+		"the system has it":           {map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"}, platform.ARM64, "dolphin-system"},
+		"only the system has one":     {map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"}, platform.AMD64, "dolphin-system"},
+		"the system has none":         {nil, platform.ARM64, "dolphin"},
+		"nobody has one for the arch": {nil, platform.AMD64, ""},
+	}
+	for name, tt := range tests {
+		b, ok := NewBuilds(c, found(tt.paths)).Default(systems.GameCubeID, tt.arch)
+		if ok != (tt.want != "") || b.ID != tt.want {
+			t.Errorf("%s: got %q, %v; want %q", name, b.ID, ok, tt.want)
+		}
+	}
+	// It is a default like the catalog's: it runs only the systems its adapter does.
+	if b, ok := NewBuilds(c, found(map[string]string{"dolphin-emu": "/x"})).Default(systems.SwitchID, platform.ARM64); ok {
+		t.Errorf("switch: got %q, want none", b.ID)
 	}
 }
 

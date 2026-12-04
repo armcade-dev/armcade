@@ -48,6 +48,7 @@ commands a package may install it as:
 |---|---|
 | Exists | Only while one of its `commands` is in `PATH` (the first found is what runs). Otherwise it is not a build at all: not listed, and a choice naming it is skipped like any choice of a gone emulator |
 | Listed | `emulators list` gives it `"install": "system"`, `installed: true` and the version `system`, dated as its program: the package manager knows the real one, armcade does not ask |
+| Default | It runs its systems' games when nothing is chosen, before the catalog's default: it is there already, nothing is downloaded. Another build runs them once chosen (`systems use gc dolphin`); installing one does not choose it |
 | Install, update, remove | The package manager's: these fail with `emulator_unmanaged`, and `emulators update` with no name leaves it out. The builds armcade installs stay installable beside it |
 | Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage |
 | Which | Every program has one: whatever the system installed can be used. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official ones are AppImages, which refuse to start from elsewhere): it is `exec`ed like any other, not mounted |
@@ -56,9 +57,9 @@ A distribution's version may be older or newer than the config keys the adapter 
 upstream changing its config format, more likely here.
 
 What runs a game: its own choice (`games use <path> <emulator>`), else its system's
-(`systems use <system> <emulator>`), else the catalog's default for the system on the device's arch
-(`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice whose emulator is gone or not
-built for the device is skipped.
+(`systems use <system> <emulator>`), else an emulator the system installed, else the catalog's default for the
+system on the device's arch (`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice
+whose emulator is gone or not built for the device is skipped.
 
 ## Interfaces
 
