@@ -11,10 +11,10 @@ type Target struct {
 }
 
 // EmulatorTarget is emulator id's own config.
-func EmulatorTarget(id string) Target { return Target{Scope: Emulator, ID: id} }
+func EmulatorTarget(id string) Target { return Target{Scope: ScopeEmulator, ID: id} }
 
 // GameTarget is the config emulator id keeps for the game of identity game.
-func GameTarget(id, game string) Target { return Target{Scope: Game, ID: id, Game: game} }
+func GameTarget(id, game string) Target { return Target{Scope: ScopeGame, ID: id, Game: game} }
 
 // Source is where a game's value comes from.
 type Source string

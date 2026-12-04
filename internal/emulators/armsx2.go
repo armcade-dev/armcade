@@ -216,11 +216,11 @@ var armsx2AspectRatios = map[string]string{"auto": "Auto 4:3/3:2", "4:3": "4:3",
 // named after the game's ELF CRC).
 func (ARMSX2) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
-	scale.Default, scale.Scopes, scale.Options = "1", []config.Scope{config.Emulator}, armsx2Scales
+	scale.Default, scale.Scopes, scale.Options = "1", []config.Scope{config.ScopeEmulator}, armsx2Scales
 	ratio := vocabulary(config.AspectRatio)
-	ratio.Default, ratio.Scopes = "auto", []config.Scope{config.Emulator}
+	ratio.Default, ratio.Scopes = "auto", []config.Scope{config.ScopeEmulator}
 	widescreen := vocabulary(config.Widescreen)
-	widescreen.Default, widescreen.Scopes = "off", []config.Scope{config.Emulator}
+	widescreen.Default, widescreen.Scopes = "off", []config.Scope{config.ScopeEmulator}
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "PCSX2.ini [Pad1]"},
 		{Spec: scale, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"},

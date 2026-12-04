@@ -140,7 +140,7 @@ func TestMelonDSHasNoGameSettings(t *testing.T) {
 		t.Error("ApplySettings for a game succeeded")
 	}
 	for _, s := range (MelonDS{}).Settings() {
-		if !slices.Equal(s.Scopes, []config.Scope{config.Emulator}) {
+		if !slices.Equal(s.Scopes, []config.Scope{config.ScopeEmulator}) {
 			t.Errorf("%s scopes %v", s.Key, s.Scopes)
 		}
 	}

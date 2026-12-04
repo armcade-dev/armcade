@@ -131,7 +131,7 @@ func TestAzaharDeclaresItsSettings(t *testing.T) {
 	if len(scales.Options) != 16 || scales.Options[0] != "1" || scales.Options[15] != "16" || scales.Default != "1" {
 		t.Errorf("render_scale: %+v", scales)
 	}
-	if api := got["graphics_api"]; api.Default != "vulkan" || !slices.Equal(api.Scopes, []config.Scope{config.Emulator}) {
+	if api := got["graphics_api"]; api.Default != "vulkan" || !slices.Equal(api.Scopes, []config.Scope{config.ScopeEmulator}) {
 		t.Errorf("graphics_api: %+v", api)
 	}
 	layout := got["screen_layout"]

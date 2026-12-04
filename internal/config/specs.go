@@ -13,8 +13,8 @@ import (
 type Scope string
 
 const (
-	Emulator Scope = "emulator"
-	Game     Scope = "game" // only for the game, over the emulator's value
+	ScopeEmulator Scope = "emulator"
+	ScopeGame     Scope = "game" // only for the game, over the emulator's value
 )
 
 // Kind is a setting's value type. It validates and normalises what the user types.
@@ -75,22 +75,22 @@ var Regions = []string{"japan", "usa", "europe", "australia", "china", "korea", 
 // and values mean the same in every emulator, so the plugin shows them alike.
 func Specs() []Spec {
 	return []Spec{
-		{Key: UpdatesDir, Kind: KindDir, Scopes: []Scope{Emulator},
+		{Key: UpdatesDir, Kind: KindDir, Scopes: []Scope{ScopeEmulator},
 			Help: "folder with your game updates and DLC, loaded without installing them"},
-		{Key: Language, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: Languages,
+		{Key: Language, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame}, Options: Languages,
 			Help: "language of the console's system and of games that follow it"},
-		{Key: Region, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: Regions,
+		{Key: Region, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame}, Options: Regions,
 			Help: "console region"},
-		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: RenderScales,
+		{Key: RenderScale, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame}, Options: RenderScales,
 			Help: "internal resolution, as a multiple of the console's (0.75 is three quarters of it)"},
-		{Key: Controller, Kind: KindEnum, Scopes: []Scope{Emulator}, Options: []string{"steam"},
+		{Key: Controller, Kind: KindEnum, Scopes: []Scope{ScopeEmulator}, Options: []string{"steam"},
 			Help: "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches"},
-		{Key: AsyncShaders, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: []string{"on", "off"},
+		{Key: AsyncShaders, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame}, Options: []string{"on", "off"},
 			Help: "build shaders in the background, so the game does not stop for them: less stutter"},
-		{Key: AspectRatio, Kind: KindEnum, Scopes: []Scope{Emulator, Game},
+		{Key: AspectRatio, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame},
 			Options: []string{"auto", "4:3", "16:9", "stretch"},
 			Help:    "shape of the picture: the game's own (auto), forced 4:3 or 16:9, or stretched to the screen"},
-		{Key: Widescreen, Kind: KindEnum, Scopes: []Scope{Emulator, Game}, Options: []string{"on", "off"},
+		{Key: Widescreen, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame}, Options: []string{"on", "off"},
 			Help: "draw 4:3 games in 16:9, showing more of the scene; some games glitch at the edges"},
 	}
 }

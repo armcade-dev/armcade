@@ -87,7 +87,7 @@ func (Azahar) Prepare(home Home) error {
 // azaharGraphicsAPI is Azahar's renderer (Settings::GraphicsAPI). This build defaults to Vulkan.
 var azaharGraphicsAPI = qtEnum{"graphics_api", "Renderer", "graphics_api",
 	map[string]string{"opengl": "1", "vulkan": "2"}, "vulkan", &config.Spec{
-		Key: "graphics_api", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator},
+		Key: "graphics_api", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator},
 		Options: []string{"vulkan", "opengl"},
 		Help:    "Vulkan or OpenGL; Vulkan is needed to show the bottom screen on a second panel",
 	}}
@@ -106,7 +106,7 @@ var azaharEnums = []qtEnum{
 	{"screen_layout", "Layout", "layout_option", map[string]string{
 		"default": "0", "single": "1", "large": "2", "side": "3", "hybrid": "5",
 	}, "default", &config.Spec{
-		Key: "screen_layout", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+		Key: "screen_layout", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
 		Options: []string{"default", "single", "large", "side", "hybrid"},
 		Help:    "where the two 3DS screens go on one display; with a second panel the bottom screen goes there",
 	}},
