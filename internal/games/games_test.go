@@ -74,8 +74,8 @@ func TestListGroupsUpdatesAndDLCUnderTheirGame(t *testing.T) {
 		t.Errorf("got %+v, want identity, system and extras %v", mk, wantExtras)
 	}
 	wantSkipped := []Skipped{
-		{filepath.Join(root, "readme.txt"), ReasonUnknown},
-		{filepath.Join(root, "Orphan DLC [0100AAAA00001001].nsp"), ReasonNoBaseGame},
+		{filepath.Join(root, "readme.txt"), SkipReasonUnknown},
+		{filepath.Join(root, "Orphan DLC [0100AAAA00001001].nsp"), SkipReasonNoBaseGame},
 	}
 	if !slices.Equal(l.Skipped, wantSkipped) {
 		t.Errorf("skipped %v, want %v", l.Skipped, wantSkipped)
@@ -195,8 +195,8 @@ func TestListGivesAGameFolderAsOneGameWithoutWalkingIntoIt(t *testing.T) {
 		if !recursive {
 			continue
 		}
-		for _, sk := range []Skipped{{filepath.Join(root, "PS3/Patch"), ReasonUnknown},
-			{filepath.Join(root, "PS3/Broken"), ReasonUnreadable}} {
+		for _, sk := range []Skipped{{filepath.Join(root, "PS3/Patch"), SkipReasonUnknown},
+			{filepath.Join(root, "PS3/Broken"), SkipReasonUnreadable}} {
 			if !slices.Contains(l.Skipped, sk) {
 				t.Errorf("want %+v skipped, not walked into: %+v", sk, l.Skipped)
 			}
@@ -324,7 +324,7 @@ func TestListGivesAGamesFilesAndSize(t *testing.T) {
 	if !slices.Equal(g.Files, want) || g.Size != size || !slices.Equal(g.Systems, []systems.ID{systems.PSXID}) {
 		t.Errorf("got files %v, size %d, systems %v; want %v, %d, [psx]", g.Files, g.Size, g.Systems, want, size)
 	}
-	if want := []Skipped{{filepath.Join(dir, "other.sbi"), ReasonUnknown}}; !slices.Equal(l.Skipped, want) {
+	if want := []Skipped{{filepath.Join(dir, "other.sbi"), SkipReasonUnknown}}; !slices.Equal(l.Skipped, want) {
 		t.Errorf("skipped %+v, want only %+v: a game's own files are not skipped", l.Skipped, want)
 	}
 }

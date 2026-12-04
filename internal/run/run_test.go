@@ -125,7 +125,7 @@ func TestRunExecsEdenWithACleanEnvironment(t *testing.T) {
 	}
 
 	last, found, err := f.runner.Last()
-	if err != nil || !found || last.Status != Started || last.Emulator != "eden" || last.Path != f.game || !last.At.Equal(now) {
+	if err != nil || !found || last.Status != StatusStarted || last.Emulator != "eden" || last.Path != f.game || !last.At.Equal(now) {
 		t.Errorf("last run %+v, found=%v, err=%v", last, found, err)
 	}
 }
@@ -155,7 +155,7 @@ func TestRunFailuresAreRecorded(t *testing.T) {
 			if err != nil || !found {
 				t.Fatalf("last run: found=%v, err=%v", found, err)
 			}
-			if last.Status != Failed || last.Error == nil || last.Error.Code != tt.code {
+			if last.Status != StatusFailed || last.Error == nil || last.Error.Code != tt.code {
 				t.Errorf("last run %+v, want failure %s", last, tt.code)
 			}
 		})
@@ -289,7 +289,7 @@ func TestRunBIOSBootsItWithTheSystemsEmulator(t *testing.T) {
 	if len(*f.calls) != 1 || !slices.Equal((*f.calls)[0].argv, want) {
 		t.Fatalf("exec %+v, want %q", *f.calls, want)
 	}
-	if last, _, _ := f.runner.Last(); last.Path != "bios:ps2" || last.Status != Started {
+	if last, _, _ := f.runner.Last(); last.Path != "bios:ps2" || last.Status != StatusStarted {
 		t.Errorf("last run %+v", last)
 	}
 }
@@ -300,7 +300,7 @@ func TestRunBIOSRefusesAnEmulatorThatCannotBootOne(t *testing.T) {
 	if errs.CodeOf(err) != errs.EmulatorUnsupported || len(*f.calls) != 0 {
 		t.Fatalf("got %v and %d execs, want emulator_unsupported", err, len(*f.calls))
 	}
-	if last, _, _ := f.runner.Last(); last.Path != "bios:switch" || last.Status != Failed {
+	if last, _, _ := f.runner.Last(); last.Path != "bios:switch" || last.Status != StatusFailed {
 		t.Errorf("last run %+v", last)
 	}
 }

@@ -80,14 +80,17 @@ type Result struct {
 	Path     string      `json:"path"`
 	Emulator string      `json:"emulator,omitempty"`
 	At       time.Time   `json:"at"`
-	Status   string      `json:"status"` // started (handed to the emulator) or failed
+	Status   Status      `json:"status"`
 	Error    *errs.Error `json:"error,omitempty"`
 }
 
-// Run statuses.
+// Status is how a run ended up.
+type Status string
+
+// The statuses of a run.
 const (
-	Started = "started"
-	Failed  = "failed"
+	StatusStarted Status = "started" // handed to the emulator
+	StatusFailed  Status = "failed"
 )
 
 // Plan checks everything the game at path (absolute) needs and builds its command. A missing emulator is
@@ -198,7 +201,7 @@ func (r Runner) RunBIOS(system systems.ID) error {
 
 // start prepares the emulator's config, records the run and execs it, or supervises it when its build runs mounted.
 func (r Runner) start(plan Plan, path string) error {
-	result := Result{Path: path, Emulator: plan.Emulator, At: r.Now().UTC(), Status: Started}
+	result := Result{Path: path, Emulator: plan.Emulator, At: r.Now().UTC(), Status: StatusStarted}
 	if r.Prepare != nil {
 		if err := r.Prepare(plan.Build); err != nil {
 			return r.fail(result, err)
@@ -236,7 +239,7 @@ func (r Runner) fail(res Result, err error) error {
 	if !ok {
 		coded = errs.New(errs.Internal, nil, err.Error())
 	}
-	res.Status, res.Error, res.At = Failed, coded, r.Now().UTC()
+	res.Status, res.Error, res.At = StatusFailed, coded, r.Now().UTC()
 	return errors.Join(err, r.record(res))
 }
 

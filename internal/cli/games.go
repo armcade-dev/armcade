@@ -140,7 +140,7 @@ func (o gamesListOutput) String() string {
 		rows = append(rows, []string{g.Title, string(g.System), extras, strconv.FormatInt(g.Size, 10), g.Path})
 	}
 	for _, s := range o.Skipped {
-		rows = append(rows, []string{"", "skipped: " + s.Reason, "", "", s.Path})
+		rows = append(rows, []string{"", "skipped: " + string(s.Reason), "", "", s.Path})
 	}
 	return table([]string{"TITLE", "SYSTEM", "EXTRAS", "SIZE", "PATH"}, rows)
 }
