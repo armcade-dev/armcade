@@ -35,6 +35,10 @@
         "system": "ps3",
         "emulator": "rpcs3",
         "choice": "default"
+      },
+      {
+        "system": "nds",
+        "choice": "default"
       }
     ]
   }

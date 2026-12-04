@@ -117,7 +117,7 @@ one has, `not_found`.
 
 | Setting | Layers |
 |---|---|
-| `updates.dir`, `controller` | Emulator |
+| `updates.dir`, `controller`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
 | `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders` | Emulator, game |
 | `widescreen` | Emulator, game (Dolphin: a GameCube game only; ARMSX2: emulator only) |
 
@@ -134,7 +134,7 @@ Rules:
 - Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
   resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
-  1–10 whole, DuckStation 1–16 whole, ARMSX2
+  1–10 whole, DuckStation and melonDS 1–16 whole, ARMSX2
   quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores. `aspect_ratio` is `auto` (the game's
   own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2 and DuckStation; not Eden nor PPSSPP, whose
   consoles are 16:9 already. `widescreen` (`on`, `off`) draws a 4:3 game in 16:9 through each emulator's own hack
@@ -167,6 +167,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | Dolphin | — (GameCube IPL optional) | — | No |
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
+| melonDS | — (FreeBIOS and generated firmware; DS BIOS and firmware dumps not taken yet) | — | No |
 | DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | `~/.local/share/duckstation/bios/`, next to the others: DuckStation picks one per game's region | Yes |
 
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
@@ -230,7 +231,7 @@ readable.
 | Install | `emulators install <name>` asks the origin publishing the device's `arch` for its latest release, or the one tagged `--version <tag>` where versions are tags, picks the file for that `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch`, extracts it (`--appimage-extract`, offered by both the type 2 runtime and uruntime) and installs its files as `emulators/<name>/<name>-<version>-<arch>/`. When that version is still installed, it becomes current again without a download |
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install |
+| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -347,6 +348,50 @@ readable.
 - Launch: `-batch -nogui -fullscreen -- <game>`; `run --bios psx` with `-bios`: the PlayStation's own menu.
 - RetroAchievements: `[Cheevos] Username`, `Enabled`, and `Token` encrypted (AES-128-CBC, keyed by SHA-256 of
   `/etc/machine-id` and the user, base64), as DuckStation stores it. Written once RetroAchievements is in `main`.
+
+### melonDS (Nintendo DS)
+
+- Source: GitHub releases of `virtudude/melonDS`, the prerelease tag `drm-leasing` (the build the Armada Store
+  installs), moved to each new build: versions are publication times, as DuckStation's. It is upstream master
+  plus one frontend commit (`0398cc4`) that draws the DS bottom screen on a second panel. Upstream melonDS is one
+  process on one display, so both screens end up on the top panel of a dual-screen handheld, whose bottom panel is
+  a separate gamescope. aarch64 only: the fork publishes no x86_64 asset. Should it stall, armcade would build
+  upstream plus that commit itself.
+- Games: `.nds` ROMs, recognised by their cartridge header (Nintendo logo CRC `0xCF56` and the header's CRC16),
+  identified by the game code (`nds:AMCP`); no title from the ROM (its banner lies deep in the file), so the file
+  name gives it. A `.zip` holding exactly one file, a `.nds`, is a DS game too: melonDS opens the zip itself, and
+  only the header is inflated to recognise it. A zip holding more files, or none, is not a game. `games list` reads
+  a zip's directory even without `--long`, so zips of anything else drop out of the list. DSi-only games (unit code
+  3) are left out: they need DSi mode, its BIOS and NAND.
+- Config: `$XDG_CONFIG_HOME/melonDS/melonDS.toml` (package `toml`: a key is set in place, the rest of the file
+  kept). melonDS rewrites the whole file when it saves and loads one holding only some keys, the rest at defaults.
+  It has no per-game config, so every setting is the emulator's only.
+- Before each run (`Preparer`): `[Screen] UseGL = true`, as the bottom-screen lease and GL scaling need melonDS's
+  OpenGL display; `PauseLostFocus = false`, as Steam's overlay takes the focus and a paused game would wait; and
+  `[Instance0] SaveFilePath` and `SavestatePath` (see Saves).
+- Settings: `language` → `[Instance0.Firmware] Language` (the DS's 7 languages; melonDS generates its firmware
+  and applies it, no dump needed); `render_scale` → `[3D.GL] ScaleFactor` (1–16 whole, used by the OpenGL
+  renderers only). Own: `renderer` (`software`, `opengl`, `compute`) → `[3D] Renderer`, software its default and
+  the most accurate; `screen_layout` (`natural`, `vertical`, `horizontal`, `hybrid`) →
+  `[Instance0.Window0] ScreenLayout`, where both screens go on one display.
+- `controller steam` → `[Instance0] JoystickID = 0` and `[Instance0.Joystick]`, by SDL joystick index on Steam's
+  virtual Xbox 360 pad, Nintendo layout by position as Eden's (A east, B south, X north, Y west, L/R the shoulders,
+  Select/Start Back/Start, the d-pad on hat 0). `unset` removes only those keys: hotkeys bound in melonDS stay.
+- Launch: `-f <game>` (fullscreen). Steam's "Exit game" (SIGTERM) exits cleanly in this build.
+- Saves: `$XDG_DATA_HOME/melonDS/saves/<ROM name>.sav` (inside a zip, the name of the `.nds` it holds), and
+  savestates in `$XDG_DATA_HOME/melonDS/savestates/`. melonDS's default is next to the ROM, which `games move`
+  would leave behind on the old card; armcade points both at these folders before each run and creates them.
+  Saves already next to a ROM are not moved: copy them into `saves/` by hand.
+- No system files: its FreeBIOS and generated firmware run commercial games. No RetroAchievements.
+- Bottom screen: when Steam's gamescope offers a DRM lease (`wp_drm_lease_device_v1`; ArmadaOS starts it with
+  `--lease-connector DSI-2` on dual-screen devices), melonDS leases that panel, draws the bottom screen there by
+  KMS and reads its touchscreen by evdev; the window shows only the top screen. Without an offer it is plain
+  melonDS. `MELONDS_DRM_LEASE=0` disables it; `MELONDS_DRM_LEASE_CONNECTOR`, `_ROTATION` and `_TOUCH` override
+  what it detects. Armcade sets none of them.
+- Tried on the Retroid Pocket Duo (ArmadaOS `20261203.ea8e80e`) by hand, before armcade installed or ran it:
+  this build boots Mario Kart DS from a `.zip`, the bottom screen and its touch work, and exiting from Steam gives
+  the bottom panel back to ArmadaOS. Not yet validated: a run through armcade, the pad map, and the single-screen
+  Odin 3.
 
 ### PPSSPP (PSP)
 

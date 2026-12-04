@@ -17,6 +17,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/toml"
 )
 
 // Configurable is an emulator whose settings armcade reads and writes in the emulator's own config: that file is
@@ -313,6 +314,24 @@ func editINI(path string, edit func(*ini.File)) error {
 		perm = info.Mode().Perm()
 	}
 	f := ini.Parse(data)
+	edit(f)
+	if out := f.Bytes(); !bytes.Equal(out, data) {
+		return state.WriteFile(path, out, perm)
+	}
+	return nil
+}
+
+// editTOML applies edit to the TOML file at path (created when missing) and writes it only when it changed.
+func editTOML(path string, edit func(*toml.File)) error {
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	perm := fs.FileMode(0o644)
+	if info, err := os.Stat(path); err == nil {
+		perm = info.Mode().Perm()
+	}
+	f := toml.Parse(data)
 	edit(f)
 	if out := f.Bytes(); !bytes.Equal(out, data) {
 		return state.WriteFile(path, out, perm)

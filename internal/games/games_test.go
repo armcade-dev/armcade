@@ -269,6 +269,27 @@ func TestCandidatesListByNameWithoutReadingContent(t *testing.T) {
 	}
 }
 
+func TestCandidatesScreensZips(t *testing.T) {
+	dir := tree(t, map[string][]byte{
+		"Mario Kart DS.zip": systemstest.Zip(map[string]string{
+			"Mario Kart DS (Europe).nds": string(systemstest.NDSHeader("AMCP", "MARIOKARTDS", 0)),
+		}),
+		"Firmware.zip":   systemstest.Zip(map[string]string{"a.nca": "x", "b.nca": "y"}),
+		"Nintendogs.nds": systemstest.NDSHeader("ADGP", "NINTENDOGS", 0),
+	})
+	opts := Options{Systems: systems.All()}
+	want := []Candidate{
+		{filepath.Join(dir, "Mario Kart DS.zip"), "Mario Kart DS", []systems.ID{systems.NDSID}},
+		{filepath.Join(dir, "Nintendogs.nds"), "Nintendogs", []systems.ID{systems.NDSID}},
+	}
+	for range 2 {
+		got, err := Candidates(dir, opts)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("got %+v, %v; want %+v", got, err, want)
+		}
+	}
+}
+
 func TestCandidatesOfAFolderWithoutGamesIsEmptyNotNil(t *testing.T) {
 	got, err := Candidates(tree(t, map[string][]byte{"notes.txt": nil}), Options{Systems: systems.All()})
 	if err != nil || got == nil || len(got) != 0 {

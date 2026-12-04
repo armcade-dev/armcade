@@ -39,6 +39,7 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 | PSP | [PPSSPP](https://www.ppsspp.org/) |
 | PlayStation 3 | [RPCS3](https://rpcs3.net/) |
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
+| Nintendo DS | [melonDS](https://melonds.kuribo64.net/) |
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
 
 ## Devices
@@ -47,6 +48,7 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 |---|---|---|
 | AYN Thor | [ArmadaOS](https://armadaos.dev/) | Reference device |
 | AYN Odin 3 | [ArmadaOS](https://armadaos.dev/) | Test device |
+| Retroid Pocket Duo | [ArmadaOS](https://armadaos.dev/) | Test device (dual screen) |
 
 Any aarch64 SteamOS-like system with Decky Loader should work; device specifics (page size, controller names) are
 detected, not hard-coded.

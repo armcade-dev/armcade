@@ -130,6 +130,19 @@
             "message": "RPCS3 needs system files: firmware"
           }
         ]
+      },
+      {
+        "system": "nds",
+        "problems": [
+          {
+            "code": "emulator_unsupported",
+            "params": {
+              "arch": "$ARCH",
+              "system": "nds"
+            },
+            "message": "no emulator runs nds games on x86_64"
+          }
+        ]
       }
     ],
     "device": []

@@ -107,8 +107,10 @@ Reads `<dir>` (recursive by default) and stores nothing. As `ls` and `ls -l`: re
 costs from 1 ms (a Switch file) to 75 ms (a PSP CHD) a game on the Odin, so a caller that syncs a library asks for
 it only for files it does not know yet.
 
-Without `--long` nothing is opened: the files whose extension a system takes, with those `systems` (what the name
-allows, not a verdict) and the `title` of the name. `--system <s>` keeps the ones `s` takes.
+Without `--long` only zips are opened, and only their directory: a zip holding one file is listed with the systems
+that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
+their extension, with those `systems` (what the name allows, not a verdict) and the `title` of the name.
+`--system <s>` keeps the ones `s` takes.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"]}

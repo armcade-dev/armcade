@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Nintendo DS games with melonDS (aarch64): `.nds` and zipped ROMs (a zip's directory is read even without
+  `--long`, to list only zips of games); on dual-screen handhelds the bottom screen goes to the second panel, with
+  touch. Settings: `controller`, `language`, `render_scale`, `renderer`, `screen_layout`.
 - RPCS3 on x86_64: PS3 games run there too, with the builds RPCS3 publishes for it.
 - `disc_key_missing`: an encrypted PS3 ISO without its disc key next to it is a problem in `games show` and stops
   `run`, instead of RPCS3 failing to read it.

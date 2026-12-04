@@ -70,11 +70,11 @@ type Keys struct {
 
 // With returns every supported system, reading files with keys.
 func With(keys Keys) []System {
-	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}}
+	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}}
 }
 
-// Recognise identifies the game at path among the given systems: a file, or a folder a FolderSystem's marker
-// says is a game.
+// Recognise identifies the game at path among the given systems: a file, a zip holding a Zipped system's file, or a
+// folder a FolderSystem's marker says is a game.
 func Recognise(among []System, path string) (File, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -85,6 +85,9 @@ func Recognise(among []System, path string) (File, error) {
 	}
 	if info.IsDir() {
 		return recogniseDir(among, path)
+	}
+	if isZip(path) {
+		return recogniseZip(among, path)
 	}
 
 	candidates := slices.DeleteFunc(slices.Clone(among), func(s System) bool { return !takes(s, path) })
@@ -111,9 +114,16 @@ func Recognise(among []System, path string) (File, error) {
 }
 
 // Candidates returns the systems among whose extensions take path's, in among's order: what the name allows, not
-// what the file is.
+// what the file is. A zip is opened, its directory alone: it is a candidate of the Zipped systems that take the one
+// file it holds, and of none otherwise.
 func Candidates(among []System, path string) []ID {
 	ids := []ID{}
+	if isZip(path) {
+		for _, s := range zipCandidates(among, path) {
+			ids = append(ids, s.ID())
+		}
+		return ids
+	}
 	for _, s := range among {
 		if takes(s, path) {
 			ids = append(ids, s.ID())

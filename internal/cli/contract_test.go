@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite the golden files of the JSON contract")
@@ -23,6 +24,10 @@ func TestJSONContract(t *testing.T) {
 	dirs := testDirs(t)
 	roms := gameDir(t)
 	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	// Zips are screened even in the fast listing: a DS game's zip is listed, a zip of anything else is not.
+	write(t, filepath.Join(roms, "Mario Kart DS (Europe).zip"), string(systemstest.Zip(map[string]string{
+		"Mario Kart DS (Europe).nds": string(systemstest.NDSHeader("AMCP", "MARIOKARTDS", 0))})))
+	write(t, filepath.Join(roms, "manuals.zip"), string(systemstest.Zip(map[string]string{"manual.pdf": "pdf"})))
 	keys := filepath.Join(t.TempDir(), "prod.keys")
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
 	self, err := os.Executable()

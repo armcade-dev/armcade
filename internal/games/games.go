@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -28,7 +29,8 @@ type Game struct {
 	Size     int64        `json:"size"`  // bytes of Files
 }
 
-// Candidate is a file whose name some system allows: maybe a game, as nothing was read.
+// Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
+// directory alone).
 type Candidate struct {
 	Path    string       `json:"path"`
 	Title   string       `json:"title"`
@@ -89,20 +91,46 @@ func List(dir string, opts Options) (Listing, error) {
 	return listing, nil
 }
 
-// Candidates lists the files in dir whose name a system among opts.Systems allows, without reading any.
+// Candidates lists the files in dir whose name a system among opts.Systems allows. Only zips are opened, and only
+// their directory (systems.Candidates).
 func Candidates(dir string, opts Options) ([]Candidate, error) {
 	paths, err := files(dir, opts.Recursive, opts.Systems)
 	if err != nil {
 		return nil, err
 	}
+	ids := concurrently(paths, func(path string) []systems.ID { return nameSystems(opts.Systems, path) })
 	found := []Candidate{} // [] rather than null in JSON
-	for _, path := range paths {
-		if ids := nameSystems(opts.Systems, path); len(ids) > 0 {
-			found = append(found, Candidate{Path: path, Title: titles.Clean(path), Systems: ids})
+	for i, path := range paths {
+		if len(ids[i]) > 0 {
+			found = append(found, Candidate{Path: path, Title: titles.Clean(path), Systems: ids[i]})
 		}
 	}
 	slices.SortFunc(found, func(a, b Candidate) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
 	return found, nil
+}
+
+// workers bound the files read at once: a zip's directory is a seek and a small read, slow on a microSD or USB
+// disk, so a few in flight hide the latency without flooding the device.
+const workers = 8
+
+// concurrently returns f of each path, in paths' order, calling it from a fixed pool of workers.
+func concurrently[T any](paths []string, f func(string) T) []T {
+	out := make([]T, len(paths))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range min(workers, len(paths)) {
+		wg.Go(func() {
+			for i := range next {
+				out[i] = f(paths[i])
+			}
+		})
+	}
+	for i := range paths {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	return out
 }
 
 // byTitle orders games by title, without case, then by path.
