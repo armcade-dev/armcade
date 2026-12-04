@@ -23,17 +23,20 @@ type Choice struct {
 	Emulator string `json:"emulator"`
 }
 
-// Where a pick comes from.
+// Source is where a pick comes from.
+type Source string
+
+// The sources of a pick.
 const (
-	FromGame    = "game"    // the game's own choice
-	FromSystem  = "system"  // its system's choice
-	FromDefault = "default" // nothing chosen: the catalog's default for the system
+	SourceGame    Source = "game"    // the game's own choice
+	SourceSystem  Source = "system"  // its system's choice
+	SourceDefault Source = "default" // nothing chosen: the catalog's default for the system
 )
 
 // Pick is what runs a game.
 type Pick struct {
 	Build  emulators.Build
-	Source string
+	Source Source
 }
 
 // Store reads and writes the choices, for builds that run on Arch.
@@ -57,7 +60,7 @@ func (s Store) systemFile(system systems.ID) string {
 // Pick returns what runs the game at path, of system: its own choice, else its system's. A choice that no longer
 // fits (its emulator is gone, not built for the device, or does not run the system) is skipped.
 func (s Store) Pick(path string, system systems.ID) (Pick, bool, error) {
-	p, ok, err := s.read(s.gameFile(path), system, FromGame)
+	p, ok, err := s.read(s.gameFile(path), system, SourceGame)
 	if err != nil || ok {
 		return p, ok, err
 	}
@@ -71,15 +74,15 @@ func (s Store) PickFor() func(systems.File) (Pick, bool, error) {
 
 // SystemPick returns what runs games of system that have no choice of their own: its choice, else the default.
 func (s Store) SystemPick(system systems.ID) (Pick, bool, error) {
-	p, ok, err := s.read(s.systemFile(system), system, FromSystem)
+	p, ok, err := s.read(s.systemFile(system), system, SourceSystem)
 	if err != nil || ok {
 		return p, ok, err
 	}
 	b, ok := s.Builds.Default(system, s.Arch)
-	return Pick{Build: b, Source: FromDefault}, ok, nil
+	return Pick{Build: b, Source: SourceDefault}, ok, nil
 }
 
-func (s Store) read(file string, system systems.ID, source string) (Pick, bool, error) {
+func (s Store) read(file string, system systems.ID, source Source) (Pick, bool, error) {
 	var c Choice
 	found, err := state.Read(file, &c)
 	if err != nil || !found {

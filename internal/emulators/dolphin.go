@@ -87,7 +87,7 @@ var dolphinSettings = []dolphinSetting{
 	{"precompile_shaders", "", map[string]string{"on": "True", "off": "False"}, "off",
 		dolphinPlace{"GFX.ini", "Settings", "WaitForShadersBeforeStarting"},
 		dolphinPlace{"", "Video_Settings", "WaitForShadersBeforeStarting"}, &config.Spec{
-			Key: "precompile_shaders", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+			Key: "precompile_shaders", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
 			Options: []string{"on", "off"},
 			Help:    "build the shaders cached by earlier runs before the game starts: a longer start, less stutter",
 		}},
@@ -141,7 +141,7 @@ func (Dolphin) Settings() []config.Setting {
 // gameOnly returns the vocabulary's spec of key, offered for a game only.
 func gameOnly(key string) *config.Spec {
 	spec := vocabulary(key)
-	spec.Scopes = []config.Scope{config.Game}
+	spec.Scopes = []config.Scope{config.ScopeGame}
 	return &spec
 }
 

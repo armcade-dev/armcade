@@ -111,8 +111,8 @@ func TestRecogniseRejectsJunk(t *testing.T) {
 	for name, data := range tests {
 		t.Run(name, func(t *testing.T) {
 			_, err := Recognise(All(), write(t, name, data))
-			if errs.CodeOf(err) != errs.GameUnknown {
-				t.Errorf("got %v, want %s", err, errs.GameUnknown)
+			if errs.CodeOf(err) != errs.CodeGameUnknown {
+				t.Errorf("got %v, want %s", err, errs.CodeGameUnknown)
 			}
 		})
 	}
@@ -120,8 +120,8 @@ func TestRecogniseRejectsJunk(t *testing.T) {
 
 func TestRecogniseMissingFile(t *testing.T) {
 	_, err := Recognise(All(), filepath.Join(t.TempDir(), "gone.nsp"))
-	if errs.CodeOf(err) != errs.GameMissing {
-		t.Errorf("got %v, want %s", err, errs.GameMissing)
+	if errs.CodeOf(err) != errs.CodeGameMissing {
+		t.Errorf("got %v, want %s", err, errs.CodeGameMissing)
 	}
 }
 

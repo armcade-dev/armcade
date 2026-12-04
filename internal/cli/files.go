@@ -130,7 +130,7 @@ func emulatorExecutable(ctx context.Context, env *Env, e emulators.Emulator) (st
 		return "", err
 	}
 	exe, err := store.CurrentExecutable(b)
-	if errs.CodeOf(err) == errs.EmulatorMissing {
+	if errs.CodeOf(err) == errs.CodeEmulatorMissing {
 		if _, err := installRelease(ctx, env, b, ""); err != nil {
 			return "", err
 		}
@@ -156,7 +156,7 @@ func parseFiles(e emulators.Emulator, args []string) ([]pickedFile, error) {
 			return nil, errs.UsageOf("want <key>=<path>, got " + arg)
 		}
 		if !slices.Contains(keys, key) {
-			return nil, errs.New(errs.SystemFileUnknown, errs.Params{"emulator": e.ID(), "key": key, "keys": keys},
+			return nil, errs.New(errs.CodeSystemFileUnknown, errs.Params{"emulator": e.ID(), "key": key, "keys": keys},
 				fmt.Sprintf("%s reads no %s (it reads: %s)", e.Name(), key, strings.Join(keys, ", ")))
 		}
 		if slices.ContainsFunc(picked, func(p pickedFile) bool { return p.key == key }) {

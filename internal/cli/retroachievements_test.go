@@ -109,5 +109,5 @@ func TestStatusOfflineStillTellsWhoIsSignedIn(t *testing.T) {
 type offlineRA struct{}
 
 func (offlineRA) RoundTrip(*http.Request) (*http.Response, error) {
-	return nil, errs.New(errs.Internal, nil, "offline")
+	return nil, errs.New(errs.CodeInternal, nil, "offline")
 }

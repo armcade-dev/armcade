@@ -10,11 +10,11 @@ func TestCodeOf(t *testing.T) {
 	coded := NotFoundOf("emulator", "cemu")
 	tests := map[string]struct {
 		err  error
-		want string
+		want Code
 	}{
-		"coded":   {coded, NotFound},
-		"wrapped": {fmt.Errorf("install: %w", coded), NotFound},
-		"joined":  {errors.Join(errors.New("log write failed"), coded), NotFound},
+		"coded":   {coded, CodeNotFound},
+		"wrapped": {fmt.Errorf("install: %w", coded), CodeNotFound},
+		"joined":  {errors.Join(errors.New("log write failed"), coded), CodeNotFound},
 		"plain":   {errors.New("boom"), ""},
 		"nil":     {nil, ""},
 	}

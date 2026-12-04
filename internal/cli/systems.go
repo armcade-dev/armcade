@@ -14,9 +14,9 @@ func newSystemsCmd(env *Env) *cobra.Command {
 
 // systemPick is the emulator a system's games run with, when they have no choice of their own.
 type systemPick struct {
-	System   systems.ID `json:"system"`
-	Emulator string     `json:"emulator,omitempty"` // "" when none is built for the device
-	Choice   string     `json:"choice"`             // system or default
+	System   systems.ID     `json:"system"`
+	Emulator string         `json:"emulator,omitempty"` // "" when none is built for the device
+	Choice   choices.Source `json:"choice"`             // system or default
 }
 
 type systemsOutput struct {
@@ -26,7 +26,7 @@ type systemsOutput struct {
 func (o systemsOutput) String() string {
 	rows := make([][]string, len(o.Systems))
 	for i, s := range o.Systems {
-		rows[i] = []string{string(s.System), s.Emulator, s.Choice}
+		rows[i] = []string{string(s.System), s.Emulator, string(s.Choice)}
 	}
 	return table([]string{"SYSTEM", "EMULATOR", "CHOICE"}, rows)
 }
@@ -34,7 +34,7 @@ func (o systemsOutput) String() string {
 func pickOf(chosen choices.Store, system systems.ID) (systemPick, error) {
 	p, ok, err := chosen.SystemPick(system)
 	if err != nil || !ok {
-		return systemPick{System: system, Choice: choices.FromDefault}, err
+		return systemPick{System: system, Choice: choices.SourceDefault}, err
 	}
 	return systemPick{System: system, Emulator: p.Build.ID, Choice: p.Source}, nil
 }
@@ -65,7 +65,7 @@ func newSystemsListCmd(env *Env) *cobra.Command {
 type systemUseOutput systemPick
 
 func (o systemUseOutput) String() string {
-	return string(o.System) + " games run with " + o.Emulator + " (" + o.Choice + ")"
+	return string(o.System) + " games run with " + o.Emulator + " (" + string(o.Choice) + ")"
 }
 
 func newSystemsUseCmd(env *Env) *cobra.Command {

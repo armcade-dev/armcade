@@ -45,7 +45,7 @@ func TestReadCorrupt(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Read(path, &doc{}); errs.CodeOf(err) != errs.StateCorrupt {
-		t.Errorf("got %v, want %s", err, errs.StateCorrupt)
+	if _, err := Read(path, &doc{}); errs.CodeOf(err) != errs.CodeStateCorrupt {
+		t.Errorf("got %v, want %s", err, errs.CodeStateCorrupt)
 	}
 }

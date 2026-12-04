@@ -75,13 +75,13 @@ func (f fixture) installFiles(t *testing.T) {
 	}
 }
 
-func codes(t *testing.T, f fixture) []string {
+func codes(t *testing.T, f fixture) []errs.Code {
 	t.Helper()
 	problems, err := New(f.store, emulators.Home{Data: f.userData}).Emulator(eden)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := []string{}
+	out := []errs.Code{}
 	for _, p := range problems {
 		out = append(out, p.Code)
 	}
@@ -91,12 +91,12 @@ func codes(t *testing.T, f fixture) []string {
 func TestEmulatorProblems(t *testing.T) {
 	tests := map[string]struct {
 		install, files bool
-		want           []string
+		want           []errs.Code
 	}{
-		"nothing done":           {false, false, []string{errs.EmulatorMissing, errs.SystemFilesMissing}},
-		"installed, no files":    {true, false, []string{errs.SystemFilesMissing}},
-		"files, not installed":   {false, true, []string{errs.EmulatorMissing}},
-		"installed, files there": {true, true, []string{}},
+		"nothing done":           {false, false, []errs.Code{errs.CodeEmulatorMissing, errs.CodeSystemFilesMissing}},
+		"installed, no files":    {true, false, []errs.Code{errs.CodeSystemFilesMissing}},
+		"files, not installed":   {false, true, []errs.Code{errs.CodeEmulatorMissing}},
+		"installed, files there": {true, true, []errs.Code{}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -122,7 +122,7 @@ func TestGameReportsAnEncryptedN3DSDump(t *testing.T) {
 	write(t, decrypted, string(systemstest.NCSD(0x0004000000123400, true)))
 
 	got := Game(systems.N3DSID, encrypted)
-	if len(got) != 1 || got[0].Code != errs.GameEncrypted || got[0].Params["path"] != encrypted {
+	if len(got) != 1 || got[0].Code != errs.CodeGameEncrypted || got[0].Params["path"] != encrypted {
 		t.Errorf("encrypted dump: problems %+v, want one game_encrypted for %s", got, encrypted)
 	}
 	if got := Game(systems.N3DSID, decrypted); len(got) != 0 {

@@ -24,7 +24,7 @@ func Read(path string, v any) (found bool, err error) {
 		return false, err
 	}
 	if err := json.Unmarshal(data, v); err != nil {
-		return false, errs.New(errs.StateCorrupt, errs.Params{"file": path}, "corrupt file "+path+": "+err.Error())
+		return false, errs.New(errs.CodeStateCorrupt, errs.Params{"file": path}, "corrupt file "+path+": "+err.Error())
 	}
 	return true, nil
 }

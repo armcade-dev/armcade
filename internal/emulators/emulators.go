@@ -189,6 +189,6 @@ func MissingSystemFiles(e Emulator, installed map[string]string) *errs.Error {
 	if len(missing) == 0 {
 		return nil
 	}
-	return errs.New(errs.SystemFilesMissing, errs.Params{"emulator": e.ID(), "keys": missing},
+	return errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": e.ID(), "keys": missing},
 		fmt.Sprintf("%s needs system files: %s", e.Name(), strings.Join(missing, ", ")))
 }

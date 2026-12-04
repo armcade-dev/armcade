@@ -93,7 +93,7 @@ func targets(g Game, destdir string) (Copied, error) {
 	for i, src := range g.Files {
 		dst := filepath.Join(destdir, filepath.Base(src))
 		if _, err := os.Lstat(dst); err == nil {
-			return Copied{}, errs.New(errs.AlreadyExists, errs.Params{"path": dst}, dst+" already exists")
+			return Copied{}, errs.New(errs.CodeAlreadyExists, errs.Params{"path": dst}, dst+" already exists")
 		}
 		out.Files[i] = dst
 	}
@@ -108,7 +108,7 @@ func (t Transfer) room(destdir string, needed int64) error {
 		return err
 	}
 	if free < uint64(needed) {
-		return errs.New(errs.DiskLow, errs.Params{"path": destdir, "free": free, "needed": needed},
+		return errs.New(errs.CodeDiskLow, errs.Params{"path": destdir, "free": free, "needed": needed},
 			fmt.Sprintf("%d MB free in %s, the game needs %d MB", free>>20, destdir, needed>>20))
 	}
 	return nil
@@ -128,7 +128,7 @@ func (t Transfer) copyFile(ctx context.Context, src, dst string, done *int64) (e
 	defer func() { err = errors.Join(err, out.Close()) }()
 	for {
 		if ctx.Err() != nil {
-			return errs.New(errs.Cancelled, nil, "cancelled")
+			return errs.New(errs.CodeCancelled, nil, "cancelled")
 		}
 		n, err := io.CopyN(out, in, chunk)
 		*done += n
@@ -141,14 +141,14 @@ func (t Transfer) copyFile(ctx context.Context, src, dst string, done *int64) (e
 		}
 	}
 	if ctx.Err() != nil {
-		return errs.New(errs.Cancelled, nil, "cancelled")
+		return errs.New(errs.CodeCancelled, nil, "cancelled")
 	}
 	if err := out.Sync(); err != nil {
 		return err
 	}
 	// Flushing a big file to a slow card takes seconds: a SIGTERM meanwhile still cancels.
 	if ctx.Err() != nil {
-		return errs.New(errs.Cancelled, nil, "cancelled")
+		return errs.New(errs.CodeCancelled, nil, "cancelled")
 	}
 	return nil
 }
@@ -228,14 +228,14 @@ func (t Transfer) moveByCopy(ctx context.Context, g Game, destdir string) (Copie
 	}
 	if ctx.Err() != nil { // stopped while the copy finished: the game stays where it was
 		_ = Remove(Game{Files: out.Files})
-		return Copied{}, errs.New(errs.Cancelled, nil, "cancelled")
+		return Copied{}, errs.New(errs.CodeCancelled, nil, "cancelled")
 	}
 	for i, src := range g.Files {
 		a, errA := entrySize(src)
 		b, errB := entrySize(out.Files[i])
 		if err := errors.Join(errA, errB); err != nil || a != b {
 			_ = Remove(Game{Files: out.Files}) // the sources are still there: drop the bad copy
-			return Copied{}, errs.New(errs.IOFailed, errs.Params{"path": out.Files[i], "op": "copy"},
+			return Copied{}, errs.New(errs.CodeIOFailed, errs.Params{"path": out.Files[i], "op": "copy"},
 				"the copy of "+src+" differs in size")
 		}
 	}
@@ -305,7 +305,7 @@ func CheckWhole(g Game, among []systems.System) error {
 		return nil
 	}
 	holds := func(inner string) error {
-		return errs.New(errs.HoldsGames, errs.Params{"path": g.Path, "game": inner},
+		return errs.New(errs.CodeHoldsGames, errs.Params{"path": g.Path, "game": inner},
 			g.Path+" holds another game, "+inner+": move or remove them one by one")
 	}
 	return filepath.WalkDir(g.Path, func(path string, d fs.DirEntry, err error) error {

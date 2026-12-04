@@ -78,7 +78,7 @@ func With(keys Keys) []System {
 func Recognise(among []System, path string) (File, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return File{}, errs.New(errs.GameMissing, errs.Params{"path": path}, "game file not found: "+path)
+		return File{}, errs.New(errs.CodeGameMissing, errs.Params{"path": path}, "game file not found: "+path)
 	}
 	if err != nil {
 		return File{}, err
@@ -212,5 +212,5 @@ func findMarker(dir, marker string) string {
 }
 
 func unknown(path string) error {
-	return errs.New(errs.GameUnknown, errs.Params{"path": path}, "not a game of any supported system: "+path)
+	return errs.New(errs.CodeGameUnknown, errs.Params{"path": path}, "not a game of any supported system: "+path)
 }

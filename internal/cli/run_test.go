@@ -16,7 +16,7 @@ func TestRunMissingGameThenLast(t *testing.T) {
 	game := filepath.Join(t.TempDir(), "Mario Kart 8 Deluxe.nsp")
 
 	r := runIn(t, dirs, "--json", "run", game)
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.GameMissing {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeGameMissing {
 		t.Fatalf("run: code %d, envelope %+v", r.code, d)
 	}
 
@@ -25,14 +25,14 @@ func TestRunMissingGameThenLast(t *testing.T) {
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &last); err != nil {
 		t.Fatal(err)
 	}
-	if r.code != ExitOK || last.Status != run.Failed || last.Error == nil || last.Error.Code != errs.GameMissing {
+	if r.code != ExitOK || last.Status != run.StatusFailed || last.Error == nil || last.Error.Code != errs.CodeGameMissing {
 		t.Errorf("last: code %d, result %+v", r.code, last)
 	}
 }
 
 func TestRunLastWithoutRuns(t *testing.T) {
 	r := armcade(t, "--json", "run", "--last")
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.NotFound {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeNotFound {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }

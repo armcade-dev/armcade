@@ -104,7 +104,7 @@ func (Eden) InstallSystemFile(home Home, key, path string) error {
 	userData := home.Data
 	if name, ok := edenKeyFiles[key]; ok {
 		if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
-			return errs.New(errs.InvalidFile, errs.Params{"key": key, "path": path}, key+" must be a file: "+path)
+			return errs.New(errs.CodeInvalidFile, errs.Params{"key": key, "path": path}, key+" must be a file: "+path)
 		}
 		return copyFile(path, filepath.Join(edenKeys(userData), name))
 	}

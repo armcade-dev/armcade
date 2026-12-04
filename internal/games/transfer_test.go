@@ -90,7 +90,7 @@ func TestCopyIntoItsOwnFolderIsAlreadyExists(t *testing.T) {
 	before, _ := os.ReadFile(g.Path)
 	_, err := roomy().Copy(t.Context(), g, filepath.Dir(g.Path))
 	e, ok := errors.AsType[*errs.Error](err)
-	if !ok || e.Code != errs.AlreadyExists || e.Params["path"] != g.Path {
+	if !ok || e.Code != errs.CodeAlreadyExists || e.Params["path"] != g.Path {
 		t.Fatalf("got %v, want already_exists for %s", err, g.Path)
 	}
 	if after, _ := os.ReadFile(g.Path); !bytes.Equal(before, after) || len(names(t, filepath.Dir(g.Path))) != 3 {
@@ -105,7 +105,7 @@ func TestCopyWithoutRoomIsDiskLow(t *testing.T) {
 	tr.Free = func(string) (uint64, error) { return uint64(g.Size - 1), nil }
 	_, err := tr.Copy(t.Context(), g, dest)
 	e, ok := errors.AsType[*errs.Error](err)
-	if !ok || e.Code != errs.DiskLow || e.Params["needed"] != g.Size || e.Params["free"] != uint64(g.Size-1) {
+	if !ok || e.Code != errs.CodeDiskLow || e.Params["needed"] != g.Size || e.Params["free"] != uint64(g.Size-1) {
 		t.Fatalf("got %v, want disk_low", err)
 	}
 	if n := names(t, dest); len(n) != 0 {
@@ -120,7 +120,7 @@ func TestCopyCancelledLeavesNothing(t *testing.T) {
 	tr := roomy()
 	tr.Progress = func(int64) { cancel() }
 	_, err := tr.Copy(ctx, g, dest)
-	if errs.CodeOf(err) != errs.Cancelled {
+	if errs.CodeOf(err) != errs.CodeCancelled {
 		t.Fatalf("got %v, want cancelled", err)
 	}
 	if n := names(t, dest); len(n) != 0 {
@@ -251,7 +251,7 @@ func TestMoveAcrossFileSystemsWithoutRoomKeepsTheSource(t *testing.T) {
 	before := contents(t, g)
 	tr := otherFileSystem()
 	tr.Free = func(string) (uint64, error) { return 0, nil }
-	if _, err := tr.Move(t.Context(), g, t.TempDir()); errs.CodeOf(err) != errs.DiskLow {
+	if _, err := tr.Move(t.Context(), g, t.TempDir()); errs.CodeOf(err) != errs.CodeDiskLow {
 		t.Fatalf("got %v, want disk_low", err)
 	}
 	if after := contents(t, g); !slices.EqualFunc(before, after, bytes.Equal) {
@@ -270,7 +270,7 @@ func TestMoveAcrossFileSystemsCancelledKeepsTheSource(t *testing.T) {
 			cancel()
 		}
 	}
-	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.CodeCancelled {
 		t.Fatalf("got %v, want cancelled", err)
 	}
 	if after := contents(t, g); !slices.EqualFunc(before, after, bytes.Equal) || len(names(t, dest)) != 0 {
@@ -301,7 +301,7 @@ func TestMoveCancelledOnceTheCopyIsDoneKeepsTheSource(t *testing.T) {
 		cancel() // SIGTERM while the copy finishes (its last sync, its renames)
 		return os.Rename(oldpath, newpath)
 	}
-	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.CodeCancelled {
 		t.Fatalf("got %v, want cancelled", err)
 	}
 	if after := contents(t, g); !slices.EqualFunc(before, after, bytes.Equal) || len(names(t, dest)) != 0 {
@@ -391,7 +391,7 @@ func TestCopyAFolderGameCancelledLeavesNothing(t *testing.T) {
 			cancel()
 		}
 	}
-	if _, err := tr.Copy(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+	if _, err := tr.Copy(ctx, g, dest); errs.CodeOf(err) != errs.CodeCancelled {
 		t.Fatalf("got %v, want cancelled", err)
 	}
 	if n := names(t, dest); len(n) != 0 {
@@ -437,7 +437,7 @@ func TestMoveAFolderGameCancelledKeepsTheSource(t *testing.T) {
 			cancel()
 		}
 	}
-	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.Cancelled {
+	if _, err := tr.Move(ctx, g, dest); errs.CodeOf(err) != errs.CodeCancelled {
 		t.Fatalf("got %v, want cancelled", err)
 	}
 	if !sameTree(t, filepath.Join(before, "Blur"), g.Path) || len(names(t, dest)) != 0 {
@@ -488,7 +488,7 @@ func TestCopyOrMoveIntoTheGameItselfIsRefused(t *testing.T) {
 		"copy": func() (Copied, error) { return roomy().Copy(t.Context(), g, inside) },
 		"move": func() (Copied, error) { return roomy().Move(t.Context(), g, inside) },
 	} {
-		if _, err := op(); errs.CodeOf(err) != errs.Usage {
+		if _, err := op(); errs.CodeOf(err) != errs.CodeUsage {
 			t.Errorf("%s: got %v, want usage", name, err)
 		}
 		if _, err := os.Stat(inside); !errors.Is(err, fs.ErrNotExist) {
@@ -507,7 +507,7 @@ func TestCheckWholeRefusesAFolderHoldingOtherGames(t *testing.T) {
 		"nsp/GAME/ID.TXT":         []byte("BCUS98208"),
 		"nsp/deep/Mario.nsp":      nil,
 	})
-	for name, want := range map[string]string{"ps3": errs.HoldsGames, "nsp": errs.HoldsGames, "alone": ""} {
+	for name, want := range map[string]errs.Code{"ps3": errs.CodeHoldsGames, "nsp": errs.CodeHoldsGames, "alone": ""} {
 		f, err := systems.Recognise(among, filepath.Join(root, name))
 		if err != nil {
 			t.Fatal(err)

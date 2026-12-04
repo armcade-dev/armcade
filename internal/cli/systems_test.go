@@ -11,12 +11,12 @@ func TestSystemsUse(t *testing.T) {
 	dirs := testDirs(t)
 	steps := []struct {
 		args []string
-		code string // "" when it succeeds
+		code errs.Code // "" when it succeeds
 	}{
 		{[]string{"systems", "use", "switch", "eden-nightly-gcc"}, ""},
-		{[]string{"systems", "use", "ps9", "eden"}, errs.NotFound},
-		{[]string{"systems", "use", "switch", "cemu"}, errs.NotFound},
-		{[]string{"systems", "use", "switch"}, errs.Usage},
+		{[]string{"systems", "use", "ps9", "eden"}, errs.CodeNotFound},
+		{[]string{"systems", "use", "switch", "cemu"}, errs.CodeNotFound},
+		{[]string{"systems", "use", "switch"}, errs.CodeUsage},
 		{[]string{"systems", "use", "switch", "--default"}, ""},
 	}
 	for _, s := range steps {

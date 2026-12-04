@@ -97,14 +97,14 @@ func TestRecogniseAFolderThroughItsMarker(t *testing.T) {
 		t.Errorf("game folder: got %+v, %v", f, err)
 	}
 	for name, dir := range map[string]string{"refused": refused, "plain": plain} {
-		if _, err := Recognise(among, dir); errs.CodeOf(err) != errs.GameUnknown {
+		if _, err := Recognise(among, dir); errs.CodeOf(err) != errs.CodeGameUnknown {
 			t.Errorf("%s folder: got %v, want game_unknown", name, err)
 		}
 	}
-	if _, err := Recognise([]System{PS2{}}, game); errs.CodeOf(err) != errs.GameUnknown {
+	if _, err := Recognise([]System{PS2{}}, game); errs.CodeOf(err) != errs.CodeGameUnknown {
 		t.Errorf("no system takes folders: got %v, want game_unknown", err)
 	}
-	if _, err := Recognise(among, filepath.Join(root, "gone.txt")); errs.CodeOf(err) != errs.GameMissing {
+	if _, err := Recognise(among, filepath.Join(root, "gone.txt")); errs.CodeOf(err) != errs.CodeGameMissing {
 		t.Errorf("missing path of no system's extension: got %v, want game_missing", err)
 	}
 }

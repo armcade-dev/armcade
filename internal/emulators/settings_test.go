@@ -477,7 +477,7 @@ func TestDolphinWidescreenIsItsHackForAGameCubeGame(t *testing.T) {
 	}
 	// GFX.ini is shared with the Wii, whose games are 16:9 already: only a GameCube game takes it.
 	for _, s := range (Dolphin{}).Settings() {
-		if s.Key == config.Widescreen && (!slices.Equal(s.Scopes, []config.Scope{config.Game}) ||
+		if s.Key == config.Widescreen && (!slices.Equal(s.Scopes, []config.Scope{config.ScopeGame}) ||
 			!slices.Equal(s.Systems, []systems.ID{systems.GameCubeID})) {
 			t.Errorf("widescreen offered at %v for %v, want only for a GameCube game", s.Scopes, s.Systems)
 		}

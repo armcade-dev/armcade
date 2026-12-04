@@ -45,19 +45,19 @@ func TestLoginReturnsTheAccountsToken(t *testing.T) {
 
 func TestRefusedAndUnreachable(t *testing.T) {
 	c := server(t)
-	if _, _, err := c.Login(context.Background(), "ana", "wrong"); errs.CodeOf(err) != errs.AuthFailed {
+	if _, _, err := c.Login(context.Background(), "ana", "wrong"); errs.CodeOf(err) != errs.CodeAuthFailed {
 		t.Errorf("wrong password: %v", err)
 	}
-	if _, err := c.Check(context.Background(), Account{User: "ana", Token: "old"}); errs.CodeOf(err) != errs.AuthFailed {
+	if _, err := c.Check(context.Background(), Account{User: "ana", Token: "old"}); errs.CodeOf(err) != errs.CodeAuthFailed {
 		t.Errorf("revoked token: %v", err)
 	}
 	c.URL += "/nothing-here"
-	if _, _, err := c.Login(context.Background(), "ana", "pw"); errs.CodeOf(err) != errs.DownloadFailed {
+	if _, _, err := c.Login(context.Background(), "ana", "pw"); errs.CodeOf(err) != errs.CodeDownloadFailed {
 		t.Errorf("not the API: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := c.Login(ctx, "ana", "pw"); errs.CodeOf(err) != errs.Cancelled {
+	if _, _, err := c.Login(ctx, "ana", "pw"); errs.CodeOf(err) != errs.CodeCancelled {
 		t.Errorf("cancelled: %v", err)
 	}
 }

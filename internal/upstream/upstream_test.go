@@ -88,11 +88,12 @@ func TestForgejoReleaseLinkingItsBuilds(t *testing.T) {
 func TestForgejoErrors(t *testing.T) {
 	srv := forge(t)
 	tests := map[string]struct {
-		repo, version, code string
+		repo, version string
+		code          errs.Code
 	}{
-		"unknown version": {"eden-emu/eden", "v9", errs.NotFound},
-		"no release":      {"other/repo", "", errs.NotFound},
-		"server error":    {"broken/repo", "", errs.DownloadFailed},
+		"unknown version": {"eden-emu/eden", "v9", errs.CodeNotFound},
+		"no release":      {"other/repo", "", errs.CodeNotFound},
+		"server error":    {"broken/repo", "", errs.CodeDownloadFailed},
 	}
 	for name, tt := range tests {
 		_, err := releases(t, srv, tt.repo).Release(t.Context(), tt.version)
@@ -118,16 +119,16 @@ func TestDownload(t *testing.T) {
 	if b, _ := io.ReadAll(body); string(b) != "bytes" {
 		t.Errorf("got %q", b)
 	}
-	if _, _, err := Download(t.Context(), srv.Client(), srv.URL+"/gone"); errs.CodeOf(err) != errs.DownloadFailed {
-		t.Errorf("missing file: got %v, want %s", err, errs.DownloadFailed)
+	if _, _, err := Download(t.Context(), srv.Client(), srv.URL+"/gone"); errs.CodeOf(err) != errs.CodeDownloadFailed {
+		t.Errorf("missing file: got %v, want %s", err, errs.CodeDownloadFailed)
 	}
 	cut, _, err := Download(t.Context(), srv.Client(), srv.URL+"/cut")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = cut.Close() }()
-	if _, err := io.ReadAll(cut); errs.CodeOf(err) != errs.DownloadFailed {
-		t.Errorf("cut connection: got %v, want %s", err, errs.DownloadFailed)
+	if _, err := io.ReadAll(cut); errs.CodeOf(err) != errs.CodeDownloadFailed {
+		t.Errorf("cut connection: got %v, want %s", err, errs.CodeDownloadFailed)
 	}
 }
 
@@ -144,11 +145,11 @@ func TestResolve(t *testing.T) {
 	if err != nil || b != (Build{Version: "v0.2.1", URL: "https://dl/x.AppImage"}) {
 		t.Errorf("aarch64: got %+v, %v", b, err)
 	}
-	if _, err := Resolve(t.Context(), srv.Client(), "eden", entry, platform.AMD64, ""); errs.CodeOf(err) != errs.BuildUnavailable {
-		t.Errorf("x86_64: got %v, want %s", err, errs.BuildUnavailable)
+	if _, err := Resolve(t.Context(), srv.Client(), "eden", entry, platform.AMD64, ""); errs.CodeOf(err) != errs.CodeBuildUnavailable {
+		t.Errorf("x86_64: got %v, want %s", err, errs.CodeBuildUnavailable)
 	}
-	if _, err := Resolve(t.Context(), srv.Client(), "eden", entry, "riscv64", ""); errs.CodeOf(err) != errs.BuildUnavailable {
-		t.Errorf("riscv64: got %v, want %s", err, errs.BuildUnavailable)
+	if _, err := Resolve(t.Context(), srv.Client(), "eden", entry, "riscv64", ""); errs.CodeOf(err) != errs.CodeBuildUnavailable {
+		t.Errorf("riscv64: got %v, want %s", err, errs.CodeBuildUnavailable)
 	}
 }
 
@@ -156,8 +157,8 @@ func TestDownloadCancelled(t *testing.T) {
 	srv := forge(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel() // as Ctrl-C or SIGTERM would
-	if _, _, err := Download(ctx, srv.Client(), srv.URL+"/file"); errs.CodeOf(err) != errs.Cancelled {
-		t.Errorf("got %v, want %s", err, errs.Cancelled)
+	if _, _, err := Download(ctx, srv.Client(), srv.URL+"/file"); errs.CodeOf(err) != errs.CodeCancelled {
+		t.Errorf("got %v, want %s", err, errs.CodeCancelled)
 	}
 }
 
@@ -182,11 +183,11 @@ func TestDolphinRelease(t *testing.T) {
 	if rel.Version != "2609-332" || !ok || a.URL != "https://dl/builds/1b/7c/dolphin-master-2609-332-arm64.AppImage" {
 		t.Errorf("got %+v, asset %+v", rel, a)
 	}
-	if _, err := r.Release(t.Context(), "2509"); errs.CodeOf(err) != errs.NotFound {
-		t.Errorf("an older version: got %v, want %s", err, errs.NotFound)
+	if _, err := r.Release(t.Context(), "2509"); errs.CodeOf(err) != errs.CodeNotFound {
+		t.Errorf("an older version: got %v, want %s", err, errs.CodeNotFound)
 	}
 	other, _ := For(catalog.Origin{Type: "dolphin", URL: srv.URL, Track: "nope"}, srv.Client())
-	if _, err := other.Release(t.Context(), ""); errs.CodeOf(err) != errs.NotFound {
+	if _, err := other.Release(t.Context(), ""); errs.CodeOf(err) != errs.CodeNotFound {
 		t.Errorf("an unknown track: got %v", err)
 	}
 }
@@ -217,7 +218,7 @@ func TestGitHubPicksTheNewestReleaseWhoseTagMatches(t *testing.T) {
 		if old, err := r.Release(t.Context(), "2.9.6"); err != nil || old.Version != "2.9.6" {
 			t.Errorf("a given version: %+v, %v", old, err)
 		}
-		if _, err := r.Release(t.Context(), "9.9.9"); errs.CodeOf(err) != errs.NotFound {
+		if _, err := r.Release(t.Context(), "9.9.9"); errs.CodeOf(err) != errs.CodeNotFound {
 			t.Errorf("an unknown version: %v", err)
 		}
 	}
@@ -241,7 +242,7 @@ func TestGitHubVersionsARollingTagByWhenItWasPublished(t *testing.T) {
 	if same, err := r.Release(t.Context(), "20261126.0140"); err != nil || same.Version != rel.Version {
 		t.Errorf("the newest by its version: %+v, %v", same, err)
 	}
-	if _, err := r.Release(t.Context(), "20261119.0313"); errs.CodeOf(err) != errs.NotFound {
+	if _, err := r.Release(t.Context(), "20261119.0313"); errs.CodeOf(err) != errs.CodeNotFound {
 		t.Errorf("an older build: %v, want not_found", err)
 	}
 }
@@ -267,7 +268,7 @@ func TestGitHubWithoutTagsReadsTheLatestReleaseVersionedByName(t *testing.T) {
 	if same, err := r.Release(t.Context(), "0.0.44-20683"); err != nil || same.Version != rel.Version {
 		t.Errorf("the newest by its version: %+v, %v", same, err)
 	}
-	if _, err := r.Release(t.Context(), "0.0.37-18146"); errs.CodeOf(err) != errs.NotFound {
+	if _, err := r.Release(t.Context(), "0.0.37-18146"); errs.CodeOf(err) != errs.CodeNotFound {
 		t.Errorf("an older build: %v, want not_found", err)
 	}
 }
@@ -307,7 +308,7 @@ func TestGitHubLooksForATagPastTheFirstPageOfReleases(t *testing.T) {
 	}
 	none, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "ARMSX2/ARMSX2",
 		Tags: regexp.MustCompile(`^v`)}, srv.Client())
-	if _, err := none.Release(t.Context(), ""); errs.CodeOf(err) != errs.NotFound {
+	if _, err := none.Release(t.Context(), ""); errs.CodeOf(err) != errs.CodeNotFound {
 		t.Errorf("no tag matching: %v, want not_found", err)
 	}
 }

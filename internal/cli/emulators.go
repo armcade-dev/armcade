@@ -182,7 +182,7 @@ func availableBuild(ctx context.Context, env *Env, id string) (emulators.Build, 
 		return emulators.Build{}, errs.NotFoundOf("emulator", id)
 	}
 	if !b.RunsOn(env.Arch) {
-		return emulators.Build{}, errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": b.ID, "arch": env.Arch},
+		return emulators.Build{}, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"emulator": b.ID, "arch": env.Arch},
 			fmt.Sprintf("%s is not built for %s", b.Name, env.Arch))
 	}
 	return b, nil
@@ -327,7 +327,7 @@ func updateTargets(ctx context.Context, env *Env, args []string) ([]updateTarget
 		case s.Current != nil:
 			targets = append(targets, updateTarget{among[i], s.Current.Version})
 		case len(args) == 1:
-			return nil, errs.New(errs.EmulatorMissing, errs.Params{"emulator": s.ID}, s.Name+" is not installed")
+			return nil, errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": s.ID}, s.Name+" is not installed")
 		}
 	}
 	return targets, nil

@@ -79,7 +79,7 @@ var edenEnums = []qtEnum{
 	}, "1", nil},
 	{"console_mode", "System", "use_docked_mode", map[string]string{"handheld": "0", "docked": "1"}, "docked",
 		&config.Spec{
-			Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+			Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
 			Options: []string{"docked", "handheld"},
 			Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld",
 		}},
@@ -88,7 +88,7 @@ var edenEnums = []qtEnum{
 	edenCPUBackend(runtime.GOARCH),
 	{"gpu_accuracy", "Renderer", "gpu_accuracy", map[string]string{"low": "0", "medium": "1", "high": "2"}, "medium",
 		&config.Spec{
-			Key: "gpu_accuracy", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+			Key: "gpu_accuracy", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
 			Options: []string{"low", "medium", "high"},
 			Help:    "how exactly the Switch's GPU is emulated: low is fastest, high fixes games that draw wrong",
 		}},
@@ -102,7 +102,7 @@ func edenCPUBackend(goarch string) qtEnum {
 		values["nce"], def = "1", "nce"
 	}
 	return qtEnum{"cpu_backend", "Cpu", "cpu_backend", values, def, &config.Spec{
-		Key: "cpu_backend", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
+		Key: "cpu_backend", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
 		Options: []string{"nce", "dynarmic"},
 		Help:    "run the game's code natively (nce, fastest) or recompiled (dynarmic, for games nce breaks)",
 	}}

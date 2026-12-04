@@ -32,7 +32,7 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 	problems := []*errs.Error{}
 	if _, err := c.store.CurrentExecutable(b); err != nil {
 		coded, ok := errors.AsType[*errs.Error](err)
-		if !ok || coded.Code != errs.EmulatorMissing {
+		if !ok || coded.Code != errs.CodeEmulatorMissing {
 			return nil, err
 		}
 		problems = append(problems, coded)
@@ -61,11 +61,11 @@ func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
 // encrypted 3DS dump.
 func Game(system systems.ID, path string) []*errs.Error {
 	if system == systems.PS3ID && systems.DiscKeyMissing(path) {
-		return []*errs.Error{errs.New(errs.DiscKeyMissing, errs.Params{"path": path},
+		return []*errs.Error{errs.New(errs.CodeDiscKeyMissing, errs.Params{"path": path},
 			"an encrypted PS3 ISO needs its disc key next to it (a .dkey with the ISO's name): "+path)}
 	}
 	if system == systems.N3DSID && systems.N3DSEncrypted(path) {
-		return []*errs.Error{errs.New(errs.GameEncrypted, errs.Params{"path": path},
+		return []*errs.Error{errs.New(errs.CodeGameEncrypted, errs.Params{"path": path},
 			"encrypted 3DS dump: decrypt it (GodMode9) to play it with Azahar: "+path)}
 	}
 	return nil

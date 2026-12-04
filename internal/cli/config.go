@@ -55,7 +55,7 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 		case t.System != "" && t.System != f.System:
 			return config.Target{}, errs.UsageOf(fmt.Sprintf("--system %s, but the game is a %s game", t.System, f.System))
 		case f.Identity == "":
-			return config.Target{}, errs.New(errs.GameUnidentified, errs.Params{"path": f.Path},
+			return config.Target{}, errs.New(errs.CodeGameUnidentified, errs.Params{"path": f.Path},
 				"cannot tell which game this is, to keep its own settings: "+f.Path)
 		}
 		t = config.GameTarget(e.ID(), f.Identity)
@@ -65,7 +65,7 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 }
 
 func unsupported(e emulators.Emulator, system systems.ID) error {
-	return errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": e.ID(), "system": system},
+	return errs.New(errs.CodeEmulatorUnsupported, errs.Params{"emulator": e.ID(), "system": system},
 		fmt.Sprintf("%s does not run %s games", e.Name(), system))
 }
 
@@ -175,8 +175,8 @@ type specsOutput struct {
 // From says whether the value is the game's own or the emulator's.
 type specValue struct {
 	config.Setting
-	Value string `json:"value"`
-	From  string `json:"from,omitempty"`
+	Value string        `json:"value"`
+	From  config.Source `json:"from,omitempty"`
 }
 
 func (o specsOutput) String() string {
@@ -192,7 +192,7 @@ func (o specsOutput) String() string {
 		}
 		rows[i] = []string{key, s.Value, s.Help, accepts}
 		if o.Game != "" {
-			rows[i] = []string{key, s.Value, s.From, s.Help, accepts}
+			rows[i] = []string{key, s.Value, string(s.From), s.Help, accepts}
 		}
 	}
 	if o.Game != "" {
@@ -208,7 +208,7 @@ func (o valueOutput) String() string {
 	if value == "" {
 		value = "(emulator's default)"
 	}
-	if o.From == config.FromEmulator {
+	if o.From == config.SourceEmulator {
 		value += " (the emulator's)"
 	}
 	return fmt.Sprintf("%s = %s", o.Key, value)

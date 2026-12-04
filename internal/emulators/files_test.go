@@ -98,8 +98,8 @@ func TestEdenRefusesFilesThatAreNotWhatTheKeySays(t *testing.T) {
 	writeFile(t, old, "old")
 	for key, path := range map[string]string{"firmware": notes, "prod_keys": dumps} {
 		err := Eden{}.InstallSystemFile(Home{Data: userData}, key, path)
-		if coded, ok := errors.AsType[*errs.Error](err); !ok || coded.Code != errs.InvalidFile {
-			t.Errorf("%s=%s: got %v, want %s", key, path, err, errs.InvalidFile)
+		if coded, ok := errors.AsType[*errs.Error](err); !ok || coded.Code != errs.CodeInvalidFile {
+			t.Errorf("%s=%s: got %v, want %s", key, path, err, errs.CodeInvalidFile)
 		}
 	}
 	if _, err := os.Stat(old); err != nil {
@@ -135,7 +135,7 @@ func TestARMSX2InstallsTheBIOSWithItsCompanions(t *testing.T) {
 	if got, _ := (ARMSX2{}).InstalledSystemFiles(home); got["bios"] != filepath.Join(home.Config, "ARMSX2", "bios", "SCPH-70012.BIN") {
 		t.Errorf("installed %v", got)
 	}
-	if err := (ARMSX2{}).InstallSystemFile(home, "bios", filepath.Join(dumps, "notes.txt")); errs.CodeOf(err) != errs.InvalidFile {
+	if err := (ARMSX2{}).InstallSystemFile(home, "bios", filepath.Join(dumps, "notes.txt")); errs.CodeOf(err) != errs.CodeInvalidFile {
 		t.Errorf("a text file as BIOS: %v", err)
 	}
 }

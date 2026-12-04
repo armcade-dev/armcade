@@ -117,7 +117,7 @@ func (MelonDS) Settings() []config.Setting {
 		settings = append(settings, config.Setting{Spec: e.spec, Native: native})
 	}
 	for i := range settings {
-		settings[i].Scopes = []config.Scope{config.Emulator}
+		settings[i].Scopes = []config.Scope{config.ScopeEmulator}
 	}
 	return settings
 }

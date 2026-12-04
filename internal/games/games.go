@@ -39,15 +39,18 @@ type Candidate struct {
 
 // Skipped is a file that is not listed as a game, and why.
 type Skipped struct {
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
+	Path   string     `json:"path"`
+	Reason SkipReason `json:"reason"`
 }
 
-// Skip reasons.
+// SkipReason is why a file is not listed as a game.
+type SkipReason string
+
+// The reasons a file is skipped for.
 const (
-	ReasonUnknown    = "unknown"      // not a file of any supported system
-	ReasonNoBaseGame = "no_base_game" // update or DLC whose game is not in the folder
-	ReasonUnreadable = "unreadable"
+	SkipReasonUnknown    SkipReason = "unknown"      // not a file of any supported system
+	SkipReasonNoBaseGame SkipReason = "no_base_game" // update or DLC whose game is not in the folder
+	SkipReasonUnreadable SkipReason = "unreadable"
 )
 
 // Listing is the result of List.
@@ -185,17 +188,17 @@ func attach(games []Game, extras []systems.File) []Skipped {
 			}
 		}
 		if !found {
-			orphans = append(orphans, Skipped{x.Path, ReasonNoBaseGame})
+			orphans = append(orphans, Skipped{x.Path, SkipReasonNoBaseGame})
 		}
 	}
 	return orphans
 }
 
-func reason(err error) string {
-	if errs.CodeOf(err) == errs.GameUnknown {
-		return ReasonUnknown
+func reason(err error) SkipReason {
+	if errs.CodeOf(err) == errs.CodeGameUnknown {
+		return SkipReasonUnknown
 	}
-	return ReasonUnreadable
+	return SkipReasonUnreadable
 }
 
 // files returns the regular, non-hidden files in dir and its game folders (a marker of a system among, see

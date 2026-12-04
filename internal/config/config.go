@@ -11,15 +11,18 @@ type Target struct {
 }
 
 // EmulatorTarget is emulator id's own config.
-func EmulatorTarget(id string) Target { return Target{Scope: Emulator, ID: id} }
+func EmulatorTarget(id string) Target { return Target{Scope: ScopeEmulator, ID: id} }
 
 // GameTarget is the config emulator id keeps for the game of identity game.
-func GameTarget(id, game string) Target { return Target{Scope: Game, ID: id, Game: game} }
+func GameTarget(id, game string) Target { return Target{Scope: ScopeGame, ID: id, Game: game} }
 
-// Where a game's value comes from.
+// Source is where a game's value comes from.
+type Source string
+
+// The sources of a game's value.
 const (
-	FromGame     = "game"     // the game's own
-	FromEmulator = "emulator" // the emulator's, as the game sets none
+	SourceGame     Source = "game"     // the game's own
+	SourceEmulator Source = "emulator" // the emulator's, as the game sets none
 )
 
 // Value is a setting's value as the emulator's config holds it; "" when it is at the emulator's default. For a game,
@@ -27,7 +30,7 @@ const (
 type Value struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
-	From  string `json:"from,omitempty"`
+	From  Source `json:"from,omitempty"`
 	// Systems are the systems the value is of, for a setting each of an emulator's systems holds on its own.
 	Systems []systems.ID `json:"systems,omitempty"`
 }

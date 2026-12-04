@@ -202,7 +202,7 @@ func (s Store) CurrentExecutable(b Build) (string, error) {
 
 // NotInstalled is the emulator_missing error of b.
 func NotInstalled(b Build) *errs.Error {
-	return errs.New(errs.EmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
+	return errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
 }
 
 // InstallFile installs the AppImage at src as version of b, replacing the installed one. An empty version becomes
@@ -222,7 +222,7 @@ func (s Store) InstallFile(b Build, src, version string) (Version, error) {
 // CheckVersion refuses a version name that cannot name a file safely.
 func CheckVersion(version string) error {
 	if version != "" && !validVersion.MatchString(version) {
-		return errs.New(errs.VersionInvalid, errs.Params{"version": version}, "invalid version name: "+version)
+		return errs.New(errs.CodeVersionInvalid, errs.Params{"version": version}, "invalid version name: "+version)
 	}
 	return nil
 }
@@ -307,11 +307,11 @@ func (s Store) checkArch(b Build, path string) error {
 	arch, err := platform.ExecutableArch(path)
 	switch {
 	case errors.Is(err, platform.ErrNotExecutable):
-		return errs.New(errs.InvalidFile, errs.Params{"emulator": b.ID}, "not an AppImage (ELF executable)")
+		return errs.New(errs.CodeInvalidFile, errs.Params{"emulator": b.ID}, "not an AppImage (ELF executable)")
 	case err != nil && !errors.Is(err, platform.ErrUnsupportedArch):
 		return err
 	case arch != s.Arch:
-		return errs.New(errs.ArchMismatch,
+		return errs.New(errs.CodeArchMismatch,
 			errs.Params{"emulator": b.ID, "expected": s.Arch, "actual": arch},
 			"the AppImage is for "+string(arch)+", this device is "+string(s.Arch))
 	}
@@ -328,7 +328,7 @@ func (s Store) unpack(b Build, appImage, version string, at time.Time) error {
 	defer func() { _ = removeAll(work) }() // with the files a replaced version had
 	root, err := extract(appImage, work)
 	if err != nil {
-		return errs.New(errs.InvalidFile, errs.Params{"emulator": b.ID}, "cannot extract the AppImage: "+err.Error())
+		return errs.New(errs.CodeInvalidFile, errs.Params{"emulator": b.ID}, "cannot extract the AppImage: "+err.Error())
 	}
 	final := s.versionDir(b.ID, version)
 	if err := os.Rename(final, filepath.Join(work, "replaced")); err != nil && !errors.Is(err, fs.ErrNotExist) {

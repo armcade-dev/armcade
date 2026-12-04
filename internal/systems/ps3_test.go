@@ -67,7 +67,7 @@ func TestPS3RefusesAFolderThatIsNotADiscGame(t *testing.T) {
 	dir := jbFolder(t, "BLUS30187", map[string]string{ // a patch dumped from the console's drive
 		"PS3_GAME/PARAM.SFO": string(systemstest.ParamSFO(map[string]string{"TITLE_ID": "BLUS30187", "CATEGORY": "GD"})),
 	})
-	if _, err := Recognise([]System{PS3{}}, dir); errs.CodeOf(err) != errs.GameUnknown {
+	if _, err := Recognise([]System{PS3{}}, dir); errs.CodeOf(err) != errs.CodeGameUnknown {
 		t.Errorf("got %v, want game_unknown", err)
 	}
 }
