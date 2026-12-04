@@ -358,7 +358,9 @@ func TestRemoveAllDeletesReadOnlyFolders(t *testing.T) {
 }
 
 // duck is a build that must run from its AppImage, as DuckStation's official ones.
-var duck = Build{ID: "duckstation", Name: "DuckStation", Emulator: DuckStation{}, Entry: catalog.Entry{Run: catalog.RunTypeMounted}}
+var duck = Build{ID: "duckstation", Name: "DuckStation", Emulator: DuckStation{}, Entry: catalog.Entry{
+	Install: catalog.Install{Type: catalog.InstallTypeAppImage, Run: catalog.RunTypeMounted},
+}}
 
 // names returns what is in the folder of the emulator id, but for current-<arch>.
 func names(t *testing.T, s Store, id string) []string {

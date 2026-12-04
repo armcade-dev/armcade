@@ -74,8 +74,8 @@ func TestDefaults(t *testing.T) {
 	onARM := []catalog.Origin{{Type: "forgejo", Files: map[platform.Arch]*regexp.Regexp{platform.ARM64: regexp.MustCompile("x")}}}
 	c := catalog.Catalog{
 		Emulators: map[string]catalog.Entry{
-			"eden":     {Adapter: "eden", Origins: onARM},
-			"eden-gcc": {Adapter: "eden", Origins: onARM},
+			"eden":     {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: onARM}},
+			"eden-gcc": {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: onARM}},
 			"cemu":     {Adapter: "cemu"}, // an adapter this armcade lacks
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.ARM64: "eden-gcc", platform.AMD64: "eden-gcc"}},

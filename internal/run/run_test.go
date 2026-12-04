@@ -36,8 +36,8 @@ type fixture struct {
 
 // eden is the one emulator of the fixtures, built for this machine and Switch's default.
 var eden = emulators.Build{ID: "eden", Name: "Eden", Emulator: emulators.Eden{}, Entry: catalog.Entry{
-	Adapter: "eden", Origins: []catalog.Origin{{Type: "forgejo",
-		Files: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}}},
+	Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: []catalog.Origin{{
+		Type: "forgejo", Files: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}}}},
 }}
 
 // newFixture returns a runner over temp dirs with a Switch game on disk; installEden also installs Eden.
@@ -344,6 +344,8 @@ func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
 	}
 }
 
+var mountedEntry = catalog.Entry{Install: catalog.Install{Type: catalog.InstallTypeAppImage, Run: catalog.RunTypeMounted}}
+
 // A mounted build is not exec'd: armcade stays to see its AppImage unmounted (see supervise).
 func TestStartSupervisesAMountedBuild(t *testing.T) {
 	var execd, supervised []string
@@ -352,7 +354,7 @@ func TestStartSupervisesAMountedBuild(t *testing.T) {
 		Exec:      func(argv0 string, _, _ []string) error { execd = append(execd, argv0); return nil },
 		Supervise: func(argv0 string, _, _ []string) error { supervised = append(supervised, argv0); return nil },
 	}
-	mounted := emulators.Build{ID: "duckstation", Entry: catalog.Entry{Run: catalog.RunTypeMounted}}
+	mounted := emulators.Build{ID: "duckstation", Entry: mountedEntry}
 	for _, b := range []emulators.Build{mounted, eden} {
 		if err := r.start(Plan{Build: b, Emulator: b.ID, Args: []string{b.ID}}, "/game"); err != nil {
 			t.Fatal(err)
