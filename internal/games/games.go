@@ -195,7 +195,7 @@ func attach(games []Game, extras []systems.File) []Skipped {
 }
 
 func reason(err error) SkipReason {
-	if errs.CodeOf(err) == errs.GameUnknown {
+	if errs.CodeOf(err) == errs.CodeGameUnknown {
 		return SkipReasonUnknown
 	}
 	return SkipReasonUnreadable

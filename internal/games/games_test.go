@@ -94,8 +94,8 @@ func TestListNotRecursive(t *testing.T) {
 
 func TestListMissingFolder(t *testing.T) {
 	_, err := List(filepath.Join(t.TempDir(), "gone"), Options{Systems: systems.All()})
-	if errs.CodeOf(err) != errs.NotFound {
-		t.Errorf("got %v, want %s", err, errs.NotFound)
+	if errs.CodeOf(err) != errs.CodeNotFound {
+		t.Errorf("got %v, want %s", err, errs.CodeNotFound)
 	}
 }
 
@@ -159,7 +159,7 @@ func (folders) Match(r io.ReaderAt, size int64, path string) (systems.File, bool
 	case "?":
 		return systems.File{}, false, nil
 	case "!":
-		return systems.File{}, false, errs.New(errs.Internal, nil, "broken")
+		return systems.File{}, false, errs.New(errs.CodeInternal, nil, "broken")
 	default:
 		return systems.File{Path: path, System: "folders", Kind: systems.KindGame, Identity: "folders:" + id}, true, nil
 	}

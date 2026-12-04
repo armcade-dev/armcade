@@ -93,9 +93,9 @@ func (b body) Read(p []byte) (int, error) {
 // downloadFailed reports a network error, or the user stopping armcade (Ctrl-C, SIGTERM) as cancelled.
 func downloadFailed(url string, err error) *errs.Error {
 	if errors.Is(err, context.Canceled) {
-		return errs.New(errs.Cancelled, nil, "cancelled")
+		return errs.New(errs.CodeCancelled, nil, "cancelled")
 	}
-	return errs.New(errs.DownloadFailed, errs.Params{"url": url}, err.Error())
+	return errs.New(errs.CodeDownloadFailed, errs.Params{"url": url}, err.Error())
 }
 
 // get sends a GET request and returns the response when it is 200 OK. A 404 returns notFound when given; other
@@ -117,7 +117,7 @@ func get(ctx context.Context, client *http.Client, url string, notFound *errs.Er
 	if resp.StatusCode == http.StatusNotFound && notFound != nil {
 		return nil, notFound
 	}
-	return nil, errs.New(errs.DownloadFailed, errs.Params{"url": url, "status": resp.StatusCode},
+	return nil, errs.New(errs.CodeDownloadFailed, errs.Params{"url": url, "status": resp.StatusCode},
 		fmt.Sprintf("GET %s: %s", url, resp.Status))
 }
 
@@ -132,7 +132,7 @@ type Build struct {
 func Resolve(ctx context.Context, client *http.Client, id string, entry catalog.Entry, arch platform.Arch,
 	version string) (Build, error) {
 	unavailable := func(version string) error {
-		return errs.New(errs.BuildUnavailable, errs.Params{"emulator": id, "version": version, "arch": arch},
+		return errs.New(errs.CodeBuildUnavailable, errs.Params{"emulator": id, "version": version, "arch": arch},
 			fmt.Sprintf("no %s build of %s %s", arch, id, version))
 	}
 	origin, ok := entry.Origin(arch)

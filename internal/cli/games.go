@@ -90,7 +90,7 @@ func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (ga
 		return gameShowOutput{}, err
 	}
 	if !ok {
-		out.Problems = append(out.Problems, errs.New(errs.EmulatorUnsupported, errs.Params{"system": game.System},
+		out.Problems = append(out.Problems, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": game.System},
 			"no emulator runs "+string(game.System)+" games on this device"))
 		return out, nil
 	}
@@ -203,14 +203,14 @@ func gameToChoose(env *Env, path string) (systems.File, error) {
 		return systems.File{}, err
 	}
 	if _, err := os.Stat(abs); errors.Is(err, fs.ErrNotExist) {
-		return systems.File{}, errs.New(errs.GameMissing, errs.Params{"path": abs}, "game file not found: "+abs)
+		return systems.File{}, errs.New(errs.CodeGameMissing, errs.Params{"path": abs}, "game file not found: "+abs)
 	}
 	game, err := systems.Recognise(env.systems(), abs)
 	if err != nil {
 		return systems.File{}, err
 	}
 	if game.Kind != systems.KindGame {
-		return systems.File{}, errs.New(errs.NotAGame, errs.Params{"path": abs, "kind": game.Kind},
+		return systems.File{}, errs.New(errs.CodeNotAGame, errs.Params{"path": abs, "kind": game.Kind},
 			"not a playable game but "+string(game.Kind)+": "+abs)
 	}
 	return game, nil
@@ -232,7 +232,7 @@ func buildFor(ctx context.Context, env *Env, id string, system systems.ID) (emul
 		return emulators.Build{}, err
 	}
 	if !b.Runs(system) {
-		return emulators.Build{}, errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": b.ID, "system": system},
+		return emulators.Build{}, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"emulator": b.ID, "system": system},
 			fmt.Sprintf("%s does not run %s games", b.Name, system))
 	}
 	return b, nil
@@ -321,7 +321,7 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 				}
 				i := slices.IndexFunc(listing.Games, func(g games.Game) bool { return g.Path == game.Path })
 				if i < 0 {
-					return games.Game{}, errs.New(errs.GameUnknown, errs.Params{"path": game.Path},
+					return games.Game{}, errs.New(errs.CodeGameUnknown, errs.Params{"path": game.Path},
 						"not a game: "+game.Path)
 				}
 				return listing.Games[i], nil

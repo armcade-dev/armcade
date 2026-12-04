@@ -4,39 +4,42 @@ package errs
 
 import "errors"
 
+// Code is an error's stable code.
+type Code string
+
 // Error codes.
 const (
-	Usage               = "usage"
-	Internal            = "internal"
-	NotFound            = "not_found"
-	GameMissing         = "game_missing"
-	GameUnknown         = "game_unknown"
-	GameUnidentified    = "game_unidentified"
-	NotAGame            = "not_a_game"
-	EmulatorUnsupported = "emulator_unsupported"
-	VersionInvalid      = "version_invalid"
-	StateCorrupt        = "state_corrupt"
-	IOFailed            = "io_failed"
-	Cancelled           = "cancelled"
-	EmulatorMissing     = "emulator_missing"
-	SystemFilesMissing  = "system_files_missing"
-	SystemFileUnknown   = "system_file_unknown"
-	ArchMismatch        = "arch_mismatch"
-	InvalidFile         = "invalid_file"
-	SettingInvalid      = "setting_invalid"
-	SettingScope        = "setting_scope"
-	SettingUnsupported  = "setting_unsupported"
-	SettingDiffers      = "setting_differs"
-	ExecFailed          = "exec_failed"
-	DownloadFailed      = "download_failed"
-	BuildUnavailable    = "build_unavailable"
-	VulkanMissing       = "vulkan_missing"
-	DiskLow             = "disk_low"
-	AuthFailed          = "auth_failed"
-	AlreadyExists       = "already_exists"
-	HoldsGames          = "holds_games"
-	DiscKeyMissing      = "disc_key_missing"
-	GameEncrypted       = "game_encrypted"
+	CodeUsage               Code = "usage"
+	CodeInternal            Code = "internal"
+	CodeNotFound            Code = "not_found"
+	CodeGameMissing         Code = "game_missing"
+	CodeGameUnknown         Code = "game_unknown"
+	CodeGameUnidentified    Code = "game_unidentified"
+	CodeNotAGame            Code = "not_a_game"
+	CodeEmulatorUnsupported Code = "emulator_unsupported"
+	CodeVersionInvalid      Code = "version_invalid"
+	CodeStateCorrupt        Code = "state_corrupt"
+	CodeIOFailed            Code = "io_failed"
+	CodeCancelled           Code = "cancelled"
+	CodeEmulatorMissing     Code = "emulator_missing"
+	CodeSystemFilesMissing  Code = "system_files_missing"
+	CodeSystemFileUnknown   Code = "system_file_unknown"
+	CodeArchMismatch        Code = "arch_mismatch"
+	CodeInvalidFile         Code = "invalid_file"
+	CodeSettingInvalid      Code = "setting_invalid"
+	CodeSettingScope        Code = "setting_scope"
+	CodeSettingUnsupported  Code = "setting_unsupported"
+	CodeSettingDiffers      Code = "setting_differs"
+	CodeExecFailed          Code = "exec_failed"
+	CodeDownloadFailed      Code = "download_failed"
+	CodeBuildUnavailable    Code = "build_unavailable"
+	CodeVulkanMissing       Code = "vulkan_missing"
+	CodeDiskLow             Code = "disk_low"
+	CodeAuthFailed          Code = "auth_failed"
+	CodeAlreadyExists       Code = "already_exists"
+	CodeHoldsGames          Code = "holds_games"
+	CodeDiscKeyMissing      Code = "disc_key_missing"
+	CodeGameEncrypted       Code = "game_encrypted"
 )
 
 // Params are the values the plugin interpolates into its translated text.
@@ -44,7 +47,7 @@ type Params map[string]any
 
 // Error is an error with a stable code.
 type Error struct {
-	Code    string `json:"code"`
+	Code    Code   `json:"code"`
 	Params  Params `json:"params,omitempty"`
 	Message string `json:"message"`
 }
@@ -52,22 +55,22 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 // New returns a coded error.
-func New(code string, params Params, message string) *Error {
+func New(code Code, params Params, message string) *Error {
 	return &Error{Code: code, Params: params, Message: message}
 }
 
 // NotFoundOf reports that the kind ("emulator", "system", "dir", "file", "run") named id does not exist.
 func NotFoundOf(kind, id string) *Error {
-	return New(NotFound, Params{"kind": kind, "id": id}, kind+" not found: "+id)
+	return New(CodeNotFound, Params{"kind": kind, "id": id}, kind+" not found: "+id)
 }
 
 // UsageOf reports invalid input from the caller: a command, flag or argument.
 func UsageOf(detail string) *Error {
-	return New(Usage, Params{"detail": detail}, detail)
+	return New(CodeUsage, Params{"detail": detail}, detail)
 }
 
 // CodeOf returns the code of the first coded error in err's chain, or "" when there is none.
-func CodeOf(err error) string {
+func CodeOf(err error) Code {
 	if e, ok := errors.AsType[*Error](err); ok {
 		return e.Code
 	}

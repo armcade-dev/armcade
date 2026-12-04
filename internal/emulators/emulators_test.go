@@ -121,7 +121,7 @@ func TestMissingSystemFiles(t *testing.T) {
 			}
 			continue
 		}
-		if problem == nil || problem.Code != errs.SystemFilesMissing ||
+		if problem == nil || problem.Code != errs.CodeSystemFilesMissing ||
 			!slices.Equal(problem.Params["keys"].([]string), tt.want) {
 			t.Errorf("%s: got %+v, want missing %v", name, problem, tt.want)
 		}

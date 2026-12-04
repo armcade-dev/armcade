@@ -42,13 +42,13 @@ func TestConfigSetGetUnset(t *testing.T) {
 func TestConfigErrors(t *testing.T) {
 	tests := map[string]struct {
 		args []string
-		code string
+		code errs.Code
 	}{
-		"unknown key":      {[]string{"config", "get", "--emulator", "eden", "nope"}, errs.NotFound},
-		"unknown emulator": {[]string{"config", "get", "--emulator", "cemu", "language"}, errs.NotFound},
-		"no emulator":      {[]string{"config", "get", "language"}, errs.Usage},
-		"invalid value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir", ""}, errs.SettingInvalid},
-		"missing value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir"}, errs.Usage},
+		"unknown key":      {[]string{"config", "get", "--emulator", "eden", "nope"}, errs.CodeNotFound},
+		"unknown emulator": {[]string{"config", "get", "--emulator", "cemu", "language"}, errs.CodeNotFound},
+		"no emulator":      {[]string{"config", "get", "language"}, errs.CodeUsage},
+		"invalid value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir", ""}, errs.CodeSettingInvalid},
+		"missing value":    {[]string{"config", "set", "--emulator", "eden", "updates.dir"}, errs.CodeUsage},
 	}
 	for name, tt := range tests {
 		r := armcade(t, append([]string{"--json"}, tt.args...)...)
@@ -179,12 +179,12 @@ func TestConfigOfAGameErrors(t *testing.T) {
 	write(t, unnamed, string(systemstest.NSP("abc.nca")))
 	tests := map[string]struct {
 		args []string
-		code string
+		code errs.Code
 	}{
-		"no identity":       {[]string{"get", "--game", unnamed, "language"}, errs.GameUnidentified},
-		"not for a game":    {[]string{"set", "--game", mk8, "updates.dir", "/sd"}, errs.SettingScope},
-		"not a game":        {[]string{"get", "--game", filepath.Join(roms, "notes.txt"), "language"}, errs.GameUnknown},
-		"no such game file": {[]string{"get", "--game", filepath.Join(roms, "nope.nsp"), "language"}, errs.GameMissing},
+		"no identity":       {[]string{"get", "--game", unnamed, "language"}, errs.CodeGameUnidentified},
+		"not for a game":    {[]string{"set", "--game", mk8, "updates.dir", "/sd"}, errs.CodeSettingScope},
+		"not a game":        {[]string{"get", "--game", filepath.Join(roms, "notes.txt"), "language"}, errs.CodeGameUnknown},
+		"no such game file": {[]string{"get", "--game", filepath.Join(roms, "nope.nsp"), "language"}, errs.CodeGameMissing},
 	}
 	for name, tt := range tests {
 		args := append([]string{"--json", "config", tt.args[0], "--emulator", "eden"}, tt.args[1:]...)
@@ -240,11 +240,11 @@ func TestConfigLanguagePerSystemInDolphin(t *testing.T) {
 		t.Errorf("after ja: gc %s, wii %s", get("gc"), get("wii"))
 	}
 	if d := decode(t, cfg("get", "--emulator", "dolphin", "language").stdout); d.Error == nil ||
-		d.Error.Code != errs.SettingDiffers {
-		t.Errorf("systems differ, want %s: %+v", errs.SettingDiffers, d)
+		d.Error.Code != errs.CodeSettingDiffers {
+		t.Errorf("systems differ, want %s: %+v", errs.CodeSettingDiffers, d)
 	}
 	if d := decode(t, cfg("set", "--emulator", "dolphin", "--system", "gc", "language", "ja").stdout); d.Error == nil ||
-		d.Error.Code != errs.SettingInvalid {
+		d.Error.Code != errs.CodeSettingInvalid {
 		t.Errorf("Japanese for the GameCube: %+v", d)
 	}
 
@@ -277,7 +277,7 @@ func TestConfigLanguageOfAGameCubeGame(t *testing.T) {
 		t.Errorf("the game's file:\n%s", game)
 	}
 	r := runIn(t, dirs, "--json", "config", "get", "--emulator", "dolphin", "--system", "wii", "--game", melee, "language")
-	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.Usage {
+	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeUsage {
 		t.Errorf("--system wii for a GameCube game: %+v", d)
 	}
 }

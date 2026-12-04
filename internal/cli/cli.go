@@ -169,7 +169,7 @@ func execute(root *cobra.Command, env *Env, args []string, stderr io.Writer) int
 		env.logLine("failed %s: %s: %s", commandLine(args), coded.Code, coded.Message)
 	}
 	report(env, stderr, coded)
-	if coded.Code == errs.Usage {
+	if coded.Code == errs.CodeUsage {
 		return ExitUsage
 	}
 	return ExitError

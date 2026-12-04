@@ -97,14 +97,14 @@ const (
 // installed, but only once nothing else stops the game: no download for a game that cannot run anyway.
 func (r Runner) Plan(path string) (Plan, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return Plan{}, errs.New(errs.GameMissing, errs.Params{"path": path}, "game file not found: "+path)
+		return Plan{}, errs.New(errs.CodeGameMissing, errs.Params{"path": path}, "game file not found: "+path)
 	}
 	game, err := systems.Recognise(r.Systems, path)
 	if err != nil {
 		return Plan{}, err
 	}
 	if game.Kind != systems.KindGame {
-		return Plan{}, errs.New(errs.NotAGame, errs.Params{"path": path, "kind": game.Kind},
+		return Plan{}, errs.New(errs.CodeNotAGame, errs.Params{"path": path, "kind": game.Kind},
 			"not a playable game but "+string(game.Kind)+": "+path)
 	}
 	pick, ok, err := r.Pick(game)
@@ -123,7 +123,7 @@ func (r Runner) PlanBIOS(system systems.ID) (Plan, error) {
 	}
 	booter, boots := pick.Build.Emulator.(emulators.BIOSBooter)
 	if ok && !boots {
-		return Plan{}, errs.New(errs.EmulatorUnsupported, errs.Params{"system": system, "emulator": pick.Build.ID},
+		return Plan{}, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": system, "emulator": pick.Build.ID},
 			pick.Build.Name+" cannot boot the "+string(system)+" BIOS")
 	}
 	var command func(emulators.LaunchRequest) emulators.Command
@@ -137,7 +137,7 @@ func (r Runner) PlanBIOS(system systems.ID) (Plan, error) {
 func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	command func(emulators.LaunchRequest) emulators.Command) (Plan, error) {
 	if !ok {
-		return Plan{}, errs.New(errs.EmulatorUnsupported, errs.Params{"system": game.System, "arch": r.Store.Arch},
+		return Plan{}, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": game.System, "arch": r.Store.Arch},
 			"no emulator runs "+string(game.System)+" games on "+string(r.Store.Arch))
 	}
 	build := pick.Build
@@ -147,13 +147,13 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	}
 	problems = slices.Concat(problems, check.Game(game.System, game.Path)) // r.Check's slice may be cached
 	blocking := slices.DeleteFunc(slices.Clone(problems), func(p *errs.Error) bool {
-		return p.Code == errs.EmulatorMissing && r.Install != nil
+		return p.Code == errs.CodeEmulatorMissing && r.Install != nil
 	})
 	if len(blocking) > 0 {
 		return Plan{}, blocking[0]
 	}
 	exe, err := r.executable(build)
-	if errs.CodeOf(err) == errs.EmulatorMissing && r.Install != nil {
+	if errs.CodeOf(err) == errs.CodeEmulatorMissing && r.Install != nil {
 		if err := r.Install(build); err != nil {
 			return Plan{}, err
 		}
@@ -213,7 +213,7 @@ func (r Runner) start(plan Plan, path string) error {
 		launch = r.Supervise
 	}
 	if err := launch(plan.Args[0], plan.Args, plan.Env); err != nil {
-		return r.fail(result, errs.New(errs.ExecFailed, errs.Params{"emulator": plan.Emulator, "errno": errno(err)},
+		return r.fail(result, errs.New(errs.CodeExecFailed, errs.Params{"emulator": plan.Emulator, "errno": errno(err)},
 			"cannot start "+plan.Emulator+": "+err.Error()))
 	}
 	return nil // unreachable in production: exec replaced the process, Supervise exited with the emulator's status
@@ -237,7 +237,7 @@ func (r Runner) Last() (Result, bool, error) {
 func (r Runner) fail(res Result, err error) error {
 	coded, ok := errors.AsType[*errs.Error](err)
 	if !ok {
-		coded = errs.New(errs.Internal, nil, err.Error())
+		coded = errs.New(errs.CodeInternal, nil, err.Error())
 	}
 	res.Status, res.Error, res.At = StatusFailed, coded, r.Now().UTC()
 	return errors.Join(err, r.record(res))

@@ -94,7 +94,7 @@ func TestRPCS3FirmwareRefusedIsInvalid(t *testing.T) {
 	for name, path := range map[string]string{"not a PUP": pup(t, "PK\x03\x04"), "a PUP RPCS3 refuses": pup(t, "SCEUF")} {
 		_ = os.Remove(record)
 		err := RPCS3{}.InstallSystemFileWith(t.Context(), home, exe, "firmware", path)
-		if errs.CodeOf(err) != errs.InvalidFile {
+		if errs.CodeOf(err) != errs.CodeInvalidFile {
 			t.Errorf("%s: got %v, want invalid_file", name, err)
 		}
 		if _, err := os.Stat(record); (err == nil) != (name == "a PUP RPCS3 refuses") {
@@ -113,7 +113,7 @@ func TestRPCS3RefusedOverAnInstalledFirmwareIsInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 	refuses, _ := fakeRPCS3(t, false)
-	if err := (RPCS3{}).InstallSystemFileWith(t.Context(), home, refuses, "firmware", pup(t, "SCEUF")); errs.CodeOf(err) != errs.InvalidFile {
+	if err := (RPCS3{}).InstallSystemFileWith(t.Context(), home, refuses, "firmware", pup(t, "SCEUF")); errs.CodeOf(err) != errs.CodeInvalidFile {
 		t.Errorf("got %v, want invalid_file: the firmware already there is not this one", err)
 	}
 }

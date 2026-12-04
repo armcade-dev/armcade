@@ -65,7 +65,7 @@ func newDoctorCmd(env *Env) *cobra.Command {
 				case err != nil:
 					return err
 				case !ok:
-					c.Problems = append(c.Problems, errs.New(errs.EmulatorUnsupported,
+					c.Problems = append(c.Problems, errs.New(errs.CodeEmulatorUnsupported,
 						errs.Params{"system": s.ID(), "arch": env.Arch},
 						fmt.Sprintf("no emulator runs %s games on %s", s.ID(), env.Arch)))
 				default:
@@ -87,10 +87,10 @@ func newDoctorCmd(env *Env) *cobra.Command {
 func deviceProblems(env *Env) []*errs.Error {
 	problems := []*errs.Error{}
 	if len(device.Detect(env.Device).Vulkan) == 0 {
-		problems = append(problems, errs.New(errs.VulkanMissing, nil, "no Vulkan driver installed: emulators need one"))
+		problems = append(problems, errs.New(errs.CodeVulkanMissing, nil, "no Vulkan driver installed: emulators need one"))
 	}
 	if free, err := env.FreeSpace(existing(env.Dirs.Data)); err == nil && free < minFree {
-		problems = append(problems, errs.New(errs.DiskLow,
+		problems = append(problems, errs.New(errs.CodeDiskLow,
 			errs.Params{"path": env.Dirs.Data, "free": free, "needed": minFree},
 			fmt.Sprintf("%d MB free for armcade's data, below %d MB", free>>20, minFree>>20)))
 	}

@@ -59,7 +59,7 @@ func TestGamesListAllShowsSkipped(t *testing.T) {
 
 func TestGamesListUnknownSystem(t *testing.T) {
 	r := armcade(t, "--json", "games", "list", "--system", "dreamcast", gameDir(t))
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.NotFound {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeNotFound {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
@@ -86,7 +86,7 @@ func TestGamesShowReportsTheEmulatorAndItsProblems(t *testing.T) {
 		t.Fatal(err)
 	}
 	if g.Emulator != "eden" || len(g.Problems) != 2 ||
-		g.Problems[0].Code != errs.EmulatorMissing || g.Problems[1].Code != errs.SystemFilesMissing {
+		g.Problems[0].Code != errs.CodeEmulatorMissing || g.Problems[1].Code != errs.CodeSystemFilesMissing {
 		t.Errorf("got emulator %q, problems %+v", g.Emulator, g.Problems)
 	}
 }
@@ -170,14 +170,14 @@ func TestGamesUse(t *testing.T) {
 
 	steps := []struct {
 		args   []string
-		code   string         // "" when it succeeds
+		code   errs.Code      // "" when it succeeds
 		choice choices.Source // what games show says afterwards
 	}{
 		{nil, "", "default"},
 		{[]string{"games", "use", mk8, "eden"}, "", "game"},
-		{[]string{"games", "use", mk8, "cemu"}, errs.NotFound, "game"},
-		{[]string{"games", "use", mk8, "eden", "v0.3.0"}, errs.Usage, "game"}, // a build runs every game with one version
-		{[]string{"games", "use", filepath.Join(roms, "notes.txt"), "eden"}, errs.GameUnknown, "game"},
+		{[]string{"games", "use", mk8, "cemu"}, errs.CodeNotFound, "game"},
+		{[]string{"games", "use", mk8, "eden", "v0.3.0"}, errs.CodeUsage, "game"}, // a build runs every game with one version
+		{[]string{"games", "use", filepath.Join(roms, "notes.txt"), "eden"}, errs.CodeGameUnknown, "game"},
 		{[]string{"games", "use", mk8, "--default"}, "", "default"},
 	}
 	for _, s := range steps {
@@ -201,14 +201,14 @@ func TestEmulatorsFilesAddErrors(t *testing.T) {
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
 	tests := map[string]struct {
 		args []string
-		code string
+		code errs.Code
 	}{
-		"unknown key":      {[]string{"bios=" + keys}, errs.SystemFileUnknown},
-		"no key":           {[]string{keys}, errs.Usage},
-		"key twice":        {[]string{"prod_keys=" + keys, "prod_keys=" + keys}, errs.Usage},
-		"no such file":     {[]string{"prod_keys=" + filepath.Join(dir, "nope")}, errs.NotFound},
-		"not a firmware":   {[]string{"firmware=" + notes}, errs.InvalidFile},
-		"unknown emulator": {nil, errs.NotFound},
+		"unknown key":      {[]string{"bios=" + keys}, errs.CodeSystemFileUnknown},
+		"no key":           {[]string{keys}, errs.CodeUsage},
+		"key twice":        {[]string{"prod_keys=" + keys, "prod_keys=" + keys}, errs.CodeUsage},
+		"no such file":     {[]string{"prod_keys=" + filepath.Join(dir, "nope")}, errs.CodeNotFound},
+		"not a firmware":   {[]string{"firmware=" + notes}, errs.CodeInvalidFile},
+		"unknown emulator": {nil, errs.CodeNotFound},
 	}
 	for name, tt := range tests {
 		emulator := "eden"
@@ -261,9 +261,9 @@ func TestGamesShow(t *testing.T) {
 		g.Settings[i].Value != "3" || g.Settings[i].From != config.SourceGame {
 		t.Errorf("got %+v", g)
 	}
-	for code, path := range map[string]string{
-		errs.GameUnknown: filepath.Join(roms, "notes.txt"), errs.NotAGame: filepath.Join(roms, "MK8 Update.nsp"),
-		errs.GameMissing: filepath.Join(roms, "nope.nsp"),
+	for code, path := range map[errs.Code]string{
+		errs.CodeGameUnknown: filepath.Join(roms, "notes.txt"), errs.CodeNotAGame: filepath.Join(roms, "MK8 Update.nsp"),
+		errs.CodeGameMissing: filepath.Join(roms, "nope.nsp"),
 	} {
 		if d := decode(t, runIn(t, dirs, "--json", "games", "show", path).stdout); d.Error == nil || d.Error.Code != code {
 			t.Errorf("%s: got %+v, want %s", path, d, code)
@@ -291,13 +291,13 @@ func TestGamesShowSeveral(t *testing.T) {
 	if len(out.Games) != 3 {
 		t.Fatalf("got %d entries, want 3", len(out.Games))
 	}
-	if e := out.Games[0]; e.Error == nil || e.Error.Code != errs.GameMissing || e.Path != gone {
+	if e := out.Games[0]; e.Error == nil || e.Error.Code != errs.CodeGameMissing || e.Path != gone {
 		t.Errorf("missing game: got %+v", e)
 	}
 	if e := out.Games[1]; e.Error != nil || e.Path != mk8 || e.System != "switch" {
 		t.Errorf("game: got %+v", e)
 	}
-	if e := out.Games[2]; e.Error == nil || e.Error.Code != errs.GameUnknown {
+	if e := out.Games[2]; e.Error == nil || e.Error.Code != errs.CodeGameUnknown {
 		t.Errorf("not a game: got %+v", e)
 	}
 }
@@ -371,7 +371,7 @@ func TestGamesListIsByNameUnlessLong(t *testing.T) {
 
 func TestGamesListAllNeedsLong(t *testing.T) {
 	r := armcade(t, "--json", "games", "list", "--all", gameDir(t))
-	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.Usage {
+	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.CodeUsage {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
@@ -398,7 +398,7 @@ func TestAnnotateReportsASystemWithoutAnEmulator(t *testing.T) {
 		Arch: platform.Current()}
 	out, err := annotate(games.Game{Path: "/roms/Patapon.iso", System: systems.PSPID}, testEnv(testDirs(t)).checker(),
 		chosen)
-	if err != nil || out.Emulator != "" || len(out.Problems) != 1 || out.Problems[0].Code != errs.EmulatorUnsupported ||
+	if err != nil || out.Emulator != "" || len(out.Problems) != 1 || out.Problems[0].Code != errs.CodeEmulatorUnsupported ||
 		out.Problems[0].Params["system"] != systems.PSPID {
 		t.Errorf("got %+v, %v; want emulator_unsupported for psp", out, err)
 	}
@@ -459,7 +459,7 @@ func TestGamesCopyJSON(t *testing.T) {
 		progress[len(progress)-1].Progress != 1 {
 		t.Errorf("progress %+v", progress)
 	}
-	if again := armcade(t, "--json", "games", "copy", mk8, roms); decode(t, again.stdout).Error.Code != errs.AlreadyExists {
+	if again := armcade(t, "--json", "games", "copy", mk8, roms); decode(t, again.stdout).Error.Code != errs.CodeAlreadyExists {
 		t.Errorf("into its own folder: %q", again.stdout)
 	}
 }
@@ -482,7 +482,7 @@ func TestGamesMoveCarriesTheChoice(t *testing.T) {
 		t.Errorf("the moved game: choice %q, want game", g.EmulatorChoice)
 	}
 	if d := decode(t, runIn(t, dirs, "--json", "games", "show", mk8).stdout); d.Error == nil ||
-		d.Error.Code != errs.GameMissing {
+		d.Error.Code != errs.CodeGameMissing {
 		t.Errorf("the old path: %+v", d)
 	}
 }
@@ -500,7 +500,7 @@ func TestGamesRemove(t *testing.T) {
 	}
 	notes := filepath.Join(roms, "notes.txt")
 	if d := decode(t, runIn(t, dirs, "--json", "games", "remove", notes).stdout); d.Error == nil ||
-		d.Error.Code != errs.GameUnknown {
+		d.Error.Code != errs.CodeGameUnknown {
 		t.Errorf("not a game: %+v", d)
 	}
 	if _, err := os.Stat(notes); err != nil {
@@ -527,7 +527,7 @@ func TestGamesRemove(t *testing.T) {
 func TestGamesRemoveRefusesAFolderThatIsNoGame(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "Photos")
 	write(t, filepath.Join(dir, "holiday.jpg"), "jpeg")
-	if d := decode(t, armcade(t, "--json", "games", "remove", dir).stdout); d.Error == nil || d.Error.Code != errs.GameUnknown {
+	if d := decode(t, armcade(t, "--json", "games", "remove", dir).stdout); d.Error == nil || d.Error.Code != errs.CodeGameUnknown {
 		t.Errorf("got %+v, want game_unknown", d)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "holiday.jpg")); err != nil {
@@ -541,7 +541,7 @@ func TestGamesRemoveRefusesAGameFolderHoldingOtherGames(t *testing.T) {
 		write(t, filepath.Join(ps3, rel), data)
 		write(t, filepath.Join(ps3, "LittleBigPlanet", rel), data)
 	}
-	if d := decode(t, armcade(t, "--json", "games", "remove", ps3).stdout); d.Error == nil || d.Error.Code != errs.HoldsGames {
+	if d := decode(t, armcade(t, "--json", "games", "remove", ps3).stdout); d.Error == nil || d.Error.Code != errs.CodeHoldsGames {
 		t.Errorf("got %+v, want holds_games", d)
 	}
 	if _, err := os.Stat(filepath.Join(ps3, "LittleBigPlanet", "PS3_DISC.SFB")); err != nil {
@@ -555,7 +555,7 @@ func TestFilesAddRunsTheEmulatorItInstalls(t *testing.T) {
 	firmware := filepath.Join(t.TempDir(), "PS3UPDAT.PUP")
 	write(t, firmware, "SCEUF")
 	d := decode(t, runEnv(t, env, nil, "--json", "emulators", "files", "add", "rpcs3", "firmware="+firmware).stdout)
-	if d.Error == nil || d.Error.Code != errs.EmulatorUnsupported || d.Error.Params["arch"] != "riscv64" {
+	if d.Error == nil || d.Error.Code != errs.CodeEmulatorUnsupported || d.Error.Params["arch"] != "riscv64" {
 		t.Errorf("got %+v, want emulator_unsupported for riscv64", d)
 	}
 }
@@ -570,7 +570,7 @@ func TestGamesShowReportsAMissingDiscKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(g.Problems, func(p *errs.Error) bool {
-		return p.Code == errs.DiscKeyMissing && p.Params["path"] == iso
+		return p.Code == errs.CodeDiscKeyMissing && p.Params["path"] == iso
 	}) {
 		t.Errorf("problems %+v, want disc_key_missing", g.Problems)
 	}
@@ -585,7 +585,7 @@ func TestAnEncrypted3DSDumpIsListedAndRefusedToRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(g.Problems, func(p *errs.Error) bool {
-		return p.Code == errs.GameEncrypted && p.Params["path"] == dump
+		return p.Code == errs.CodeGameEncrypted && p.Params["path"] == dump
 	}) {
 		t.Errorf("problems %+v, want game_encrypted", g.Problems)
 	}
@@ -593,7 +593,7 @@ func TestAnEncrypted3DSDumpIsListedAndRefusedToRun(t *testing.T) {
 	env := testEnv(dirs)
 	env.Arch = platform.ARM64 // Azahar's only build: run stops before installing it
 	r := runEnv(t, env, nil, "--json", "run", dump)
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.GameEncrypted {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeGameEncrypted {
 		t.Errorf("run: code %d, envelope %+v, want game_encrypted", r.code, d)
 	}
 }

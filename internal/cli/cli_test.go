@@ -127,8 +127,8 @@ func TestUsageErrors(t *testing.T) {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			r := armcade(t, append([]string{"--json"}, args...)...)
 			d := decode(t, r.stdout)
-			if r.code != ExitUsage || d.OK || d.Error == nil || d.Error.Code != errs.Usage || d.Error.Message == "" {
-				t.Errorf("got code %d, envelope %+v; want exit 2 and code %q", r.code, d, errs.Usage)
+			if r.code != ExitUsage || d.OK || d.Error == nil || d.Error.Code != errs.CodeUsage || d.Error.Message == "" {
+				t.Errorf("got code %d, envelope %+v; want exit 2 and code %q", r.code, d, errs.CodeUsage)
 			}
 		})
 	}
@@ -144,12 +144,12 @@ func TestUsageErrorTextGoesToStderr(t *testing.T) {
 func TestCommandErrorKeepsCodeAndParams(t *testing.T) {
 	failing := func(*Env) *cobra.Command {
 		return &cobra.Command{Use: "fail", RunE: func(*cobra.Command, []string) error {
-			return errs.New(errs.GameMissing, errs.Params{"path": "/x.nsp"}, "Game file not found")
+			return errs.New(errs.CodeGameMissing, errs.Params{"path": "/x.nsp"}, "Game file not found")
 		}}
 	}
 	r := runWith(t, testDirs(t), failing, "--json", "fail")
 	d := decode(t, r.stdout)
-	if r.code != ExitError || d.Error == nil || d.Error.Code != errs.GameMissing || d.Error.Params["path"] != "/x.nsp" {
+	if r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeGameMissing || d.Error.Params["path"] != "/x.nsp" {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
@@ -159,7 +159,7 @@ func TestUncodedCommandErrorIsInternal(t *testing.T) {
 		return &cobra.Command{Use: "fail", RunE: func(*cobra.Command, []string) error { return errors.New("boom") }}
 	}
 	r := runWith(t, testDirs(t), failing, "--json", "fail")
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.Internal {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeInternal {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
@@ -170,7 +170,7 @@ func TestRunWithoutHomeFailsWithJSON(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", "")
 	var out, errOut bytes.Buffer
 	code := Run([]string{"--json", "version"}, &out, &errOut)
-	if d := decode(t, out.String()); code != ExitError || d.Error == nil || d.Error.Code != errs.Internal {
+	if d := decode(t, out.String()); code != ExitError || d.Error == nil || d.Error.Code != errs.CodeInternal {
 		t.Errorf("got code %d, envelope %+v", code, d)
 	}
 }
@@ -183,14 +183,14 @@ func TestMissingRequiredFlagIsUsage(t *testing.T) {
 		return cmd
 	}
 	r := runWith(t, testDirs(t), withRequired, "--json", "needs")
-	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.Usage {
+	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.CodeUsage {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
 
 func TestFileSystemErrorsAreIOFailed(t *testing.T) {
 	err := &fs.PathError{Op: "open", Path: "/ro/qt-config.ini", Err: fs.ErrPermission}
-	if e := asError(err, false); e.Code != errs.IOFailed || e.Params["path"] != "/ro/qt-config.ini" {
+	if e := asError(err, false); e.Code != errs.CodeIOFailed || e.Params["path"] != "/ro/qt-config.ini" {
 		t.Errorf("got %+v", e)
 	}
 }

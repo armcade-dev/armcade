@@ -55,7 +55,7 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 		case t.System != "" && t.System != f.System:
 			return config.Target{}, errs.UsageOf(fmt.Sprintf("--system %s, but the game is a %s game", t.System, f.System))
 		case f.Identity == "":
-			return config.Target{}, errs.New(errs.GameUnidentified, errs.Params{"path": f.Path},
+			return config.Target{}, errs.New(errs.CodeGameUnidentified, errs.Params{"path": f.Path},
 				"cannot tell which game this is, to keep its own settings: "+f.Path)
 		}
 		t = config.GameTarget(e.ID(), f.Identity)
@@ -65,7 +65,7 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 }
 
 func unsupported(e emulators.Emulator, system systems.ID) error {
-	return errs.New(errs.EmulatorUnsupported, errs.Params{"emulator": e.ID(), "system": system},
+	return errs.New(errs.CodeEmulatorUnsupported, errs.Params{"emulator": e.ID(), "system": system},
 		fmt.Sprintf("%s does not run %s games", e.Name(), system))
 }
 

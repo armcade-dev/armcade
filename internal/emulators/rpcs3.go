@@ -87,7 +87,7 @@ const rpcs3InstallTimeout = 5 * time.Minute
 // PPU modules compile on the first game's boot. RPCS3 exits 143 whether it installed or not, so success is a new
 // version.txt.
 func (r RPCS3) InstallSystemFileWith(ctx context.Context, home Home, exe, key, path string) error {
-	invalid := errs.New(errs.InvalidFile, errs.Params{"key": key, "path": path},
+	invalid := errs.New(errs.CodeInvalidFile, errs.Params{"key": key, "path": path},
 		path+" is not a PS3 firmware update RPCS3 installs")
 	if magic, err := readMagic(path, 5); err != nil || string(magic) != "SCEUF" {
 		return invalid
@@ -102,7 +102,7 @@ func (r RPCS3) InstallSystemFileWith(ctx context.Context, home Home, exe, key, p
 	}), "QT_QPA_PLATFORM=offscreen", "XDG_CONFIG_HOME="+home.Config)
 	_ = cmd.Run() // its exit code says nothing: version.txt does
 	if ctx.Err() != nil {
-		return errs.New(errs.Cancelled, nil, "cancelled")
+		return errs.New(errs.CodeCancelled, nil, "cancelled")
 	}
 	// Written by this run: a version.txt already there, untouched, names the firmware installed before. Its change
 	// time tells, not its modification time: RPCS3 extracts files with the times the PUP holds.

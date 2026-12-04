@@ -106,7 +106,7 @@ func (DuckStation) InstallSystemFile(home Home, key, path string) error {
 		return err
 	}
 	if !info.Mode().IsRegular() || info.Size() != psxBIOSSize {
-		return errs.New(errs.InvalidFile, errs.Params{"key": "bios", "path": path}, "not a PlayStation BIOS: "+path)
+		return errs.New(errs.CodeInvalidFile, errs.Params{"key": "bios", "path": path}, "not a PlayStation BIOS: "+path)
 	}
 	return copyFile(path, filepath.Join(duckstationRoot(home), "bios", filepath.Base(path)))
 }

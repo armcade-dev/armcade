@@ -119,8 +119,8 @@ func TestInstallRejectsOtherArchitecture(t *testing.T) {
 	s := testStore(t)
 	s.Arch = "sparc64"
 	_, err := s.InstallFile(eden, elfOfThisArch(t), "")
-	if errs.CodeOf(err) != errs.ArchMismatch {
-		t.Errorf("got %v, want %s", err, errs.ArchMismatch)
+	if errs.CodeOf(err) != errs.CodeArchMismatch {
+		t.Errorf("got %v, want %s", err, errs.CodeArchMismatch)
 	}
 	if _, ok, _ := s.Installed(eden); ok {
 		t.Error("a rejected build must not be installed")
@@ -133,9 +133,9 @@ func TestInstallRejectsBadFiles(t *testing.T) {
 	if err := os.WriteFile(notELF, []byte("not an ELF"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tests := map[string]string{
-		notELF: errs.InvalidFile,
-		filepath.Join(t.TempDir(), "missing.AppImage"): errs.NotFound,
+	tests := map[string]errs.Code{
+		notELF: errs.CodeInvalidFile,
+		filepath.Join(t.TempDir(), "missing.AppImage"): errs.CodeNotFound,
 	}
 	for src, code := range tests {
 		s := testStore(t)
@@ -159,8 +159,8 @@ func assertNoLeftovers(t *testing.T, s Store) {
 func TestInstallRejectsUnsafeVersionNames(t *testing.T) {
 	for _, version := range []string{"../../escaped", "a/b", ".hidden", "v 1"} {
 		s := testStore(t)
-		if _, err := s.InstallFile(eden, elfOfThisArch(t), version); errs.CodeOf(err) != errs.VersionInvalid {
-			t.Errorf("%q: got %v, want %s", version, err, errs.VersionInvalid)
+		if _, err := s.InstallFile(eden, elfOfThisArch(t), version); errs.CodeOf(err) != errs.CodeVersionInvalid {
+			t.Errorf("%q: got %v, want %s", version, err, errs.CodeVersionInvalid)
 		}
 		if entries, _ := os.ReadDir(s.Dirs.Data); len(entries) != 0 {
 			t.Errorf("%q: files written: %v", version, entries)
@@ -186,14 +186,14 @@ func TestCurrentExecutableWhenItsFilesWereDeleted(t *testing.T) {
 	if err := os.Remove(s.Executable("eden", "v1")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CurrentExecutable(eden); errs.CodeOf(err) != errs.EmulatorMissing {
-		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
+	if _, err := s.CurrentExecutable(eden); errs.CodeOf(err) != errs.CodeEmulatorMissing {
+		t.Errorf("got %v, want %s", err, errs.CodeEmulatorMissing)
 	}
 }
 
 func TestCurrentExecutableWhenNotInstalled(t *testing.T) {
-	if _, err := testStore(t).CurrentExecutable(eden); errs.CodeOf(err) != errs.EmulatorMissing {
-		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
+	if _, err := testStore(t).CurrentExecutable(eden); errs.CodeOf(err) != errs.CodeEmulatorMissing {
+		t.Errorf("got %v, want %s", err, errs.CodeEmulatorMissing)
 	}
 }
 
@@ -261,8 +261,8 @@ func TestRemove(t *testing.T) {
 	if _, found, _ := s.Installed(eden); found {
 		t.Error("still installed")
 	}
-	if err := s.Remove(eden); errs.CodeOf(err) != errs.EmulatorMissing {
-		t.Errorf("again: got %v, want %s", err, errs.EmulatorMissing)
+	if err := s.Remove(eden); errs.CodeOf(err) != errs.CodeEmulatorMissing {
+		t.Errorf("again: got %v, want %s", err, errs.CodeEmulatorMissing)
 	}
 }
 
@@ -439,8 +439,8 @@ func TestAMountedBuildFoundExtractedIsNotInstalled(t *testing.T) {
 	if err := s.Ready(duck); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CurrentExecutable(duck); errs.CodeOf(err) != errs.EmulatorMissing {
-		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
+	if _, err := s.CurrentExecutable(duck); errs.CodeOf(err) != errs.CodeEmulatorMissing {
+		t.Errorf("got %v, want %s", err, errs.CodeEmulatorMissing)
 	}
 	if _, err := s.InstallFile(duck, elfOfThisArch(t), "v1"); err != nil {
 		t.Fatal(err)

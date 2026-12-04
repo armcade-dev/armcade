@@ -61,7 +61,7 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 	if !after.Installed || after.Current == nil || after.Current.Version != "v0.2.1" {
 		t.Errorf("after install: %+v", after)
 	}
-	if p := after.Problems; len(p) != 1 || p[0].Code != errs.SystemFilesMissing {
+	if p := after.Problems; len(p) != 1 || p[0].Code != errs.CodeSystemFilesMissing {
 		t.Errorf("after install, want only system files missing: %+v", p)
 	}
 }
@@ -111,14 +111,14 @@ func TestAzaharsFirstInstallRendersAt3x(t *testing.T) {
 
 func TestEmulatorsInstallUnknownEmulator(t *testing.T) {
 	r := armcade(t, "--json", "emulators", "install", "cemu", "--from", "/x.AppImage")
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.NotFound {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.CodeNotFound {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
 
 func TestEmulatorsInstallOffline(t *testing.T) {
 	r := armcade(t, "--json", "emulators", "install", "eden")
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.DownloadFailed {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.CodeDownloadFailed {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
@@ -215,7 +215,7 @@ func job(t *testing.T, stdout string) ([]progressLine, decoded) {
 func TestEmulatorsInstallUnknownVersion(t *testing.T) {
 	srv, _ := edenForge(t)
 	r := runEnv(t, edenEnv(t, srv), nil, "--json", "emulators", "install", "eden", "--version", "v9")
-	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.NotFound {
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error.Code != errs.CodeNotFound {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}
 }
@@ -257,14 +257,14 @@ func TestEmulatorsRemove(t *testing.T) {
 	}
 	steps := []struct {
 		args []string
-		code string // "" when it succeeds
+		code errs.Code // "" when it succeeds
 	}{
 		{[]string{"emulators", "install", "eden", "--from", self, "--version", "v1"}, ""},
 		{[]string{"emulators", "install", "eden", "--from", self, "--version", "v2"}, ""},
-		{[]string{"emulators", "remove", "cemu"}, errs.NotFound},
-		{[]string{"emulators", "remove", "eden", "--version", "v1"}, errs.Usage}, // one version per build
+		{[]string{"emulators", "remove", "cemu"}, errs.CodeNotFound},
+		{[]string{"emulators", "remove", "eden", "--version", "v1"}, errs.CodeUsage}, // one version per build
 		{[]string{"emulators", "remove", "eden"}, ""},
-		{[]string{"emulators", "remove", "eden"}, errs.EmulatorMissing},
+		{[]string{"emulators", "remove", "eden"}, errs.CodeEmulatorMissing},
 	}
 	for _, s := range steps {
 		r := runIn(t, dirs, append([]string{"--json"}, s.args...)...)
@@ -323,7 +323,7 @@ func TestEmulatorsShow(t *testing.T) {
 		t.Errorf("got %+v", out)
 	}
 	if d := decode(t, runIn(t, dirs, "--json", "emulators", "show", "cemu").stdout); d.Error == nil ||
-		d.Error.Code != errs.NotFound {
+		d.Error.Code != errs.CodeNotFound {
 		t.Errorf("unknown emulator: %+v", d)
 	}
 }
@@ -365,7 +365,7 @@ func TestEmulatorsUpdateCheckGivesUpOnAForgeThatDoesNotAnswer(t *testing.T) {
 	if r := got.Emulators[0]; r.Emulator != "eden" || r.Latest != "v0.2.1" || r.Error != nil {
 		t.Errorf("the forge that answers: %+v", r)
 	}
-	if r := got.Emulators[1]; r.Emulator != "eden-hung" || r.Error == nil || r.Error.Code != errs.DownloadFailed {
+	if r := got.Emulators[1]; r.Emulator != "eden-hung" || r.Error == nil || r.Error.Code != errs.CodeDownloadFailed {
 		t.Errorf("the forge that does not answer: %+v, want download_failed", r)
 	}
 }

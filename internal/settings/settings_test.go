@@ -27,7 +27,7 @@ func TestOffered(t *testing.T) {
 		!slices.Contains(got, config.UpdatesDir) || !slices.Contains(got, config.Language) {
 		t.Errorf("eden: %v", got)
 	}
-	if _, err := Offered(config.EmulatorTarget("cemu")); errs.CodeOf(err) != errs.NotFound {
+	if _, err := Offered(config.EmulatorTarget("cemu")); errs.CodeOf(err) != errs.CodeNotFound {
 		t.Errorf("unknown emulator: got %v", err)
 	}
 }
@@ -35,14 +35,14 @@ func TestOffered(t *testing.T) {
 func TestSetValidatesWithTheEmulatorsValues(t *testing.T) {
 	tests := []struct {
 		key, raw string
-		code     string // "" when stored
+		code     errs.Code // "" when stored
 	}{
 		{config.Language, "es-419", ""},
-		{config.Language, "klingon", errs.SettingInvalid},
+		{config.Language, "klingon", errs.CodeSettingInvalid},
 		{config.RenderScale, "2", ""},
-		{config.RenderScale, "9", errs.SettingInvalid},
-		{config.UpdatesDir, "", errs.SettingInvalid},
-		{"docked_mode", "true", errs.NotFound},
+		{config.RenderScale, "9", errs.CodeSettingInvalid},
+		{config.UpdatesDir, "", errs.CodeSettingInvalid},
+		{"docked_mode", "true", errs.CodeNotFound},
 	}
 	for _, tt := range tests {
 		_, err := Set(emulators.Home{Config: t.TempDir()}, eden, tt.key, tt.raw)

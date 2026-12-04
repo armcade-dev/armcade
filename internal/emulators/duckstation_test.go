@@ -46,7 +46,7 @@ func TestDuckStationInstallsBIOSesOfThePlayStationsSize(t *testing.T) {
 	}
 	notes := filepath.Join(dumps, "notes.txt")
 	writeFile(t, notes, "hi")
-	if err := (DuckStation{}).InstallSystemFile(home, "bios", notes); errs.CodeOf(err) != errs.InvalidFile {
+	if err := (DuckStation{}).InstallSystemFile(home, "bios", notes); errs.CodeOf(err) != errs.CodeInvalidFile {
 		t.Errorf("a file that is not a BIOS: %v", err)
 	}
 }

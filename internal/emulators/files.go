@@ -97,7 +97,7 @@ func copyNCAs(src, dst string) error {
 		n, err = extractNCAs(src, dst)
 	}
 	if err == nil && n == 0 {
-		return errs.New(errs.InvalidFile, errs.Params{"key": "firmware", "path": src}, "no firmware (NCA files) in "+src)
+		return errs.New(errs.CodeInvalidFile, errs.Params{"key": "firmware", "path": src}, "no firmware (NCA files) in "+src)
 	}
 	return err
 }

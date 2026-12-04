@@ -74,12 +74,12 @@ func asError(err error, usage bool) *errs.Error {
 		return coded
 	}
 	if pathErr, ok := errors.AsType[*fs.PathError](err); ok && !usage { // a full disk, a read-only folder…
-		return errs.New(errs.IOFailed, errs.Params{"path": pathErr.Path, "op": pathErr.Op}, err.Error())
+		return errs.New(errs.CodeIOFailed, errs.Params{"path": pathErr.Path, "op": pathErr.Op}, err.Error())
 	}
 	if usage {
 		return errs.UsageOf(err.Error())
 	}
-	return errs.New(errs.Internal, nil, err.Error())
+	return errs.New(errs.CodeInternal, nil, err.Error())
 }
 
 // wantsJSON reports whether --json appears among the flags (before a "--" terminator), for errors raised before

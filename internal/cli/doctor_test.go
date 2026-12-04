@@ -22,11 +22,11 @@ func TestDoctor(t *testing.T) {
 	if out.OK || len(out.Systems) != 9 || out.Systems[0].Emulator != "eden" || len(out.Device) != 0 {
 		t.Errorf("nothing installed: %+v", out)
 	}
-	codes := map[string]bool{}
+	codes := map[errs.Code]bool{}
 	for _, p := range out.Systems[0].Problems { // switch
 		codes[p.Code] = true
 	}
-	if !codes[errs.EmulatorMissing] || !codes[errs.SystemFilesMissing] {
+	if !codes[errs.CodeEmulatorMissing] || !codes[errs.CodeSystemFilesMissing] {
 		t.Errorf("want the emulator and its system files missing: %+v", out.Systems[0].Problems)
 	}
 }
@@ -36,7 +36,7 @@ func TestDoctorChecksTheDevice(t *testing.T) {
 	env.Device.Root = fstest.MapFS{} // no Vulkan driver
 	env.FreeSpace = func(string) (uint64, error) { return 100 << 20, nil }
 	out := doctor(t, env)
-	if len(out.Device) != 2 || out.Device[0].Code != errs.VulkanMissing || out.Device[1].Code != errs.DiskLow {
+	if len(out.Device) != 2 || out.Device[0].Code != errs.CodeVulkanMissing || out.Device[1].Code != errs.CodeDiskLow {
 		t.Errorf("got %+v", out.Device)
 	}
 }

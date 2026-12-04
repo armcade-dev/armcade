@@ -175,7 +175,7 @@ func newRAStatusCmd(env *Env) *cobra.Command {
 				switch {
 				case err == nil:
 					out.Score, out.SoftcoreScore = &p.Score, &p.SoftcoreScore
-				case errs.CodeOf(err) != errs.DownloadFailed: // offline, the rest still holds
+				case errs.CodeOf(err) != errs.CodeDownloadFailed: // offline, the rest still holds
 					return err
 				}
 			}

@@ -15,7 +15,7 @@ func TestSelfUninstall(t *testing.T) {
 	runIn(t, dirs, "systems", "use", "switch", "eden")
 	eden := filepath.Join(dirs.UserConfig, "eden", "qt-config.ini")
 
-	if d := decode(t, runIn(t, dirs, "--json", "self", "uninstall").stdout); d.Error == nil || d.Error.Code != errs.Usage {
+	if d := decode(t, runIn(t, dirs, "--json", "self", "uninstall").stdout); d.Error == nil || d.Error.Code != errs.CodeUsage {
 		t.Fatalf("without --yes: %+v", d)
 	}
 	if _, err := os.Stat(dirs.Data); err != nil {

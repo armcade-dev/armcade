@@ -71,7 +71,7 @@ func TestRecogniseAZippedRom(t *testing.T) {
 	bad := systemstest.NDSHeader("AMCP", "X", 0)
 	bad[0x15E] ^= 0xFF
 	path = writeFile(t, "Bad.zip", systemstest.Zip(map[string]string{"Bad.nds": string(bad)}))
-	if _, err := Recognise(zipSystems, path); errs.CodeOf(err) != errs.GameUnknown {
+	if _, err := Recognise(zipSystems, path); errs.CodeOf(err) != errs.CodeGameUnknown {
 		t.Errorf("bad CRC: got %v, want game_unknown", err)
 	}
 }

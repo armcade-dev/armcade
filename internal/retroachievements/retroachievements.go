@@ -65,9 +65,9 @@ func (c Client) login(ctx context.Context, form url.Values) (Account, Profile, e
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return Account{}, Profile{}, errs.New(errs.Cancelled, nil, "cancelled")
+			return Account{}, Profile{}, errs.New(errs.CodeCancelled, nil, "cancelled")
 		}
-		return Account{}, Profile{}, errs.New(errs.DownloadFailed, errs.Params{"url": endpoint},
+		return Account{}, Profile{}, errs.New(errs.CodeDownloadFailed, errs.Params{"url": endpoint},
 			"cannot reach RetroAchievements: "+err.Error())
 	}
 	defer func() { _ = res.Body.Close() }() // read only
@@ -86,10 +86,10 @@ func (c Client) login(ctx context.Context, form url.Values) (Account, Profile, e
 	switch {
 	case err == nil && !body.Success && (res.StatusCode == http.StatusUnauthorized ||
 		res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusOK):
-		return Account{}, Profile{}, errs.New(errs.AuthFailed, errs.Params{"service": "retroachievements"},
+		return Account{}, Profile{}, errs.New(errs.CodeAuthFailed, errs.Params{"service": "retroachievements"},
 			"RetroAchievements refused the sign-in: "+body.Error)
 	case err != nil || res.StatusCode != http.StatusOK || body.Token == "" || body.User == "":
-		return Account{}, Profile{}, errs.New(errs.DownloadFailed, errs.Params{"url": endpoint, "status": res.StatusCode},
+		return Account{}, Profile{}, errs.New(errs.CodeDownloadFailed, errs.Params{"url": endpoint, "status": res.StatusCode},
 			fmt.Sprintf("unexpected answer from RetroAchievements (HTTP %d)", res.StatusCode))
 	}
 	return Account{User: body.User, Token: body.Token},

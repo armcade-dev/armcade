@@ -163,7 +163,7 @@ func copyCompanions(bios, dir string) error {
 
 // checkPS2BIOS refuses what is not a PS2 BIOS: one holds a ROMDIR whose first entry is RESET, as PCSX2 checks.
 func checkPS2BIOS(path string) error {
-	invalid := errs.New(errs.InvalidFile, errs.Params{"key": "bios", "path": path}, "not a PS2 BIOS: "+path)
+	invalid := errs.New(errs.CodeInvalidFile, errs.Params{"key": "bios", "path": path}, "not a PS2 BIOS: "+path)
 	in, err := os.Open(path)
 	if err != nil {
 		return err

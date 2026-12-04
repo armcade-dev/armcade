@@ -47,7 +47,7 @@ func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, e
 	}
 	v, ok := spec.Normalise(raw)
 	if !ok {
-		return config.Value{}, errs.New(errs.SettingInvalid,
+		return config.Value{}, errs.New(errs.CodeSettingInvalid,
 			errs.Params{"key": key, "value": raw, "kind": spec.Kind, "options": spec.Options},
 			fmt.Sprintf("invalid value %q for %s (want %s)", raw, key, wanted(spec)))
 	}
@@ -61,7 +61,7 @@ func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, e
 		}
 	}
 	got, err := Get(home, t, key)
-	if errs.CodeOf(err) == errs.SettingDiffers { // written where it is taken; another system keeps its own
+	if errs.CodeOf(err) == errs.CodeSettingDiffers { // written where it is taken; another system keeps its own
 		got, err = config.Value{Key: key, Value: v}, nil
 		if t.Scope == config.Game {
 			got.From = config.SourceGame
@@ -113,7 +113,7 @@ func Get(home emulators.Home, t config.Target, key string) (config.Value, error)
 	}
 	for _, v := range got[1:] {
 		if v.Value != got[0].Value {
-			return config.Value{}, errs.New(errs.SettingDiffers, errs.Params{"key": key, "values": bySystem},
+			return config.Value{}, errs.New(errs.CodeSettingDiffers, errs.Params{"key": key, "values": bySystem},
 				fmt.Sprintf("%s differs between systems (%v): ask for one with --system", key, bySystem))
 		}
 	}
@@ -245,10 +245,10 @@ func unavailable(t config.Target, key string) error {
 	e, _ := emulators.Find(t.ID)
 	switch {
 	case slices.Contains(keys(Supported(e)), key):
-		return errs.New(errs.SettingScope, errs.Params{"key": key, "scope": t.Scope},
+		return errs.New(errs.CodeSettingScope, errs.Params{"key": key, "scope": t.Scope},
 			fmt.Sprintf("%s cannot be set at the %s layer", key, t.Scope))
 	case known(key):
-		return errs.New(errs.SettingUnsupported, errs.Params{"key": key, "emulator": t.ID},
+		return errs.New(errs.CodeSettingUnsupported, errs.Params{"key": key, "emulator": t.ID},
 			fmt.Sprintf("%s has no %s setting", e.Name(), key))
 	}
 	return errs.NotFoundOf("setting", key)
@@ -282,7 +282,7 @@ func keys(settings []config.Setting) []string {
 // they are playable without a settings screen; an emulator without a controller setting is left as is.
 func SetDefaultController(home emulators.Home, emulator string) error {
 	_, err := Set(home, config.EmulatorTarget(emulator), config.Controller, "steam")
-	if code := errs.CodeOf(err); code == errs.SettingUnsupported || code == errs.SettingScope {
+	if code := errs.CodeOf(err); code == errs.CodeSettingUnsupported || code == errs.CodeSettingScope {
 		return nil
 	}
 	return err
@@ -302,7 +302,7 @@ func SetInstallDefaults(home emulators.Home, e emulators.Emulator) error {
 	t := config.EmulatorTarget(e.ID())
 	for _, key := range slices.Sorted(maps.Keys(defaults)) {
 		_, err := Set(home, t, key, defaults[key])
-		if code := errs.CodeOf(err); err != nil && code != errs.SettingUnsupported && code != errs.SettingScope {
+		if code := errs.CodeOf(err); err != nil && code != errs.CodeSettingUnsupported && code != errs.CodeSettingScope {
 			return err
 		}
 	}
