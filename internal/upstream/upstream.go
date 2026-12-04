@@ -48,13 +48,13 @@ type Releases interface {
 // For returns the reader of o's releases.
 func For(o catalog.Origin, client *http.Client) (Releases, error) {
 	switch o.Type {
-	case "forgejo":
+	case catalog.OriginTypeForgejo:
 		return Forgejo{Client: client, URL: o.URL, Repo: o.Repo}, nil
-	case "dolphin":
+	case catalog.OriginTypeDolphin:
 		return Dolphin{Client: client, URL: cmp.Or(o.URL, "https://dolphin-emu.org"), Track: o.Track}, nil
-	case "github":
+	case catalog.OriginTypeGitHub:
 		return GitHub{Client: client, URL: cmp.Or(o.URL, "https://api.github.com"), Repo: o.Repo, Tags: o.Tags,
-			VersionFrom: cmp.Or(o.VersionFrom, "tag")}, nil
+			VersionFrom: cmp.Or(o.VersionFrom, catalog.VersionSourceTag)}, nil
 	}
 	return nil, fmt.Errorf("unsupported origin type %q", o.Type)
 }

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
 )
 
@@ -25,7 +26,7 @@ type GitHub struct {
 	// "build-<commit>" is "0.0.44-20683"); or "published", when the tag is moved to each new build (DuckStation's
 	// "latest"), the time it was published ("20261126.0140", UTC). Only a tag can be looked up by its version: the
 	// others offer the newest build only.
-	VersionFrom string
+	VersionFrom catalog.VersionSource
 }
 
 // perPage is GitHub's largest page of releases; maxPages bounds the search for a tag at a thousand releases.
@@ -49,7 +50,7 @@ type githubRelease struct {
 // not versioned by its tag offers its newest only: another version is not_found (installed ones stay usable
 // through emulators use).
 func (g GitHub) Release(ctx context.Context, version string) (Release, error) {
-	if version != "" && g.VersionFrom == "tag" {
+	if version != "" && g.VersionFrom == catalog.VersionSourceTag {
 		endpoint := fmt.Sprintf("%s/repos/%s/releases/tags/%s", g.URL, g.Repo, url.PathEscape(version))
 		var r githubRelease
 		if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" "+version), &r); err != nil {
@@ -109,9 +110,9 @@ func (g GitHub) get(ctx context.Context, endpoint string, notFound *errs.Error, 
 func (g GitHub) release(r githubRelease) Release {
 	out := Release{Version: r.TagName, Assets: make([]Asset, len(r.Assets))}
 	switch g.VersionFrom {
-	case "name":
+	case catalog.VersionSourceName:
 		out.Version = r.Name
-	case "published":
+	case catalog.VersionSourcePublished:
 		out.Version = r.PublishedAt.UTC().Format("20060102.1504")
 	}
 	for i, a := range r.Assets {

@@ -50,16 +50,16 @@ func (e Entry) Mounted() bool { return e.Run == RunTypeMounted }
 
 // Origin is where a build's releases are published, and the file of each arch in them.
 type Origin struct {
-	Type  string `json:"type"`            // "forgejo", "github" or "dolphin" (its update service)
-	URL   string `json:"url,omitempty"`   // base URL: required for forgejo; github and dolphin default to their own
-	Repo  string `json:"repo,omitempty"`  // forgejo, github: "owner/name"
-	Track string `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
+	Type  OriginType `json:"type"`            // forgejo, github or dolphin (its update service)
+	URL   string     `json:"url,omitempty"`   // base URL: required for forgejo; github and dolphin default to their own
+	Repo  string     `json:"repo,omitempty"`  // forgejo, github: "owner/name"
+	Track string     `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
 	// Tags picks the github releases followed among a repository's (none: the one GitHub marks latest).
 	Tags *regexp.Regexp `json:"tags,omitempty"`
 	// VersionFrom is what names a github build's version: its "tag" (the default); its release's "name", for a tag
 	// that names none (RPCS3's "build-<commit>"); or when it was "published", for a tag moved to each new build
 	// (DuckStation's "latest"). Only a tag-versioned build can be installed at an older version.
-	VersionFrom string                           `json:"version_from,omitempty"`
+	VersionFrom VersionSource                    `json:"version_from,omitempty"`
 	Files       map[platform.Arch]*regexp.Regexp `json:"files"` // the AppImage's file name, per arch
 }
 
@@ -76,13 +76,36 @@ func (e Entry) Origin(arch platform.Arch) (Origin, bool) {
 
 func (o Origin) readable() bool {
 	switch o.Type {
-	case "forgejo", "dolphin":
+	case OriginTypeForgejo, OriginTypeDolphin:
 		return true
-	case "github":
-		return o.VersionFrom == "" || o.VersionFrom == "tag" || o.VersionFrom == "name" || o.VersionFrom == "published"
+	case OriginTypeGitHub:
+		switch o.VersionFrom {
+		case "", VersionSourceTag, VersionSourceName, VersionSourcePublished:
+			return true
+		}
 	}
 	return false
 }
+
+// OriginType is the kind of service publishing a build's releases; package upstream reads each.
+type OriginType string
+
+// The origin types this armcade reads.
+const (
+	OriginTypeForgejo OriginType = "forgejo"
+	OriginTypeGitHub  OriginType = "github"
+	OriginTypeDolphin OriginType = "dolphin" // Dolphin's update service
+)
+
+// VersionSource is what names a github build's version (see Origin.VersionFrom).
+type VersionSource string
+
+// The version sources this armcade reads.
+const (
+	VersionSourceTag       VersionSource = "tag"
+	VersionSourceName      VersionSource = "name"      // the release's name
+	VersionSourcePublished VersionSource = "published" // when the release was published
+)
 
 // Source provides the catalog. Embedded is the one used today; a remote source can replace it without
 // changing callers.
