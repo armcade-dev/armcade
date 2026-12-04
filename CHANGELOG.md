@@ -11,6 +11,11 @@ All notable changes to this project are documented in this file. The format is b
 - Nintendo DS games with melonDS (aarch64): `.nds` and zipped ROMs (a zip's directory is read even without
   `--long`, to list only zips of games); on dual-screen handhelds the bottom screen goes to the second panel, with
   touch. Settings: `controller`, `language`, `render_scale`, `renderer`, `screen_layout`.
+- Nintendo 3DS games with Azahar (aarch64): `.3ds`, `.cci`, `.cxi`, `.app`, `.3dsx` and Azahar's compressed forms;
+  on dual-screen handhelds the bottom screen goes to the second panel, with touch. Settings: `controller`,
+  `render_scale` (3 on the first install unless you chose one), `region`, `async_shaders`, `graphics_api`,
+  `screen_layout`. An encrypted dump is a problem (`game_encrypted`) in `games show` and stops `run`, instead of
+  Azahar's dialog no pad can close.
 - RPCS3 on x86_64: PS3 games run there too, with the builds RPCS3 publishes for it.
 - `disc_key_missing`: an encrypted PS3 ISO without its disc key next to it is a problem in `games show` and stops
   `run`, instead of RPCS3 failing to read it.

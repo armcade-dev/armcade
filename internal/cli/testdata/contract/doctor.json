@@ -143,6 +143,19 @@
             "message": "no emulator runs nds games on x86_64"
           }
         ]
+      },
+      {
+        "system": "n3ds",
+        "problems": [
+          {
+            "code": "emulator_unsupported",
+            "params": {
+              "arch": "$ARCH",
+              "system": "n3ds"
+            },
+            "message": "no emulator runs n3ds games on x86_64"
+          }
+        ]
       }
     ],
     "device": []

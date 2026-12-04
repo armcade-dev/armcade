@@ -39,6 +39,10 @@
       {
         "system": "nds",
         "choice": "default"
+      },
+      {
+        "system": "n3ds",
+        "choice": "default"
       }
     ]
   }

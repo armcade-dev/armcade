@@ -11,6 +11,8 @@ import (
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 const prodKeys = "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n"
@@ -109,5 +111,21 @@ func TestEmulatorProblems(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestGameReportsAnEncryptedN3DSDump(t *testing.T) {
+	dir := t.TempDir()
+	encrypted := filepath.Join(dir, "Encrypted.3ds")
+	write(t, encrypted, string(systemstest.NCSD(0x0004000000123400, false)))
+	decrypted := filepath.Join(dir, "Decrypted.3ds")
+	write(t, decrypted, string(systemstest.NCSD(0x0004000000123400, true)))
+
+	got := Game(systems.N3DSID, encrypted)
+	if len(got) != 1 || got[0].Code != errs.GameEncrypted || got[0].Params["path"] != encrypted {
+		t.Errorf("encrypted dump: problems %+v, want one game_encrypted for %s", got, encrypted)
+	}
+	if got := Game(systems.N3DSID, decrypted); len(got) != 0 {
+		t.Errorf("decrypted dump: problems %+v, want none", got)
 	}
 }

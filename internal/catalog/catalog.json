@@ -129,6 +129,14 @@
           "aarch64": "^melonDS-aarch64\\.AppImage$"
         }}
       ]
+    },
+    "azahar": {
+      "adapter": "azahar",
+      "name": "Azahar",
+      "origins": [
+        {"type": "github", "repo": "virtudude/Azahar-AppImage-Enhanced", "tags": "^drm-leasing$",
+         "version_from": "published", "files": {"aarch64": "^Azahar-[0-9a-f]+-anylinux-aarch64\\.AppImage$"}}
+      ]
     }
   },
   "defaults": {
@@ -139,6 +147,7 @@
     "psp": {"aarch64": "ppsspp", "x86_64": "ppsspp"},
     "psx": {"aarch64": "duckstation", "x86_64": "duckstation"},
     "ps3": {"aarch64": "rpcs3", "x86_64": "rpcs3"},
-    "nds": {"aarch64": "melonds"}
+    "nds": {"aarch64": "melonds"},
+    "n3ds": {"aarch64": "azahar"}
   }
 }

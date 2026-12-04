@@ -80,7 +80,8 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - [x] **DuckStation** (PlayStation): rolling `latest` and `preview` AppImages (aarch64, x86_64); BIN/CUE, CHD, ISO by
   serial; BIOS as a required system file; `controller`, `render_scale`, per game too; `run --bios psx`.
   - [ ] `.m3u` multi-disc games, PBP, ECM.
-  - [ ] Validate on the Odin.
+  - [x] Validated on the Retroid Pocket Duo: both screens, touch, the Steam pad, 3x.
+  - [ ] Validate on the single-screen Odin.
 - [x] **PPSSPP** (PSP): official AppImages (aarch64, x86_64); ISO, CSO, CHD by `PARAM.SFO`'s `DISC_ID`;
   `render_scale` and `language`, per game too.
   - [ ] ZSO (LZ4) and PSN `EBOOT.PBP`.
@@ -100,6 +101,16 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] x86_64.
   - [ ] Our own build (upstream plus the lease commit) if the fork stalls.
   - [ ] Titles from the ROM's banner.
+- [x] **Azahar** (3DS): the `drm-leasing` AppImage (aarch64), bottom screen on a dual-screen handheld's second panel
+  with touch; NCSD, NCCH, 3DSX and compressed forms by program ID; encrypted dumps refused (`game_encrypted`);
+  `controller`, `render_scale` (3 on install), `region`, `async_shaders`, `graphics_api`, `screen_layout`.
+  - [ ] `language`: in the console's binary config save, as Dolphin's `SYSCONF`.
+  - [ ] CIA install, with updates and DLC.
+  - [ ] Identity of compressed dumps without `titleinfo` (inside the zstd content).
+  - [ ] x86_64 (upstream's AppImage as a second origin).
+  - [ ] Own build (current Azahar plus the lease patch) if the fork stalls; it also fixes `GHSA-h74v-5mw8-qg8r`.
+  - [ ] RetroAchievements.
+  - [ ] Validate on the Odin.
 
 ## 6. Controllers
 

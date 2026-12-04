@@ -40,6 +40,7 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 | PlayStation 3 | [RPCS3](https://rpcs3.net/) |
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
 | Nintendo DS | [melonDS](https://melonds.kuribo64.net/) |
+| Nintendo 3DS | [Azahar](https://azahar-emu.org/) |
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
 
 ## Devices

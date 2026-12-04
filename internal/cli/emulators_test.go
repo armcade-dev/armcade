@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,9 +17,11 @@ import (
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/settings"
 )
 
 func emulatorsList(t *testing.T, r result) []emulators.Status {
@@ -60,6 +63,49 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 	}
 	if p := after.Problems; len(p) != 1 || p[0].Code != errs.SystemFilesMissing {
 		t.Errorf("after install, want only system files missing: %+v", p)
+	}
+}
+
+func TestAzaharsFirstInstallRendersAt3x(t *testing.T) {
+	azahar := emulators.Build{ID: "azahar", Name: "Azahar", Emulator: emulators.Azahar{}}
+	renderScale := func(env *Env) string {
+		t.Helper()
+		v, err := settings.Get(env.home(), config.EmulatorTarget("azahar"), config.RenderScale)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Value
+	}
+	tests := map[string]struct {
+		had  bool   // a version was installed before
+		set  string // render_scale set through armcade before
+		ini  string // qt-config.ini before, as Azahar writes it
+		want string // render_scale after
+	}{
+		"first install":           {false, "", "", "3"},
+		"the user's value stays":  {false, "2", "", "2"},
+		"second install, nothing": {true, "", "", ""},
+		"azahar ran, default 1x": {false, "", "[Renderer]\nresolution_factor\\default=true\nresolution_factor=1\n",
+			"3"},
+		"azahar ran, chosen 2x": {false, "", "[Renderer]\nresolution_factor\\default=false\nresolution_factor=2\n",
+			"2"},
+	}
+	for name, tt := range tests {
+		env := testEnv(testDirs(t))
+		if tt.ini != "" {
+			write(t, filepath.Join(env.home().Config, "azahar-emu", "qt-config.ini"), tt.ini)
+		}
+		if tt.set != "" {
+			if _, err := settings.Set(env.home(), config.EmulatorTarget("azahar"), config.RenderScale, tt.set); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := firstInstalled(env, azahar, tt.had); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := renderScale(env); got != tt.want {
+			t.Errorf("%s: render_scale %q, want %q", name, got, tt.want)
+		}
 	}
 }
 

@@ -575,3 +575,25 @@ func TestGamesShowReportsAMissingDiscKey(t *testing.T) {
 		t.Errorf("problems %+v, want disc_key_missing", g.Problems)
 	}
 }
+
+func TestAnEncrypted3DSDumpIsListedAndRefusedToRun(t *testing.T) {
+	dirs := testDirs(t)
+	dump := filepath.Join(t.TempDir(), "Mario Kart 7.3ds")
+	write(t, dump, string(systemstest.NCSD(0x0004000000030800, false)))
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", dump).stdout).Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(g.Problems, func(p *errs.Error) bool {
+		return p.Code == errs.GameEncrypted && p.Params["path"] == dump
+	}) {
+		t.Errorf("problems %+v, want game_encrypted", g.Problems)
+	}
+
+	env := testEnv(dirs)
+	env.Arch = platform.ARM64 // Azahar's only build: run stops before installing it
+	r := runEnv(t, env, nil, "--json", "run", dump)
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.GameEncrypted {
+		t.Errorf("run: code %d, envelope %+v, want game_encrypted", r.code, d)
+	}
+}
