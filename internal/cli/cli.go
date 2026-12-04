@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"syscall"
 
@@ -42,6 +43,8 @@ type Env struct {
 	Catalog catalog.Source
 	HTTP    *http.Client
 	Device  device.Source // what device show reads; a fake one in tests
+	// LookPath finds the programs the system installed (exec.LookPath); nil, as in tests, finds none.
+	LookPath func(name string) (string, error)
 	// FreeSpace returns the bytes free for a user on the file system holding path; injected so tests fake it.
 	FreeSpace func(path string) (uint64, error)
 	Stdin     io.Reader // secrets (a password) are read from it, never from arguments
@@ -54,7 +57,7 @@ func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 	if err != nil {
 		return emulators.Builds{}, err
 	}
-	return emulators.NewBuilds(c), nil
+	return emulators.NewBuilds(c, e.LookPath), nil
 }
 
 // home returns where emulators keep their own config and data.
@@ -119,6 +122,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		Stdin: os.Stdin, RAURL: retroachievements.URL}
 	env.Device = device.Source{Root: os.DirFS("/"), Getenv: os.Getenv, PageSize: os.Getpagesize(), Arch: env.Arch}
 	env.FreeSpace = freeSpace
+	env.LookPath = exec.LookPath
 	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters
 	dirs, err := paths.FromEnv(os.Getenv, home)
 	if err != nil {

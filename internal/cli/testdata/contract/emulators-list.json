@@ -6,6 +6,7 @@
         "id": "dolphin",
         "name": "Dolphin",
         "adapter": "dolphin",
+        "install": "appimage",
         "systems": [
           "gc",
           "wii"
@@ -25,6 +26,7 @@
         "id": "dolphin-dev",
         "name": "Dolphin (development)",
         "adapter": "dolphin",
+        "install": "appimage",
         "systems": [
           "gc",
           "wii"
@@ -44,6 +46,7 @@
         "id": "duckstation",
         "name": "DuckStation",
         "adapter": "duckstation",
+        "install": "appimage",
         "systems": [
           "psx"
         ],
@@ -72,6 +75,7 @@
         "id": "duckstation-preview",
         "name": "DuckStation preview",
         "adapter": "duckstation",
+        "install": "appimage",
         "systems": [
           "psx"
         ],
@@ -100,6 +104,7 @@
         "id": "eden",
         "name": "Eden",
         "adapter": "eden",
+        "install": "appimage",
         "systems": [
           "switch"
         ],
@@ -126,6 +131,7 @@
         "id": "eden-gcc",
         "name": "Eden (GCC)",
         "adapter": "eden",
+        "install": "appimage",
         "systems": [
           "switch"
         ],
@@ -154,6 +160,7 @@
         "id": "eden-nightly",
         "name": "Eden nightly",
         "adapter": "eden",
+        "install": "appimage",
         "systems": [
           "switch"
         ],
@@ -182,6 +189,7 @@
         "id": "eden-nightly-gcc",
         "name": "Eden nightly (GCC)",
         "adapter": "eden",
+        "install": "appimage",
         "systems": [
           "switch"
         ],
@@ -210,6 +218,7 @@
         "id": "ppsspp",
         "name": "PPSSPP",
         "adapter": "ppsspp",
+        "install": "appimage",
         "systems": [
           "psp"
         ],
@@ -228,6 +237,7 @@
         "id": "rpcs3",
         "name": "RPCS3",
         "adapter": "rpcs3",
+        "install": "appimage",
         "systems": [
           "ps3"
         ],

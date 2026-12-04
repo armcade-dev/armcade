@@ -24,7 +24,7 @@ func testStore(t *testing.T) Store {
 			"eden-x86":     {Adapter: "eden"}, // built for no architecture this test runs on
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
-	})
+	}, nil)
 	root := t.TempDir()
 	return Store{Games: filepath.Join(root, "games"), Systems: filepath.Join(root, "systems"), Builds: builds,
 		Arch: platform.Current()}

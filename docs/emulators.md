@@ -30,6 +30,31 @@ So a new build (a nightly, another compiler) is catalog data; only a new program
 `emulators files` take a build or an adapter name and answer for the adapter (`"emulator": "eden"`): setting the
 language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`.
 
+### System emulators
+
+An emulator the distribution installed (pacman, apt) is a build too, `<name>-system`, with the adapter of its
+program: `dolphin-system` beside `dolphin` and `dolphin-dev`. Its catalog entry names no releases, only the
+commands a package may install it as:
+
+```json
+"dolphin-system": {
+  "adapter": "dolphin",
+  "name": "Dolphin (system)",
+  "install": {"type": "system", "commands": ["dolphin-emu"]}
+}
+```
+
+| Piece | How |
+|---|---|
+| Exists | Only while one of its `commands` is in `PATH` (the first found is what runs). Otherwise it is not a build at all: not listed, and a choice naming it is skipped like any choice of a gone emulator |
+| Listed | `emulators list` gives it `"install": "system"`, `installed: true` and the version `system`, dated as its program: the package manager knows the real one, armcade does not ask |
+| Install, update, remove | The package manager's: these fail with `emulator_unmanaged`, and `emulators update` with no name leaves it out. The builds armcade installs stay installable beside it |
+| Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage |
+| Which | Every program has one: whatever the system installed can be used. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official ones are AppImages, which refuse to start from elsewhere): it is `exec`ed like any other, not mounted |
+
+A distribution's version may be older or newer than the config keys the adapter writes: the same risk as an
+upstream changing its config format, more likely here.
+
 What runs a game: its own choice (`games use <path> <emulator>`), else its system's
 (`systems use <system> <emulator>`), else the catalog's default for the system on the device's arch
 (`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice whose emulator is gone or not

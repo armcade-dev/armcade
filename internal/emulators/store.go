@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -158,13 +159,16 @@ func (s Store) icon(id, version string) string {
 
 // Status is one emulator and what is installed of it.
 type Status struct {
-	ID        string        `json:"id"`
-	Name      string        `json:"name"`
-	Adapter   string        `json:"adapter"` // the program it is a build of: builds sharing one share its config
-	Systems   []systems.ID  `json:"systems"`
-	Installed bool          `json:"installed"`
-	Current   *Version      `json:"current,omitempty"`
-	Problems  []*errs.Error `json:"problems"` // filled by the caller: see package check
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Adapter string `json:"adapter"` // the program it is a build of: builds sharing one share its config
+	// Install is who put it on the device: armcade (appimage) or the system. Its builds of one adapter are the
+	// same program from different places.
+	Install   catalog.InstallType `json:"install"`
+	Systems   []systems.ID        `json:"systems"`
+	Installed bool                `json:"installed"`
+	Current   *Version            `json:"current,omitempty"`
+	Problems  []*errs.Error       `json:"problems"` // filled by the caller: see package check
 }
 
 // CurrentExecutable returns what runs the emulator's installed version (see Ready): the AppRun of its extracted

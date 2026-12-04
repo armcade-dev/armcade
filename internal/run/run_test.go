@@ -62,7 +62,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	builds := emulators.NewBuilds(catalog.Catalog{
 		Emulators: map[string]catalog.Entry{"eden": eden.Entry},
 		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
-	})
+	}, nil)
 	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch}
 	calls := &[]execCall{}
 	return fixture{
@@ -362,5 +362,28 @@ func TestStartSupervisesAMountedBuild(t *testing.T) {
 	}
 	if !slices.Equal(supervised, []string{"duckstation"}) || !slices.Equal(execd, []string{"eden"}) {
 		t.Errorf("supervised %v, exec'd %v", supervised, execd)
+	}
+}
+
+// A system emulator runs from where the system installed it: nothing is installed, extracted or tidied up.
+func TestRunStartsASystemEmulatorFromItsPath(t *testing.T) {
+	f := newFixture(t, false, nil)
+	exe := filepath.Join(t.TempDir(), "dolphin-emu")
+	write(t, exe, []byte("#!/bin/sh\n"))
+	dolphin := emulators.Build{ID: "dolphin-system", Name: "Dolphin (system)", Emulator: emulators.Dolphin{}, Path: exe,
+		Entry: catalog.Entry{Adapter: "dolphin", Install: catalog.Install{Type: catalog.InstallTypeSystem}}}
+	game := filepath.Join(t.TempDir(), "Luigi's Mansion (Europe).iso")
+	write(t, game, systemstest.Disc("GLMP01", false))
+	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) { return choices.Pick{Build: dolphin}, true, nil }
+	f.runner.Install = func(emulators.Build) error { t.Error("installed a system emulator"); return nil }
+
+	if err := f.runner.Run(game); err != nil {
+		t.Fatal(err)
+	}
+	if len(*f.calls) != 1 || (*f.calls)[0].argv0 != exe || !slices.Contains((*f.calls)[0].argv, game) {
+		t.Fatalf("exec %+v, want %s with the game", *f.calls, exe)
+	}
+	if last, _, _ := f.runner.Last(); last.Emulator != "dolphin-system" || last.Status != StatusStarted {
+		t.Errorf("last run %+v", last)
 	}
 }

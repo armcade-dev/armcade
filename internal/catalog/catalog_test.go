@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -152,15 +153,38 @@ func TestMelonDSRunsDSGamesOnARMOnly(t *testing.T) {
 	}
 }
 
-// DuckStation's official builds refuse to start outside their AppImage.
-func TestDuckStationRunsMounted(t *testing.T) {
+// DuckStation's official builds refuse to start outside their AppImage. One the system installed is not one of them.
+func TestDuckStationsAppImagesRunMounted(t *testing.T) {
 	c, err := Embedded{}.Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for id, e := range c.Emulators {
-		if want := e.Adapter == "duckstation"; e.Mounted() != want {
+		if want := e.Adapter == "duckstation" && e.Install.Type == InstallTypeAppImage; e.Mounted() != want {
 			t.Errorf("%s: mounted = %v, want %v", id, e.Mounted(), want)
+		}
+	}
+}
+
+// A build says how it gets on the device with the fields of its install type, and no others.
+func TestEmbeddedBuildsInstallAsTheirTypeSays(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, e := range c.Emulators {
+		i := e.Install
+		switch i.Type {
+		case InstallTypeAppImage:
+			if len(i.Origins) == 0 || len(i.Commands) != 0 {
+				t.Errorf("%s: an AppImage has origins and no commands: %+v", id, i)
+			}
+		case InstallTypeSystem:
+			if len(i.Commands) == 0 || len(i.Origins) != 0 || i.Run != "" || !strings.HasSuffix(id, "-system") {
+				t.Errorf("%s: a system build is named -system and has only commands: %+v", id, i)
+			}
+		default:
+			t.Errorf("%s: install type %q", id, i.Type)
 		}
 	}
 }

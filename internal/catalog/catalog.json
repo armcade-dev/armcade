@@ -41,6 +41,11 @@
         }}
       ]}
     },
+    "eden-system": {
+      "adapter": "eden",
+      "name": "Eden (system)",
+      "install": {"type": "system", "commands": ["eden"]}
+    },
     "dolphin": {
       "adapter": "dolphin",
       "name": "Dolphin",
@@ -61,6 +66,11 @@
         }}
       ]}
     },
+    "dolphin-system": {
+      "adapter": "dolphin",
+      "name": "Dolphin (system)",
+      "install": {"type": "system", "commands": ["dolphin-emu"]}
+    },
     "armsx2": {
       "adapter": "armsx2",
       "name": "ARMSX2",
@@ -78,6 +88,11 @@
           "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
         }}
       ]}
+    },
+    "armsx2-system": {
+      "adapter": "armsx2",
+      "name": "ARMSX2 (system)",
+      "install": {"type": "system", "commands": ["armsx2-qt"]}
     },
     "duckstation": {
       "adapter": "duckstation",
@@ -99,6 +114,11 @@
         }}
       ]}
     },
+    "duckstation-system": {
+      "adapter": "duckstation",
+      "name": "DuckStation (system)",
+      "install": {"type": "system", "commands": ["duckstation-qt"]}
+    },
     "ppsspp": {
       "adapter": "ppsspp",
       "name": "PPSSPP",
@@ -108,6 +128,11 @@
           "x86_64": "^PPSSPP-v.+-anylinux-x86_64\\.AppImage$"
         }}
       ]}
+    },
+    "ppsspp-system": {
+      "adapter": "ppsspp",
+      "name": "PPSSPP (system)",
+      "install": {"type": "system", "commands": ["PPSSPPSDL", "PPSSPPQt", "ppsspp"]}
     },
     "rpcs3": {
       "adapter": "rpcs3",
@@ -121,6 +146,11 @@
         }}
       ]}
     },
+    "rpcs3-system": {
+      "adapter": "rpcs3",
+      "name": "RPCS3 (system)",
+      "install": {"type": "system", "commands": ["rpcs3"]}
+    },
     "melonds": {
       "adapter": "melonds",
       "name": "melonDS",
@@ -130,6 +160,11 @@
         }}
       ]}
     },
+    "melonds-system": {
+      "adapter": "melonds",
+      "name": "melonDS (system)",
+      "install": {"type": "system", "commands": ["melonDS"]}
+    },
     "azahar": {
       "adapter": "azahar",
       "name": "Azahar",
@@ -137,6 +172,11 @@
         {"type": "github", "repo": "virtudude/Azahar-AppImage-Enhanced", "tags": "^drm-leasing$",
          "version_from": "published", "files": {"aarch64": "^Azahar-[0-9a-f]+-anylinux-aarch64\\.AppImage$"}}
       ]}
+    },
+    "azahar-system": {
+      "adapter": "azahar",
+      "name": "Azahar (system)",
+      "install": {"type": "system", "commands": ["azahar"]}
     }
   },
   "defaults": {

@@ -43,13 +43,21 @@ type Install struct {
 	Origins []Origin `json:"origins,omitempty"`
 	// Run is how an AppImage runs: extracted (the default, ""), or RunTypeMounted.
 	Run RunType `json:"run,omitempty"`
+	// Commands are the names a system's package may give the program, the first found in PATH being the one used.
+	// Data, not adapter code: distributions rename binaries more often than armcade ships.
+	Commands []string `json:"commands,omitempty"`
 }
 
 // InstallType is a way a build gets on the device. A build of a type this armcade does not know is unavailable.
 type InstallType string
 
-// InstallTypeAppImage is the InstallType of a build armcade downloads from its releases as an AppImage.
-const InstallTypeAppImage InstallType = "appimage"
+// The install types this armcade knows.
+const (
+	// InstallTypeAppImage is a build armcade downloads from its releases as an AppImage.
+	InstallTypeAppImage InstallType = "appimage"
+	// InstallTypeSystem is a program the system installed (pacman, apt): armcade only finds and runs it.
+	InstallTypeSystem InstallType = "system"
+)
 
 // RunType is how a build's AppImage runs.
 type RunType string

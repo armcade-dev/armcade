@@ -16,6 +16,8 @@ type Build struct {
 	Name     string
 	Emulator Emulator // the adapter
 	Entry    catalog.Entry
+	// Path is where the system installed the program, for a system build (catalog.InstallTypeSystem).
+	Path string
 }
 
 // Builds are the catalog's builds this armcade can run, and each system's default one.
@@ -25,13 +27,22 @@ type Builds struct {
 }
 
 // NewBuilds reads the builds of c. One whose adapter this armcade lacks is left out: a newer catalog may list
-// emulators a newer armcade runs.
-func NewBuilds(c catalog.Catalog) Builds {
+// emulators a newer armcade runs. So is a system build none of whose commands lookPath (exec.LookPath; nil finds
+// nothing) finds: it exists only while the system has it installed.
+func NewBuilds(c catalog.Catalog, lookPath func(string) (string, error)) Builds {
 	b := Builds{defaults: c.Defaults}
 	for id, entry := range c.Emulators {
-		if e, ok := Find(entry.Adapter); ok {
-			b.list = append(b.list, Build{ID: id, Name: cmp.Or(entry.Name, id), Emulator: e, Entry: entry})
+		e, ok := Find(entry.Adapter)
+		if !ok {
+			continue
 		}
+		x := Build{ID: id, Name: cmp.Or(entry.Name, id), Emulator: e, Entry: entry}
+		if entry.Install.Type == catalog.InstallTypeSystem {
+			if x.Path, ok = systemPath(entry.Install.Commands, lookPath); !ok {
+				continue
+			}
+		}
+		b.list = append(b.list, x)
 	}
 	slices.SortFunc(b.list, func(x, y Build) int { return cmp.Compare(x.ID, y.ID) })
 	return b
@@ -49,13 +60,16 @@ func (b Builds) Find(id string) (Build, bool) {
 	return b.list[i], true
 }
 
-// Available returns the builds published for arch.
+// Available returns the builds that run on arch.
 func (b Builds) Available(arch platform.Arch) []Build {
 	return slices.DeleteFunc(slices.Clone(b.list), func(x Build) bool { return !x.RunsOn(arch) })
 }
 
-// RunsOn tells whether the build is published for arch.
+// RunsOn tells whether the build is published for arch; what the system installed runs on the device it is on.
 func (x Build) RunsOn(arch platform.Arch) bool {
+	if x.Path != "" {
+		return true
+	}
 	_, ok := x.Entry.Origin(arch)
 	return ok
 }

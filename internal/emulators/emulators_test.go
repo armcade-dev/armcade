@@ -38,7 +38,7 @@ func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builds := NewBuilds(c)
+	builds := NewBuilds(c, nil)
 	for _, arch := range platform.Supported() {
 		for _, s := range systems.All() {
 			pending := arch == platform.AMD64 && x86Pending[string(s.ID())]
@@ -54,7 +54,8 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builds := NewBuilds(c)
+	everything := func(name string) (string, error) { return "/usr/bin/" + name, nil } // the system has them all
+	builds := NewBuilds(c, everything)
 	if len(builds.All()) != len(c.Emulators) {
 		t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
 	}
@@ -80,7 +81,7 @@ func TestDefaults(t *testing.T) {
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.ARM64: "eden-gcc", platform.AMD64: "eden-gcc"}},
 	}
-	builds := NewBuilds(c)
+	builds := NewBuilds(c, nil)
 	if _, ok := builds.Find("cemu"); ok {
 		t.Error("a build of an unknown adapter was kept")
 	}
