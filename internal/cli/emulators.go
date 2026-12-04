@@ -113,7 +113,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 // installFile installs a local AppImage of b, as download does a release.
 func installFile(env *Env, b emulators.Build, from, version string) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
-	_, had, err := store.Installed(b.ID)
+	_, had, err := store.Installed(b)
 	if err != nil {
 		return emulators.Version{}, err
 	}
@@ -151,7 +151,7 @@ func installRelease(ctx context.Context, env *Env, b emulators.Build, version st
 // download installs release of b, replacing the installed version, unless it is that one already.
 func download(ctx context.Context, env *Env, b emulators.Build, release upstream.Build) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
-	installed, had, err := store.Installed(b.ID)
+	installed, had, err := store.Installed(b)
 	if err != nil {
 		return emulators.Version{}, err
 	}

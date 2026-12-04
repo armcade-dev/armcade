@@ -255,6 +255,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)
 ├── emulators/<name>/               # the installed versions: nothing else records them
 │   ├── <name>-<version>-<arch>/           # the installed version: its extracted AppImage, run as AppRun
+│   ├── <name>-<version>-<arch>.AppImage   # instead, for a build that only starts from its AppImage (DuckStation)
 │   └── current-<arch> -> <name>-<version>-<arch>
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
 ```

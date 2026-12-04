@@ -50,6 +50,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- PlayStation games start again: DuckStation's builds only run from their AppImage, so armcade keeps it instead of
+  extracting it (`"run": "mounted"` in the catalog). A DuckStation installed before is installed again by the next
+  `run`.
 - `emulators update --check` asks every upstream at once and gives each 5 s: a forge that does not answer (Eden's,
   from the Odin) took over 100 s, holding the plugin's pages.
 - Game paths are resolved through symlinks, so a game reached by a linked folder (`/run/media/SANDISK` on ArmadaOS)

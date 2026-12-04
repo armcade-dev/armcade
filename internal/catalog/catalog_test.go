@@ -149,3 +149,16 @@ func TestMelonDSRunsDSGamesOnARMOnly(t *testing.T) {
 		t.Error("melonds: an x86_64 origin")
 	}
 }
+
+// DuckStation's official builds refuse to start outside their AppImage.
+func TestDuckStationRunsMounted(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, e := range c.Emulators {
+		if want := e.Adapter == "duckstation"; e.Mounted() != want {
+			t.Errorf("%s: mounted = %v, want %v", id, e.Mounted(), want)
+		}
+	}
+}
