@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/armcade-dev/armcade/internal/ini"
 )
 
 func TestAchievementsSignInAndOut(t *testing.T) {
 	ana := Achievements{User: "Ana", Token: "tok"}
-	for _, e := range []AchievementsUser{ARMSX2{}, PPSSPP{}} {
-		home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	for _, e := range []AchievementsUser{ARMSX2{}, PPSSPP{}, DuckStation{}} {
+		home := Home{Config: t.TempDir(), Data: t.TempDir(), MachineID: machineID(t)}
 		if s, err := e.ReadAchievements(home); err != nil || s.Account != (Achievements{}) || s.Enabled {
 			t.Errorf("%T before: %+v %v", e, s, err)
 		}
@@ -71,5 +73,51 @@ func TestPPSSPPKeepsTheTokenInItsOwnFileAndHardcoreOnByDefault(t *testing.T) {
 	}
 	if _, err := os.Stat(token); !os.IsNotExist(err) {
 		t.Errorf("token file after sign-out: %v", err)
+	}
+}
+
+// machineID writes a machine's ID file and returns its path.
+func machineID(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "machine-id")
+	writeFile(t, path, "0123456789abcdef0123456789abcdef\n")
+	return path
+}
+
+// The expected tokens come from openssl (enc -aes-128-cbc -nopad) with the key DuckStation derives, not from this
+// code.
+func TestDuckStationEncryptsTheTokenAsItDoes(t *testing.T) {
+	home := Home{Data: t.TempDir(), MachineID: machineID(t)}
+	settings := filepath.Join(home.Data, "duckstation", "settings.ini")
+	writeFile(t, settings, "[Cheevos]\nChallengeMode = true\nAvatarURL = old\n")
+	for token, stored := range map[string]string{
+		"AbCdEfGhIjKlMnOp": "OJ/K4l/sL1sCcRHQVhKvxw==", // a whole block
+		"tok":              "WhhLGnKFV+T7TdaiQJqiaw==", // padded with zeros
+	} {
+		if err := (DuckStation{}).SetAchievements(home, Achievements{User: "Ana", Token: token}); err != nil {
+			t.Fatal(err)
+		}
+		data, _ := os.ReadFile(settings)
+		if got, _ := ini.Parse(data).Get("Cheevos", "Token"); got != stored {
+			t.Errorf("token %q stored as %q, want %q", token, got, stored)
+		}
+		if s, _ := (DuckStation{}).ReadAchievements(home); s.Account.Token != token || !s.Hardcore {
+			t.Errorf("read back: %+v", s)
+		}
+	}
+	other := home
+	other.MachineID = filepath.Join(t.TempDir(), "machine-id")
+	writeFile(t, other.MachineID, "ffffffffffffffffffffffffffffffff\n")
+	if s, _ := (DuckStation{}).ReadAchievements(other); s.Account.Token == "tok" {
+		t.Error("a token of another machine was read")
+	}
+	if _, err := (DuckStation{}).ReadAchievements(Home{Data: home.Data, MachineID: "/nonexistent"}); err == nil {
+		t.Error("no machine ID: want an error")
+	}
+	if err := (DuckStation{}).SetAchievements(home, Achievements{}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(settings); strings.Contains(string(data), "AvatarURL") {
+		t.Errorf("settings.ini after sign-out:\n%s", data)
 	}
 }

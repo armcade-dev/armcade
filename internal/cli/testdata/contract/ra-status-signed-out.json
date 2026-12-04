@@ -10,6 +10,12 @@
         "hardcore": false
       },
       {
+        "emulator": "duckstation",
+        "signed_in": false,
+        "achievements": false,
+        "hardcore": false
+      },
+      {
         "emulator": "ppsspp",
         "signed_in": false,
         "achievements": false,

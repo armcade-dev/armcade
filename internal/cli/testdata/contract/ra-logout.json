@@ -3,6 +3,7 @@
   "data": {
     "emulators": [
       "armsx2",
+      "duckstation",
       "ppsspp"
     ]
   }

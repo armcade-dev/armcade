@@ -438,7 +438,8 @@ remote catalog stays readable.
   settings version: a file armcade creates loads as is.
 - Launch: `-batch -nogui -fullscreen -- <game>`; `run --bios psx` with `-bios`: the PlayStation's own menu.
 - RetroAchievements: `[Cheevos] Username`, `Enabled`, and `Token` encrypted (AES-128-CBC, keyed by SHA-256 of
-  `/etc/machine-id` and the user, base64), as DuckStation stores it. Written once RetroAchievements is in `main`.
+  `/etc/machine-id` and the user, base64), as DuckStation stores it: a token it cannot decrypt makes it ask to sign
+  in again. See [RetroAchievements](retroachievements.md).
 
 ### melonDS (Nintendo DS)
 

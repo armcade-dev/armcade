@@ -25,8 +25,10 @@ UI › RetroAchievements: user + password (Steam keyboard)
 |---|---|
 | ARMSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`; token in `inis/secrets.ini` `[Achievements] Token` (ARMSX2 itself moves a token found in `PCSX2.ini` there). Hardcore: `ChallengeMode`, off by default |
 | PPSSPP | `ppsspp.ini` `[Achievements] AchievementsUserName`, `AchievementsEnable`; token alone in `PSP/SYSTEM/ppsspp_retroachievements.dat`, 0600. Hardcore: `AchievementsChallengeMode`, on by default |
+| DuckStation | `settings.ini` `[Cheevos] Username`, `Enabled`, and `Token` encrypted as DuckStation does: AES-128-CBC, zero padded, base64, keyed by the SHA-256 of `/etc/machine-id` and the user hashed 100 times more (first half the key, second the vector). Hardcore: `ChallengeMode`, off by default |
 | Dolphin | Not written: the official AppImage cannot reach HTTPS (see [Dolphin](#dolphin)). It would be `[Achievements]` `Username`, `ApiToken` |
-| Eden | — (RetroAchievements has no Switch sets) |
+| melonDS | — (no RetroAchievements in melonDS, upstream or the build armcade installs) |
+| Eden, RPCS3, Azahar | — (RetroAchievements has no Switch, PS3 or 3DS sets) |
 
 - One sign-in for all present and future emulators (all use `rcheevos`): `login` writes every supporting
   adapter's config, installed or not, so one installed later already has it.

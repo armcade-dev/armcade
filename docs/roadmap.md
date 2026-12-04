@@ -72,7 +72,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - [x] No dialog over games: each emulator's first-run, quit-confirmation, update and panic dialogs kept off
   (Dolphin `-C` overrides, Eden and ARMSX2 prepared before each run).
 - [x] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), the
-  account written into ARMSX2 and PPSSPP (Eden has no achievements; Dolphin's AppImage cannot reach HTTPS).
+  account written into ARMSX2, DuckStation and PPSSPP (Eden has no achievements; Dolphin's AppImage cannot reach HTTPS).
   - [ ] Validate on the Odin with a real account.
   - [ ] `hardcore` as armcade's choice, written into every emulator.
   - [ ] DuckStation: its token is encrypted with a key from `/etc/machine-id` and the user.

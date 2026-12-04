@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- RetroAchievements in DuckStation: `ra login` signs it in too, with the token encrypted as DuckStation keeps it.
 - Emulators the system installed (pacman, apt) are used as they are: each program has a `<name>-system` build
   (`dolphin-system`, `ppsspp-system`, …) that appears in `emulators list` (`"install": "system"`) while its
   program is in `PATH`. One runs its systems' games when nothing is chosen, instead of a download.

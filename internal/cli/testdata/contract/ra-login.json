@@ -6,6 +6,7 @@
     "softcore_score": 7,
     "emulators": [
       "armsx2",
+      "duckstation",
       "ppsspp"
     ]
   }

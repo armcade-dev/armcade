@@ -95,6 +95,7 @@ var (
 	_ BIOSBooter       = DuckStation{}
 	_ AchievementsUser = ARMSX2{}
 	_ AchievementsUser = PPSSPP{}
+	_ AchievementsUser = DuckStation{}
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
 	_ Configurable     = RPCS3{}
