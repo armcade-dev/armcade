@@ -28,14 +28,36 @@ type Catalog struct {
 	Defaults      map[string]map[platform.Arch]string `json:"defaults"` // system → arch → emulator ID
 }
 
-// Entry is one emulator: a build of a program, and where its releases come from.
+// Entry is one emulator: a build of a program, and how it gets on the device.
 type Entry struct {
-	Adapter string   `json:"adapter"` // the code that runs it: "eden" for every Eden build
-	Name    string   `json:"name"`
-	Origins []Origin `json:"origins"` // most builds have one; RPCS3 publishes each arch in its own repository
-	// Run is how the build's AppImage runs: extracted (the default, ""), or RunTypeMounted.
-	Run RunType `json:"run,omitempty"`
+	Adapter string  `json:"adapter"` // the code that runs it: "eden" for every Eden build
+	Name    string  `json:"name"`
+	Install Install `json:"install"`
 }
+
+// Install is how a build gets on the device. Its Type says which of the other fields it reads.
+type Install struct {
+	Type InstallType `json:"type"`
+	// Origins are where an AppImage's releases are published. Most builds have one; RPCS3 publishes each arch in
+	// its own repository.
+	Origins []Origin `json:"origins,omitempty"`
+	// Run is how an AppImage runs: extracted (the default, ""), or RunTypeMounted.
+	Run RunType `json:"run,omitempty"`
+	// Commands are the names a system's package may give the program, the first found in PATH being the one used.
+	// Data, not adapter code: distributions rename binaries more often than armcade ships.
+	Commands []string `json:"commands,omitempty"`
+}
+
+// InstallType is a way a build gets on the device. A build of a type this armcade does not know is unavailable.
+type InstallType string
+
+// The install types this armcade knows.
+const (
+	// InstallTypeAppImage is a build armcade downloads from its releases as an AppImage.
+	InstallTypeAppImage InstallType = "appimage"
+	// InstallTypeSystem is a program the system installed (pacman, apt): armcade only finds and runs it.
+	InstallTypeSystem InstallType = "system"
+)
 
 // RunType is how a build's AppImage runs.
 type RunType string
@@ -46,7 +68,7 @@ type RunType string
 const RunTypeMounted RunType = "mounted"
 
 // Mounted tells whether the build runs from its AppImage instead of its extracted files.
-func (e Entry) Mounted() bool { return e.Run == RunTypeMounted }
+func (e Entry) Mounted() bool { return e.Install.Run == RunTypeMounted }
 
 // Origin is where a build's releases are published, and the file of each arch in them.
 type Origin struct {
@@ -66,7 +88,10 @@ type Origin struct {
 // Origin returns the origin publishing the build for arch. One this armcade cannot read (a newer type) is skipped,
 // so a newer catalog's build is only unavailable.
 func (e Entry) Origin(arch platform.Arch) (Origin, bool) {
-	for _, o := range e.Origins {
+	if e.Install.Type != InstallTypeAppImage {
+		return Origin{}, false
+	}
+	for _, o := range e.Install.Origins {
 		if o.Files[arch] != nil && o.readable() {
 			return o, true
 		}

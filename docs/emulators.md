@@ -30,10 +30,37 @@ So a new build (a nightly, another compiler) is catalog data; only a new program
 `emulators files` take a build or an adapter name and answer for the adapter (`"emulator": "eden"`): setting the
 language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`.
 
+### System emulators
+
+An emulator the distribution installed (pacman, apt) is a build too, `<name>-system`, with the adapter of its
+program: `dolphin-system` beside `dolphin` and `dolphin-dev`. Its catalog entry names no releases, only the
+commands a package may install it as:
+
+```json
+"dolphin-system": {
+  "adapter": "dolphin",
+  "name": "Dolphin (system)",
+  "install": {"type": "system", "commands": ["dolphin-emu"]}
+}
+```
+
+| Piece | How |
+|---|---|
+| Exists | Only while one of its `commands` is in `PATH` (the first found is what runs). Otherwise it is not a build at all: not listed, and a choice naming it is skipped like any choice of a gone emulator |
+| Listed | `emulators list` gives it `"install": "system"`, `installed: true` and the version `system`, dated as its program: the package manager knows the real one, armcade does not ask |
+| Default | It runs its systems' games when nothing is chosen, before the catalog's default: it is there already, nothing is downloaded. Another build runs them once chosen (`systems use gc dolphin`); installing one does not choose it |
+| Install, update, remove | The package manager's: these fail with `emulator_unmanaged`, and `emulators update` with no name leaves it out. The builds armcade installs stay installable beside it |
+| First run | A build armcade installs gets `controller steam` and its adapter's defaults on its first install. This one is never installed, so `run` sets them before its first run and leaves a marker, `emulators/<name>/adopted`: a controller unset afterwards stays unset |
+| Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage |
+| Which | Every program has one: whatever the system installed can be used. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official ones are AppImages, which refuse to start from elsewhere): it is `exec`ed like any other, not mounted |
+
+A distribution's version may be older or newer than the config keys the adapter writes: the same risk as an
+upstream changing its config format, more likely here.
+
 What runs a game: its own choice (`games use <path> <emulator>`), else its system's
-(`systems use <system> <emulator>`), else the catalog's default for the system on the device's arch
-(`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice whose emulator is gone or not
-built for the device is skipped.
+(`systems use <system> <emulator>`), else an emulator the system installed, else the catalog's default for the
+system on the device's arch (`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice
+whose emulator is gone or not built for the device is skipped.
 
 ## Interfaces
 
@@ -206,36 +233,37 @@ emulator's business.
 ## Sources and versions
 
 Armcade stores no list of versions: they are read from each emulator's own releases when installing. The
-**catalog** (`internal/catalog/catalog.json`, embedded in the binary) lists the emulators: the adapter of each, its
-**origins** (where its releases are published) with the file of each `arch` in them, and the default emulator of each
-system per `arch`. An emulator is available on the device when an origin has a file for its `arch`. Most have one
-origin; RPCS3 publishes each `arch` in its own repository, so it has two.
+**catalog** (`internal/catalog/catalog.json`, embedded in the binary) lists the emulators: the adapter of each, how
+it gets on the device (`install`: today always `"type": "appimage"`, with its **origins**, where its releases are
+published, and the file of each `arch` in them), and the default emulator of each system per `arch`. An emulator is
+available on the device when an origin has a file for its `arch`. Most have one origin; RPCS3 publishes each `arch`
+in its own repository, so it has two.
 
 ```json
 "emulators": {
   "eden-nightly-gcc": {
     "adapter": "eden",
     "name": "Eden nightly (GCC)",
-    "origins": [
+    "install": {"type": "appimage", "origins": [
       {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly", "files": {
         "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
         "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
       }}
-    ]
+    ]}
   }
 },
 "defaults": {"switch": {"aarch64": "eden", "x86_64": "eden"}}
 ```
 
 Builds are never removed from the catalog, only added: an installed one must keep finding its adapter. An entry whose
-adapter this armcade lacks is ignored, and so is an origin of a type it cannot read, so a newer remote catalog stays
-readable.
+adapter this armcade lacks is ignored, and so are an `install` and an origin of a type it cannot read, so a newer
+remote catalog stays readable.
 
 | Piece | How |
 |---|---|
 | Install | `emulators install <name>` asks the origin publishing the device's `arch` for its latest release, or the one tagged `--version <tag>` where versions are tags, picks the file for that `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch`, extracts it (`--appimage-extract`, offered by both the type 2 runtime and uruntime) and installs its files as `emulators/<name>/<name>-<version>-<arch>/`. When that version is still installed, it becomes current again without a download |
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
-| Mounted, for a build that demands it | A catalog entry with `"run": "mounted"` keeps its AppImage (`emulators/<name>/<name>-<version>-<arch>.AppImage`) and runs that file, for a build that only starts from its AppImage: DuckStation's official ones check `APPIMAGE` and a FUSE mount, and show an empty "Process Startup Failed" otherwise. It is the exception, and `run` handles the exit above for it: it starts the AppImage with SIGINT and SIGTERM ignored (Steam sends one, then the other a second later) and stays as its parent instead of `exec`ing it. The FUSE process inherits that and outlives Steam's signals; the emulator sets its own handlers and exits as asked; `run` then sends SIGHUP to what still runs the AppImage's file, which unmounts, and exits with the emulator's status (validated with DuckStation on the Odin: no core dump, nothing left mounted). Such a build shows no icon (`current.icon`), which is read from extracted files. One installed extracted before reads as not installed, and `run` installs it again |
+| Mounted, for a build that demands it | An entry whose `install` has `"run": "mounted"` keeps its AppImage (`emulators/<name>/<name>-<version>-<arch>.AppImage`) and runs that file, for a build that only starts from its AppImage: DuckStation's official ones check `APPIMAGE` and a FUSE mount, and show an empty "Process Startup Failed" otherwise. It is the exception, and `run` handles the exit above for it: it starts the AppImage with SIGINT and SIGTERM ignored (Steam sends one, then the other a second later) and stays as its parent instead of `exec`ing it. The FUSE process inherits that and outlives Steam's signals; the emulator sets its own handlers and exits as asked; `run` then sends SIGHUP to what still runs the AppImage's file, which unmounts, and exits with the emulator's status (validated with DuckStation on the Odin: no core dump, nothing left mounted). Such a build shows no icon (`current.icon`), which is read from extracted files. One installed extracted before reads as not installed, and `run` installs it again |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
 | Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
@@ -390,8 +418,8 @@ readable.
   installs, older installed ones stay usable through `emulators use`.
 - License: CC BY-NC-ND. Unmodified releases may be redistributed; armcade redistributes nothing, it downloads them
   from upstream on the device and configures that copy, as its user would.
-- Runs mounted (`"run": "mounted"`, see [sources and versions](#sources-and-versions)): official builds refuse to
-  start from extracted files ("Repackaging them is not permitted", `Core::ProcessStartup`).
+- Runs mounted (`"run": "mounted"` in its `install`, see [sources and versions](#sources-and-versions)): official
+  builds refuse to start from extracted files ("Repackaging them is not permitted", `Core::ProcessStartup`).
 - Games: BIN/CUE (the `.cue`, package `cue`; its `.bin` is not listed), CHD and ISO, recognised by their
   `PLAYSTATION` volume whose `SYSTEM.CNF` boots with `BOOT` (PS2 discs say `BOOT2`), or a `PSX.EXE` for early
   games without one; the identity is the serial (`psx:SCUS-94426`). Not yet: `.m3u` for multi-disc games, PBP,

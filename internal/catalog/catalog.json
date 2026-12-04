@@ -4,141 +4,179 @@
     "eden": {
       "adapter": "eden",
       "name": "Eden",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden", "files": {
           "aarch64": "^Eden-Linux-.+-aarch64-clang-pgo\\.AppImage$",
           "x86_64": "^Eden-Linux-.+-amd64-clang-pgo\\.AppImage$"
         }}
-      ]
+      ]}
     },
     "eden-gcc": {
       "adapter": "eden",
       "name": "Eden (GCC)",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-emu/eden", "files": {
           "aarch64": "^Eden-Linux-.+-aarch64-gcc-standard\\.AppImage$",
           "x86_64": "^Eden-Linux-.+-amd64-gcc-standard\\.AppImage$"
         }}
-      ]
+      ]}
     },
     "eden-nightly": {
       "adapter": "eden",
       "name": "Eden nightly",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly", "files": {
           "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-clang-pgo\\.AppImage$",
           "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-clang-pgo\\.AppImage$"
         }}
-      ]
+      ]}
     },
     "eden-nightly-gcc": {
       "adapter": "eden",
       "name": "Eden nightly (GCC)",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "eden-ci/nightly", "files": {
           "aarch64": "^Eden-Linux-[0-9a-f]+-aarch64-gcc-standard\\.AppImage$",
           "x86_64": "^Eden-Linux-[0-9a-f]+-amd64-gcc-standard\\.AppImage$"
         }}
-      ]
+      ]}
+    },
+    "eden-system": {
+      "adapter": "eden",
+      "name": "Eden (system)",
+      "install": {"type": "system", "commands": ["eden"]}
     },
     "dolphin": {
       "adapter": "dolphin",
       "name": "Dolphin",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "dolphin", "track": "beta", "files": {
           "aarch64": "^dolphin-.+-arm64\\.AppImage$",
           "x86_64": "^dolphin-.+-x64\\.AppImage$"
         }}
-      ]
+      ]}
     },
     "dolphin-dev": {
       "adapter": "dolphin",
       "name": "Dolphin (development)",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "dolphin", "track": "dev", "files": {
           "aarch64": "^dolphin-.+-arm64\\.AppImage$",
           "x86_64": "^dolphin-.+-x64\\.AppImage$"
         }}
-      ]
+      ]}
+    },
+    "dolphin-system": {
+      "adapter": "dolphin",
+      "name": "Dolphin (system)",
+      "install": {"type": "system", "commands": ["dolphin-emu"]}
     },
     "armsx2": {
       "adapter": "armsx2",
       "name": "ARMSX2",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "github", "repo": "ARMSX2/ARMSX2", "tags": "^\\d+(\\.\\d+)+$", "files": {
           "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
         }}
-      ]
+      ]}
     },
     "armsx2-nightly": {
       "adapter": "armsx2",
       "name": "ARMSX2 nightly",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "github", "repo": "ARMSX2/ARMSX2", "tags": "^nightly-", "files": {
           "aarch64": "^ARMSX2-.+-Linux-arm64\\.AppImage$"
         }}
-      ]
+      ]}
+    },
+    "armsx2-system": {
+      "adapter": "armsx2",
+      "name": "ARMSX2 (system)",
+      "install": {"type": "system", "commands": ["armsx2-qt"]}
     },
     "duckstation": {
       "adapter": "duckstation",
       "name": "DuckStation",
-      "run": "mounted",
-      "origins": [
+      "install": {"type": "appimage", "run": "mounted", "origins": [
         {"type": "github", "repo": "stenzek/duckstation", "tags": "^latest$", "version_from": "published", "files": {
           "aarch64": "^DuckStation-arm64\\.AppImage$",
           "x86_64": "^DuckStation-x64\\.AppImage$"
         }}
-      ]
+      ]}
     },
     "duckstation-preview": {
       "adapter": "duckstation",
       "name": "DuckStation preview",
-      "run": "mounted",
-      "origins": [
+      "install": {"type": "appimage", "run": "mounted", "origins": [
         {"type": "github", "repo": "stenzek/duckstation", "tags": "^preview$", "version_from": "published", "files": {
           "aarch64": "^DuckStation-arm64\\.AppImage$",
           "x86_64": "^DuckStation-x64\\.AppImage$"
         }}
-      ]
+      ]}
+    },
+    "duckstation-system": {
+      "adapter": "duckstation",
+      "name": "DuckStation (system)",
+      "install": {"type": "system", "commands": ["duckstation-qt"]}
     },
     "ppsspp": {
       "adapter": "ppsspp",
       "name": "PPSSPP",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "github", "repo": "hrydgard/ppsspp", "tags": "^v\\d+(\\.\\d+)+$", "files": {
           "aarch64": "^PPSSPP-v.+-anylinux-aarch64\\.AppImage$",
           "x86_64": "^PPSSPP-v.+-anylinux-x86_64\\.AppImage$"
         }}
-      ]
+      ]}
+    },
+    "ppsspp-system": {
+      "adapter": "ppsspp",
+      "name": "PPSSPP (system)",
+      "install": {"type": "system", "commands": ["PPSSPPSDL", "PPSSPPQt", "ppsspp"]}
     },
     "rpcs3": {
       "adapter": "rpcs3",
       "name": "RPCS3",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "github", "repo": "RPCS3/rpcs3-binaries-linux-arm64", "version_from": "name", "files": {
           "aarch64": "^rpcs3-v.+_linux_aarch64\\.AppImage$"
         }},
         {"type": "github", "repo": "RPCS3/rpcs3-binaries-linux", "version_from": "name", "files": {
           "x86_64": "^rpcs3-v.+_linux64\\.AppImage$"
         }}
-      ]
+      ]}
+    },
+    "rpcs3-system": {
+      "adapter": "rpcs3",
+      "name": "RPCS3 (system)",
+      "install": {"type": "system", "commands": ["rpcs3"]}
     },
     "melonds": {
       "adapter": "melonds",
       "name": "melonDS",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "github", "repo": "virtudude/melonDS", "tags": "^drm-leasing$", "version_from": "published", "files": {
           "aarch64": "^melonDS-aarch64\\.AppImage$"
         }}
-      ]
+      ]}
+    },
+    "melonds-system": {
+      "adapter": "melonds",
+      "name": "melonDS (system)",
+      "install": {"type": "system", "commands": ["melonDS"]}
     },
     "azahar": {
       "adapter": "azahar",
       "name": "Azahar",
-      "origins": [
+      "install": {"type": "appimage", "origins": [
         {"type": "github", "repo": "virtudude/Azahar-AppImage-Enhanced", "tags": "^drm-leasing$",
          "version_from": "published", "files": {"aarch64": "^Azahar-[0-9a-f]+-anylinux-aarch64\\.AppImage$"}}
-      ]
+      ]}
+    },
+    "azahar-system": {
+      "adapter": "azahar",
+      "name": "Azahar (system)",
+      "install": {"type": "system", "commands": ["azahar"]}
     }
   },
   "defaults": {

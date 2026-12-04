@@ -134,12 +134,12 @@ func TestDownload(t *testing.T) {
 
 func TestResolve(t *testing.T) {
 	srv := forge(t)
-	entry := catalog.Entry{
+	entry := catalog.Entry{Install: catalog.Install{Type: catalog.InstallTypeAppImage,
 		Origins: []catalog.Origin{{Type: "forgejo", URL: srv.URL, Repo: "eden-emu/eden",
 			Files: map[platform.Arch]*regexp.Regexp{
 				platform.ARM64: regexp.MustCompile(`aarch64-clang-pgo\.AppImage$`),
 				platform.AMD64: regexp.MustCompile(`amd64-clang-pgo\.AppImage$`), // not in the release
-			}}},
+			}}}},
 	}
 	b, err := Resolve(t.Context(), srv.Client(), "eden", entry, platform.ARM64, "")
 	if err != nil || b != (Build{Version: "v0.2.1", URL: "https://dl/x.AppImage"}) {

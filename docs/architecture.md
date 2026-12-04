@@ -217,8 +217,9 @@ emulator:
    resets affinity to its own per-game `cores` setting (all cores by default).
 
 `run`'s only writes are its own: the result (path, emulator, timestamp, `started` or `failed`, error), a log line,
-and tidying up an emulator an older armcade installed (see
-[sources and versions](emulators.md#sources-and-versions)). `started` means handed to the emulator, not that the
+tidying up an emulator an older armcade installed (see
+[sources and versions](emulators.md#sources-and-versions)), and a system emulator's settings before its first run
+(see [system emulators](emulators.md#system-emulators)). `started` means handed to the emulator, not that the
 game ran: a crash right after shows only as the game stopping. Any failure, at any step including `exec`, is
 recorded and exits non-zero. `exec` makes the emulator the process the caller tracks (for Steam: focus, playtime,
 quit from Steam's menu). The one exception is a build that runs from its AppImage (DuckStation): `run` stays as its
@@ -257,6 +258,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 ├── emulators/<name>/               # the installed versions: nothing else records them
 │   ├── <name>-<version>-<arch>/           # the installed version: its extracted AppImage, run as AppRun
 │   ├── <name>-<version>-<arch>.AppImage   # instead, for a build that only starts from its AppImage (DuckStation)
+│   ├── adopted                            # instead, for a system emulator: its first-run settings are set
 │   └── current-<arch> -> <name>-<version>-<arch>
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
 ```

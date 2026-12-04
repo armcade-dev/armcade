@@ -139,8 +139,10 @@ What runs a game is not in the listing, as it depends on the device and not on t
 `systems use`). Its `problems` list what `run` would have to solve or fail on today (`emulator_missing`, which
 `run` installs; `system_files_missing`, `firmware_outdated`; `emulator_unsupported` when no emulator runs the
 system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
-when the game is ready. `emulators list` reports the same problems per emulator. `games show` lists the game's
-folder only for a system with updates and DLC as files (Switch); any other game is read alone.
+when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
+`install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see
+[system emulators](emulators.md#system-emulators)). `games show` lists the game's folder only for a system with
+updates and DLC as files (Switch); any other game is read alone.
 
 | Case | Result |
 |---|---|
@@ -241,6 +243,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
+| `emulator_unmanaged` | `emulator` | `install`, `update` or `remove` of an emulator the system installed: its package manager does that |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator`, or `key` and `path` | The file to install is not an AppImage (ELF executable), or not what its system file key says |

@@ -18,6 +18,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
+	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -35,10 +36,11 @@ type Runner struct {
 	// Install installs a missing emulator (its latest release); nil reports it instead.
 	Install func(b emulators.Build) error
 	// Prepare writes the config the emulator needs to run the game unattended (emulators.Preparer); nil skips it.
-	Prepare func(emulators.Build) error
-	Store   emulators.Store
-	Environ []string
-	Exec    func(argv0 string, argv, envv []string) error // syscall.Exec in production
+	Prepare   func(emulators.Build) error
+	Emulators emulators.Installations
+	Arch      platform.Arch // the device's
+	Environ   []string
+	Exec      func(argv0 string, argv, envv []string) error // syscall.Exec in production
 	// Supervise starts a mounted build instead of Exec, staying until it is done (Supervise in production).
 	Supervise func(argv0 string, argv, envv []string) error
 	Now       func() time.Time
@@ -57,7 +59,8 @@ func New(among []systems.System, store emulators.Store, chosen choices.Store,
 		PickSystem: chosen.SystemPick,
 		Check:      check,
 		Install:    install,
-		Store:      store,
+		Emulators:  emulators.NewInstallations(store),
+		Arch:       store.Arch,
 		Environ:    os.Environ(),
 		Exec:       syscall.Exec,
 		Supervise:  Supervise,
@@ -137,8 +140,8 @@ func (r Runner) PlanBIOS(system systems.ID) (Plan, error) {
 func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	command func(emulators.LaunchRequest) emulators.Command) (Plan, error) {
 	if !ok {
-		return Plan{}, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": game.System, "arch": r.Store.Arch},
-			"no emulator runs "+string(game.System)+" games on "+string(r.Store.Arch))
+		return Plan{}, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": game.System, "arch": r.Arch},
+			"no emulator runs "+string(game.System)+" games on "+string(r.Arch))
 	}
 	build := pick.Build
 	problems, err := r.Check(build)
@@ -162,17 +165,17 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Store.Arch})
+	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch})
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil
 }
 
 // executable returns what runs b's installed version, tidying up first what an older armcade installed (Ready).
 func (r Runner) executable(b emulators.Build) (string, error) {
-	if err := r.Store.Ready(b); err != nil {
+	if err := r.Emulators.Ready(b); err != nil {
 		return "", err
 	}
-	return r.Store.CurrentExecutable(b)
+	return r.Emulators.CurrentExecutable(b)
 }
 
 // Run plans the game and execs its emulator. It returns only on failure; the result is recorded either way.

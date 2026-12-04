@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -57,7 +58,7 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 				return err
 			}
 			available := builds.Available(env.Arch)
-			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(available)
+			statuses, err := env.installations().Statuses(available)
 			if err != nil {
 				return err
 			}
@@ -88,7 +89,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 		Short: "Install an emulator: the latest release it follows, a given version, or a local AppImage",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			b, err := availableBuild(cmd.Context(), env, args[0])
+			b, err := managedBuild(cmd.Context(), env, args[0])
 			if err != nil {
 				return err
 			}
@@ -171,6 +172,15 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 	return v, firstInstalled(env, b, had)
 }
 
+// managedBuild returns the emulator named id when it is built for the device and armcade's to install.
+func managedBuild(ctx context.Context, env *Env, id string) (emulators.Build, error) {
+	b, err := availableBuild(ctx, env, id)
+	if err == nil && !emulators.Managed(b) {
+		return emulators.Build{}, emulators.Unmanaged(b)
+	}
+	return b, err
+}
+
 // availableBuild returns the emulator named id when it is built for the device.
 func availableBuild(ctx context.Context, env *Env, id string) (emulators.Build, error) {
 	builds, err := env.builds(ctx)
@@ -207,6 +217,9 @@ func newEmulatorsRemoveCmd(env *Env) *cobra.Command {
 			b, ok := builds.Find(args[0])
 			if !ok {
 				return errs.NotFoundOf("emulator", args[0])
+			}
+			if !emulators.Managed(b) {
+				return emulators.Unmanaged(b)
 			}
 			if err := emulators.NewStore(env.Dirs, env.Arch).Remove(b); err != nil {
 				return err
@@ -303,21 +316,22 @@ type updateTarget struct {
 	current string
 }
 
-// updateTargets returns the emulator named in args, which must be installed, or every installed one.
+// updateTargets returns the emulator named in args, which must be installed, or every installed one armcade
+// installed: the system updates its own.
 func updateTargets(ctx context.Context, env *Env, args []string) ([]updateTarget, error) {
 	builds, err := env.builds(ctx)
 	if err != nil {
 		return nil, err
 	}
-	among := builds.Available(env.Arch)
+	among := slices.DeleteFunc(builds.Available(env.Arch), func(b emulators.Build) bool { return !emulators.Managed(b) })
 	if len(args) == 1 {
-		b, err := availableBuild(ctx, env, args[0])
+		b, err := managedBuild(ctx, env, args[0])
 		if err != nil {
 			return nil, err
 		}
 		among = []emulators.Build{b}
 	}
-	statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(among)
+	statuses, err := env.installations().Statuses(among)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +397,7 @@ func newEmulatorsShowCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses([]emulators.Build{b})
+			statuses, err := env.installations().Statuses([]emulators.Build{b})
 			if err != nil {
 				return err
 			}

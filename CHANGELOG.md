@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Emulators the system installed (pacman, apt) are used as they are: each program has a `<name>-system` build
+  (`dolphin-system`, `ppsspp-system`, …) that appears in `emulators list` (`"install": "system"`) while its
+  program is in `PATH`. One runs its systems' games when nothing is chosen, instead of a download.
+  `emulators list` and `show` say who installed each emulator in `install`.
 - Nintendo DS games with melonDS (aarch64): `.nds` and zipped ROMs (a zip's directory is read even without
   `--long`, to list only zips of games); on dual-screen handhelds the bottom screen goes to the second panel, with
   touch. Settings: `controller`, `language`, `render_scale`, `renderer`, `screen_layout`.

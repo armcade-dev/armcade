@@ -19,12 +19,12 @@ func testStore(t *testing.T) Store {
 	everywhere := []catalog.Origin{{Type: "forgejo", Files: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}}}
 	builds := emulators.NewBuilds(catalog.Catalog{
 		Emulators: map[string]catalog.Entry{
-			"eden":         {Adapter: "eden", Origins: everywhere},
-			"eden-nightly": {Adapter: "eden", Origins: everywhere},
+			"eden":         {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
+			"eden-nightly": {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
 			"eden-x86":     {Adapter: "eden"}, // built for no architecture this test runs on
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
-	})
+	}, nil)
 	root := t.TempDir()
 	return Store{Games: filepath.Join(root, "games"), Systems: filepath.Join(root, "systems"), Builds: builds,
 		Arch: platform.Current()}

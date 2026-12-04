@@ -4,6 +4,7 @@
     "id": "eden",
     "name": "Eden",
     "adapter": "eden",
+    "install": "appimage",
     "systems": [
       "switch"
     ],

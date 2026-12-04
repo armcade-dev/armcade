@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -78,8 +79,10 @@ func TestParse(t *testing.T) {
 		"unknown fields ignored": {`{"schema_version": 1, "emulators": {}, "mirrors": []}`, true},
 		"newer schema":           {`{"schema_version": 2, "emulators": {}}`, false},
 		"no schema":              {`{"emulators": {}}`, false},
-		"bad pattern":            {`{"schema_version": 1, "emulators": {"eden": {"origins": [{"files": {"aarch64": "("}}]}}}`, false},
-		"not JSON":               {`<html>`, false},
+		"bad pattern": {
+			`{"schema_version": 1, "emulators": {"eden": {"install": {"origins": [{"files": {"aarch64": "("}}]}}}}`, false},
+		"unknown install type": {`{"schema_version": 1, "emulators": {"eden": {"install": {"type": "snap"}}}}`, true},
+		"not JSON":             {`<html>`, false},
 	}
 	for name, tt := range tests {
 		if _, err := Parse([]byte(tt.data)); (err == nil) != tt.ok {
@@ -92,18 +95,18 @@ func TestOriginOfAnArch(t *testing.T) {
 	files := func(arch platform.Arch) map[platform.Arch]*regexp.Regexp {
 		return map[platform.Arch]*regexp.Regexp{arch: regexp.MustCompile("x")}
 	}
-	e := Entry{Origins: []Origin{
+	e := Entry{Install: Install{Type: InstallTypeAppImage, Origins: []Origin{
 		{Type: "gitlab", Files: files(platform.ARM64)},                        // a type this armcade cannot read
 		{Type: "github", VersionFrom: "commit", Files: files(platform.ARM64)}, // nor a version it cannot name
 		{Type: "github", Repo: "arm", Files: files(platform.ARM64)},
 		{Type: "github", Repo: "x86", VersionFrom: "name", Files: files(platform.AMD64)},
-	}}
+	}}}
 	for arch, repo := range map[platform.Arch]string{platform.ARM64: "arm", platform.AMD64: "x86"} {
 		if o, ok := e.Origin(arch); !ok || o.Repo != repo {
 			t.Errorf("%s: got %+v, %v; want %s", arch, o, ok, repo)
 		}
 	}
-	if o, ok := (Entry{Origins: e.Origins[:2]}).Origin(platform.ARM64); ok {
+	if o, ok := (Entry{Install: Install{Type: InstallTypeAppImage, Origins: e.Install.Origins[:2]}}).Origin(platform.ARM64); ok {
 		t.Errorf("unreadable origins: got %+v", o)
 	}
 }
@@ -115,7 +118,7 @@ func TestEmbeddedBuildsHaveOneOriginPerArch(t *testing.T) {
 	}
 	for id, e := range c.Emulators {
 		seen := map[platform.Arch]bool{}
-		for _, o := range e.Origins {
+		for _, o := range e.Install.Origins {
 			if !o.readable() {
 				t.Errorf("%s: origin %+v cannot be read", id, o)
 			}
@@ -150,15 +153,38 @@ func TestMelonDSRunsDSGamesOnARMOnly(t *testing.T) {
 	}
 }
 
-// DuckStation's official builds refuse to start outside their AppImage.
-func TestDuckStationRunsMounted(t *testing.T) {
+// DuckStation's official builds refuse to start outside their AppImage. One the system installed is not one of them.
+func TestDuckStationsAppImagesRunMounted(t *testing.T) {
 	c, err := Embedded{}.Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for id, e := range c.Emulators {
-		if want := e.Adapter == "duckstation"; e.Mounted() != want {
+		if want := e.Adapter == "duckstation" && e.Install.Type == InstallTypeAppImage; e.Mounted() != want {
 			t.Errorf("%s: mounted = %v, want %v", id, e.Mounted(), want)
+		}
+	}
+}
+
+// A build says how it gets on the device with the fields of its install type, and no others.
+func TestEmbeddedBuildsInstallAsTheirTypeSays(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, e := range c.Emulators {
+		i := e.Install
+		switch i.Type {
+		case InstallTypeAppImage:
+			if len(i.Origins) == 0 || len(i.Commands) != 0 {
+				t.Errorf("%s: an AppImage has origins and no commands: %+v", id, i)
+			}
+		case InstallTypeSystem:
+			if len(i.Commands) == 0 || len(i.Origins) != 0 || i.Run != "" || !strings.HasSuffix(id, "-system") {
+				t.Errorf("%s: a system build is named -system and has only commands: %+v", id, i)
+			}
+		default:
+			t.Errorf("%s: install type %q", id, i.Type)
 		}
 	}
 }

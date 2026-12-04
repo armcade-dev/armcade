@@ -200,7 +200,7 @@ func TestCurrentExecutableWhenNotInstalled(t *testing.T) {
 func TestStatuses(t *testing.T) {
 	s := testStore(t)
 	installVersions(t, s, "v1")
-	got, err := s.Statuses([]Build{eden, {ID: "eden-nightly", Name: "Eden nightly", Emulator: Eden{}}})
+	got, err := NewInstallations(s).Statuses([]Build{eden, {ID: "eden-nightly", Name: "Eden nightly", Emulator: Eden{}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +358,9 @@ func TestRemoveAllDeletesReadOnlyFolders(t *testing.T) {
 }
 
 // duck is a build that must run from its AppImage, as DuckStation's official ones.
-var duck = Build{ID: "duckstation", Name: "DuckStation", Emulator: DuckStation{}, Entry: catalog.Entry{Run: catalog.RunTypeMounted}}
+var duck = Build{ID: "duckstation", Name: "DuckStation", Emulator: DuckStation{}, Entry: catalog.Entry{
+	Install: catalog.Install{Type: catalog.InstallTypeAppImage, Run: catalog.RunTypeMounted},
+}}
 
 // names returns what is in the folder of the emulator id, but for current-<arch>.
 func names(t *testing.T, s Store, id string) []string {
