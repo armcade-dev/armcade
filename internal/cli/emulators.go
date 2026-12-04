@@ -57,7 +57,7 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 				return err
 			}
 			available := builds.Available(env.Arch)
-			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(available)
+			statuses, err := env.installations().Statuses(available)
 			if err != nil {
 				return err
 			}
@@ -317,7 +317,7 @@ func updateTargets(ctx context.Context, env *Env, args []string) ([]updateTarget
 		}
 		among = []emulators.Build{b}
 	}
-	statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses(among)
+	statuses, err := env.installations().Statuses(among)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +383,7 @@ func newEmulatorsShowCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			statuses, err := emulators.NewStore(env.Dirs, env.Arch).Statuses([]emulators.Build{b})
+			statuses, err := env.installations().Statuses([]emulators.Build{b})
 			if err != nil {
 				return err
 			}

@@ -90,7 +90,12 @@ func (e *Env) adapter(ctx context.Context, id string) (emulators.Emulator, error
 
 // checker returns a checker of what stops emulators and games from running, for one command.
 func (e *Env) checker() *check.Checker {
-	return check.New(emulators.NewStore(e.Dirs, e.Arch), e.home())
+	return check.New(e.installations(), e.home())
+}
+
+// installations returns what is on the device of each build.
+func (e *Env) installations() emulators.Installations {
+	return emulators.NewInstallations(emulators.NewStore(e.Dirs, e.Arch))
 }
 
 // NewRootCmd builds the full command tree around env.

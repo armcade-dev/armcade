@@ -200,7 +200,7 @@ func TestCurrentExecutableWhenNotInstalled(t *testing.T) {
 func TestStatuses(t *testing.T) {
 	s := testStore(t)
 	installVersions(t, s, "v1")
-	got, err := s.Statuses([]Build{eden, {ID: "eden-nightly", Name: "Eden nightly", Emulator: Eden{}}})
+	got, err := NewInstallations(s).Statuses([]Build{eden, {ID: "eden-nightly", Name: "Eden nightly", Emulator: Eden{}}})
 	if err != nil {
 		t.Fatal(err)
 	}

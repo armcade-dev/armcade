@@ -167,23 +167,6 @@ type Status struct {
 	Problems  []*errs.Error `json:"problems"` // filled by the caller: see package check
 }
 
-// Statuses reports each emulator of among, installed or not.
-func (s Store) Statuses(among []Build) ([]Status, error) {
-	out := make([]Status, 0, len(among))
-	for _, b := range among {
-		v, found, err := s.Installed(b)
-		if err != nil {
-			return nil, err
-		}
-		st := Status{ID: b.ID, Name: b.Name, Adapter: b.Emulator.ID(), Systems: b.Emulator.Systems(), Installed: found}
-		if found {
-			st.Current = &v
-		}
-		out = append(out, st)
-	}
-	return out, nil
-}
-
 // CurrentExecutable returns what runs the emulator's installed version (see Ready): the AppRun of its extracted
 // files, or the AppImage of a mounted build.
 func (s Store) CurrentExecutable(b Build) (string, error) {

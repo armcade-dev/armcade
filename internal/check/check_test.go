@@ -77,7 +77,7 @@ func (f fixture) installFiles(t *testing.T) {
 
 func codes(t *testing.T, f fixture) []errs.Code {
 	t.Helper()
-	problems, err := New(f.store, emulators.Home{Data: f.userData}).Emulator(eden)
+	problems, err := New(emulators.NewInstallations(f.store), emulators.Home{Data: f.userData}).Emulator(eden)
 	if err != nil {
 		t.Fatal(err)
 	}

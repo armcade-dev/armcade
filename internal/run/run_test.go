@@ -69,7 +69,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 		chosen: chosen,
 		runner: Runner{
 			Systems: systems.All(), Pick: chosen.PickFor(), PickSystem: chosen.SystemPick,
-			Check: noProblems, Store: store,
+			Check: noProblems, Emulators: emulators.NewInstallations(store), Arch: store.Arch,
 			Now: clock, Logs: dirs.Logs(),
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
 				"VK_LOADER_DRIVERS_DISABLE=old"},
@@ -115,7 +115,7 @@ func TestRunExecsEdenWithACleanEnvironment(t *testing.T) {
 		t.Fatalf("exec called %d times", len(*f.calls))
 	}
 	call := (*f.calls)[0]
-	exe := f.runner.Store.Executable("eden", "v1")
+	exe := f.runner.Emulators.Store.Executable("eden", "v1")
 	if call.argv0 != exe || !slices.Equal(call.argv, []string{exe, "-f", "-g", f.game}) {
 		t.Errorf("argv0 %q, argv %q", call.argv0, call.argv)
 	}
@@ -217,7 +217,7 @@ var fake = emulators.Build{ID: "fake", Name: "Fake", Emulator: emulators.Eden{}}
 func TestRunUsesTheInjectedEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
 	self, _ := os.Executable()
-	if _, err := f.runner.Store.InstallFile(fake, self, "v1"); err != nil {
+	if _, err := f.runner.Emulators.Store.InstallFile(fake, self, "v1"); err != nil {
 		t.Fatal(err)
 	}
 	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) {
@@ -246,7 +246,7 @@ func TestRunInstallsAMissingEmulator(t *testing.T) {
 	f.runner.Check = func(emulators.Build) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
 	f.runner.Install = func(b emulators.Build) error {
 		self, _ := os.Executable()
-		_, err := f.runner.Store.InstallFile(b, self, "v1")
+		_, err := f.runner.Emulators.Store.InstallFile(b, self, "v1")
 		return err
 	}
 	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {
@@ -275,7 +275,7 @@ func TestRunBIOSBootsItWithTheSystemsEmulator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.runner.Store.InstallFile(armsx2, self, "2.9.7"); err != nil {
+	if _, err := f.runner.Emulators.Store.InstallFile(armsx2, self, "2.9.7"); err != nil {
 		t.Fatal(err)
 	}
 	f.runner.PickSystem = func(system systems.ID) (choices.Pick, bool, error) {
@@ -284,7 +284,7 @@ func TestRunBIOSBootsItWithTheSystemsEmulator(t *testing.T) {
 	if err := f.runner.RunBIOS(systems.PS2ID); err != nil {
 		t.Fatal(err)
 	}
-	exe := f.runner.Store.Executable("armsx2", "2.9.7")
+	exe := f.runner.Emulators.Store.Executable("armsx2", "2.9.7")
 	want := []string{exe, "-nogui", "-batch", "-fullscreen", "-bios"}
 	if len(*f.calls) != 1 || !slices.Equal((*f.calls)[0].argv, want) {
 		t.Fatalf("exec %+v, want %q", *f.calls, want)
@@ -315,13 +315,13 @@ func TestRunExtractsAVersionInstalledAsAnAppImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(f.runner.Store.Dirs.Emulators(), "eden")
-	name := "eden-v1-" + string(f.runner.Store.Arch)
+	dir := filepath.Join(f.runner.Emulators.Store.Dirs.Emulators(), "eden")
+	name := "eden-v1-" + string(f.runner.Emulators.Store.Arch)
 	write(t, filepath.Join(dir, name+".AppImage"), self) // as an older armcade installed it
 	if err := os.Chmod(filepath.Join(dir, name+".AppImage"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(name+".AppImage", filepath.Join(dir, "current-"+string(f.runner.Store.Arch))); err != nil {
+	if err := os.Symlink(name+".AppImage", filepath.Join(dir, "current-"+string(f.runner.Emulators.Store.Arch))); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.runner.Run(f.game); err != nil || len(*f.calls) != 1 {

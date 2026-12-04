@@ -14,14 +14,14 @@ import (
 // Checker answers for one command run. It caches what it reads, so asking for every game of a folder reads each
 // emulator once.
 type Checker struct {
-	store    emulators.Store
-	home     emulators.Home           // where emulators keep their config and data
-	problems map[string][]*errs.Error // build ID → problems
+	installed emulators.Installations
+	home      emulators.Home           // where emulators keep their config and data
+	problems  map[string][]*errs.Error // build ID → problems
 }
 
 // New returns a checker over the installed emulators and their files under home.
-func New(store emulators.Store, home emulators.Home) *Checker {
-	return &Checker{store: store, home: home, problems: map[string][]*errs.Error{}}
+func New(installed emulators.Installations, home emulators.Home) *Checker {
+	return &Checker{installed: installed, home: home, problems: map[string][]*errs.Error{}}
 }
 
 // Emulator returns what stops b from running games; empty when it is ready.
@@ -30,7 +30,7 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 		return problems, nil
 	}
 	problems := []*errs.Error{}
-	if _, err := c.store.CurrentExecutable(b); err != nil {
+	if _, err := c.installed.CurrentExecutable(b); err != nil {
 		coded, ok := errors.AsType[*errs.Error](err)
 		if !ok || coded.Code != errs.CodeEmulatorMissing {
 			return nil, err
