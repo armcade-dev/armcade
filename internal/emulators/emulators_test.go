@@ -24,8 +24,13 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 }
 
 // x86Pending are the systems, and the adapters, with no x86_64 build yet: PS2 waits for PCSX2, PS3 for RPCS3's
-// x86_64 builds, published in another repository than its arm64 ones.
-var x86Pending = map[string]bool{string(systems.PS2ID): true, "armsx2": true, string(systems.PS3ID): true, "rpcs3": true}
+// x86_64 builds, published in another repository than its arm64 ones, DS for an x86_64 melonDS build with the
+// bottom-screen lease.
+var x86Pending = map[string]bool{
+	string(systems.PS2ID): true, "armsx2": true,
+	string(systems.PS3ID): true, "rpcs3": true,
+	string(systems.NDSID): true, "melonds": true,
+}
 
 func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	c, err := catalog.Embedded{}.Load(t.Context())

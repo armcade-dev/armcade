@@ -109,3 +109,24 @@ func TestEmbeddedBuildsHaveOneOriginPerArch(t *testing.T) {
 		}
 	}
 }
+
+func TestMelonDSRunsDSGamesOnARMOnly(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, ok := c.Emulators["melonds"]; !ok || e.Adapter != "melonds" {
+		t.Fatalf("melonds: got %+v, %v", e, ok)
+	}
+	if d := c.Defaults["nds"]; d[platform.ARM64] != "melonds" || d[platform.AMD64] != "" {
+		t.Errorf("nds defaults: got %v, want melonds on aarch64 only", d)
+	}
+	o, ok := c.Emulators["melonds"].Origin(platform.ARM64)
+	if !ok || !o.Files[platform.ARM64].MatchString("melonDS-aarch64.AppImage") ||
+		o.Files[platform.ARM64].MatchString("melonDS-aarch64.AppImage.zsync") {
+		t.Errorf("melonds aarch64 origin: %+v, %v", o, ok)
+	}
+	if _, ok := c.Emulators["melonds"].Origin(platform.AMD64); ok {
+		t.Error("melonds: an x86_64 origin")
+	}
+}

@@ -15,6 +15,20 @@
           "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
         ],
         "size": 113
+      },
+      {
+        "path": "$ROMS/Mario Kart DS (Europe).zip",
+        "system": "nds",
+        "systems": [
+          "nds"
+        ],
+        "title": "Mario Kart DS",
+        "identity": "nds:AMCP",
+        "extras": [],
+        "files": [
+          "$ROMS/Mario Kart DS (Europe).zip"
+        ],
+        "size": 198
       }
     ]
   }

@@ -90,6 +90,16 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [x] Settings (`config.yml`, per game too) and the Steam pad (evdev).
   - [x] A missing disc key as a problem (`disc_key_missing`).
   - [ ] x86_64 (another repository), PSN packages.
+- [x] **melonDS** (DS): the `drm-leasing` build of `virtudude/melonDS` (aarch64), which draws the bottom screen
+  on a dual-screen handheld's second panel; `.nds` and zipped ROMs by the header's game code; `controller`,
+  `language`, `render_scale`, `renderer`, `screen_layout`.
+  - [x] Validated on the Retroid Pocket Duo: both screens, touch, the Steam pad, saves.
+  - [ ] Validate on the single-screen Odin.
+  - [ ] DS BIOS and firmware as optional system files.
+  - [ ] DSi games (DSi mode, its BIOS and NAND).
+  - [ ] x86_64.
+  - [ ] Our own build (upstream plus the lease commit) if the fork stalls.
+  - [ ] Titles from the ROM's banner.
 
 ## 6. Controllers
 

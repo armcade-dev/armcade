@@ -8,6 +8,13 @@
         "systems": [
           "switch"
         ]
+      },
+      {
+        "path": "$ROMS/Mario Kart DS (Europe).zip",
+        "title": "Mario Kart DS",
+        "systems": [
+          "nds"
+        ]
       }
     ]
   }

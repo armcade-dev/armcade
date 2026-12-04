@@ -91,11 +91,13 @@ var (
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
 	_ Configurable     = RPCS3{}
+	_ Configurable     = MelonDS{}
+	_ Preparer         = MelonDS{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}}
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}}
 }
 
 // Find returns the adapter with id.

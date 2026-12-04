@@ -120,6 +120,15 @@
           "x86_64": "^rpcs3-v.+_linux64\\.AppImage$"
         }}
       ]
+    },
+    "melonds": {
+      "adapter": "melonds",
+      "name": "melonDS",
+      "origins": [
+        {"type": "github", "repo": "virtudude/melonDS", "tags": "^drm-leasing$", "version_from": "published", "files": {
+          "aarch64": "^melonDS-aarch64\\.AppImage$"
+        }}
+      ]
     }
   },
   "defaults": {
@@ -129,6 +138,7 @@
     "ps2": {"aarch64": "armsx2"},
     "psp": {"aarch64": "ppsspp", "x86_64": "ppsspp"},
     "psx": {"aarch64": "duckstation", "x86_64": "duckstation"},
-    "ps3": {"aarch64": "rpcs3", "x86_64": "rpcs3"}
+    "ps3": {"aarch64": "rpcs3", "x86_64": "rpcs3"},
+    "nds": {"aarch64": "melonds"}
   }
 }
