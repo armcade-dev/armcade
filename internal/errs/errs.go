@@ -36,6 +36,7 @@ const (
 	AlreadyExists       = "already_exists"
 	HoldsGames          = "holds_games"
 	DiscKeyMissing      = "disc_key_missing"
+	GameEncrypted       = "game_encrypted"
 )
 
 // Params are the values the plugin interpolates into its translated text.

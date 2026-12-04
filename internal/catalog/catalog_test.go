@@ -38,6 +38,9 @@ func TestFilePatterns(t *testing.T) {
 		{"rpcs3", platform.ARM64, "rpcs3-v0.0.44-20683-26c0f450_linux_aarch64.AppImage", true},
 		{"rpcs3", platform.AMD64, "rpcs3-v0.0.44-20683-26c0f450_linux64.AppImage", true},
 		{"rpcs3", platform.AMD64, "rpcs3-v0.0.44-20683-26c0f450_linux_aarch64.AppImage", false},
+		{"azahar", platform.ARM64, "Azahar-d16299140-anylinux-aarch64.AppImage", true},
+		{"azahar", platform.ARM64, "Azahar-d16299140-anylinux-aarch64.AppImage.zsync", false},
+		{"azahar", platform.ARM64, "appinfo", false},
 	}
 	for _, tt := range tests {
 		o, ok := c.Emulators[tt.emulator].Origin(tt.arch)
@@ -48,6 +51,22 @@ func TestFilePatterns(t *testing.T) {
 		if got := o.Files[tt.arch].MatchString(tt.name); got != tt.match {
 			t.Errorf("%s %s %s: match = %v, want %v", tt.emulator, tt.arch, tt.name, got, tt.match)
 		}
+	}
+}
+
+func TestAzaharRunsThe3DSOnARMOnly(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := c.Emulators["azahar"]; e.Adapter != "azahar" {
+		t.Errorf("azahar: adapter %q, want azahar", e.Adapter)
+	}
+	if _, ok := c.Emulators["azahar"].Origin(platform.AMD64); ok {
+		t.Error("azahar: an x86_64 origin, want none")
+	}
+	if got := c.Defaults["n3ds"]; len(got) != 1 || got[platform.ARM64] != "azahar" {
+		t.Errorf("n3ds defaults = %v, want azahar on aarch64 only", got)
 	}
 }
 

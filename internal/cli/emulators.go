@@ -125,12 +125,17 @@ func installFile(env *Env, b emulators.Build, from, version string) (emulators.V
 }
 
 // firstInstalled sets what a build's first install brings, when it had no version before: player 1 on Steam's pad,
-// unless a controller is set already (by another build of the same program, or the user).
+// unless a controller is set already (by another build of the same program, or the user), then the adapter's
+// install defaults that are still unset.
 func firstInstalled(env *Env, b emulators.Build, had bool) error {
 	if had {
 		return nil
 	}
-	return settings.SetDefaultController(env.home(), b.Emulator.ID())
+	home := env.home()
+	if err := settings.SetDefaultController(home, b.Emulator.ID()); err != nil {
+		return err
+	}
+	return settings.SetInstallDefaults(home, b.Emulator)
 }
 
 // installRelease installs b's release for this device (the latest when version is ""), replacing the installed

@@ -4,6 +4,7 @@ package settings
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/armcade-dev/armcade/internal/config"
@@ -285,4 +286,25 @@ func SetDefaultController(home emulators.Home, emulator string) error {
 		return nil
 	}
 	return err
+}
+
+// SetInstallDefaults sets the values an emulator's first install brings (InstallDefaulter): the adapter leaves out
+// those the user chose, so they stay.
+func SetInstallDefaults(home emulators.Home, e emulators.Emulator) error {
+	defaulter, ok := e.(emulators.InstallDefaulter)
+	if !ok {
+		return nil
+	}
+	defaults, err := defaulter.InstallDefaults(home)
+	if err != nil {
+		return err
+	}
+	t := config.EmulatorTarget(e.ID())
+	for _, key := range slices.Sorted(maps.Keys(defaults)) {
+		_, err := Set(home, t, key, defaults[key])
+		if code := errs.CodeOf(err); err != nil && code != errs.SettingUnsupported && code != errs.SettingScope {
+			return err
+		}
+	}
+	return nil
 }

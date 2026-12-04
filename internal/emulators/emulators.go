@@ -31,6 +31,13 @@ type Preparer interface {
 	Prepare(home Home) error
 }
 
+// InstallDefaulter is an emulator whose first install brings settings of armcade's choosing (Azahar renders at 3x).
+type InstallDefaulter interface {
+	// InstallDefaults returns setting → value, for the emulator's scope, leaving out those the user chose in the
+	// emulator's config: only keys it lacks or holds at the emulator's default.
+	InstallDefaults(home Home) (map[string]string, error)
+}
+
 // AchievementsUser is an emulator that signs in to RetroAchievements with the account armcade holds, which it
 // writes into the emulator's config. The emulator submits achievements itself, under its own name: armcade only
 // gives it the account.
@@ -93,11 +100,14 @@ var (
 	_ Configurable     = RPCS3{}
 	_ Configurable     = MelonDS{}
 	_ Preparer         = MelonDS{}
+	_ Configurable     = Azahar{}
+	_ Preparer         = Azahar{}
+	_ InstallDefaulter = Azahar{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}}
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{}}
 }
 
 // Find returns the adapter with id.

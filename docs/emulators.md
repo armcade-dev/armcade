@@ -117,13 +117,16 @@ one has, `not_found`.
 
 | Setting | Layers |
 |---|---|
-| `updates.dir`, `controller`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders` | Emulator, game |
+| `updates.dir`, `controller`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout` | Emulator, game |
 | `widescreen` | Emulator, game (Dolphin: a GameCube game only; ARMSX2: emulator only) |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
 Steam launches see only its virtual pad, so they are playable before any settings screen. Later installs and updates
-leave it alone; another build of the same program (`eden-nightly` after `eden`) sets it again.
+leave it alone; another build of the same program (`eden-nightly` after `eden`) sets it again. An adapter may also
+bring defaults of armcade's choosing (`InstallDefaulter`): Azahar gets `render_scale 3`, sharp and smooth on the
+Retroid Pocket Duo. They are set unless the user chose a value: a key the emulator's config holds at its default
+(Azahar writes every key, `\default=true`, on start) is not a choice.
 
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
 every emulator that supports them.
@@ -134,7 +137,7 @@ Rules:
 - Values are armcade's own vocabulary, mapped by each adapter: `language` is a BCP 47 tag (`ja`, `en-US`, `es-ES`,
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
   resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
-  1–10 whole, DuckStation and melonDS 1–16 whole, ARMSX2
+  1–10 whole, DuckStation, melonDS and Azahar 1–16 whole, ARMSX2
   quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores. `aspect_ratio` is `auto` (the game's
   own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2 and DuckStation; not Eden nor PPSSPP, whose
   consoles are 16:9 already. `widescreen` (`on`, `off`) draws a 4:3 game in 16:9 through each emulator's own hack
@@ -144,10 +147,11 @@ Rules:
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
   its config.
 - Per-game overrides go into the emulator's own per-game files, named after the game's identity, read from its
-  content (ARMSX2 `gamesettings/`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini` with
-  `key\use_global=false`): the emulator's config stays as it is and starting the emulator by hand respects them. A
-  game armcade cannot identify has none (`game_unidentified`). A setting the emulator cannot store per game is passed
-  as a launch argument when the emulator allows it (Dolphin `-C`); otherwise it is not offered per game.
+  content (ARMSX2 `gamesettings/`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini` and Azahar
+  `custom/<program ID>.ini` with `key\use_global=false`): the emulator's config stays as it is and starting the
+  emulator by hand respects them. A game armcade cannot identify has none (`game_unidentified`). A setting the
+  emulator cannot store per game is passed as a launch argument when the emulator allows it (Dolphin `-C`);
+  otherwise it is not offered per game.
 - A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
   `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
   file stays, as Eden writes it too).
@@ -164,6 +168,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | Emulator | Keys | Installed into | Required |
 |---|---|---|---|
 | ARMSX2 | `bios`: PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder + `[Filenames] BIOS` | Yes |
+| Azahar | — (decrypted games need no keys) | — | No |
 | Dolphin | — (GameCube IPL optional) | — | No |
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
@@ -231,7 +236,7 @@ readable.
 | Install | `emulators install <name>` asks the origin publishing the device's `arch` for its latest release, or the one tagged `--version <tag>` where versions are tags, picks the file for that `arch` (from the release's files, or the links in its notes when it has none, as Eden's nightlies), downloads it from upstream, checks it is an ELF for that `arch`, extracts it (`--appimage-extract`, offered by both the type 2 runtime and uruntime) and installs its files as `emulators/<name>/<name>-<version>-<arch>/`. When that version is still installed, it becomes current again without a download |
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install |
+| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -275,6 +280,61 @@ readable.
   the PS2's menu, where its language, clock and screen are set (kept in the BIOS's `.nvm`); ARMSX2 quits when the
   console is powered off.
 - Uses the system Vulkan driver (no bundled Mesa).
+
+### Azahar (Nintendo 3DS)
+
+- Source: GitHub prerelease `drm-leasing` of `virtudude/Azahar-AppImage-Enhanced`, a tag moved to each new build
+  (`version_from: published`, as DuckStation's), whose `anylinux` aarch64 AppImage carries a commit in its name
+  (`Azahar-d16299140-anylinux-aarch64.AppImage`). Why this build: upstream publishes an x86_64 AppImage only, and
+  this one adds the DRM lease that puts the bottom screen on a dual-screen handheld's second panel. Its source is
+  upstream `2126.1-rc2` plus that patch, so it lags upstream and carries advisory `GHSA-h74v-5mw8-qg8r` (homebrew
+  running host code through CIA installs): the user's own dumps are not that, untrusted `.3dsx` and CIA are. Next:
+  an armcade-built AppImage of a current Azahar with the patch. aarch64 only.
+- Games: `.3ds`/`.cci` (cartridge dump, NCSD), `.cxi`/`.app` (executable, NCCH), `.3dsx` (homebrew) and Azahar's
+  zstd-compressed `.zcci`, `.zcxi`, `.z3dsx`, recognised by their headers. The identity is the program ID
+  (`n3ds:0004000000030800`), read from the NCCH, or from a compressed file's `titleinfo` metadata (no zstd needed;
+  none when absent); homebrew has none. A `.cia` is not a game: Azahar installs it into its NAND (later).
+- Encrypted dumps (as a cartridge is dumped, or downloaded): Azahar stops on them with a dialog no pad can close, so
+  an NCCH without its NoCrypto flag is listed with the problem `game_encrypted` (`games show`) and `run` refuses it.
+  Compressed forms are not checked: Azahar compresses decrypted content only. Decrypting (GodMode9) is the user's.
+- Config: `~/.config/azahar-emu/qt-config.ini`, a game's own `custom/<program ID>.ini`; data (NAND, SD, saves)
+  `~/.local/share/azahar-emu/`. Same Qt INI as Eden's (shared helpers): a value counts only with `key\default=false`
+  (armcade writes it; a key at `\default=true` reads as Azahar's default), and in a game's file only with
+  `key\use_global=false`. Azahar rewrites `qt-config.ini` whole on start and exit, and writes a game's file on its
+  first boot with every key global: a change made while it runs is lost.
+- Before each run (`Preparer`): `[UI] confirmClose=false` (Steam's exit closes the window, in 3 s),
+  `pauseWhenInBackground=false` (Steam's overlay must not pause the game), `[Miscellaneous]
+  check_for_update_on_start=false`; `[Renderer] graphics_api` Vulkan only while the config has none, as the lease
+  needs Vulkan and a later build may default to OpenGL: a user's choice of OpenGL is kept. It also creates
+  `~/.local/share/azahar-emu/`, without which Azahar asks to migrate Citra's or Lime3DS's data.
+- Settings (Azahar's own values in `qt-config.ini`, `\default=false`):
+
+  | Setting | Key | Values | Layers |
+  |---|---|---|---|
+  | `controller` | `[Controls] profiles\<n>\*` | `steam` | Emulator |
+  | `render_scale` | `[Renderer] resolution_factor` | 1–16 (its 0, auto, left out); set to 3 on the first install | Emulator, game |
+  | `region` | `[System] region_value` | `japan` … `taiwan`; unset is Azahar's auto | Emulator, game |
+  | `async_shaders` | `[Renderer] async_shader_compilation` | `on`, `off` | Emulator, game |
+  | `graphics_api` (own) | `[Renderer] graphics_api` | `vulkan` (this build's default), `opengl` | Emulator |
+  | `screen_layout` (own) | `[Layout] layout_option` | `default`, `single`, `large`, `side`, `hybrid` | Emulator, game |
+
+  `screen_layout` places both screens on one panel; with a second panel the lease switches the game to separate
+  windows and restores the value when it stops (separate windows and custom are not offered for that reason).
+- `controller steam` writes the current input profile (`[Controls] profile`, 0-based; `profiles\<n+1>\` in Qt's
+  1-based arrays), creating profile 0 when there is none, through SDL's GameController API
+  (`engine:sdl,api:controller,maptype:all`, no GUID: Steam's pad names its buttons alike on every handheld). Face
+  buttons by position, as on a 3DS (A is the east button), L/R the shoulders, ZL/ZR the triggers, Select/Home
+  Back/Guide, circle pad and C-stick the sticks; debug, GPIO14 and power are left alone. `unset` removes only those
+  inputs. Confirmed on the Retroid Pocket Duo.
+- Launch: `-f <game>` (fullscreen) with `DISABLE_AUTO_UPDATES=1`: its AppImage's self-updater hook asks with a
+  dialog otherwise (off anyway when extracted, as armcade runs it).
+- DRM lease: when gamescope offers `wp_drm_lease_device_v1` (ArmadaOS on a dual-screen device), Azahar leases that
+  panel, presents the bottom screen there through `VK_KHR_display` and reads its touchscreen by evdev: Vulkan only.
+  `AZAHAR_DRM_LEASE=0` turns it off; `AZAHAR_DRM_LEASE_CONNECTOR`, `_ROTATION`, `_TOUCH` override what it detects.
+  Without a lease offer it is plain Azahar, both screens on one panel by `screen_layout`. Validated on the Duo.
+- No `language` yet: the 3DS's language is in the console's binary config save in the NAND, not in
+  `qt-config.ini` (later, as Dolphin's `SYSCONF`).
+- No system files: decrypted games need no keys.
 
 ### Dolphin (GameCube, Wii)
 

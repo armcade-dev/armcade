@@ -57,11 +57,16 @@ func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
 	return user.InstalledSystemFiles(c.home)
 }
 
-// Game returns what stops the game at path from running whatever runs it: a PS3 ISO's missing disc key.
+// Game returns what stops the game at path from running whatever runs it: a PS3 ISO's missing disc key or an
+// encrypted 3DS dump.
 func Game(system systems.ID, path string) []*errs.Error {
 	if system == systems.PS3ID && systems.DiscKeyMissing(path) {
 		return []*errs.Error{errs.New(errs.DiscKeyMissing, errs.Params{"path": path},
 			"an encrypted PS3 ISO needs its disc key next to it (a .dkey with the ISO's name): "+path)}
+	}
+	if system == systems.N3DSID && systems.N3DSEncrypted(path) {
+		return []*errs.Error{errs.New(errs.GameEncrypted, errs.Params{"path": path},
+			"encrypted 3DS dump: decrypt it (GodMode9) to play it with Azahar: "+path)}
 	}
 	return nil
 }
