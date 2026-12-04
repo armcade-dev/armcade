@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/device"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -20,10 +21,10 @@ const minFree = 1 << 30
 
 // systemCheck is a system, the emulator its games run with, and what stops it.
 type systemCheck struct {
-	System   systems.ID    `json:"system"`
-	Emulator string        `json:"emulator,omitempty"` // "" when none is built for the device
-	Choice   string        `json:"choice,omitempty"`   // system or default
-	Problems []*errs.Error `json:"problems"`
+	System   systems.ID     `json:"system"`
+	Emulator string         `json:"emulator,omitempty"` // "" when none is built for the device
+	Choice   choices.Source `json:"choice,omitempty"`   // system or default
+	Problems []*errs.Error  `json:"problems"`
 }
 
 type doctorOutput struct {

@@ -64,7 +64,7 @@ func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, e
 	if errs.CodeOf(err) == errs.SettingDiffers { // written where it is taken; another system keeps its own
 		got, err = config.Value{Key: key, Value: v}, nil
 		if t.Scope == config.Game {
-			got.From = config.FromGame
+			got.From = config.SourceGame
 		}
 	}
 	return got, err
@@ -169,9 +169,9 @@ func read(home emulators.Home, t config.Target, system systems.ID) (map[string]c
 	for _, key := range keys(Supported(emulatorOf(t))) {
 		v := config.Value{Key: key, Value: emulator[key]}
 		if t.Scope == config.Game {
-			v.From = config.FromEmulator
+			v.From = config.SourceEmulator
 			if own, ok := game[key]; ok {
-				v.Value, v.From = own, config.FromGame
+				v.Value, v.From = own, config.SourceGame
 			}
 		}
 		out[key] = v

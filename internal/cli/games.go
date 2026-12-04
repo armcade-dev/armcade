@@ -147,9 +147,9 @@ func (o gamesListOutput) String() string {
 
 // gameUseOutput is what now runs a game.
 type gameUseOutput struct {
-	Path     string `json:"path"`
-	Emulator string `json:"emulator"`
-	Choice   string `json:"choice"` // game, system or default
+	Path     string         `json:"path"`
+	Emulator string         `json:"emulator"`
+	Choice   choices.Source `json:"choice"` // game, system or default
 }
 
 func (o gameUseOutput) String() string {
@@ -243,7 +243,7 @@ func buildFor(ctx context.Context, env *Env, id string, system systems.ID) (emul
 type gameShowOutput struct {
 	games.Game
 	Emulator       string         `json:"emulator,omitempty"`
-	EmulatorChoice string         `json:"emulator_choice,omitempty"` // game, system or default
+	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
 	Problems       []*errs.Error  `json:"problems"`
 	Settings       []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
 }
@@ -264,7 +264,7 @@ func (o gameShowOutput) String() string {
 	if len(o.Settings) > 0 {
 		rows := make([][]string, len(o.Settings))
 		for i, s := range o.Settings {
-			rows[i] = []string{s.Key, s.Value, s.From}
+			rows[i] = []string{s.Key, s.Value, string(s.From)}
 		}
 		b.WriteString("\n" + table([]string{"SETTING", "VALUE", "FROM"}, rows))
 	}
@@ -388,7 +388,7 @@ func gameSettings(env *Env, e emulators.Emulator, identity string, system system
 		return values, err
 	}
 	for i := range values {
-		values[i].From = config.FromEmulator
+		values[i].From = config.SourceEmulator
 	}
 	return values, err
 }

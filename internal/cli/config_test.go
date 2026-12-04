@@ -148,13 +148,14 @@ func TestConfigOfAGame(t *testing.T) {
 	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
 	runIn(t, dirs, "config", "set", "--emulator", "eden", "language", "es-ES")
 	steps := []struct {
-		args        []string
-		value, from string
+		args  []string
+		value string
+		from  config.Source
 	}{
-		{[]string{"get", "language"}, "es-ES", config.FromEmulator},
-		{[]string{"set", "language", "ja"}, "ja", config.FromGame},
-		{[]string{"get", "language"}, "ja", config.FromGame},
-		{[]string{"unset", "language"}, "es-ES", config.FromEmulator},
+		{[]string{"get", "language"}, "es-ES", config.SourceEmulator},
+		{[]string{"set", "language", "ja"}, "ja", config.SourceGame},
+		{[]string{"get", "language"}, "ja", config.SourceGame},
+		{[]string{"unset", "language"}, "es-ES", config.SourceEmulator},
 	}
 	for _, s := range steps {
 		args := append([]string{"--json", "config", s.args[0], "--emulator", "eden", "--game", mk8}, s.args[1:]...)
@@ -199,7 +200,7 @@ func TestConfigOfAGameCubeGame(t *testing.T) {
 	write(t, melee, string(systemstest.RVZ("RVZ\x01", systemstest.Disc("GALE01", false))))
 	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin-dev", "--game", melee,
 		"render_scale", "2"))
-	if v.Value != "2" || v.From != config.FromGame {
+	if v.Value != "2" || v.From != config.SourceGame {
 		t.Errorf("got %+v", v)
 	}
 	if _, err := os.Stat(filepath.Join(dirs.UserData, "dolphin-emu", "GameSettings", "GALE01.ini")); err != nil {
@@ -268,7 +269,7 @@ func TestConfigLanguageOfAGameCubeGame(t *testing.T) {
 	write(t, melee, string(systemstest.Disc("GALE01", false)))
 	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin", "--game", melee,
 		"language", "de-DE"))
-	if v.Value != "de-DE" || v.From != config.FromGame {
+	if v.Value != "de-DE" || v.From != config.SourceGame {
 		t.Errorf("got %+v", v)
 	}
 	game, _ := os.ReadFile(filepath.Join(dirs.UserData, "dolphin-emu", "GameSettings", "GALE01.ini"))

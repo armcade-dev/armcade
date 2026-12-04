@@ -170,8 +170,8 @@ func TestGamesUse(t *testing.T) {
 
 	steps := []struct {
 		args   []string
-		code   string // "" when it succeeds
-		choice string // what games show says afterwards
+		code   string         // "" when it succeeds
+		choice choices.Source // what games show says afterwards
 	}{
 		{nil, "", "default"},
 		{[]string{"games", "use", mk8, "eden"}, "", "game"},
@@ -258,7 +258,7 @@ func TestGamesShow(t *testing.T) {
 	}
 	i := slices.IndexFunc(g.Settings, func(v config.Value) bool { return v.Key == config.RenderScale })
 	if g.Identity != "switch:0100152000022000" || len(g.Extras) != 1 || g.Emulator == "" || i < 0 ||
-		g.Settings[i].Value != "3" || g.Settings[i].From != config.FromGame {
+		g.Settings[i].Value != "3" || g.Settings[i].From != config.SourceGame {
 		t.Errorf("got %+v", g)
 	}
 	for code, path := range map[string]string{

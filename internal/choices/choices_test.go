@@ -33,16 +33,17 @@ func testStore(t *testing.T) Store {
 func TestPick(t *testing.T) {
 	s := testStore(t)
 	steps := []struct {
-		do               func() error
-		emulator, source string
+		do       func() error
+		emulator string
+		source   Source
 	}{
-		{nil, "eden", FromDefault},
-		{func() error { return s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}) }, "eden-nightly", FromSystem},
-		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden"}) }, "eden", FromGame},
-		{func() error { return s.UseForGame(celeste, Choice{Emulator: "gone"}) }, "eden-nightly", FromSystem},
-		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden-x86"}) }, "eden-nightly", FromSystem},
-		{func() error { return s.ForgetSystem(systems.SwitchID) }, "eden", FromDefault},
-		{func() error { return s.ForgetGame(celeste) }, "eden", FromDefault},
+		{nil, "eden", SourceDefault},
+		{func() error { return s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}) }, "eden-nightly", SourceSystem},
+		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden"}) }, "eden", SourceGame},
+		{func() error { return s.UseForGame(celeste, Choice{Emulator: "gone"}) }, "eden-nightly", SourceSystem},
+		{func() error { return s.UseForGame(celeste, Choice{Emulator: "eden-x86"}) }, "eden-nightly", SourceSystem},
+		{func() error { return s.ForgetSystem(systems.SwitchID) }, "eden", SourceDefault},
+		{func() error { return s.ForgetGame(celeste) }, "eden", SourceDefault},
 	}
 	for i, st := range steps {
 		if st.do != nil {
@@ -112,10 +113,10 @@ func TestMoveGameCarriesItsChoice(t *testing.T) {
 	if err := s.MoveGame(celeste, moved); err != nil {
 		t.Fatal(err)
 	}
-	if p, _, _ := s.Pick(moved, systems.SwitchID); p.Source != FromGame || p.Build.ID != "eden-nightly" {
+	if p, _, _ := s.Pick(moved, systems.SwitchID); p.Source != SourceGame || p.Build.ID != "eden-nightly" {
 		t.Errorf("the moved game: got %+v, want its own choice", p)
 	}
-	if p, _, _ := s.Pick(celeste, systems.SwitchID); p.Source == FromGame {
+	if p, _, _ := s.Pick(celeste, systems.SwitchID); p.Source == SourceGame {
 		t.Errorf("the old path still has a choice: %+v", p)
 	}
 }
