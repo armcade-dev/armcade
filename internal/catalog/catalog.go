@@ -33,7 +33,20 @@ type Entry struct {
 	Adapter string   `json:"adapter"` // the code that runs it: "eden" for every Eden build
 	Name    string   `json:"name"`
 	Origins []Origin `json:"origins"` // most builds have one; RPCS3 publishes each arch in its own repository
+	// Run is how the build's AppImage runs: extracted (the default, ""), or RunTypeMounted.
+	Run RunType `json:"run,omitempty"`
 }
+
+// RunType is how a build's AppImage runs.
+type RunType string
+
+// RunTypeMounted is the RunType of a build that only starts from its AppImage, mounted by the AppImage's own
+// runtime: DuckStation's official builds check they run from one. Every other build runs extracted, as Steam ending
+// a game takes the mount away under an emulator still exiting.
+const RunTypeMounted RunType = "mounted"
+
+// Mounted tells whether the build runs from its AppImage instead of its extracted files.
+func (e Entry) Mounted() bool { return e.Run == RunTypeMounted }
 
 // Origin is where a build's releases are published, and the file of each arch in them.
 type Origin struct {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -91,7 +92,7 @@ func TestInstallFileExtractsIt(t *testing.T) {
 func TestInstallReplacesTheInstalledVersion(t *testing.T) {
 	s := testStore(t)
 	installVersions(t, s, "v1", "v2")
-	v, ok, err := s.Installed("eden")
+	v, ok, err := s.Installed(eden)
 	if err != nil || !ok || v.Version != "v2" {
 		t.Errorf("got %+v, ok=%v, err=%v", v, ok, err)
 	}
@@ -121,7 +122,7 @@ func TestInstallRejectsOtherArchitecture(t *testing.T) {
 	if errs.CodeOf(err) != errs.ArchMismatch {
 		t.Errorf("got %v, want %s", err, errs.ArchMismatch)
 	}
-	if _, ok, _ := s.Installed("eden"); ok {
+	if _, ok, _ := s.Installed(eden); ok {
 		t.Error("a rejected build must not be installed")
 	}
 	assertNoLeftovers(t, s)
@@ -215,7 +216,7 @@ func TestInstalledGivesTheIconItsAppImageCarries(t *testing.T) {
 	installVersions(t, s, "v1")
 	dir := s.versionDir(eden.ID, "v1")
 	icon := func() string {
-		v, _, err := s.Installed(eden.ID)
+		v, _, err := s.Installed(eden)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -257,7 +258,7 @@ func TestRemove(t *testing.T) {
 	if got := onDisk(t, s); len(got) != 0 || exists(s.currentLink("eden")) {
 		t.Errorf("left in the emulator's folder: %v", got)
 	}
-	if _, found, _ := s.Installed("eden"); found {
+	if _, found, _ := s.Installed(eden); found {
 		t.Error("still installed")
 	}
 	if err := s.Remove(eden); errs.CodeOf(err) != errs.EmulatorMissing {
@@ -273,11 +274,11 @@ func TestEachArchSeesItsOwnBuilds(t *testing.T) {
 	if err := os.Mkdir(other.versionDir("eden", "v9"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, _ := other.Installed("eden"); ok {
+	if _, ok, _ := other.Installed(eden); ok {
 		t.Error("a build for another architecture counts as installed")
 	}
 	installVersions(t, s, "v2")
-	if v, ok, _ := s.Installed("eden"); !ok || v.Version != "v2" || !exists(other.versionDir("eden", "v9")) {
+	if v, ok, _ := s.Installed(eden); !ok || v.Version != "v2" || !exists(other.versionDir("eden", "v9")) {
 		t.Errorf("got %+v; want v2 installed and the other architecture's build left alone", v)
 	}
 }
@@ -285,7 +286,7 @@ func TestEachArchSeesItsOwnBuilds(t *testing.T) {
 func TestVersionsWithDashesKeepTheirName(t *testing.T) {
 	s := testStore(t)
 	installVersions(t, s, "v0.2.0-rc1")
-	if v, _, _ := s.Installed("eden"); v.Version != "v0.2.0-rc1" {
+	if v, _, _ := s.Installed(eden); v.Version != "v0.2.0-rc1" {
 		t.Errorf("got %+v", v)
 	}
 }
@@ -317,7 +318,7 @@ func TestReadyTidiesUpWhatAnOlderArmcadeInstalled(t *testing.T) {
 	if err := os.MkdirAll(s.versionDir("eden", "v-1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	before, ok, err := s.Installed("eden")
+	before, ok, err := s.Installed(eden)
 	if err != nil || !ok || before.Version != "v1" || !before.packed {
 		t.Fatalf("an AppImage installed before must count: %+v, %v, %v", before, ok, err)
 	}
@@ -325,7 +326,7 @@ func TestReadyTidiesUpWhatAnOlderArmcadeInstalled(t *testing.T) {
 	if err := s.Ready(eden); err != nil {
 		t.Fatal(err)
 	}
-	after, _, _ := s.Installed("eden")
+	after, _, _ := s.Installed(eden)
 	if after.Version != "v1" || after.packed || !after.InstalledAt.Equal(before.InstalledAt) {
 		t.Errorf("got %+v; want v1 extracted, installed when its AppImage was", after)
 	}
@@ -353,5 +354,111 @@ func TestRemoveAllDeletesReadOnlyFolders(t *testing.T) {
 	}
 	if err := removeAll(root); err != nil || exists(root) {
 		t.Errorf("got %v, exists=%v", err, exists(root))
+	}
+}
+
+// duck is a build that must run from its AppImage, as DuckStation's official ones.
+var duck = Build{ID: "duckstation", Name: "DuckStation", Emulator: DuckStation{}, Entry: catalog.Entry{Run: catalog.RunTypeMounted}}
+
+// names returns what is in the folder of the emulator id, but for current-<arch>.
+func names(t *testing.T, s Store, id string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(s.dir(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		if e.Name() != "current-"+string(s.Arch) {
+			names = append(names, e.Name())
+		}
+	}
+	return names
+}
+
+func TestInstallKeepsTheAppImageOfAMountedBuild(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.InstallFile(duck, elfOfThisArch(t), "v1"); err != nil {
+		t.Fatal(err)
+	}
+	name := "duckstation-v1-" + string(s.Arch) + ".AppImage"
+	exe, err := s.CurrentExecutable(duck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(exe); err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+		t.Errorf("%s is not an executable file: %v", exe, err)
+	}
+	if filepath.Base(exe) != name {
+		t.Errorf("runs %s, want %s", exe, name)
+	}
+	if got := names(t, s, duck.ID); !slices.Equal(got, []string{name}) {
+		t.Errorf("on disk: %v, want only %s", got, name)
+	}
+	if v, ok, err := s.Installed(duck); err != nil || !ok || v.Version != "v1" {
+		t.Errorf("installed: %+v, %v, %v", v, ok, err)
+	}
+}
+
+func TestInstallReplacesTheAppImageOfAMountedBuild(t *testing.T) {
+	s := testStore(t)
+	for _, v := range []string{"v1", "v2", "v2"} {
+		if _, err := s.InstallFile(duck, elfOfThisArch(t), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := names(t, s, duck.ID); !slices.Equal(got, []string{"duckstation-v2-" + string(s.Arch) + ".AppImage"}) {
+		t.Errorf("on disk: %v, want only v2's AppImage", got)
+	}
+}
+
+func TestReadyLeavesTheAppImageOfAMountedBuild(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.InstallFile(duck, elfOfThisArch(t), "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Ready(duck); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, s, duck.ID); !slices.Equal(got, []string{"duckstation-v1-" + string(s.Arch) + ".AppImage"}) {
+		t.Errorf("on disk: %v, want its AppImage still", got)
+	}
+}
+
+// A mounted build an armcade that extracted every AppImage installed cannot run: it reads as not installed, so run
+// installs it again, and that install clears the extracted files.
+func TestAMountedBuildFoundExtractedIsNotInstalled(t *testing.T) {
+	s := testStore(t)
+	extracted := Build{ID: duck.ID, Name: duck.Name, Emulator: duck.Emulator}
+	if _, err := s.InstallFile(extracted, elfOfThisArch(t), "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.Installed(duck); err != nil || ok {
+		t.Errorf("installed: %v, %v; want not installed", ok, err)
+	}
+	if err := s.Ready(duck); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CurrentExecutable(duck); errs.CodeOf(err) != errs.EmulatorMissing {
+		t.Errorf("got %v, want %s", err, errs.EmulatorMissing)
+	}
+	if _, err := s.InstallFile(duck, elfOfThisArch(t), "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, s, duck.ID); !slices.Equal(got, []string{"duckstation-v1-" + string(s.Arch) + ".AppImage"}) {
+		t.Errorf("on disk: %v, want only the AppImage", got)
+	}
+}
+
+func TestRemoveDeletesTheAppImageOfAMountedBuild(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.InstallFile(duck, elfOfThisArch(t), "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove(duck); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, s, duck.ID); len(got) != 0 || exists(s.currentLink(duck.ID)) {
+		t.Errorf("left in the emulator's folder: %v", got)
 	}
 }

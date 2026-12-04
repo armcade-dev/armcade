@@ -39,7 +39,7 @@ type Version struct {
 	Version     string    `json:"version"`
 	InstalledAt time.Time `json:"installed_at"`
 	Icon        string    `json:"icon,omitempty"` // the emulator's own icon file, when its AppImage carries one
-	packed      bool      // still the AppImage an older armcade installed: Ready extracts it
+	packed      bool      // on disk as its AppImage: a mounted build's, or one an older armcade left, which Ready extracts
 }
 
 // Store manages the installed emulator builds for one architecture. Each build (eden, eden-nightly) has one version
@@ -47,8 +47,9 @@ type Version struct {
 // is emulators/<id>/<id>-<version>-<arch>/, the files of its AppImage, extracted so no FUSE mount can vanish under a
 // running emulator (Steam's "Exit game" signals every process of the game, the AppImage's FUSE server too), named
 // so a process list tells what runs; a current-<arch> symlink points at it. The architecture in both names lets a
-// folder copied between a PC and a handheld serve each with its own builds. An older armcade installed AppImages
-// (<id>-<version>-<arch>.AppImage) and kept older versions beside the current one: Ready tidies that up.
+// folder copied between a PC and a handheld serve each with its own builds. A build that only starts from its
+// AppImage (catalog.RunTypeMounted) keeps the file instead, <id>-<version>-<arch>.AppImage, and runs it. An older armcade
+// installed every build so and kept older versions beside the current one: Ready tidies that up.
 type Store struct {
 	Dirs paths.Dirs
 	Arch platform.Arch
@@ -91,8 +92,18 @@ func (s Store) currentLink(id string) string {
 	return filepath.Join(s.dir(id), "current-"+string(s.Arch))
 }
 
-// Installed returns the installed version of emulator id (found=false when none).
-func (s Store) Installed(id string) (Version, bool, error) {
+// Installed returns the installed version of b (found=false when none). A mounted build found extracted, as an
+// armcade that extracted every build left it, is not installed: its AppImage is gone, so it is installed again.
+func (s Store) Installed(b Build) (Version, bool, error) {
+	v, found, err := s.current(b.ID)
+	if err != nil || !found || (b.Entry.Mounted() && !v.packed) {
+		return Version{}, false, err
+	}
+	return v, true, nil
+}
+
+// current returns the version of emulator id on disk, in whichever form (found=false when none).
+func (s Store) current(id string) (Version, bool, error) {
 	target, err := os.Readlink(s.currentLink(id))
 	if errors.Is(err, fs.ErrNotExist) {
 		return Version{}, false, nil
@@ -160,7 +171,7 @@ type Status struct {
 func (s Store) Statuses(among []Build) ([]Status, error) {
 	out := make([]Status, 0, len(among))
 	for _, b := range among {
-		v, found, err := s.Installed(b.ID)
+		v, found, err := s.Installed(b)
 		if err != nil {
 			return nil, err
 		}
@@ -173,14 +184,18 @@ func (s Store) Statuses(among []Build) ([]Status, error) {
 	return out, nil
 }
 
-// CurrentExecutable returns what runs the emulator's installed version (see Ready).
+// CurrentExecutable returns what runs the emulator's installed version (see Ready): the AppRun of its extracted
+// files, or the AppImage of a mounted build.
 func (s Store) CurrentExecutable(b Build) (string, error) {
-	v, ok, err := s.Installed(b.ID)
+	v, ok, err := s.Installed(b)
 	if err != nil {
 		return "", err
 	}
 	if !ok {
 		return "", NotInstalled(b)
+	}
+	if b.Entry.Mounted() {
+		return s.packedFile(b.ID, v.Version), nil
 	}
 	return s.Executable(b.ID, v.Version), nil
 }
@@ -226,7 +241,7 @@ func (s Store) Install(b Build, r io.Reader, version string) (Version, error) {
 	if err != nil {
 		return Version{}, err
 	}
-	defer func() { _ = os.Remove(staged) }() // the staged AppImage is not kept: its files are
+	defer func() { _ = os.Remove(staged) }() // gone already when kept: a mounted build's
 	if err := s.checkArch(b, staged); err != nil {
 		return Version{}, err
 	}
@@ -234,13 +249,32 @@ func (s Store) Install(b Build, r io.Reader, version string) (Version, error) {
 		version = "local-" + sum[:12]
 	}
 	now := time.Now().UTC()
-	if err := s.unpack(b, staged, version, now); err != nil {
+	name := s.versionName(b.ID, version)
+	if b.Entry.Mounted() {
+		name += appImageExt
+		err = s.keep(b.ID, staged, version, now)
+	} else {
+		err = s.unpack(b, staged, version, now)
+	}
+	if err != nil {
 		return Version{}, err
 	}
-	if err := s.link(b.ID, version); err != nil {
+	if err := s.link(b.ID, name); err != nil {
 		return Version{}, err
 	}
-	return Version{Version: version, InstalledAt: now}, s.removeOthers(b.ID, version)
+	return Version{Version: version, InstalledAt: now}, s.removeOthers(b.ID, name)
+}
+
+// keep moves the staged AppImage in place as version's file (replacing one there), dated at.
+func (s Store) keep(id, staged, version string, at time.Time) error {
+	final := s.packedFile(id, version)
+	if err := os.Rename(staged, final); err != nil {
+		return err
+	}
+	if err := os.Chtimes(final, at, at); err != nil {
+		return err
+	}
+	return state.SyncDir(s.dir(id))
 }
 
 // sweep removes what an interrupted install left behind: staged AppImages and half-extracted folders.
@@ -341,30 +375,34 @@ func extract(appImage, dir string) (string, error) {
 }
 
 // Ready makes b's installed version ready to run and leaves it alone on disk: what an older armcade installed is
-// tidied up, the AppImage extracted (once) and the versions it kept beside the current one deleted.
+// tidied up, the AppImage of a build that runs extracted is extracted (once) and the versions kept beside the current
+// one deleted.
 func (s Store) Ready(b Build) error {
-	v, found, err := s.Installed(b.ID)
+	v, found, err := s.current(b.ID)
 	if err != nil || !found {
 		return err
 	}
-	if v.packed {
+	name := s.versionName(b.ID, v.Version)
+	switch {
+	case b.Entry.Mounted() && v.packed:
+		name += appImageExt
+	case b.Entry.Mounted():
+		return nil // extracted: not installed, the install that follows clears it
+	case v.packed:
 		packed := s.packedFile(b.ID, v.Version)
 		if err := s.unpack(b, packed, v.Version, v.InstalledAt); err != nil {
 			return err
 		}
-		if err := s.link(b.ID, v.Version); err != nil {
-			return err
-		}
-		if err := os.Remove(packed); err != nil {
+		if err := s.link(b.ID, name); err != nil {
 			return err
 		}
 	}
-	return s.removeOthers(b.ID, v.Version)
+	return s.removeOthers(b.ID, name)
 }
 
-// Remove deletes b's installed version; its games' saves and settings stay.
+// Remove deletes b's version on disk, in whichever form; its games' saves and settings stay.
 func (s Store) Remove(b Build) error {
-	_, found, err := s.Installed(b.ID)
+	_, found, err := s.current(b.ID)
 	if err != nil {
 		return err
 	}
@@ -377,16 +415,16 @@ func (s Store) Remove(b Build) error {
 	return s.removeOthers(b.ID, "")
 }
 
-// removeOthers deletes every version of id on disk for the store's arch but keep ("" for all of them), extracted or
-// still an AppImage. A game still running one keeps the files it opened; installing while it runs is the user's call.
+// removeOthers deletes every version of id on disk for the store's arch, extracted or an AppImage, but the one
+// named keep ("" for all of them). A game still running one keeps the files it opened; installing while it runs is the user's call.
 func (s Store) removeOthers(id, keep string) error {
 	entries, err := os.ReadDir(s.dir(id))
 	if err != nil {
 		return err
 	}
 	for _, e := range entries {
-		version, _, ok := s.version(id, e.Name())
-		if !ok || strings.HasPrefix(e.Name(), ".") || version == keep {
+		_, _, ok := s.version(id, e.Name())
+		if !ok || strings.HasPrefix(e.Name(), ".") || e.Name() == keep {
 			continue
 		}
 		if err := removeAll(filepath.Join(s.dir(id), e.Name())); err != nil {
@@ -412,10 +450,10 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// link atomically points emulators/<id>/current-<arch> at a version; "" removes it.
-func (s Store) link(id, version string) error {
+// link atomically points emulators/<id>/current-<arch> at name, a version's folder or AppImage; "" removes it.
+func (s Store) link(id, name string) error {
 	current := s.currentLink(id)
-	if version == "" {
+	if name == "" {
 		if err := os.Remove(current); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -423,7 +461,7 @@ func (s Store) link(id, version string) error {
 	}
 	tmp := filepath.Join(s.dir(id), ".current.tmp")
 	_ = os.Remove(tmp)
-	if err := os.Symlink(s.versionName(id, version), tmp); err != nil {
+	if err := os.Symlink(name, tmp); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, current); err != nil {

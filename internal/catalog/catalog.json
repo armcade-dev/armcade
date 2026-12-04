@@ -82,6 +82,7 @@
     "duckstation": {
       "adapter": "duckstation",
       "name": "DuckStation",
+      "run": "mounted",
       "origins": [
         {"type": "github", "repo": "stenzek/duckstation", "tags": "^latest$", "version_from": "published", "files": {
           "aarch64": "^DuckStation-arm64\\.AppImage$",
@@ -92,6 +93,7 @@
     "duckstation-preview": {
       "adapter": "duckstation",
       "name": "DuckStation preview",
+      "run": "mounted",
       "origins": [
         {"type": "github", "repo": "stenzek/duckstation", "tags": "^preview$", "version_from": "published", "files": {
           "aarch64": "^DuckStation-arm64\\.AppImage$",
