@@ -54,16 +54,17 @@ type Home struct {
 // it: folders added in Eden's own UI are replaced.
 const edenContentDirs = `Paths\external_content_dirs`
 
-// edenEnum is a setting Eden stores as one of a fixed set of values: values map armcade's values to what Eden writes,
-// an enum's index (src/common/settings_enums.h, checked against v0.2.1) or a boolean.
-type edenEnum struct {
+// qtEnum is a setting a Qt emulator (Eden, Azahar) stores as one of a fixed set of values: values map armcade's
+// values to what the emulator writes, an enum's index (Eden: src/common/settings_enums.h, checked against v0.2.1) or
+// a boolean.
+type qtEnum struct {
 	setting, section, key string
 	values                map[string]string
-	def                   string       // Eden's default, in armcade's values
-	own                   *config.Spec // for a setting only Eden has; nil for one of the vocabulary
+	def                   string       // the emulator's default, in armcade's values; "" when it has none of them
+	own                   *config.Spec // for a setting only the emulator has; nil for one of the vocabulary
 }
 
-var edenEnums = []edenEnum{
+var edenEnums = []qtEnum{
 	{config.Language, "System", "language_index", map[string]string{
 		"ja": "0", "en-US": "1", "fr-FR": "2", "de-DE": "3", "it-IT": "4", "es-ES": "5", "ko-KR": "7", "nl-NL": "8",
 		"pt-PT": "9", "ru-RU": "10", "en-GB": "12", "fr-CA": "13", "es-419": "14", "zh-CN": "15", "zh-TW": "16",
@@ -95,12 +96,12 @@ var edenEnums = []edenEnum{
 
 // edenCPUBackend is how Eden runs the game's code: natively (NCE, aarch64 only, its default there) or recompiled
 // (Dynarmic). Armcade runs on the device's own architecture, so goarch is the device's.
-func edenCPUBackend(goarch string) edenEnum {
+func edenCPUBackend(goarch string) qtEnum {
 	values, def := map[string]string{"dynarmic": "0"}, "dynarmic"
 	if goarch == "arm64" {
 		values["nce"], def = "1", "nce"
 	}
-	return edenEnum{"cpu_backend", "Cpu", "cpu_backend", values, def, &config.Spec{
+	return qtEnum{"cpu_backend", "Cpu", "cpu_backend", values, def, &config.Spec{
 		Key: "cpu_backend", Kind: config.KindEnum, Scopes: []config.Scope{config.Emulator, config.Game},
 		Options: []string{"nce", "dynarmic"},
 		Help:    "run the game's code natively (nce, fastest) or recompiled (dynarmic, for games nce breaks)",
@@ -136,16 +137,16 @@ func (Eden) Settings() []config.Setting {
 	return out
 }
 
-// spec returns the setting's spec: Eden's own, or the vocabulary's.
-func (e edenEnum) spec() config.Spec {
+// spec returns the setting's spec: the emulator's own, or the vocabulary's.
+func (e qtEnum) spec() config.Spec {
 	if e.own != nil {
 		return *e.own
 	}
 	return vocabulary(e.setting)
 }
 
-// options returns the values Eden takes, in the spec's order.
-func (e edenEnum) options() []string {
+// options returns the values the emulator takes, in the spec's order.
+func (e qtEnum) options() []string {
 	return slices.DeleteFunc(slices.Clone(e.spec().Options), func(o string) bool {
 		_, ok := e.values[o]
 		return !ok
@@ -177,7 +178,7 @@ func (Eden) ReadSettings(home Home, at Place) (map[string]string, error) {
 	f := ini.Parse(data)
 	values := map[string]string{}
 	if game != "" {
-		readEnums(f, values, true)
+		readQtEnums(f, edenEnums, values, true)
 		return values, nil
 	}
 	if size, _ := f.Get("UI", edenContentDirs+`\size`); size != "" && size != "0" {
@@ -188,19 +189,21 @@ func (Eden) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if a, _ := f.Get("Controls", "player_0_button_a"); strings.Contains(qtUnquote(a), "guid:"+steamPadGUID) {
 		values[config.Controller] = "steam"
 	}
-	readEnums(f, values, false)
+	readQtEnums(f, edenEnums, values, false)
 	return values, nil
 }
 
-// readEnums reads Eden's enums from f into values; in a game's file (perGame), only those the game sets.
-func readEnums(f *ini.File, values map[string]string, perGame bool) {
-	for _, e := range edenEnums {
+// readQtEnums reads a Qt emulator's enums from f into values; in a game's file (perGame), only those the game sets.
+func readQtEnums(f *ini.File, enums []qtEnum, values map[string]string, perGame bool) {
+	for _, e := range enums {
 		if global, _ := f.Get(e.section, e.key+`\use_global`); perGame && global != "false" {
 			continue
 		}
 		raw, ok := f.Get(e.section, e.key)
 		if def, _ := f.Get(e.section, e.key+`\default`); ok && def == "true" {
-			values[e.setting] = e.def // Eden uses its default, whatever is stored
+			if e.def != "" { // a default armcade has no value for (Azahar's auto region) reads unset
+				values[e.setting] = e.def // the emulator uses its default, whatever is stored
+			}
 			continue
 		}
 		for option, stored := range e.values {
@@ -285,10 +288,11 @@ func setContentDir(f *ini.File, dir string) {
 	f.Set("UI", edenContentDirs+`\size`, strconv.Itoa(n))
 }
 
-// setQt writes one of Eden's enums as Eden stores it, with its "\default" companion: Eden ignores a stored value whose
-// companion says it is the default; in a game's file (perGame), also "\use_global=false", or Eden reads its own
-// config's value. An empty value removes them all, so Eden's default, or for a game Eden's value, applies.
-func setQt(f *ini.File, e edenEnum, value string, perGame bool) {
+// setQt writes one of a Qt emulator's enums as it stores it, with its "\default" companion: the emulator ignores a
+// stored value whose companion says it is the default; in a game's file (perGame), also "\use_global=false", or the
+// emulator reads its own config's value. An empty value removes them all, so the emulator's default, or for a game
+// its global value, applies.
+func setQt(f *ini.File, e qtEnum, value string, perGame bool) {
 	stored, ok := e.values[value]
 	if !ok {
 		f.DeleteFunc(e.section, func(k string) bool {
