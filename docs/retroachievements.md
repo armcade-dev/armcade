@@ -25,8 +25,10 @@ UI › RetroAchievements: user + password (Steam keyboard)
 |---|---|
 | ARMSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`; token in `inis/secrets.ini` `[Achievements] Token` (ARMSX2 itself moves a token found in `PCSX2.ini` there). Hardcore: `ChallengeMode`, off by default |
 | PPSSPP | `ppsspp.ini` `[Achievements] AchievementsUserName`, `AchievementsEnable`; token alone in `PSP/SYSTEM/ppsspp_retroachievements.dat`, 0600. Hardcore: `AchievementsChallengeMode`, on by default |
-| Dolphin | Not written: the official AppImage cannot reach HTTPS (see [Dolphin](#dolphin)). It would be `[Achievements]` `Username`, `ApiToken` |
-| Eden | — (RetroAchievements has no Switch sets) |
+| DuckStation | `settings.ini` `[Cheevos] Username`, `Enabled`, and `Token` encrypted as DuckStation does: AES-128-CBC, zero padded, base64, keyed by the SHA-256 of `/etc/machine-id` and the user hashed 100 times more (first half the key, second the vector). Hardcore: `ChallengeMode`, off by default |
+| Dolphin | `RetroAchievements.ini` `[Achievements] Username`, `ApiToken`, `Enabled`, and `HostUrl` over plain HTTP (see [Dolphin](#dolphin)). Hardcore: `HardcoreEnabled`, on by default |
+| melonDS | — (no RetroAchievements in melonDS, upstream or the build armcade installs) |
+| Eden, RPCS3, Azahar | — (RetroAchievements has no Switch, PS3 or 3DS sets) |
 
 - One sign-in for all present and future emulators (all use `rcheevos`): `login` writes every supporting
   adapter's config, installed or not, so one installed later already has it.
@@ -55,14 +57,15 @@ bundle path ([#13228](https://github.com/dolphin-emu/dolphin/pull/13228) sets it
 `CURL_CA_BUNDLE`/`SSL_CERT_FILE`). Login fails with
 `mbedTLS: The certificate is not correctly signed by the trusted CA` and Dolphin then clears `ApiToken`.
 
-**Not supported for now**: Armcade leaves achievements disabled in Dolphin and `ra status` says why.
+So armcade writes `[Achievements] HostUrl = http://retroachievements.org` (validated: login, game identification
+and hardcore sessions over plain HTTP; images still fail on `https://media.retroachievements.org`), and removes it
+on `ra logout`.
 
-`[Achievements] HostUrl = http://retroachievements.org` works around it (validated: login, game identification and
-hardcore sessions over plain HTTP; images still fail on `https://media.retroachievements.org`). It is not used:
-the token, which does not rotate, would travel unencrypted on every network the handheld joins, and plain HTTP lets
-anyone on the path alter responses.
+The cost, accepted to have achievements in Dolphin at all: the token, which does not rotate, travels unencrypted
+on every network the handheld joins, and plain HTTP lets anyone on the path alter responses. It applies to every
+Dolphin build, `dolphin-system` included, whose own curl would reach HTTPS: they share `RetroAchievements.ini`.
 
-Revisit when a Dolphin build ships CA certificates or upstream probes the system CA bundle at runtime in
+Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the system CA bundle at runtime in
 `Common/HttpRequest.cpp`.
 
 ## Validated

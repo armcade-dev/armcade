@@ -48,6 +48,9 @@ type Place struct {
 type Home struct {
 	Config string
 	Data   string
+	// MachineID is the file holding the machine's ID, which DuckStation keys its RetroAchievements token with;
+	// empty, it is /etc/machine-id.
+	MachineID string
 }
 
 // edenContentDirs is the Qt array of folders Eden loads updates and DLC from ([UI] in qt-config.ini). Armcade owns

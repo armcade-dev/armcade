@@ -10,6 +10,18 @@
         "hardcore": false
       },
       {
+        "emulator": "dolphin",
+        "signed_in": false,
+        "achievements": false,
+        "hardcore": true
+      },
+      {
+        "emulator": "duckstation",
+        "signed_in": false,
+        "achievements": false,
+        "hardcore": false
+      },
+      {
         "emulator": "ppsspp",
         "signed_in": false,
         "achievements": false,

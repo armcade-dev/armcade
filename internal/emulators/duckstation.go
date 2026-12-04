@@ -1,6 +1,12 @@
 package emulators
 
 import (
+	"bytes"
+	"cmp"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -241,4 +247,96 @@ func (DuckStation) ApplySettings(home Home, at Place, values map[string]string) 
 			setOrDelete(f, "GPU", "WidescreenHack", onOff[wide])
 		}
 	})
+}
+
+// duckstationTokenKey returns the key DuckStation encrypts user's RetroAchievements token with: the SHA-256 of the
+// machine's ID file and the user, hashed 100 times more (src/core/achievements.cpp, GetLoginEncryptionKey). A
+// token is therefore readable on this machine only.
+func duckstationTokenKey(home Home, user string) ([sha256.Size]byte, error) {
+	path := cmp.Or(home.MachineID, "/etc/machine-id")
+	id, err := os.ReadFile(path)
+	if err != nil {
+		return [sha256.Size]byte{}, fmt.Errorf("duckstation: the machine ID its token is encrypted with: %w", err)
+	}
+	key := sha256.Sum256(append(id, user...))
+	for range 100 {
+		key = sha256.Sum256(key[:])
+	}
+	return key, nil
+}
+
+// duckstationTokenCipher returns the AES-128 block and the CBC vector of key: its first and second halves.
+func duckstationTokenCipher(key [sha256.Size]byte) (cipher.Block, []byte) {
+	block, _ := aes.NewCipher(key[:aes.BlockSize]) // a 16-byte key is always valid
+	return block, key[aes.BlockSize:]
+}
+
+// encryptDuckStationToken returns token as DuckStation stores it: padded with zeros, AES-128-CBC, base64.
+func encryptDuckStationToken(key [sha256.Size]byte, token string) string {
+	data := make([]byte, (len(token)+aes.BlockSize-1)/aes.BlockSize*aes.BlockSize)
+	copy(data, token)
+	block, iv := duckstationTokenCipher(key)
+	cipher.NewCBCEncrypter(block, iv).CryptBlocks(data, data)
+	return base64.StdEncoding.EncodeToString(data)
+}
+
+// decryptDuckStationToken returns the token stored holds, or "" when it is not one DuckStation would read.
+func decryptDuckStationToken(key [sha256.Size]byte, stored string) string {
+	data, err := base64.StdEncoding.DecodeString(stored)
+	if err != nil || len(data) == 0 || len(data)%aes.BlockSize != 0 {
+		return ""
+	}
+	block, iv := duckstationTokenCipher(key)
+	cipher.NewCBCDecrypter(block, iv).CryptBlocks(data, data)
+	if end := bytes.IndexByte(data, 0); end >= 0 {
+		data = data[:end]
+	}
+	return string(data)
+}
+
+// SetAchievements writes the account into settings.ini: [Cheevos] Username, Enabled and Token, encrypted as
+// DuckStation does. Hardcore ([Cheevos] ChallengeMode) is left as it is.
+func (DuckStation) SetAchievements(home Home, a Achievements) error {
+	var token string
+	if a.User != "" {
+		key, err := duckstationTokenKey(home, a.User)
+		if err != nil {
+			return err
+		}
+		token = encryptDuckStationToken(key, a.Token)
+	}
+	return editINI(duckstationINI(home), func(f *ini.File) {
+		if a.User == "" {
+			f.DeleteFunc("Cheevos", func(k string) bool {
+				return slices.Contains([]string{"Username", "Token", "AvatarURL", "LoginTimestamp"}, k)
+			})
+			f.Set("Cheevos", "Enabled", "false")
+			return
+		}
+		f.Set("Cheevos", "Username", a.User)
+		f.Set("Cheevos", "Token", token)
+		f.Set("Cheevos", "Enabled", "true")
+	})
+}
+
+// ReadAchievements reads the account from settings.ini, decrypting its token.
+func (DuckStation) ReadAchievements(home Home) (AchievementsState, error) {
+	data, err := os.ReadFile(duckstationINI(home))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return AchievementsState{}, err
+	}
+	f := ini.Parse(data)
+	var s AchievementsState
+	s.Account.User, _ = f.Get("Cheevos", "Username")
+	if stored, _ := f.Get("Cheevos", "Token"); s.Account.User != "" && stored != "" {
+		key, err := duckstationTokenKey(home, s.Account.User)
+		if err != nil {
+			return AchievementsState{}, err
+		}
+		s.Account.Token = decryptDuckStationToken(key, stored)
+	}
+	enabled, _ := f.Get("Cheevos", "Enabled")
+	hardcore, _ := f.Get("Cheevos", "ChallengeMode")
+	s.Enabled, s.Hardcore = strings.EqualFold(enabled, "true"), strings.EqualFold(hardcore, "true")
+	return s, nil
 }

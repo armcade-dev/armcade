@@ -65,8 +65,9 @@ armcade
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
-│   │                                             into every emulator that supports it (ARMSX2, PPSSPP), installed
-│   │                                             or not: {user, score, softcore_score, emulators}
+│   │                                             into every emulator that supports it (ARMSX2, Dolphin,
+│   │                                             DuckStation, PPSSPP), installed or not: {user, score,
+│   │                                             softcore_score, emulators}
 │   ├── status                                v1  signed_in, user, score and softcore_score (omitted offline), and
 │   │                                             per emulator signed_in (with this account), achievements, hardcore
 │   └── logout                                v1  signs every emulator out (achievements off), forgets the account
