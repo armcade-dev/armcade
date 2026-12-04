@@ -12,13 +12,13 @@ import (
 	"time"
 )
 
-// fakeAppImage copies the program name (sh, sleep) into a folder of the test, so it is the only one running from
-// that file, as an AppImage and its FUSE process are.
-func fakeAppImage(t *testing.T, name string) string {
+// fakeAppImage copies sh into a folder of the test, so it is the only one running from that file, as an AppImage
+// and its FUSE process are. Not a coreutils program: a multi-call build (uutils) refuses to run under another name.
+func fakeAppImage(t *testing.T) string {
 	t.Helper()
-	src, err := exec.LookPath(name)
+	src, err := exec.LookPath("sh")
 	if err != nil {
-		t.Skip(name + " not found")
+		t.Skip("sh not found")
 	}
 	in, err := os.Open(src)
 	if err != nil {
@@ -46,7 +46,7 @@ func fakeAppImage(t *testing.T, name string) string {
 
 // Steam's "Exit game" signals every process of the game: the AppImage's FUSE process must not unmount on it.
 func TestSuperviseStartsTheAppImageIgnoringSteamsExitSignals(t *testing.T) {
-	app := fakeAppImage(t, "sh")
+	app := fakeAppImage(t)
 	out := filepath.Join(t.TempDir(), "status")
 	code, err := supervise(app, []string{app, "-c", "grep SigIgn /proc/$$/status > " + out}, os.Environ())
 	if err != nil || code != 0 {
@@ -70,10 +70,13 @@ func TestSuperviseStartsTheAppImageIgnoringSteamsExitSignals(t *testing.T) {
 // With SIGTERM ignored the FUSE process outlives the emulator: SIGHUP makes it unmount and exit. Only the one this
 // run started: the same AppImage may be running another game.
 func TestSuperviseHangsUpWhatItsAppImageLeftRunning(t *testing.T) {
-	app := fakeAppImage(t, "sleep")
+	app := fakeAppImage(t)
 	start := func(env ...string) (*exec.Cmd, chan error) {
-		cmd := exec.Command(app, "30")
+		cmd := exec.Command(app, "-c", "read _") // waits on its input, which stays open
 		cmd.Env = env
+		if _, err := cmd.StdinPipe(); err != nil {
+			t.Fatal(err)
+		}
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +88,7 @@ func TestSuperviseHangsUpWhatItsAppImageLeftRunning(t *testing.T) {
 	fuse, fuseExited := start(supervisorEnv()) // as its FUSE process inherits it
 	_, otherExited := start("ARMCADE_SUPERVISOR=1")
 
-	code, err := supervise(app, []string{app, "0.1"}, os.Environ())
+	code, err := supervise(app, []string{app, "-c", ":"}, os.Environ())
 	if err != nil || code != 0 {
 		t.Fatalf("code %d, err %v", code, err)
 	}
@@ -105,7 +108,7 @@ func TestSuperviseHangsUpWhatItsAppImageLeftRunning(t *testing.T) {
 }
 
 func TestSuperviseGivesTheExitCode(t *testing.T) {
-	app := fakeAppImage(t, "sh")
+	app := fakeAppImage(t)
 	if code, err := supervise(app, []string{app, "-c", "exit 3"}, os.Environ()); err != nil || code != 3 {
 		t.Errorf("code %d, err %v; want 3", code, err)
 	}
