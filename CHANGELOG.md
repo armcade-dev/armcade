@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `self update [--check] [--version <v>]`: armcade replaces itself with its newest release (or the one named), once
+  the download matches the release's `SHA256SUMS`. `invalid_file` gains a `file` param for a file of armcade's
+  release.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

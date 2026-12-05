@@ -235,13 +235,13 @@ parent until it exits, to unmount it after (see [sources and versions](emulators
 
 | Step | How |
 |---|---|
-| Build | Each `armcade` release publishes static binaries for every supported architecture (`make release`): `armcade-linux-arm64`, `armcade-linux-amd64`. libchdr (CHD images) is C, built with cgo: `zig cc` cross-compiles it against musl, so the binaries stay static; building needs `zig`. Pushing an annotated tag `vX.Y.Z` on `main` runs `.github/workflows/release.yml`: the CI checks, both builds, then a GitHub release with the binaries, `SHA256SUMS` and the version's `CHANGELOG.md` section as notes |
+| Build | Each `armcade` release publishes static binaries for every supported architecture (`make release`): `armcade-linux-aarch64`, `armcade-linux-x86_64`, named as `uname -m` names the architecture. libchdr (CHD images) is C, built with cgo: `zig cc` cross-compiles it against musl, so the binaries stay static; building needs `zig`. Pushing an annotated tag `vX.Y.Z` on `main` runs `.github/workflows/release.yml`: the CI checks, both builds, then a GitHub release with the binaries, `SHA256SUMS` and the version's `CHANGELOG.md` section as notes |
 | Bundle | The `armcade-decky` CI downloads the CLI release it pins, checks its sha256 and puts it in the plugin zip's `bin/` (no Go build in the plugin, no `remote_binary`: works for every install path) |
 | Install the plugin | Decky › Settings › General › Developer mode, then Developer › "Install Plugin from URL" (release zip) or "Install Plugin from ZIP File"; or unzip into `~/homebrew/plugins/`. Later: Armada Store catalog |
 | Put the CLI in place | On load, the backend copies `bin/armcade-linux-<arch>` to `~/.local/share/armcade/bin/armcade` when the sha256 differs (temp file, `chmod 755`, `os.replace`). The frontend does not sync shortcuts until that file exists |
 | Update | A new plugin release brings a new CLI; the copy above replaces it atomically (running games keep the old inode). A plugin downgrade downgrades the CLI too |
 | Dev mode | The deploy script builds the CLI and copies it into the plugin's `bin/` |
-| Without Decky | Later: copy the binary to the stable path by hand or with an install script |
+| Without Decky | Copy the release binary to the stable path once (the README's Install); `armcade self update` keeps it up to date |
 
 Shortcuts never point into the plugin folder: Decky deletes or replaces it on uninstall and update.
 Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now)).

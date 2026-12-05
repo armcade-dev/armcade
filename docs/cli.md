@@ -102,6 +102,12 @@ armcade
 │                                                 starts and one when it ends; logs/armcade.log, 1 MiB then
 │                                                 armcade.log.1; --follow prints new lines until stopped (text only)
 │
+├── self update [--check] [--version <v>]     v1  replaces this armcade with its newest GitHub release (or the one
+│                                                 named, even older) for the device, once its sha256 matches the
+│                                                 release's SHA256SUMS; a new file renamed over the old one, so a
+│                                                 running game keeps it. {current, latest, updated}; --check only
+│                                                 compares. A build after a release (git describe) is not older
+│                                                 than it; one that is no release (dev) is older than any
 └── self uninstall --yes                      v1  deletes ~/.config/armcade and ~/.local/share/armcade: choices,
                                                   installed emulators, logs, this binary (later: secrets and the
                                                   accounts it wrote into emulators); emulators' own configs, saves
@@ -271,7 +277,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `emulator_unmanaged` | `emulator` | `install`, `update` or `remove` of an emulator the system installed: its package manager does that |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
-| `invalid_file` | `emulator`, or `key` and `path` | The file to install is not an AppImage (ELF executable), or not what its system file key says |
+| `invalid_file` | `emulator`, or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), or not what its system file key says; `file`: a file of armcade's own release that does not match its `SHA256SUMS`, or that is missing from it |
 | `version_invalid` | `version` | A version name that cannot name a file |
 | `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
@@ -284,7 +290,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
 | `vulkan_missing` | — | No Vulkan driver installed (doctor) |
 | `disk_low` | `path`, `free`, `needed` | Less free space than armcade needs for its data (doctor) |
-| `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture |
+| `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture (`emulator` is `armcade` for `self update`) |
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
