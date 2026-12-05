@@ -118,10 +118,12 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   and per game, the recommended ones first, installed from the buildbot by `run`; NES, SNES, Game Boy, GBA, N64, Virtual Boy, Mega Drive, 32X, Master System, Game Gear, SG-1000, Sega CD,
   Dreamcast, PC Engine, Atari 2600/7800/Lynx, Neo Geo Pocket and WonderSwan recognised; `controller`; the cores'
   BIOS; RetroAchievements.
-  - [ ] The core dropdown in the plugin (`emulators cores`, `--core`).
+  - [x] The core dropdown in the plugin (`emulators list` cores, `--core`).
   - [ ] Validate on a device through `armcade run` from a Steam shortcut: the Ozone menu, Steam's pad, the exit.
-  - [ ] Settings of a core (`aspect_ratio`, `render_scale` through its options) and per game, in RetroArch's
-    override and `.opt` files.
+  - [x] Settings of a core through its options (`config --core`: `render_scale`, `widescreen` for SwanStation,
+    Mupen64Plus-Next and Flycast).
+  - [ ] Per game, in RetroArch's game options files; more cores and settings (`aspect_ratio`), their tables checked
+    against each core's options dumped offline.
   - [ ] Shaders (a CRT filter) as a setting.
   - [ ] Saturn, arcade and Neo Geo, PC Engine CD; `.m3u` multi-disc games.
   - [ ] Cores that ignore SIGTERM (melonDS DS hangs unloading itself) before they are recommended.
