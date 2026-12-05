@@ -119,7 +119,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   Dreamcast, PC Engine, Atari 2600/7800/Lynx, Neo Geo Pocket and WonderSwan recognised; `controller`; the cores'
   BIOS; RetroAchievements.
   - [x] The core dropdown in the plugin (`emulators list` cores, `--core`).
-  - [ ] Validate on a device through `armcade run` from a Steam shortcut: the Ozone menu, Steam's pad, the exit.
+  - [x] Validate on a device through `armcade run` from a Steam shortcut: the Ozone menu, Steam's pad, the exit.
   - [x] Settings of a core through its options (`config --core`: `render_scale`, `widescreen` for SwanStation,
     Mupen64Plus-Next and Flycast).
   - [ ] Per game, in RetroArch's game options files; more cores and settings (`aspect_ratio`), their tables checked
