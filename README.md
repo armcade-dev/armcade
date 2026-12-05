@@ -81,10 +81,9 @@ The Decky plugin will bundle the CLI. Until it is released, or to use the CLI on
 [latest release](https://github.com/armcade-dev/armcade/releases/latest); it has no dependencies:
 
 ```sh
-arch=$(uname -m | sed 's/aarch64/arm64/; s/x86_64/amd64/')
 mkdir -p ~/.local/share/armcade/bin
 curl -fL -o ~/.local/share/armcade/bin/armcade \
-  "https://github.com/armcade-dev/armcade/releases/latest/download/armcade-linux-$arch"
+  "https://github.com/armcade-dev/armcade/releases/latest/download/armcade-linux-$(uname -m)"
 chmod +x ~/.local/share/armcade/bin/armcade
 ```
 
