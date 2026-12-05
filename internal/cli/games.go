@@ -94,16 +94,11 @@ func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (ga
 			"no emulator runs "+string(game.System)+" games on this device"))
 		return out, nil
 	}
-	problems, err := checker.Emulator(pick.Build)
+	problems, err := checker.Pick(pick.Build, pick.Core)
 	if err != nil {
 		return gameShowOutput{}, err
 	}
-	core, err := checker.Core(pick.Build, pick.Core)
-	if err != nil {
-		return gameShowOutput{}, err
-	}
-	// A new list, never nil (JSON [], not null), not problems: that slice is the checker's cache.
-	out.Problems = append(append(append([]*errs.Error{}, problems...), core...), out.Problems...)
+	out.Problems = append(problems, out.Problems...)
 	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
 	out.Core, out.CoreChoice = pick.Core, pick.CoreSource
 	return out, nil

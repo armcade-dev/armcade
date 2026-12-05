@@ -1,6 +1,7 @@
 package check
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/emulators/emulatorstest"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -127,5 +129,39 @@ func TestGameReportsAnEncryptedN3DSDump(t *testing.T) {
 	}
 	if got := Game(systems.N3DSID, decrypted); len(got) != 0 {
 		t.Errorf("decrypted dump: problems %+v, want none", got)
+	}
+}
+
+func TestCoreProblems(t *testing.T) {
+	f := newFixture(t)
+	home := emulators.Home{Config: filepath.Join(f.userData, "config"), Data: f.userData}
+	retroarch := emulators.Build{ID: "retroarch", Name: "RetroArch", Emulator: emulators.RetroArch{}}
+	core := func() []errs.Code {
+		t.Helper()
+		problems, err := New(emulators.NewInstallations(f.store), home).Core(retroarch, "swanstation")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []errs.Code{}
+		for _, p := range problems {
+			out = append(out, p.Code)
+		}
+		return out
+	}
+	if got := core(); !slices.Equal(got, []errs.Code{errs.CodeCoreMissing, errs.CodeSystemFilesMissing}) {
+		t.Errorf("nothing done: %v", got)
+	}
+	zip := systemstest.Zip(map[string]string{emulators.CoreFile("swanstation"): string(emulatorstest.ELF(f.store.Arch))})
+	cores := emulators.CoresOf(emulators.RetroArch{}, home, f.store.Arch)
+	if _, err := cores.Install("swanstation", bytes.NewReader(zip), "2026-12-04"); err != nil {
+		t.Fatal(err)
+	}
+	bios := filepath.Join(f.bios, "scph5501.bin")
+	write(t, bios, string(make([]byte, 512<<10)))
+	if err := (emulators.RetroArch{}).InstallSystemFile(home, "psx_bios", bios); err != nil {
+		t.Fatal(err)
+	}
+	if got := core(); len(got) != 0 {
+		t.Errorf("core and BIOS installed: %v", got)
 	}
 }

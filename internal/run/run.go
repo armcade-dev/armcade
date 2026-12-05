@@ -32,7 +32,8 @@ type Runner struct {
 	Pick    func(game systems.File) (choices.Pick, bool, error) // what runs the game (package choices)
 	// PickSystem is what runs games of a system with no choice of their own: what boots its BIOS.
 	PickSystem func(system systems.ID) (choices.Pick, bool, error)
-	Check      func(emulators.Build) ([]*errs.Error, error) // what stops it from running (package check)
+	// Check is what stops a build, with the core it loads ("" for none), from running (package check).
+	Check func(b emulators.Build, core string) ([]*errs.Error, error)
 	// Install installs a missing emulator (its latest release); nil reports it instead.
 	Install func(b emulators.Build) error
 	// InstallCore installs what b's frontend lacks to load core, each only when missing: its resources, the core
@@ -54,7 +55,7 @@ type Runner struct {
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
 // emulators chosen for them, the real environment and exec.
 func New(among []systems.System, store emulators.Store, home emulators.Home, chosen choices.Store,
-	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build) error,
+	check func(emulators.Build, string) ([]*errs.Error, error), install func(emulators.Build) error,
 	installCore func(emulators.Build, string) error, prepare func(emulators.Build) error, logs string) Runner {
 	return Runner{
 		Prepare:     prepare,
@@ -151,13 +152,14 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 			"no emulator runs "+string(game.System)+" games on "+string(r.Arch))
 	}
 	build := pick.Build
-	problems, err := r.Check(build)
+	problems, err := r.Check(build, pick.Core)
 	if err != nil {
 		return Plan{}, err
 	}
-	problems = slices.Concat(problems, check.Game(game.System, game.Path)) // r.Check's slice may be cached
-	blocking := slices.DeleteFunc(slices.Clone(problems), func(p *errs.Error) bool {
-		return p.Code == errs.CodeEmulatorMissing && r.Install != nil
+	problems = slices.Concat(problems, check.Game(game.System, game.Path))           // r.Check's slice may be cached
+	blocking := slices.DeleteFunc(slices.Clone(problems), func(p *errs.Error) bool { // what a run installs itself
+		return (p.Code == errs.CodeEmulatorMissing && r.Install != nil) ||
+			(p.Code == errs.CodeCoreMissing && r.InstallCore != nil)
 	})
 	if len(blocking) > 0 {
 		return Plan{}, blocking[0]

@@ -73,15 +73,9 @@ func newDoctorCmd(env *Env) *cobra.Command {
 						fmt.Sprintf("no emulator runs %s games on %s", s.ID(), env.Arch)))
 				default:
 					c.Emulator, c.Choice, c.Core, c.CoreChoice = pick.Build.ID, pick.Source, pick.Core, pick.CoreSource
-					emulator, err := checker.Emulator(pick.Build)
-					if err != nil {
+					if c.Problems, err = checker.Pick(pick.Build, pick.Core); err != nil {
 						return err
 					}
-					core, err := checker.Core(pick.Build, pick.Core)
-					if err != nil {
-						return err
-					}
-					c.Problems = append(append(c.Problems, emulator...), core...)
 				}
 				out.OK = out.OK && len(c.Problems) == 0
 				out.Systems = append(out.Systems, c)

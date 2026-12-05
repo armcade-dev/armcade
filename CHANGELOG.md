@@ -19,6 +19,8 @@ All notable changes to this project are documented in this file. The format is b
 - The core RetroArch runs a system's or a game's games with: `--core` on `systems use` and `games use`; a game without
   one takes its system's, else the system's first recommended core. `core` and `core_choice` in `games show`,
   `games use`, `systems list` and `systems use`.
+- BIOS files for RetroArch's cores (`emulators files add retroarch psx_bios|segacd_bios_*|dc_bios <file>`), shared
+  by every core; a core missing one it needs is `system_files_missing` with the core in its params.
 - RetroAchievements in Dolphin: `ra login` signs it in too. Its AppImage cannot reach HTTPS hosts, so it talks to
   RetroAchievements over plain HTTP: the login token travels unencrypted.
 - RetroAchievements in DuckStation: `ra login` signs it in too, with the token encrypted as DuckStation keeps it.

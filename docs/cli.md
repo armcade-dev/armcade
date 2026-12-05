@@ -275,7 +275,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator`, or `key` and `path` | The file to install is not an AppImage (ELF executable), or not what its system file key says |
 | `version_invalid` | `version` | A version name that cannot name a file |
-| `system_files_missing` | `emulator`, `keys` | BIOS / keys / firmware required and absent |
+| `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |

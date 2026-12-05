@@ -206,9 +206,9 @@ emulator:
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
 3. Pick the emulator: the one chosen for the game, else the system's first emulator available on the device's arch.
-4. System files the emulator requires for this game? → else `system_files_missing`.
+4. System files the emulator, or the core it loads, requires for this game? → else `system_files_missing`.
 5. Emulator installed? → else its latest release is installed first, so a game runs on first use; a failed
-   download is `download_failed`. Checked after the system files: nothing is
+   download is `download_failed`; a frontend's missing core likewise. Checked after the system files: nothing is
    downloaded for a game that cannot run. A version outside the adapter's known range or installed with `--from` is
    logged, not blocked.
 6. Build the command (arguments + extra environment) from the adapter.

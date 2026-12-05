@@ -110,6 +110,7 @@ var (
 	_ Configurable     = RetroArch{}
 	_ Preparer         = RetroArch{}
 	_ Frontend         = RetroArch{}
+	_ CoreFilesUser    = RetroArch{}
 )
 
 // All returns every adapter.
@@ -145,6 +146,15 @@ type SystemFilesUser interface {
 	InstalledSystemFiles(home Home) (map[string]string, error)
 	// InstallSystemFile copies the file or folder at path where it reads key, replacing what is there.
 	InstallSystemFile(home Home, key, path string) error
+}
+
+// CoreFilesUser is a frontend whose cores read system files from its folders: which a core cannot run without
+// depends on the core (SwanStation needs a PlayStation BIOS, PCSX-ReARMed does not), so none is Required of the
+// frontend itself.
+type CoreFilesUser interface {
+	SystemFilesUser
+	// RequiredSystemFiles returns the keys of the files core runs no game without.
+	RequiredSystemFiles(core string) []string
 }
 
 // SystemFileRunner is a SystemFilesUser that installs its files by running itself (RPCS3 installs the PS3 firmware
@@ -199,4 +209,19 @@ func MissingSystemFiles(e Emulator, installed map[string]string) *errs.Error {
 	}
 	return errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": e.ID(), "keys": missing},
 		fmt.Sprintf("%s needs system files: %s", e.Name(), strings.Join(missing, ", ")))
+}
+
+// MissingCoreFiles returns a system_files_missing problem, with the core in its params, when installed lacks a
+// file e's core requires, else nil.
+func MissingCoreFiles(e Emulator, core string, installed map[string]string) *errs.Error {
+	user, ok := e.(CoreFilesUser)
+	if !ok || core == "" {
+		return nil
+	}
+	missing := slices.DeleteFunc(user.RequiredSystemFiles(core), func(key string) bool { return installed[key] != "" })
+	if len(missing) == 0 {
+		return nil
+	}
+	return errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": e.ID(), "core": core, "keys": missing},
+		fmt.Sprintf("%s's core %s needs system files: %s", e.Name(), core, strings.Join(missing, ", ")))
 }

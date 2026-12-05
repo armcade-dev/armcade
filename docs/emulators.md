@@ -604,6 +604,15 @@ remote catalog stays readable.
     `menu_show_core_updater` and `pause_nonactive` (Steam's overlay takes the focus) are `false`.
   - `video_fullscreen` and `config_save_on_exit` are `true`; `input_menu_toggle_gamepad_combo = "4"`: Start+Select
     opens RetroArch's menu.
+- System files (`CoreFilesUser`): the cores read them from `system/`, which they all share, so `emulators files add
+  retroarch <key> <file>` installs one for every core. Which a core cannot run without depends on the core, so
+  none is required of RetroArch itself: a core's missing ones are `system_files_missing` with `core` in its params.
+
+  | Key | Copied as | Required by |
+  |---|---|---|
+  | `psx_bios` | its own name, found by size (512 KB): PCSX-ReARMed only finds `scph5500/5501/5502.bin` | SwanStation (PCSX-ReARMed has its own) |
+  | `segacd_bios_us`, `segacd_bios_eu`, `segacd_bios_jp` | `bios_CD_U.bin`, `bios_CD_E.bin`, `bios_CD_J.bin` | none: only Mega-CD games of that region |
+  | `dc_bios` | `dc/dc_boot.bin` (2 MB) | none: Flycast boots with its own, less compatible |
 - `controller steam` → `input_joypad_driver = "sdl2"`, `input_autodetect_enable = "false"` (armcade installs no
   autoconfig profiles) and player 1's 24 `input_player1_*` binds in SDL's GameController layout, RetroPad buttons by
   position (b south, a east, y west, x north). It reads as `steam` only with all of them. `unset` removes exactly

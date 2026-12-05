@@ -46,7 +46,7 @@ func newRunCmd(env *Env) *cobra.Command {
 				return err
 			}
 			runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.home(), env.choices(builds),
-				env.checker().Emulator, install, installCore, prepare, env.Dirs.Logs())
+				env.checker().Pick, install, installCore, prepare, env.Dirs.Logs())
 			if bios != "" {
 				system, err := findSystem(bios)
 				if err != nil {
