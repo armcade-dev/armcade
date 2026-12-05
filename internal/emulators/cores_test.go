@@ -21,6 +21,7 @@ func coreZip(core string, arch platform.Arch) []byte {
 }
 
 func testCores(t *testing.T, arch platform.Arch) CoreStore {
+	t.Helper()
 	return CoresOf(RetroArch{}, Home{Data: t.TempDir()}, arch)
 }
 

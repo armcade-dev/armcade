@@ -149,12 +149,12 @@ func TestMelonDSHasNoGameSettings(t *testing.T) {
 // TestMelonDSEditsARealConfig edits a config melonDS wrote (on the Retroid Pocket Duo, its pad already Steam's):
 // Prepare and every setting change only their own lines, and unsetting the pad removes only what armcade wrote.
 func TestMelonDSEditsARealConfig(t *testing.T) {
-	real, err := os.ReadFile(filepath.Join("testdata", "melonDS.toml"))
+	shipped, err := os.ReadFile(filepath.Join("testdata", "melonDS.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
-	writeFile(t, melondsFile(home), string(real))
+	writeFile(t, melondsFile(home), string(shipped))
 	if err := (MelonDS{}).Prepare(home); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestMelonDSEditsARealConfig(t *testing.T) {
 		"ScaleFactor = 5\n", "ScaleFactor = 2\n",
 		"Renderer = 2\n", "Renderer = 1\n",
 		"ScreenLayout = 2\n", "ScreenLayout = 3\n",
-	).Replace(string(real))
+	).Replace(string(shipped))
 	data, _ := os.ReadFile(melondsFile(home))
 	if string(data) != want {
 		t.Fatalf("after settings:\n%s", lineDiff(want, string(data)))

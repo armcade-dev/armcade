@@ -3,14 +3,24 @@ version: "2"
 linters:
   enable:
     - errorlint # errors.Is/As instead of == and type assertions on wrapped errors
+    - exhaustive # a switch over an enum handles every value, or says what the others do (default)
     - gocritic
     - intrange # for i := range n
+    - misspell # English in comments, help and messages
+    - musttag # a struct marshalled to JSON names its fields
     - modernize # the newest language and library forms (slices, maps, min/max, SplitSeq, …)
     - perfsprint # strconv and plain concatenation over fmt where they do the same
     - prealloc # slices made with the capacity they will reach, when it is known
+    - predeclared # no variable named like a builtin (max, real, …)
     - revive
+    - thelper # test helpers call t.Helper(), so a failure points at the test
     - usestdlibvars # http.MethodGet and the like over literals
   settings:
+    exhaustive:
+      default-signifies-exhaustive: true
+    misspell:
+      ignore-rules:
+        - amke # a game code (Mario Kart DS: AMKE), not a typo
     revive:
       rules:
         - name: exported

@@ -59,6 +59,7 @@ func ExecutableArch(path string) (Arch, error) {
 		return ARM64, nil
 	case elf.EM_X86_64:
 		return AMD64, nil
+	default:
+		return Arch(f.Machine.String()), fmt.Errorf("%w %s: %s", ErrUnsupportedArch, f.Machine, path)
 	}
-	return Arch(f.Machine.String()), fmt.Errorf("%w %s: %s", ErrUnsupportedArch, f.Machine, path)
 }

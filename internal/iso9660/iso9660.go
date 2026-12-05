@@ -52,8 +52,8 @@ func Open(r io.ReaderAt) (*Image, error) {
 }
 
 // ReadFile returns the file at path ("SYSTEM.CNF", "PSP_GAME/PARAM.SFO"), matched without case or version
-// (";1"). A file larger than max is ErrFormat: the files read here are small, so a big one is not what is wanted.
-func (im *Image) ReadFile(path string, max int64) ([]byte, error) {
+// (";1"). A file larger than limit is ErrFormat: the files read here are small, so a big one is not what is wanted.
+func (im *Image) ReadFile(path string, limit int64) ([]byte, error) {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	if len(parts) > maxPathLength {
 		return nil, fs.ErrNotExist
@@ -69,7 +69,7 @@ func (im *Image) ReadFile(path string, max int64) ([]byte, error) {
 		}
 		cur = next
 	}
-	if cur.dir || cur.size > max {
+	if cur.dir || cur.size > limit {
 		return nil, ErrFormat
 	}
 	data := make([]byte, cur.size)

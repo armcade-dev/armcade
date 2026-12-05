@@ -72,12 +72,12 @@ func (c Client) login(ctx context.Context, form url.Values) (Account, Profile, e
 	}
 	defer func() { _ = res.Body.Close() }() // read only
 	var body struct {
-		Success       bool
-		User          string
-		Token         string
-		Score         int
-		SoftcoreScore int
-		Error         string
+		Success       bool   `json:"Success"`
+		User          string `json:"User"`
+		Token         string `json:"Token"`
+		Score         int    `json:"Score"`
+		SoftcoreScore int    `json:"SoftcoreScore"`
+		Error         string `json:"Error"`
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err == nil {

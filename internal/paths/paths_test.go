@@ -40,19 +40,19 @@ func TestFromEnvWithoutHome(t *testing.T) {
 }
 
 func TestResolveFollowsSymlinks(t *testing.T) {
-	real := t.TempDir()
-	if err := os.WriteFile(filepath.Join(real, "a.iso"), nil, 0o600); err != nil {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.iso"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	link := filepath.Join(t.TempDir(), "SD")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(dir, link); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(link)
 	tests := []struct{ path, want string }{
-		{filepath.Join(link, "a.iso"), filepath.Join(real, "a.iso")},
-		{"a.iso", filepath.Join(real, "a.iso")},
-		{link + "/./x/../a.iso", filepath.Join(real, "a.iso")},
+		{filepath.Join(link, "a.iso"), filepath.Join(dir, "a.iso")},
+		{"a.iso", filepath.Join(dir, "a.iso")},
+		{link + "/./x/../a.iso", filepath.Join(dir, "a.iso")},
 		{filepath.Join(link, "missing.iso"), filepath.Join(link, "missing.iso")}, // kept for its caller to report
 	}
 	for _, tt := range tests {
