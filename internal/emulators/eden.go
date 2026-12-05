@@ -77,7 +77,7 @@ var edenKeyFiles = map[string]string{SwitchProdKeys: "prod.keys", "title_keys": 
 // InstalledSystemFiles returns the key files in Eden's keys folder and its firmware, when its NAND has one.
 func (Eden) InstalledSystemFiles(home Home) (map[string]string, error) {
 	userData := home.Data
-	installed := map[string]string{}
+	installed := make(map[string]string, len(edenKeyFiles)+1) // the keys and the firmware
 	for key, name := range edenKeyFiles {
 		path := filepath.Join(edenKeys(userData), name)
 		_, err := os.Stat(path)

@@ -110,6 +110,7 @@ func (g GitHub) get(ctx context.Context, endpoint string, notFound *errs.Error, 
 func (g GitHub) release(r githubRelease) Release {
 	out := Release{Version: r.TagName, Assets: make([]Asset, len(r.Assets))}
 	switch g.VersionFrom {
+	case catalog.VersionSourceTag: // out.Version already
 	case catalog.VersionSourceName:
 		out.Version = r.Name
 	case catalog.VersionSourcePublished:

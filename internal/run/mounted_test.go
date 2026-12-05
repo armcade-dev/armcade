@@ -26,12 +26,12 @@ func fakeAppImage(t *testing.T) string {
 	}
 	defer func() { _ = in.Close() }()
 	// A linked folder, as ~ is on ArmadaOS (/home -> /var/home): /proc names the real path.
-	real := t.TempDir()
+	dir := t.TempDir()
 	link := filepath.Join(t.TempDir(), "link")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(dir, link); err != nil {
 		t.Fatal(err)
 	}
-	out, err := os.OpenFile(filepath.Join(real, "fake.AppImage"), os.O_CREATE|os.O_WRONLY, 0o755)
+	out, err := os.OpenFile(filepath.Join(dir, "fake.AppImage"), os.O_CREATE|os.O_WRONLY, 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}

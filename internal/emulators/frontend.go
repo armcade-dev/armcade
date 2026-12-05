@@ -3,6 +3,7 @@ package emulators
 import (
 	"errors"
 	"io"
+	"iter"
 	"os"
 	"path/filepath"
 
@@ -30,17 +31,17 @@ type Resource struct {
 	Dir  string // where it is unpacked
 }
 
-// MissingResources returns the resources of f that are not on disk. One that is there is never downloaded again:
-// the buildbot regenerates them daily (RetroArch's assets, over 100 MB), and following that would download them on
-// every update.
-func MissingResources(f Frontend, home Home) []Resource {
-	var missing []Resource
-	for _, r := range f.Resources(home) {
-		if !exists(r.Dir) {
-			missing = append(missing, r)
+// MissingResources yields the resources of f that are not on disk, each checked as it is reached. One that is there is
+// never downloaded again: the buildbot regenerates them daily (RetroArch's assets, over 100 MB), and following that
+// would download them on every update.
+func MissingResources(f Frontend, home Home) iter.Seq[Resource] {
+	return func(yield func(Resource) bool) {
+		for _, r := range f.Resources(home) {
+			if !exists(r.Dir) && !yield(r) {
+				return
+			}
 		}
 	}
-	return missing
 }
 
 // InstallResource unpacks the zip read from r into res.Dir, replacing what is there once it is whole.

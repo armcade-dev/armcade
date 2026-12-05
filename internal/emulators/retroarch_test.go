@@ -13,6 +13,7 @@ import (
 )
 
 func retroarchHome(t *testing.T) Home {
+	t.Helper()
 	return Home{Config: t.TempDir(), Data: "/data"}
 }
 

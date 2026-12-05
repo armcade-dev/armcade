@@ -50,7 +50,7 @@ func names(t *testing.T, dir string) []string {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal(err)
 	}
-	var out []string
+	out := make([]string, 0, len(entries))
 	for _, e := range entries {
 		out = append(out, e.Name())
 	}
@@ -190,7 +190,7 @@ func otherFileSystem() Transfer {
 // contents reads every file of g.
 func contents(t *testing.T, g Game) [][]byte {
 	t.Helper()
-	var out [][]byte
+	out := make([][]byte, 0, len(g.Files))
 	for _, f := range g.Files {
 		b, err := os.ReadFile(f)
 		if err != nil {

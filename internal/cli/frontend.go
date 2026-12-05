@@ -24,7 +24,7 @@ func installResources(ctx context.Context, env *Env, b emulators.Build) error {
 	if !ok {
 		return nil
 	}
-	for _, res := range emulators.MissingResources(f, env.home()) {
+	for res := range emulators.MissingResources(f, env.home()) {
 		body, size, err := upstream.Download(ctx, env.HTTP, env.Buildbot+"/"+res.Path)
 		if err != nil {
 			return err
@@ -270,7 +270,7 @@ func offerCores(f emulators.Frontend, home emulators.Home, system systems.ID, in
 			add(c.ID, c.Name, true, c.Systems)
 		}
 	}
-	var others []string
+	others := make([]string, 0, len(index)+len(installed))
 	for _, c := range index {
 		others = append(others, c.ID)
 	}

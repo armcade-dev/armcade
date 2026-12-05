@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -77,8 +78,8 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 		}
 	}
 	// The game's own path last: until it appears, the copy is not a game.
-	for i := len(temps) - 1; i >= 0; i-- {
-		if err := t.Rename(temps[i], out.Files[i]); err != nil {
+	for i, temp := range slices.Backward(temps) {
+		if err := t.Rename(temp, out.Files[i]); err != nil {
 			clean()
 			_ = Remove(Game{Files: out.Files[i+1:]}) // the names targets found free: ours, so a retry is not blocked
 			return Copied{}, err
@@ -201,8 +202,8 @@ func (t Transfer) Move(ctx context.Context, g Game, destdir string) (Copied, err
 		return Copied{}, err
 	}
 	var moved []int
-	for i := len(g.Files) - 1; i >= 0; i-- { // the game's own path last
-		err := t.Rename(g.Files[i], out.Files[i])
+	for i, file := range slices.Backward(g.Files) { // the game's own path last
+		err := t.Rename(file, out.Files[i])
 		if err == nil {
 			moved = append(moved, i)
 			continue

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"iter"
 	"maps"
 	"os"
 	"path/filepath"
@@ -114,8 +115,9 @@ var dolphinSettings = []dolphinSetting{
 
 // Settings: player 1's pad, the internal resolution, how and when shaders are built, and each system's language.
 func (Dolphin) Settings() []config.Setting {
-	out := []config.Setting{{Spec: vocabulary(config.Controller),
-		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"}}
+	out := make([]config.Setting, 0, 1+len(dolphinSettings))
+	out = append(out, config.Setting{Spec: vocabulary(config.Controller),
+		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"})
 	for _, s := range dolphinSettings {
 		spec := s.spec()
 		spec.Default = s.def
@@ -168,11 +170,15 @@ func (s dolphinSetting) where(home Home, at Place) (string, dolphinPlace, error)
 	return filepath.Join(home.Data, "dolphin-emu", "GameSettings", id+".ini"), s.game, nil
 }
 
-// dolphinSettingsOf returns the settings of system.
-func dolphinSettingsOf(system systems.ID) []dolphinSetting {
-	return slices.DeleteFunc(slices.Clone(dolphinSettings), func(s dolphinSetting) bool {
-		return s.system != "" && s.system != system
-	})
+// dolphinSettingsOf yields the settings of system.
+func dolphinSettingsOf(system systems.ID) iter.Seq[dolphinSetting] {
+	return func(yield func(dolphinSetting) bool) {
+		for _, s := range dolphinSettings {
+			if (s.system == "" || s.system == system) && !yield(s) {
+				return
+			}
+		}
+	}
 }
 
 // ReadSettings reads Dolphin's config, or a game's file, for at's system: a key it does not hold is at Dolphin's
@@ -188,7 +194,7 @@ func (Dolphin) ReadSettings(home Home, at Place) (map[string]string, error) {
 			values[config.Controller] = pad
 		}
 	}
-	for _, s := range dolphinSettingsOf(at.System) {
+	for s := range dolphinSettingsOf(at.System) {
 		path, place, err := s.where(home, at)
 		if err != nil {
 			return nil, err
@@ -237,7 +243,7 @@ func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) erro
 			return err
 		}
 	}
-	for _, s := range dolphinSettingsOf(at.System) {
+	for s := range dolphinSettingsOf(at.System) {
 		value, ok := values[s.setting]
 		if !ok {
 			continue

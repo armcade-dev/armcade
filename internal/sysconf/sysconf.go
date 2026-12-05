@@ -80,6 +80,7 @@ func Parse(data []byte) (*File, error) {
 				return nil, ErrFormat
 			}
 			size, pos = int(data[pos])+1, pos+1
+		case Byte, Short, Long, LongLong, Bool: // fixedSize's
 		}
 		if size == 0 || pos+size > Size {
 			return nil, ErrFormat
@@ -105,6 +106,7 @@ func (f *File) Bytes() ([]byte, error) {
 			_ = binary.Write(&body, binary.BigEndian, uint16(len(e.Data)-1))
 		case SmallArray:
 			body.WriteByte(byte(len(e.Data) - 1))
+		case Byte, Short, Long, LongLong, Bool: // no size: fixed by the type
 		}
 		body.Write(e.Data)
 	}

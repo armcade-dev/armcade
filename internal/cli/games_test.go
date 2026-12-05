@@ -96,12 +96,14 @@ func TestSwitchSetupEndToEnd(t *testing.T) {
 	firmware := systemstest.Firmware("", 30)
 	tests := map[string]func(t *testing.T, bios string) string{ // writes a firmware dump, returns what to pick
 		"firmware folder": func(t *testing.T, bios string) string {
+			t.Helper()
 			for name, content := range firmware {
 				write(t, filepath.Join(bios, "firmware", name), content)
 			}
 			return filepath.Join(bios, "firmware")
 		},
 		"firmware zip": func(t *testing.T, bios string) string {
+			t.Helper()
 			path := filepath.Join(bios, "Firmware.21.2.0.zip")
 			write(t, path, string(systemstest.Zip(firmware)))
 			return path
@@ -427,7 +429,7 @@ func TestGamesShowDoesNotReadTheSiblingsOfAGameWithoutExtras(t *testing.T) {
 func jsonLines(t *testing.T, out string) ([]progressLine, decoded) {
 	t.Helper()
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	var progress []progressLine
+	progress := make([]progressLine, 0, len(lines)-1)
 	for _, l := range lines[:len(lines)-1] {
 		var p progressLine
 		if err := json.Unmarshal([]byte(l), &p); err != nil || p.Type != "progress" {

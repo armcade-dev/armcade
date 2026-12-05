@@ -69,7 +69,7 @@ func (r RetroArch) CoreSystemFiles(core string) []SystemFile {
 
 // InstalledSystemFiles returns where the cores read each file installed in RetroArch's system/ folder.
 func (RetroArch) InstalledSystemFiles(home Home) (map[string]string, error) {
-	installed := map[string]string{}
+	installed := make(map[string]string, len(retroarchFiles))
 	for _, f := range retroarchFiles {
 		path, err := f.find(retroarchSystem(home))
 		if err != nil {

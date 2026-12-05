@@ -203,7 +203,7 @@ func FolderCandidates(among []System, dir string) []ID {
 // copied from exFAT or NTFS may differ), or "" when dir does not hold it as a regular file.
 func findMarker(dir, marker string) string {
 	path := dir
-	for _, name := range strings.Split(marker, "/") {
+	for name := range strings.SplitSeq(marker, "/") {
 		entries, err := os.ReadDir(path)
 		if err != nil {
 			return ""

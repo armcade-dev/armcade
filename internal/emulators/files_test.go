@@ -119,7 +119,7 @@ func TestARMSX2InstallsTheBIOSWithItsCompanions(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries, _ := os.ReadDir(filepath.Join(home.Config, "ARMSX2", "bios"))
-	var names []string
+	names := make([]string, 0, len(entries))
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}

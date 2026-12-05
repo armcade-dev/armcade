@@ -13,7 +13,7 @@ import (
 
 func missingResources(home Home) []string {
 	names := []string{}
-	for _, r := range MissingResources(RetroArch{}, home) {
+	for r := range MissingResources(RetroArch{}, home) {
 		names = append(names, r.Name)
 	}
 	return names

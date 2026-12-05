@@ -1,6 +1,7 @@
 package games
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -43,7 +44,7 @@ func list(t *testing.T, dir string, recursive bool) Listing {
 }
 
 func titlesOf(l Listing) []string {
-	var out []string
+	out := make([]string, 0, len(l.Games))
 	for _, g := range l.Games {
 		out = append(out, g.Title)
 	}
@@ -299,15 +300,15 @@ func TestCandidatesOfAFolderWithoutGamesIsEmptyNotNil(t *testing.T) {
 
 // psxBinCue is a PlayStation BIN/CUE: g.cue naming tracks (g.bin holds the disc), as a tree's files.
 func psxBinCue(tracks ...string) map[string][]byte {
-	sheet := ""
+	var sheet bytes.Buffer
 	for i, track := range tracks {
 		mode := "MODE2/2352"
 		if i > 0 {
 			mode = "AUDIO"
 		}
-		sheet += fmt.Sprintf("FILE %q BINARY\n  TRACK %02d %s\n    INDEX 01 00:00:00\n", track, i+1, mode)
+		fmt.Fprintf(&sheet, "FILE %q BINARY\n  TRACK %02d %s\n    INDEX 01 00:00:00\n", track, i+1, mode)
 	}
-	return map[string][]byte{"g.cue": []byte(sheet), "g.bin": systemstest.RawBin(systemstest.PSXDisc("SCES_003.44"))}
+	return map[string][]byte{"g.cue": sheet.Bytes(), "g.bin": systemstest.RawBin(systemstest.PSXDisc("SCES_003.44"))}
 }
 
 func TestListGivesAGamesFilesAndSize(t *testing.T) {

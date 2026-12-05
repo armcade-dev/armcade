@@ -59,7 +59,7 @@ var retroarchOptions = map[string]retroarchCoreOptions{
 
 // scaleOptions maps render scales 1 to n onto key's values, the multiple itself.
 func scaleOptions(key string, n int) map[string]map[string]string {
-	out := map[string]map[string]string{}
+	out := make(map[string]map[string]string, n)
 	for i := 1; i <= n; i++ {
 		out[strconv.Itoa(i)] = map[string]string{key: strconv.Itoa(i)}
 	}
@@ -68,13 +68,14 @@ func scaleOptions(key string, n int) map[string]map[string]string {
 
 // flycastResolutions maps render scales onto Flycast's internal resolutions, multiples of the Dreamcast's 640x480.
 func flycastResolutions() map[string]map[string]string {
-	out := map[string]map[string]string{}
-	for scale, res := range map[string]string{
+	resolutions := map[string]string{
 		"0.5": "320x240", "1": "640x480", "1.25": "800x600", "1.5": "960x720", "2": "1280x960", "2.25": "1440x1080",
 		"2.5": "1600x1200", "3": "1920x1440", "4": "2560x1920", "5": "3200x2400", "6": "3840x2880", "7": "4480x3360",
 		"8": "5120x3840", "9": "5760x4320", "10": "6400x4800", "11": "7040x5280", "12": "7680x5760",
 		"13": "8320x6240", "14": "8960x6720", "15": "9600x7200", "16": "10240x7680",
-	} {
+	}
+	out := make(map[string]map[string]string, len(resolutions))
+	for scale, res := range resolutions {
 		out[scale] = map[string]string{"reicast_internal_resolution": res}
 	}
 	return out
@@ -107,16 +108,13 @@ func retroarchCoreSettings() []config.Setting {
 
 // keys returns every core option the setting writes, sorted.
 func (o retroarchOption) keys() []string {
-	var keys []string
+	keys := map[string]struct{}{}
 	for _, written := range o.values {
 		for key := range written {
-			if !slices.Contains(keys, key) {
-				keys = append(keys, key)
-			}
+			keys[key] = struct{}{}
 		}
 	}
-	slices.Sort(keys)
-	return keys
+	return slices.Sorted(maps.Keys(keys))
 }
 
 // stored returns what f holds of the setting's own options (those every value sets) when no value of armcade's

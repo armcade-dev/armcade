@@ -204,7 +204,7 @@ func TestEmulatorsInstallReportsProgressAsText(t *testing.T) {
 func job(t *testing.T, stdout string) ([]progressLine, decoded) {
 	t.Helper()
 	lines := strings.Split(strings.TrimSpace(stdout), "\n")
-	var progress []progressLine
+	progress := make([]progressLine, 0, len(lines)-1)
 	for i, l := range lines[:len(lines)-1] {
 		var p progressLine
 		if err := json.Unmarshal([]byte(l), &p); err != nil || p.Type != "progress" || p.Step != "download" || p.Item != "eden" {
