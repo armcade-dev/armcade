@@ -36,11 +36,13 @@ type Spec struct {
 }
 
 // Setting is a spec as an emulator supports it: options narrowed to the values it takes on Systems (all of its
-// systems when empty), its default, and the native key it is written to. A key no other emulator has is declared
-// whole by its emulator, with no entry in the vocabulary.
+// systems when empty), its default, and the native key it is written to. A frontend's setting of one of its cores
+// names them in Cores: it is set with the core, and the frontend's own settings have none. A key no other emulator
+// has is declared whole by its emulator, with no entry in the vocabulary.
 type Setting struct {
 	Spec
 	Systems []systems.ID `json:"systems,omitempty"`
+	Cores   []string     `json:"cores,omitempty"`
 	Native  string       `json:"native,omitempty"` // for people: "qt-config.ini [System] language_index"
 }
 

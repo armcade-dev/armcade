@@ -14,7 +14,7 @@ armcade
 │                                                 Vulkan driver, 1 GiB free for armcade's data; ok: nothing found
 ├── device show                               v1  detected arch, page size, language, controllers (joysticks),
 │                                                 screens (connected outputs), Vulkan drivers
-├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--system <s>] [--game <path>]
+├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--system <s>] [--core <c>] [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program
 │                                                 (eden-nightly's are eden's); specs: what it takes, the values each
@@ -25,7 +25,11 @@ armcade
 │                                                 where it comes from (from: game|emulator). --system: one of the
 │                                                 emulator's systems, for a setting each holds on its own (Dolphin's
 │                                                 GameCube and Wii languages); without it, set writes every system
-│                                                 that takes the value and get fails when they differ
+│                                                 that takes the value and get fails when they differ.
+│                                                 --core: a frontend's core (RetroArch's), whose settings are its
+│                                                 own (cores: [<c>]); without it, the frontend's. A setting is found
+│                                                 by emulator, system and core. A value set while the emulator
+│                                                 runs may be lost: most rewrite their config when they exit
 │
 ├── games
 │   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--all]

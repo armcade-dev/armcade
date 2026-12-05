@@ -544,8 +544,14 @@ remote catalog stays readable.
   without a core of its own takes its system's when the system runs on RetroArch too, whichever build, else the
   system's default: the first core recommended for it. The systems a build runs are those of the recommended cores.
   Video, audio, input, the menu and saves are RetroArch's, so what every core shares is set with `--emulator
-  retroarch`; a core has no settings of its own yet. Not a `config` setting: game settings go by the game's
-  identity, which SNES or NES games lack, and a core is chosen for any game. Its builds are the
+  retroarch`. A core's own settings, its options, are set with `--core` too (`config set --emulator retroarch
+  --core swanstation render_scale 4`): RetroArch keeps them in `config/<core's name>/<core's name>.opt`, one file per
+  core (`global_core_options` pinned off), and only cores in `retroarch_options.go` have them (SwanStation,
+  Mupen64Plus-Next, Flycast: `render_scale`, `widescreen`), with the keys and values of each core's source; the
+  rest are set in the game, in RetroArch's menu (Start+Select → Quick Menu → Options). RetroArch rewrites the file
+  when the core unloads, so one set while a game runs is lost. The
+  core is not a `config` setting: game settings go by the game's identity, which SNES or NES games lack, and a core
+  is chosen for any game. Its builds are the
   catalog's like any other's (`retroarch`, `retroarch-system`); what it downloads from the libretro buildbot is the
   adapter's (`Frontend`), kept in `~/.local/share/retroarch/` and shared by all of them, so a build added or removed
   downloads nothing again. `emulators remove` leaves it, as saves.

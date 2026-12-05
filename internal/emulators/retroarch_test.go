@@ -1,6 +1,7 @@
 package emulators
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -50,6 +51,7 @@ func TestRetroArchPrepareSeedsBaseAndPinsArmcadesKeys(t *testing.T) {
 	}
 	want := `assets_directory = "/data/retroarch/assets"
 config_save_on_exit = "true"
+global_core_options = "false"
 input_menu_toggle_gamepad_combo = "4"
 libretro_info_path = "/data/retroarch/info"
 menu_show_core_updater = "false"
@@ -250,5 +252,83 @@ func TestRetroArchAchievementsRoundTrip(t *testing.T) {
 	}
 	if got := readFile(t, retroarchBaseCfg(home)); strings.Contains(got, "tok") || !strings.Contains(got, "hardcore") {
 		t.Errorf("base.cfg after signing out: %q", got)
+	}
+}
+
+func TestRetroArchWritesACoresSettingsAsItsOptions(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	at := Place{Core: "swanstation"}
+	file := filepath.Join(home.Config, "retroarch", "config", "SwanStation", "SwanStation.opt")
+	if err := (RetroArch{}).ApplySettings(home, at, map[string]string{"render_scale": "4", "widescreen": "on"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(file)
+	want := "swanstation_GPU_ResolutionScale = \"4\"\nswanstation_Display_AspectRatio = \"16:9\"\n" +
+		"swanstation_GPU_WidescreenHack = \"true\"\n"
+	if string(data) != want {
+		t.Errorf("%s:\n%s\nwant:\n%s", file, data, want)
+	}
+	got, err := RetroArch{}.ReadSettings(home, at)
+	if err != nil || !maps.Equal(got, map[string]string{"render_scale": "4", "widescreen": "on"}) {
+		t.Errorf("read back: %v, %v", got, err)
+	}
+	// Off drops the 16:9 picture on: SwanStation's default applies again.
+	if err := (RetroArch{}).ApplySettings(home, at, map[string]string{"widescreen": "off", "render_scale": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(file); string(data) != "swanstation_GPU_WidescreenHack = \"false\"\n" {
+		t.Errorf("off and unset:\n%s", data)
+	}
+	if got, _ := (RetroArch{}).ReadSettings(home, Place{}); got["widescreen"] != "" {
+		t.Errorf("RetroArch's own settings hold no core's: %v", got)
+	}
+	// A picture shape chosen in the core's menu is the user's: widescreen off leaves it.
+	opt := "swanstation_Display_AspectRatio = \"4:3\"\nswanstation_GPU_WidescreenHack = \"true\"\n"
+	if err := os.WriteFile(file, []byte(opt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := (RetroArch{}).ApplySettings(home, at, map[string]string{"widescreen": "off"}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(file); string(data) !=
+		"swanstation_Display_AspectRatio = \"4:3\"\nswanstation_GPU_WidescreenHack = \"false\"\n" {
+		t.Errorf("off over the menu's 4:3:\n%s", data)
+	}
+}
+
+func TestRetroArchMapsRenderScalesToEachCoresOwnValues(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	for core, want := range map[string]string{
+		"flycast":          "Flycast/Flycast.opt:reicast_internal_resolution = \"1280x960\"\n",
+		"mupen64plus_next": "Mupen64Plus-Next/Mupen64Plus-Next.opt:mupen64plus-EnableNativeResFactor = \"2\"\n",
+	} {
+		if err := (RetroArch{}).ApplySettings(home, Place{Core: core}, map[string]string{"render_scale": "2"}); err != nil {
+			t.Fatal(err)
+		}
+		name, line, _ := strings.Cut(want, ":")
+		if data, _ := os.ReadFile(filepath.Join(home.Config, "retroarch", "config", name)); string(data) != line {
+			t.Errorf("%s: got %q, want %q", core, data, line)
+		}
+	}
+	// A core without options armcade knows has none to write.
+	if err := (RetroArch{}).ApplySettings(home, Place{Core: "snes9x"}, map[string]string{"render_scale": "2"}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestRetroArchReadsACoresOwnValueAsStoredAndItsDefaultsAsUnset(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	file := filepath.Join(home.Config, "retroarch", "config", "Mupen64Plus-Next", "Mupen64Plus-Next.opt")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// As RetroArch saves it when the core unloads: the factor at its default, a picture shape armcade has no value for.
+	opt := "mupen64plus-EnableNativeResFactor = \"0\"\nmupen64plus-aspect = \"16:9\"\n"
+	if err := os.WriteFile(file, []byte(opt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := RetroArch{}.ReadSettings(home, Place{Core: "mupen64plus_next"})
+	if want := map[string]string{config.StoredKey(config.Widescreen): "16:9"}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("read %v, %v; want %v", got, err, want)
 	}
 }

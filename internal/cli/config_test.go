@@ -311,3 +311,44 @@ func TestConfigOfRetroArch(t *testing.T) {
 		t.Errorf("a system of RetroArch's: %+v", d)
 	}
 }
+
+// A core is a third dimension of where a setting is, after the emulator and the system: a frontend's core has
+// settings of its own, which only it takes.
+func TestConfigOfARetroArchCore(t *testing.T) {
+	dirs := testDirs(t)
+	core := []string{"--emulator", "retroarch", "--core", "swanstation"}
+	run := func(args ...string) result {
+		t.Helper()
+		return runIn(t, dirs, append(append([]string{"--json", "config"}, args...), core...)...)
+	}
+	if v := configValue(t, run("set", "widescreen", "on")); v.Value != "on" {
+		t.Errorf("set: %+v", v)
+	}
+	var out specsOutput
+	if err := json.Unmarshal(decode(t, run("specs").stdout).Data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Core != "swanstation" || len(out.Settings) != 2 || out.Settings[1].Key != config.Widescreen ||
+		out.Settings[1].Value != "on" {
+		t.Errorf("specs: %+v", out)
+	}
+	if v := configValue(t, runIn(t, dirs, "--json", "config", "get", "--emulator", "retroarch", "--core", "swanstation",
+		"--system", "psx", "widescreen")); v.Value != "on" {
+		t.Errorf("on the core's system: %+v", v)
+	}
+	for _, tt := range []struct {
+		args []string
+		code errs.Code
+	}{
+		{[]string{"get", "controller"}, errs.CodeSettingUnsupported}, // RetroArch's own
+		{[]string{"get", "--system", "snes", "widescreen"}, errs.CodeEmulatorUnsupported},
+	} {
+		if d := decode(t, run(tt.args...).stdout); d.Error == nil || d.Error.Code != tt.code {
+			t.Errorf("%v: got %+v, want %s", tt.args, d.Error, tt.code)
+		}
+	}
+	r := runIn(t, dirs, "--json", "config", "specs", "--emulator", "eden", "--core", "swanstation")
+	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeUsage {
+		t.Errorf("a core of an emulator that loads none: %+v", d.Error)
+	}
+}

@@ -22,6 +22,8 @@ All notable changes to this project are documented in this file. The format is b
 - BIOS files for RetroArch's cores (`emulators files add retroarch psx_bios|segacd_bios_*|dc_bios <file>`), shared
   by every core; a core missing one it needs is `system_files_missing` with the core in its params.
 - `emulators files list retroarch --core <c>`: the system files one core reads, required when it needs them.
+- A core's own settings, a third dimension after the emulator and the system: `config … --emulator retroarch --core
+  <c>`. SwanStation, Mupen64Plus-Next and Flycast take `render_scale` and `widescreen`, written to their options.
 - RetroAchievements in RetroArch, and so with every core: `ra login` signs it in too.
 - RetroAchievements in Dolphin: `ra login` signs it in too. Its AppImage cannot reach HTTPS hosts, so it talks to
   RetroAchievements over plain HTTP: the login token travels unencrypted.

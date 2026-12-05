@@ -14,14 +14,16 @@ import (
 )
 
 // Offered returns the settings that can be set at t, one entry per group of the emulator's systems with values of
-// their own; only those of t's system when it names one.
+// their own; only those of t's system when it names one. With a core, a frontend's, its own; without, the
+// frontend's.
 func Offered(t config.Target) ([]config.Setting, error) {
 	e, ok := emulators.Find(t.ID)
 	if !ok {
 		return nil, errs.NotFoundOf("emulator", t.ID)
 	}
 	return slices.DeleteFunc(Supported(e), func(s config.Setting) bool {
-		return !slices.Contains(s.Scopes, t.Scope) || (t.System != "" && !covers(s, t.System))
+		return !slices.Contains(s.Scopes, t.Scope) || (t.System != "" && !covers(s, t.System)) ||
+			(t.Core == "" && len(s.Cores) > 0) || (t.Core != "" && !slices.Contains(s.Cores, t.Core))
 	}), nil
 }
 
@@ -155,7 +157,7 @@ func All(home emulators.Home, t config.Target) ([]config.Value, error) {
 // the game runs with.
 func read(home emulators.Home, t config.Target, system systems.ID) (map[string]config.Value, error) {
 	c := configurable(t)
-	emulator, err := c.ReadSettings(home, emulators.Place{System: system})
+	emulator, err := c.ReadSettings(home, emulators.Place{System: system, Core: t.Core})
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +203,7 @@ func entry(t config.Target, key string, system systems.ID) (config.Setting, bool
 }
 
 func place(t config.Target, system systems.ID) emulators.Place {
-	return emulators.Place{Game: t.Game, System: system}
+	return emulators.Place{Game: t.Game, System: system, Core: t.Core}
 }
 
 func emulatorOf(t config.Target) emulators.Emulator {
@@ -247,6 +249,9 @@ func spec(t config.Target, key string) (config.Spec, error) {
 func unavailable(t config.Target, key string) error {
 	e, _ := emulators.Find(t.ID)
 	switch {
+	case t.Core != "" && known(key):
+		return errs.New(errs.CodeSettingUnsupported, errs.Params{"key": key, "emulator": t.ID, "core": t.Core},
+			fmt.Sprintf("%s's core %s has no %s setting", e.Name(), t.Core, key))
 	case slices.Contains(keys(Supported(e)), key):
 		return errs.New(errs.CodeSettingScope, errs.Params{"key": key, "scope": t.Scope},
 			fmt.Sprintf("%s cannot be set at the %s layer", key, t.Scope))

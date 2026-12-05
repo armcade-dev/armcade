@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "retroarch",
+    "core": "swanstation",
+    "settings": [
+      {
+        "key": "render_scale",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16"
+        ],
+        "default": "1",
+        "help": "internal resolution, as a multiple of the console's (0.75 is three quarters of it)",
+        "cores": [
+          "swanstation"
+        ],
+        "native": "config/SwanStation/SwanStation.opt swanstation_GPU_ResolutionScale",
+        "value": "4"
+      },
+      {
+        "key": "widescreen",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "draw 4:3 games in 16:9, showing more of the scene; some games glitch at the edges",
+        "cores": [
+          "swanstation"
+        ],
+        "native": "config/SwanStation/SwanStation.opt swanstation_Display_AspectRatio, swanstation_GPU_WidescreenHack",
+        "value": ""
+      }
+    ]
+  }
+}

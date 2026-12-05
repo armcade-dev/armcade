@@ -130,6 +130,7 @@ var retroarchUnattended = map[string]string{
 	"pause_nonactive":                 "false",
 	"video_fullscreen":                "true",
 	"config_save_on_exit":             "true",
+	"global_core_options":             "false", // each core's options in a file of its own (retroarchOptions)
 	"input_menu_toggle_gamepad_combo": "4",
 }
 
@@ -199,10 +200,10 @@ var retroarchSteamPad = map[string]string{
 	"input_player1_r_y_minus_axis": "-3",
 }
 
-// Settings: player 1's pad, for every core.
+// Settings: player 1's pad, for every core, and the options of the cores armcade knows (retroarchOptions).
 func (RetroArch) Settings() []config.Setting {
-	return []config.Setting{{Spec: vocabulary(config.Controller),
-		Native: "armcade.cfg input_joypad_driver, input_autodetect_enable, input_player1_*"}}
+	return append([]config.Setting{{Spec: vocabulary(config.Controller),
+		Native: "armcade.cfg input_joypad_driver, input_autodetect_enable, input_player1_*"}}, retroarchCoreSettings()...)
 }
 
 func retroarchNoGame(at Place) error {
@@ -212,10 +213,14 @@ func retroarchNoGame(at Place) error {
 	return nil
 }
 
-// ReadSettings reads armcade.cfg. The pad reads as steam only when every key of retroarchSteamPad is there.
+// ReadSettings reads armcade.cfg, or a core's options file. The pad reads as steam only when every key of
+// retroarchSteamPad is there.
 func (RetroArch) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if err := retroarchNoGame(at); err != nil {
 		return nil, err
+	}
+	if at.Core != "" {
+		return readCoreSettings(home, at.Core)
 	}
 	f, err := readRetroarchCfg(retroarchArmcadeCfg(home))
 	if err != nil {
@@ -234,11 +239,14 @@ func (RetroArch) ReadSettings(home Home, at Place) (map[string]string, error) {
 	return values, nil
 }
 
-// ApplySettings writes the pad into armcade.cfg. Unset, it removes exactly the keys of retroarchSteamPad, from
+// ApplySettings writes the pad into armcade.cfg, or a core's options into its file. Unset, it removes exactly the keys of retroarchSteamPad, from
 // base.cfg too, where RetroArch saved them when it last exited: RetroArch's own binding applies again.
 func (RetroArch) ApplySettings(home Home, at Place, values map[string]string) error {
 	if err := retroarchNoGame(at); err != nil {
 		return err
+	}
+	if at.Core != "" {
+		return applyCoreSettings(home, at.Core, values)
 	}
 	pad, ok := values[config.Controller]
 	if !ok {
