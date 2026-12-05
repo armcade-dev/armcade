@@ -34,6 +34,12 @@ game: a `.bin` is one only with a Mega Drive header, so a CD's track or another 
 | `sega32x` | `.32x` `.bin` | `SEGA 32X` there | As `megadrive`: `sega32x:MK-84506-00` |
 | `mastersystem`, `gamegear` | `.sms` `.gg` | Extension, as many dumps have no header; a `TMR SEGA` one (`0x7FF0`, `0x3FF0`, `0x1FF0`) says which by its region (3, 4: Master System; 5 to 7: Game Gear) | — |
 | `sg-1000` | `.sg` | Extension | — |
+| `pcengine` | `.pce` | Extension | — |
+| `atari2600` | `.a26` | Extension | — |
+| `atari7800` | `.a78` | `ATARI7800` at offset 1 | — |
+| `atarilynx` | `.lnx` | Magic `LYNX` | — |
+| `ngp`, `ngpc` | `.ngp` `.ngc` `.ngpc` | SNK's licence text at 0; `ngpc` when the colour flag (`0x23`) is `0x10`, whatever the extension | — |
+| `wonderswan`, `wonderswancolor` | `.ws`, `.wsc` | Extension: the header is the ROM's last bytes, not read from a zip | — |
 
 ## Emulators are builds
 

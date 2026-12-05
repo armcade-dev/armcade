@@ -77,7 +77,7 @@ func With(keys Keys) []System {
 // every system there is expected to have an emulator (doctor and `systems list` report on each one), so these
 // join it when theirs arrive.
 func classic() []System {
-	return slices.Concat(nintendoCartridges(), segaCartridges())
+	return slices.Concat(nintendoCartridges(), segaCartridges(), otherCartridges())
 }
 
 // Recognise identifies the game at path among the given systems: a file, a zip holding a Zipped system's file, or a
