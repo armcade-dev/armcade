@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Armcade">
+  <defs>
+    <linearGradient id="armcade-sunset" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="62">
+      <stop offset="0" stop-color="#ffd23f"/>
+      <stop offset=".4" stop-color="#ff7a3d"/>
+      <stop offset=".72" stop-color="#ff3d7f"/>
+      <stop offset="1" stop-color="#9b3dff"/>
+    </linearGradient>
+    <!-- Horizon lines: arcs that sag in the middle, as seen through curved glass -->
+    <mask id="armcade-horizon" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#fff"/>
+      <g fill="none" stroke="#000">
+        <path d="M-2 31.1 Q32 38.6 66 31.1" stroke-width="1.2"/>
+        <path d="M-2 37.3 Q32 44.8 66 37.3" stroke-width="1.6"/>
+        <path d="M-2 43.5 Q32 51 66 43.5" stroke-width="2.1"/>
+        <path d="M-2 49.8 Q32 57.3 66 49.8" stroke-width="2.6"/>
+        <path d="M-2 55.6 Q32 63.1 66 55.6" stroke-width="3"/>
+      </g>
+    </mask>
+  </defs>
+  <path d="M8 56 L32 10 L56 56" fill="none" stroke="url(#armcade-sunset)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" mask="url(#armcade-horizon)"/>
+  <polygon points="26,38 26,56 42,47" fill="#3d3663" stroke="#3d3663" stroke-width="3" stroke-linejoin="round"/>
+</svg>

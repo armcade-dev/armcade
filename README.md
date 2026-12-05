@@ -1,36 +1,54 @@
-# Armcade
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/armcade-mark-on-dark.svg">
+    <img src="docs/assets/armcade-mark-on-light.svg" alt="Armcade" width="112">
+  </picture>
+</p>
 
-Your retro games in the Steam library of SteamOS-like **ARM** handhelds. Pick your game folders; Armcade does the
-rest. You never see an emulator.
+<h1 align="center">armcade</h1>
 
-Think [EmuDeck](https://www.emudeck.com/) or [RetroDECK](https://retrodeck.net/), built for aarch64 devices first
-(x86_64 next) running a SteamOS-like session (gamescope + Steam game mode). This repo is the `armcade` CLI; the UI is a
-[Decky](https://decky.xyz/) plugin, [armcade-decky](https://github.com/armcade-dev/armcade-decky).
+<p align="center">
+  <strong>Your retro games, in Steam.</strong><br>
+  Pick your folders. Armcade does the rest. You never see an emulator.
+</p>
 
-> **Status: early development.** No release yet. Design: [docs/architecture.md](docs/architecture.md); what is
-> left: [docs/roadmap.md](docs/roadmap.md).
+<p align="center">
+  <a href="https://github.com/armcade-dev/armcade/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/armcade-dev/armcade?label=release&color=ff3d7f&labelColor=17122f"></a>
+  <a href="https://github.com/armcade-dev/armcade/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/armcade-dev/armcade/ci.yml?branch=main&label=ci&labelColor=17122f"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-9b3dff?labelColor=17122f"></a>
+</p>
+
+---
+
+Armcade puts your retro games in the Steam library of SteamOS-like **ARM** handhelds: a gamescope session with
+Steam in game mode, aarch64 first, x86_64 too. Think [EmuDeck](https://www.emudeck.com/) or
+[RetroDECK](https://retrodeck.net/), built for ARM.
+
+This repository is the `armcade` CLI: it recognises games, installs and configures emulators and runs games. The UI
+is a [Decky](https://decky.xyz/) plugin, [armcade-decky](https://github.com/armcade-dev/armcade-decky), which adds
+your games to Steam and calls the CLI for everything else.
+
+> **Status: early.** Releases are `0.x`: the CLI's JSON contract may still change between minor versions.
 
 ## Why
 
 Emulation on ARM handhelds works, but getting a game from a ROM folder to a polished Steam entry takes hours of
-hand-tuning per emulator: the right AppImage for your kernel, controller names that differ between SDL versions,
-inverted axes, launch flags that hide the emulator UI, per-game controller profiles, language settings buried in
-binary system files, Steam shortcuts that only stick with Steam closed. Armcade turns that knowledge into defaults.
+hand-tuning per emulator: the right build for your kernel, controller names that differ between SDL versions,
+launch flags that hide the emulator's windows, language settings buried in binary system files, Steam shortcuts that
+only stick with Steam closed. Armcade turns that knowledge into defaults.
 
-## What it will do
+## What it does
 
 | | |
 |---|---|
-| **Library** | Pick your folders (internal or external disks); Armcade detects each game's system and the plugin adds it to Steam with a clean title and artwork ([SteamGridDB](https://www.steamgriddb.com/) API key required for artwork). Multi-disc games show up as one game. |
-| **Launch** | Every game starts through `armcade run <path>`: checks the file, the emulator and the system files are there, then hands over to the emulator. Works without Steam too. |
-| **Emulators** | Installs and updates emulators as AppImages, only versions tested with Armcade, checked against a published sha256, without touching your settings. |
-| **Defaults** | Controller mapped, fullscreen, no emulator windows, language taken from Steam, resolution fitted to the screen. |
-| **Settings** | In plain words from Steam's UI, per emulator, with per-game overrides (quality, widescreen, controls). No config files. |
-| **RetroAchievements** | Sign in once; every supported emulator uses the same account. |
+| **Library** | Recognises each game by its content, not its name or folder, and gives it a clean title. The plugin adds it to Steam, with artwork from [SteamGridDB](https://www.steamgriddb.com/) (an API key of your own). |
+| **Launch** | Every game starts with `armcade run <path>`: it checks the game, its emulator and the system files, installs the emulator (and core) when missing, then hands over. Shortcuts keep working without the plugin. |
+| **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system installed. |
+| **Defaults** | Player 1 on Steam's controller, fullscreen, no dialog a controller cannot answer. |
+| **Settings** | In plain words, per emulator and per game: resolution, aspect ratio, widescreen, language, region. |
+| **RetroAchievements** | Sign in once; every emulator that supports it uses the account. |
 
-No Steam restarts: shortcuts are managed live through Steam's client API.
-
-## Systems (first wave)
+## Systems
 
 | System | Emulator |
 |---|---|
@@ -44,16 +62,56 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
 | NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
 
+Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, with touch.
+
 ## Devices
 
 | Device | OS | Status |
 |---|---|---|
 | AYN Thor | [ArmadaOS](https://armadaos.dev/) | Reference device |
-| AYN Odin 3 | [ArmadaOS](https://armadaos.dev/) | Test device |
-| Retroid Pocket Duo | [ArmadaOS](https://armadaos.dev/) | Test device (dual screen) |
+| AYN Odin 3 | [ArmadaOS](https://armadaos.dev/) | Tested |
+| Retroid Pocket Duo | [ArmadaOS](https://armadaos.dev/) | Tested (dual screen) |
 
-Any aarch64 SteamOS-like system with Decky Loader should work; device specifics (page size, controller names) are
+Any SteamOS-like system with Decky Loader should work: device specifics (page size, controllers, screens) are
 detected, not hard-coded.
+
+## Install
+
+The Decky plugin will bundle the CLI. Until it is released, or to use the CLI on its own, take the static binary of the
+[latest release](https://github.com/armcade-dev/armcade/releases/latest); it has no dependencies:
+
+```sh
+arch=$(uname -m | sed 's/aarch64/arm64/; s/x86_64/amd64/')
+mkdir -p ~/.local/share/armcade/bin
+curl -fL -o ~/.local/share/armcade/bin/armcade \
+  "https://github.com/armcade-dev/armcade/releases/latest/download/armcade-linux-$arch"
+chmod +x ~/.local/share/armcade/bin/armcade
+```
+
+`~/.local/share/armcade/bin/armcade` is the path every Steam shortcut runs. Each release lists the files'
+checksums in `SHA256SUMS`.
+
+## Use
+
+```sh
+armcade doctor                                 # what each system needs: emulator, system files, Vulkan, space
+armcade games list ~/ROMs --long               # every game in the folder and below, recognised by content
+armcade games show ~/ROMs/snes/"ActRaiser (USA).zip"
+armcade run ~/ROMs/snes/"ActRaiser (USA).zip"  # installs its emulator and core if missing, then plays it
+armcade config specs --emulator dolphin        # an emulator's settings and their values
+```
+
+Every command takes `--json` for programs. [docs/cli.md](docs/cli.md) has the commands, their output and the error
+codes.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): the CLI and the plugin, and how they talk.
+- [CLI](docs/cli.md): commands, JSON contract, error codes.
+- [Emulators](docs/emulators.md): what Armcade sets up in each one, and why.
+- [RetroAchievements](docs/retroachievements.md): how each emulator signs in.
+- [Roadmap](docs/roadmap.md): what is left.
+- [Changelog](CHANGELOG.md).
 
 ## What it won't do
 
@@ -62,8 +120,7 @@ Armcade never downloads games, BIOS, firmware or keys. Bring dumps of games and 
 ## Legal
 
 Armcade is licensed under the [GNU GPL v3 only](LICENSE) (SPDX: `GPL-3.0-only`). Emulators are downloaded from
-their own projects and keep their own licenses; Armcade does not redistribute them. Third-party Go modules and
-their licenses are listed in the release notices.
+their own projects and keep their own licenses; Armcade does not redistribute them.
 
 Armcade is not affiliated with or endorsed by Valve, Nintendo, Sony, the emulator projects, RetroAchievements or
 SteamGridDB. Trademarks belong to their owners.
