@@ -83,35 +83,35 @@ type Command struct {
 // Every adapter implements the interfaces of what it does: a mismatch fails to build, not silently at run time.
 var (
 	_ Configurable     = Eden{}
-	_ SystemFilesUser  = Eden{}
-	_ Configurable     = Dolphin{}
-	_ Configurable     = ARMSX2{}
-	_ Configurable     = PPSSPP{}
-	_ SystemFilesUser  = ARMSX2{}
 	_ Preparer         = Eden{}
-	_ Preparer         = ARMSX2{}
-	_ BIOSBooter       = ARMSX2{}
-	_ Configurable     = DuckStation{}
-	_ SystemFilesUser  = DuckStation{}
-	_ Preparer         = DuckStation{}
-	_ BIOSBooter       = DuckStation{}
-	_ AchievementsUser = ARMSX2{}
-	_ AchievementsUser = PPSSPP{}
-	_ AchievementsUser = DuckStation{}
+	_ SystemFilesUser  = Eden{}
 	_ AchievementsUser = Dolphin{}
+	_ Configurable     = Dolphin{}
+	_ AchievementsUser = ARMSX2{}
+	_ BIOSBooter       = ARMSX2{}
+	_ Configurable     = ARMSX2{}
+	_ Preparer         = ARMSX2{}
+	_ SystemFilesUser  = ARMSX2{}
+	_ AchievementsUser = PPSSPP{}
+	_ Configurable     = PPSSPP{}
+	_ AchievementsUser = DuckStation{}
+	_ BIOSBooter       = DuckStation{}
+	_ Configurable     = DuckStation{}
+	_ Preparer         = DuckStation{}
+	_ SystemFilesUser  = DuckStation{}
+	_ Configurable     = RPCS3{}
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
-	_ Configurable     = RPCS3{}
 	_ Configurable     = MelonDS{}
 	_ Preparer         = MelonDS{}
 	_ Configurable     = Azahar{}
-	_ Preparer         = Azahar{}
 	_ InstallDefaulter = Azahar{}
-	_ Configurable     = RetroArch{}
-	_ Preparer         = RetroArch{}
-	_ Frontend         = RetroArch{}
+	_ Preparer         = Azahar{}
 	_ AchievementsUser = RetroArch{}
+	_ Configurable     = RetroArch{}
 	_ CoreFilesUser    = RetroArch{}
+	_ Frontend         = RetroArch{}
+	_ Preparer         = RetroArch{}
 )
 
 // All returns every adapter.
