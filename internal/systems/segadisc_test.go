@@ -84,7 +84,7 @@ func TestDreamcast(t *testing.T) {
 		"track 03.bin": systemstest.DreamcastBoot("", true)})
 	sheet := discFiles(t, map[string][]byte{"g.cue": []byte(gdromCue), "g (Track 1).bin": make([]byte, 2352),
 		"g (Track 3).bin": raw})
-	var cueParts []string
+	cueParts := make([]string, 0, 3)
 	for _, n := range []string{"1", "2", "3"} {
 		cueParts = append(cueParts, filepath.Join(sheet, "g (Track "+n+").bin"))
 	}

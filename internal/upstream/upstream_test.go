@@ -291,7 +291,7 @@ func TestGitHubLooksForATagPastTheFirstPageOfReleases(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 		perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
-		var list []string // a nightly a day pushes the stable release onto a later page
+		list := make([]string, 0, perPage) // a nightly a day pushes the stable release onto a later page
 		for i := range perPage {
 			list = append(list, fmt.Sprintf(`{"tag_name": "nightly-%d", "assets": []}`, (page-1)*perPage+i))
 		}

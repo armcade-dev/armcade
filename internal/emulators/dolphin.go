@@ -114,8 +114,9 @@ var dolphinSettings = []dolphinSetting{
 
 // Settings: player 1's pad, the internal resolution, how and when shaders are built, and each system's language.
 func (Dolphin) Settings() []config.Setting {
-	out := []config.Setting{{Spec: vocabulary(config.Controller),
-		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"}}
+	out := make([]config.Setting, 0, 1+len(dolphinSettings))
+	out = append(out, config.Setting{Spec: vocabulary(config.Controller),
+		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"})
 	for _, s := range dolphinSettings {
 		spec := s.spec()
 		spec.Default = s.def

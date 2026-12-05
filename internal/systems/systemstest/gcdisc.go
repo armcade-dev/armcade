@@ -41,7 +41,7 @@ func GCZ(disc []byte, raw bool) []byte {
 		_ = w.Close()
 		block = z.Bytes()
 	}
-	h := make([]byte, 32+12)
+	h := make([]byte, 32+12, 32+12+len(block))
 	binary.LittleEndian.PutUint32(h[0:], 0xB10BC001)
 	binary.LittleEndian.PutUint64(h[8:], uint64(len(block)))
 	binary.LittleEndian.PutUint64(h[16:], uint64(len(disc)))
@@ -53,7 +53,7 @@ func GCZ(disc []byte, raw bool) []byte {
 
 // WBFS returns a WBFS image holding disc, with 512-byte hard disk sectors.
 func WBFS(disc []byte) []byte {
-	b := make([]byte, 0x200)
+	b := make([]byte, 0x200, 0x200+len(disc))
 	copy(b, "WBFS")
 	b[8] = 9 // 1 << 9 = 0x200
 	return append(b, disc...)
@@ -61,7 +61,7 @@ func WBFS(disc []byte) []byte {
 
 // CISO returns a CISO image holding disc: the 0x8000-byte block map, then the disc.
 func CISO(disc []byte) []byte {
-	b := make([]byte, 0x8000)
+	b := make([]byte, 0x8000, 0x8000+len(disc))
 	copy(b, "CISO")
 	b[8] = 1 // block 0 used
 	return append(b, disc...)

@@ -4,7 +4,12 @@ linters:
   enable:
     - errorlint # errors.Is/As instead of == and type assertions on wrapped errors
     - gocritic
+    - intrange # for i := range n
+    - modernize # the newest language and library forms (slices, maps, min/max, SplitSeq, …)
+    - perfsprint # strconv and plain concatenation over fmt where they do the same
+    - prealloc # slices made with the capacity they will reach, when it is known
     - revive
+    - usestdlibvars # http.MethodGet and the like over literals
   settings:
     revive:
       rules:

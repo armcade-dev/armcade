@@ -108,7 +108,9 @@ var melondsEnums = func() []melondsEnum {
 // has one config for all games, so none is per game.
 func (MelonDS) Settings() []config.Setting {
 	pad := vocabulary(config.Controller)
-	settings := []config.Setting{{Spec: pad, Native: "melonDS.toml [Instance0] JoystickID, [Instance0.Joystick]"}}
+	settings := make([]config.Setting, 0, 1+len(melondsEnums))
+	settings = append(settings,
+		config.Setting{Spec: pad, Native: "melonDS.toml [Instance0] JoystickID, [Instance0.Joystick]"})
 	for _, e := range melondsEnums {
 		native := "melonDS.toml [" + e.table + "] " + e.name
 		if e.native != "" {

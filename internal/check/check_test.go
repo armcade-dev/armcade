@@ -83,7 +83,7 @@ func codes(t *testing.T, f fixture) []errs.Code {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := []errs.Code{}
+	out := make([]errs.Code, 0, len(problems))
 	for _, p := range problems {
 		out = append(out, p.Code)
 	}
@@ -142,7 +142,7 @@ func TestCoreProblems(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := []errs.Code{}
+		out := make([]errs.Code, 0, len(problems))
 		for _, p := range problems {
 			out = append(out, p.Code)
 		}

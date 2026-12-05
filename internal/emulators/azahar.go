@@ -142,9 +142,9 @@ func azaharFile(userConfig, game string) (string, error) {
 
 // Settings: player 1's pad and Azahar's enums, graphics_api and screen_layout being its own.
 func (Azahar) Settings() []config.Setting {
-	out := []config.Setting{
-		{Spec: vocabulary(config.Controller), Native: azaharConfig + ` [Controls] profiles\<n>\*`},
-	}
+	out := make([]config.Setting, 0, 1+len(azaharEnums))
+	out = append(out, config.Setting{Spec: vocabulary(config.Controller),
+		Native: azaharConfig + ` [Controls] profiles\<n>\*`})
 	for _, e := range azaharEnums {
 		spec := e.spec()
 		spec.Options, spec.Default = e.options(), e.def

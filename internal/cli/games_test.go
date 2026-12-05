@@ -427,7 +427,7 @@ func TestGamesShowDoesNotReadTheSiblingsOfAGameWithoutExtras(t *testing.T) {
 func jsonLines(t *testing.T, out string) ([]progressLine, decoded) {
 	t.Helper()
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	var progress []progressLine
+	progress := make([]progressLine, 0, len(lines)-1)
 	for _, l := range lines[:len(lines)-1] {
 		var p progressLine
 		if err := json.Unmarshal([]byte(l), &p); err != nil || p.Type != "progress" {

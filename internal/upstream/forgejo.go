@@ -63,8 +63,9 @@ var link = regexp.MustCompile(`https://[^\s()<>\[\]"']+`)
 // linkedAssets returns the files a release links to in its notes, for projects that host builds elsewhere (Eden's
 // nightlies): each named after the last element of its URL.
 func linkedAssets(notes string) []Asset {
-	var assets []Asset
-	for _, u := range link.FindAllString(notes, -1) {
+	urls := link.FindAllString(notes, -1)
+	assets := make([]Asset, 0, len(urls))
+	for _, u := range urls {
 		assets = append(assets, Asset{Name: path.Base(u), URL: u})
 	}
 	return assets

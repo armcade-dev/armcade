@@ -46,7 +46,7 @@ func TestCoresAreInstalledOneVersionEachInRetroArchsDataFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
+	got := make([]string, 0, len(cores))
 	for _, c := range cores {
 		got = append(got, c.ID+" "+c.Version)
 	}

@@ -130,10 +130,11 @@ func edenFile(userConfig, game string) (string, error) {
 
 // Settings: the updates folder, player 1's pad and Eden's enums, console_mode being Eden's own.
 func (Eden) Settings() []config.Setting {
-	out := []config.Setting{
-		{Spec: vocabulary(config.UpdatesDir), Native: edenConfig + " [UI] " + edenContentDirs},
-		{Spec: vocabulary(config.Controller), Native: edenConfig + " [Controls] player_0_*"},
-	}
+	out := make([]config.Setting, 0, 2+len(edenEnums))
+	out = append(out,
+		config.Setting{Spec: vocabulary(config.UpdatesDir), Native: edenConfig + " [UI] " + edenContentDirs},
+		config.Setting{Spec: vocabulary(config.Controller), Native: edenConfig + " [Controls] player_0_*"},
+	)
 	for _, e := range edenEnums {
 		spec := e.spec()
 		spec.Options, spec.Default = e.options(), e.def

@@ -277,8 +277,9 @@ func TestEmulatorsCoresOffersTheRecommendedOnesFirst(t *testing.T) {
 	if got := cores(env, "--system", "psx"); !reflect.DeepEqual(got, want) {
 		t.Errorf("psx: got %+v\nwant %+v", got, want)
 	}
-	var ids []string
-	for _, c := range cores(env) {
+	all := cores(env)
+	ids := make([]string, 0, len(all))
+	for _, c := range all {
 		ids = append(ids, c.ID)
 	}
 	if want := []string{"swanstation", "pcsx_rearmed", "2048"}; !slices.Equal(ids, want) {
@@ -289,8 +290,9 @@ func TestEmulatorsCoresOffersTheRecommendedOnesFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	env.HTTP = &http.Client{Transport: offline{}}
-	offline := []coreOffer{} // every recommended one: which the buildbot builds is unknown
-	for _, c := range emulators.RecommendedCores(emulators.RetroArch{}, "psx") {
+	recommended := emulators.RecommendedCores(emulators.RetroArch{}, "psx")
+	offline := make([]coreOffer, 0, len(recommended)+1) // every recommended one: which the buildbot builds is unknown
+	for _, c := range recommended {
 		offline = append(offline, coreOffer{ID: c.ID, Name: c.Name, Recommended: true, Systems: c.Systems})
 	}
 	offline = append(offline, coreOffer{ID: "2048", Name: "2048 Puzzle", Installed: "2026-12-02"}) // named by its .info
@@ -332,7 +334,7 @@ func TestChooseTheCoreOfASystemAndOfAGame(t *testing.T) {
 	}
 	ok("systems", "use", "psx", "retroarch", "--core", "pcsx_rearmed")
 	got := show()
-	var codes []errs.Code
+	codes := make([]errs.Code, 0, len(got.Problems))
 	for _, p := range got.Problems {
 		codes = append(codes, p.Code)
 	}

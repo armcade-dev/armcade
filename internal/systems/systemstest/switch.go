@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"strconv"
 
 	"github.com/armcade-dev/armcade/internal/switchfs"
 )
@@ -72,11 +73,12 @@ func SwitchGame(titleID string) []byte {
 // 0x100, the root partition's offset at 0x130), then the root HFS0 holding the update and secure partitions.
 func XCI(entries ...Entry) []byte {
 	const root = 0x200
-	b := make([]byte, root)
+	partitions := HFS0Of(Entry{Name: "update", Data: HFS0Of(Entry{Name: "x.nca"})},
+		Entry{Name: "secure", Data: HFS0Of(entries...)})
+	b := make([]byte, root, root+len(partitions))
 	copy(b[0x100:], "HEAD")
 	binary.LittleEndian.PutUint64(b[0x130:], root)
-	return append(b, HFS0Of(Entry{Name: "update", Data: HFS0Of(Entry{Name: "x.nca"})},
-		Entry{Name: "secure", Data: HFS0Of(entries...)})...)
+	return append(b, partitions...)
 }
 
 // HeaderKey is the header key of the test NCAs: any 32 bytes do.
@@ -102,7 +104,7 @@ func ProdKeys() string {
 func Firmware(prefix string, n int) map[string]string {
 	files := map[string]string{}
 	for i := range n {
-		files[fmt.Sprintf("%s%02d.nca", prefix, i)] = fmt.Sprint(i)
+		files[fmt.Sprintf("%s%02d.nca", prefix, i)] = strconv.Itoa(i)
 	}
 	return files
 }

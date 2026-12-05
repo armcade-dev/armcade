@@ -270,7 +270,7 @@ func offerCores(f emulators.Frontend, home emulators.Home, system systems.ID, in
 			add(c.ID, c.Name, true, c.Systems)
 		}
 	}
-	var others []string
+	others := make([]string, 0, len(index)+len(installed))
 	for _, c := range index {
 		others = append(others, c.ID)
 	}

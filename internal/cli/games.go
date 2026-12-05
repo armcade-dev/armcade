@@ -278,11 +278,14 @@ type gameShowOutput struct {
 
 func (o gameShowOutput) String() string {
 	var b strings.Builder
-	fields := [][2]string{
-		{"title", o.Title}, {"system", string(o.System)}, {"identity", cmp.Or(o.Identity, "unknown")},
-		{"emulator", fmt.Sprintf("%s (%s)%s", cmp.Or(o.Emulator, "none"), o.EmulatorChoice, coreText(o.Core, o.CoreChoice))},
-		{"status", problemsText(o.Problems)}, {"path", o.Path},
-	}
+	fields := make([][2]string, 0, 6+len(o.Extras))
+	fields = append(fields,
+		[2]string{"title", o.Title}, [2]string{"system", string(o.System)},
+		[2]string{"identity", cmp.Or(o.Identity, "unknown")},
+		[2]string{"emulator", fmt.Sprintf("%s (%s)%s", cmp.Or(o.Emulator, "none"), o.EmulatorChoice,
+			coreText(o.Core, o.CoreChoice))},
+		[2]string{"status", problemsText(o.Problems)}, [2]string{"path", o.Path},
+	)
 	for _, x := range o.Extras {
 		fields = append(fields, [2]string{"extra", x})
 	}

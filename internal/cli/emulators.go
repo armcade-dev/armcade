@@ -85,7 +85,8 @@ type installOutput struct {
 }
 
 func (o installOutput) String() string {
-	lines := []string{fmt.Sprintf("installed %s %s", o.Emulator, o.Version.Version)}
+	lines := make([]string, 0, 1+len(o.Cores))
+	lines = append(lines, fmt.Sprintf("installed %s %s", o.Emulator, o.Version.Version))
 	for _, c := range o.Cores {
 		lines = append(lines, fmt.Sprintf("installed core %s %s", c.ID, c.Version))
 	}

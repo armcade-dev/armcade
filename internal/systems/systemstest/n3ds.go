@@ -44,7 +44,7 @@ func Z3DS(underlying string, programID uint64) []byte {
 	item("date", []byte("2026-12-03T00:00:00Z"))
 	item("compressor", []byte("azahar"))
 	meta = append(meta, 0) // end of items
-	h := make([]byte, 0x20)
+	h := make([]byte, 0x20, 0x20+len(meta))
 	copy(h, "Z3DS")
 	copy(h[4:], underlying)
 	h[8] = 1
