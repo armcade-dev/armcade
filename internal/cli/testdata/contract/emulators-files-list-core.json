@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "retroarch",
+    "core": "swanstation",
+    "files": [
+      {
+        "key": "psx_bios",
+        "required": true,
+        "help": "a PlayStation BIOS dumped from a console (SCPH-*.bin, 512 KB), for SwanStation, which needs one, and PCSX-ReARMed, which finds it only named scph5500.bin (Japan), scph5501.bin (USA) or scph5502.bin (Europe)"
+      }
+    ]
+  }
+}

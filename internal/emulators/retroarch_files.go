@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 // retroarchFile is a system file libretro cores read from RetroArch's system/ folder, which every core shares: one
@@ -22,24 +23,25 @@ type retroarchFile struct {
 	// requiredBy are the cores that run no game of the file's system without it. A core running several systems
 	// requires none: a Mega-CD BIOS is needed by Mega-CD games only, and by its region.
 	requiredBy []string
+	system     systems.ID // the system it is of: the cores running it read it
 }
 
 // retroarchFiles are the system files of the cores armcade recommends, keyed by the system they are for.
 var retroarchFiles = []retroarchFile{
 	{SystemFile{Key: "psx_bios", Help: "a PlayStation BIOS dumped from a console (SCPH-*.bin, 512 KB), for " +
 		"SwanStation, which needs one, and PCSX-ReARMed, which finds it only named scph5500.bin (Japan), " +
-		"scph5501.bin (USA) or scph5502.bin (Europe)"}, "", psxBIOSSize, []string{"swanstation"}},
-	{SystemFile{Key: "segacd_bios_us", Help: "a Sega CD BIOS (USA), for Sega CD games"}, "bios_CD_U.bin", 0, nil},
-	{SystemFile{Key: "segacd_bios_eu", Help: "a Mega-CD BIOS (Europe), for Mega-CD games"}, "bios_CD_E.bin", 0, nil},
-	{SystemFile{Key: "segacd_bios_jp", Help: "a Mega-CD BIOS (Japan), for Mega-CD games"}, "bios_CD_J.bin", 0, nil},
+		"scph5501.bin (USA) or scph5502.bin (Europe)"}, "", psxBIOSSize, []string{"swanstation"}, systems.PSXID},
+	{SystemFile{Key: "segacd_bios_us", Help: "a Sega CD BIOS (USA), for Sega CD games"}, "bios_CD_U.bin", 0, nil, systems.SegaCDID},
+	{SystemFile{Key: "segacd_bios_eu", Help: "a Mega-CD BIOS (Europe), for Mega-CD games"}, "bios_CD_E.bin", 0, nil, systems.SegaCDID},
+	{SystemFile{Key: "segacd_bios_jp", Help: "a Mega-CD BIOS (Japan), for Mega-CD games"}, "bios_CD_J.bin", 0, nil, systems.SegaCDID},
 	{SystemFile{Key: "dc_bios", Help: "a Dreamcast BIOS (dc_boot.bin, 2 MB): without it Flycast boots games " +
-		"with its own, less compatible one"}, "dc/dc_boot.bin", 2 << 20, nil},
+		"with its own, less compatible one"}, "dc/dc_boot.bin", 2 << 20, nil, systems.DreamcastID},
 }
 
 func retroarchSystem(home Home) string { return filepath.Join(retroarchRoot(home), "system") }
 
 // SystemFiles: those of every core armcade recommends. None is required of RetroArch: each is of the cores in
-// RequiredSystemFiles.
+// CoreSystemFiles.
 func (RetroArch) SystemFiles() []SystemFile {
 	out := make([]SystemFile, len(retroarchFiles))
 	for i, f := range retroarchFiles {
@@ -48,15 +50,21 @@ func (RetroArch) SystemFiles() []SystemFile {
 	return out
 }
 
-// RequiredSystemFiles returns the keys of the files core runs no game without.
-func (RetroArch) RequiredSystemFiles(core string) []string {
-	var keys []string
+// CoreSystemFiles: those of the systems core is recommended for, required when it runs no game without them.
+func (r RetroArch) CoreSystemFiles(core string) []SystemFile {
+	var runs []systems.ID
+	if i := slices.IndexFunc(r.Cores(), func(c Core) bool { return c.ID == core }); i >= 0 {
+		runs = r.Cores()[i].Systems
+	}
+	var out []SystemFile
 	for _, f := range retroarchFiles {
-		if slices.Contains(f.requiredBy, core) {
-			keys = append(keys, f.Key)
+		if slices.Contains(runs, f.system) {
+			file := f.SystemFile
+			file.Required = slices.Contains(f.requiredBy, core)
+			out = append(out, file)
 		}
 	}
-	return keys
+	return out
 }
 
 // InstalledSystemFiles returns where the cores read each file installed in RetroArch's system/ folder.

@@ -495,7 +495,7 @@ func newEmulatorsShowCmd(env *Env) *cobra.Command {
 			if out.Problems, err = env.checker().Emulator(b); err != nil {
 				return err
 			}
-			f, err := files(env, b.Emulator)
+			f, err := files(env, b.Emulator, "")
 			if err != nil {
 				return err
 			}

@@ -54,6 +54,30 @@ func TestRetroArchsCoresShareItsSystemFolder(t *testing.T) {
 	}
 }
 
+func TestACoreReadsTheFilesOfItsSystems(t *testing.T) {
+	keys := func(core string) (all, required []string) {
+		for _, f := range (RetroArch{}).CoreSystemFiles(core) {
+			all = append(all, f.Key)
+			if f.Required {
+				required = append(required, f.Key)
+			}
+		}
+		return all, required
+	}
+	for core, want := range map[string][2][]string{
+		"swanstation":     {{"psx_bios"}, {"psx_bios"}},
+		"pcsx_rearmed":    {{"psx_bios"}, nil}, // HLE BIOS
+		"genesis_plus_gx": {{"segacd_bios_us", "segacd_bios_eu", "segacd_bios_jp"}, nil},
+		"flycast":         {{"dc_bios"}, nil},
+		"snes9x":          {nil, nil},
+		"2048":            {nil, nil}, // recommended for nothing
+	} {
+		if all, required := keys(core); !slices.Equal(all, want[0]) || !slices.Equal(required, want[1]) {
+			t.Errorf("%s: got %v (required %v), want %v (required %v)", core, all, required, want[0], want[1])
+		}
+	}
+}
+
 func TestRetroArchsCoresRequireTheirOwnFiles(t *testing.T) {
 	for _, f := range (RetroArch{}).SystemFiles() {
 		if f.Required {

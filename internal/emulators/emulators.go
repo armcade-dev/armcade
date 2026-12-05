@@ -154,8 +154,8 @@ type SystemFilesUser interface {
 // frontend itself.
 type CoreFilesUser interface {
 	SystemFilesUser
-	// RequiredSystemFiles returns the keys of the files core runs no game without.
-	RequiredSystemFiles(core string) []string
+	// CoreSystemFiles returns the files core reads, Required when it runs no game without them.
+	CoreSystemFiles(core string) []SystemFile
 }
 
 // SystemFileRunner is a SystemFilesUser that installs its files by running itself (RPCS3 installs the PS3 firmware
@@ -219,7 +219,12 @@ func MissingCoreFiles(e Emulator, core string, installed map[string]string) *err
 	if !ok || core == "" {
 		return nil
 	}
-	missing := slices.DeleteFunc(user.RequiredSystemFiles(core), func(key string) bool { return installed[key] != "" })
+	var missing []string
+	for _, f := range user.CoreSystemFiles(core) {
+		if f.Required && installed[f.Key] == "" {
+			missing = append(missing, f.Key)
+		}
+	}
 	if len(missing) == 0 {
 		return nil
 	}

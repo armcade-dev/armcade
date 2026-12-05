@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file. The format is b
   `games use`, `systems list` and `systems use`.
 - BIOS files for RetroArch's cores (`emulators files add retroarch psx_bios|segacd_bios_*|dc_bios <file>`), shared
   by every core; a core missing one it needs is `system_files_missing` with the core in its params.
+- `emulators files list retroarch --core <c>`: the system files one core reads, required when it needs them.
 - RetroAchievements in RetroArch, and so with every core: `ra login` signs it in too.
 - RetroAchievements in Dolphin: `ra login` signs it in too. Its AppImage cannot reach HTTPS hosts, so it talks to
   RetroAchievements over plain HTTP: the login token travels unencrypted.

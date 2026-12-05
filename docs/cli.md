@@ -78,7 +78,8 @@ armcade
 │                                                 deleted. frontends: each frontend's installed cores, once per
 │                                                 program, {emulator, cores: [{core, current, latest, updated}],
 │                                                 error}
-│   ├── files list <name>                     v1  system files it reads (key, required, accepts) and where it has them
+│   ├── files list <name> [--core <c>]        v1  system files it reads (key, required, accepts) and where it has them;
+│                                                 --core: those a frontend's core reads, required when it needs them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
 │   └── remove <name>                         v1  delete the emulator; its config and saves stay, and a frontend's
 │                                                 cores and resources, its other builds' too

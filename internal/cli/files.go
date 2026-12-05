@@ -28,6 +28,7 @@ type systemFile struct {
 
 type filesOutput struct {
 	Emulator string       `json:"emulator"`
+	Core     string       `json:"core,omitempty"` // with --core: the files of that core only
 	Files    []systemFile `json:"files"`
 }
 
@@ -43,9 +44,9 @@ func (o filesOutput) String() string {
 	return table([]string{"KEY", "REQUIRED", "INSTALLED", "ACCEPTS"}, rows)
 }
 
-// files reports the system files e reads and which are installed.
-func files(env *Env, e emulators.Emulator) (filesOutput, error) {
-	out := filesOutput{Emulator: e.ID(), Files: []systemFile{}}
+// files reports the system files e reads and which are installed; with a core, a frontend's, those it reads.
+func files(env *Env, e emulators.Emulator, core string) (filesOutput, error) {
+	out := filesOutput{Emulator: e.ID(), Core: core, Files: []systemFile{}}
 	user, ok := e.(emulators.SystemFilesUser)
 	if !ok {
 		return out, nil
@@ -54,15 +55,34 @@ func files(env *Env, e emulators.Emulator) (filesOutput, error) {
 	if err != nil {
 		return filesOutput{}, err
 	}
-	for _, f := range user.SystemFiles() {
+	list := user.SystemFiles()
+	if core != "" {
+		if list, err = coreFiles(e, core); err != nil {
+			return filesOutput{}, err
+		}
+	}
+	for _, f := range list {
 		out.Files = append(out.Files, systemFile{SystemFile: f, Path: installed[f.Key]})
 	}
 	return out, nil
 }
 
+// coreFiles returns the system files core, one of frontend e's, reads.
+func coreFiles(e emulators.Emulator, core string) ([]emulators.SystemFile, error) {
+	if err := emulators.CheckCore(core); err != nil {
+		return nil, err
+	}
+	user, ok := e.(emulators.CoreFilesUser)
+	if !ok {
+		return nil, errs.UsageOf(e.Name() + " loads no cores")
+	}
+	return user.CoreSystemFiles(core), nil
+}
+
 func newFilesListCmd(env *Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "list <name>",
+	var core string
+	cmd := &cobra.Command{
+		Use:   "list <name> [--core <c>]",
 		Short: "List the system files an emulator reads: their keys, which are required and which it has",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -70,13 +90,15 @@ func newFilesListCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out, err := files(env, e)
+			out, err := files(env, e, core)
 			if err != nil {
 				return err
 			}
 			return env.Print(out)
 		},
 	}
+	cmd.Flags().StringVar(&core, "core", "", "a core of a frontend (RetroArch): the files it reads, required when it needs them")
+	return cmd
 }
 
 func newFilesAddCmd(env *Env) *cobra.Command {
@@ -109,7 +131,7 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 					return err
 				}
 			}
-			out, err := files(env, e)
+			out, err := files(env, e, "")
 			if err != nil {
 				return err
 			}
