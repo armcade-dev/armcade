@@ -16,11 +16,11 @@ Adding a second emulator for a system means a new adapter, not new knowledge abo
 
 ### Classic systems
 
-Recognised (`internal/systems`, `classic()`) ahead of the emulators that will run them, and not yet among the systems
-the CLI reads (`With()`): they join them with their emulators, as every system there is expected to have one. A ROM
-comes plain or as the only file of a zip, of which only the header is inflated. No title is read from a ROM: the ones in
-headers are truncated and uppercase, so the file name gives it. A file with the extension that fails the check is not a
-game: a `.bin` is one only with a Mega Drive header, so a CD's track or another console's ROM named so is none.
+Consoles libretro cores run through [RetroArch](#retroarch) (`internal/systems`, `classic()`), tried after the others:
+their discs share extensions with the PlayStations', which keep them first. A ROM comes plain or as the only file of a
+zip, of which only the header is inflated. No title is read from a ROM: the ones in headers are truncated and
+uppercase, so the file name gives it. A file with the extension that fails the check is not a game: a `.bin` is one
+only with a Mega Drive header, so a CD's track or another console's ROM named so is none.
 
 | System | Files | Recognised by | Identity |
 |---|---|---|---|
@@ -297,7 +297,7 @@ remote catalog stays readable.
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | Mounted, for a build that demands it | An entry whose `install` has `"run": "mounted"` keeps its AppImage (`emulators/<name>/<name>-<version>-<arch>.AppImage`) and runs that file, for a build that only starts from its AppImage: DuckStation's official ones check `APPIMAGE` and a FUSE mount, and show an empty "Process Startup Failed" otherwise. It is the exception, and `run` handles the exit above for it: it starts the AppImage with SIGINT and SIGTERM ignored (Steam sends one, then the other a second later) and stays as its parent instead of `exec`ing it. The FUSE process inherits that and outlives Steam's signals; the emulator sets its own handlers and exits as asked; `run` then sends SIGHUP to what still runs the AppImage's file, which unmounts, and exits with the emulator's status (validated with DuckStation on the Odin: no core dump, nothing left mounted). Such a build shows no icon (`current.icon`), which is read from extracted files. One installed extracted before reads as not installed, and `run` installs it again |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install. RetroArch's cores come from the libretro buildbot: its `nightly/linux/<arch>/latest/.index-extended` lists every core's zip with its date, the core's version; it keeps only the newest |
+| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar, RetroArch): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install. RetroArch's cores come from the libretro buildbot: its `nightly/linux/<arch>/latest/.index-extended` lists every core's zip with its date, the core's version; it keeps only the newest |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -539,8 +539,13 @@ remote catalog stays readable.
 
 ### RetroArch
 
-- Model: one emulator, `retroarch`, that runs no system itself: it loads a libretro core. Video, audio, input, the
-  menu and saves are RetroArch's, so what every core shares is set with `--emulator retroarch`. Its builds are the
+- Model: one emulator, `retroarch`, that runs no system itself: it loads a libretro core, the second half of the
+  choice that runs a game (`games use <game> retroarch --core <c>`, `systems use <s> retroarch --core <c>`). A game
+  without a core of its own takes its system's when the system runs on RetroArch too, whichever build, else the
+  system's default: the first core recommended for it. The systems a build runs are those of the recommended cores.
+  Video, audio, input, the menu and saves are RetroArch's, so what every core shares is set with `--emulator
+  retroarch`; a core has no settings of its own yet. Not a `config` setting: game settings go by the game's
+  identity, which SNES or NES games lack, and a core is chosen for any game. Its builds are the
   catalog's like any other's (`retroarch`, `retroarch-system`); what it downloads from the libretro buildbot is the
   adapter's (`Frontend`), kept in `~/.local/share/retroarch/` and shared by all of them, so a build added or removed
   downloads nothing again. `emulators remove` leaves it, as saves.
@@ -550,8 +555,8 @@ remote catalog stays readable.
   headless. Installing any RetroArch build downloads what is missing of the buildbot's `assets.zip`, `info.zip`
   and `shaders_slang.zip` (some 300 MB unpacked) into `assets/`, `info/` and `shaders/`; one there is never
   downloaded again, as the buildbot rebuilds them daily: delete its folder to refresh it.
-- Cores: the libretro buildbot's nightly builds, in `cores/`, installed ahead with `emulators install retroarch
-  --core <c>`; `emulators update` updates them with any build. `emulators cores retroarch --system <s>` lists the
+- Cores: the libretro buildbot's nightly builds, in `cores/`, installed by `run` when the game's is missing (with
+  the resources, for a system's build), or ahead with `emulators install retroarch --core <c>`; `emulators update` updates them with any build. `emulators cores retroarch --system <s>` lists the
   ones to pick from: the recommended ones first, then every other core built for the device (named by its
   `.info`), which armcade runs as any other, unchecked. Nightly cores load in the stable RetroArch too, as its own
   Online Updater gives them: the libretro API is stable.
@@ -605,6 +610,10 @@ remote catalog stays readable.
   those keys, from `base.cfg` too, where RetroArch saved its copy of them.
 - Launch: `<AppRun> --config <base.cfg> --appendconfig <armcade.cfg> -L <core>_libretro.so <game>`, with
   `DISABLE_AUTO_UPDATES=1` for the AppImage's self-updater hook.
+- Validated by hand on the Odin 3 (buildbot nightly) and the Retroid Pocket Duo (this AppImage): Snes9x, mGBA,
+  Mupen64Plus-Next (Super Mario 64, GL 3.3 core context), DeSmuME, SwanStation and PCSX-ReARMed load their games,
+  zipped ones and CHDs included; the pad's binds, Start+Select, GL and Vulkan, a clean exit from Steam (RetroArch
+  ends on SIGTERM). Not yet through this armcade on a device, nor the Ozone menu and the pad from a Steam shortcut.
 
 ### RPCS3 (PS3)
 

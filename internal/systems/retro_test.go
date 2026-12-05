@@ -43,7 +43,7 @@ func TestABinWithoutAHeaderIsNoCartridge(t *testing.T) {
 		"an atari 7800 dump": append([]byte("\x01ATARI7800"), make([]byte, 118)...),
 		"a lynx dump":        []byte("LYNX\x00\x04"),
 	} {
-		if f, err := Recognise(everySystem(), write(t, "g.bin", data)); err == nil {
+		if f, err := Recognise(All(), write(t, "g.bin", data)); err == nil {
 			t.Errorf("%s named .bin: recognised as %s", name, f.System)
 		}
 	}

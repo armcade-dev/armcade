@@ -5,6 +5,7 @@ import (
 	"testing/fstest"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 func doctor(t *testing.T, env *Env) doctorOutput {
@@ -19,7 +20,7 @@ func doctor(t *testing.T, env *Env) doctorOutput {
 func TestDoctor(t *testing.T) {
 	env := testEnv(testDirs(t))
 	out := doctor(t, env)
-	if out.OK || len(out.Systems) != 9 || out.Systems[0].Emulator != "eden" || len(out.Device) != 0 {
+	if out.OK || len(out.Systems) != len(systems.All()) || out.Systems[0].Emulator != "eden" || len(out.Device) != 0 {
 		t.Errorf("nothing installed: %+v", out)
 	}
 	codes := map[errs.Code]bool{}

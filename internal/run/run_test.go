@@ -1,6 +1,7 @@
 package run
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/emulators/emulatorstest"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -385,5 +387,61 @@ func TestRunStartsASystemEmulatorFromItsPath(t *testing.T) {
 	}
 	if last, _, _ := f.runner.Last(); last.Emulator != "dolphin-system" || last.Status != StatusStarted {
 		t.Errorf("last run %+v", last)
+	}
+}
+
+// retroarch is a RetroArch build, built for this machine.
+var retroarch = emulators.Build{ID: "retroarch", Name: "RetroArch", Emulator: emulators.RetroArch{}, Entry: catalog.Entry{
+	Adapter: "retroarch", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: eden.Entry.Install.Origins},
+}}
+
+func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
+	f := newFixture(t, false, nil)
+	store := f.runner.Emulators.Store
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.InstallFile(retroarch, self, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	game := filepath.Join(filepath.Dir(f.game), "Crash.iso")
+	write(t, game, systemstest.PSXDisc("SCUS_944.26"))
+	f.chosen.Builds = emulators.NewBuilds(catalog.Catalog{Emulators: map[string]catalog.Entry{"retroarch": retroarch.Entry},
+		Defaults: map[string]map[platform.Arch]string{"psx": {platform.Current(): "retroarch"}}}, nil)
+	if err := f.chosen.UseForSystem("psx", choices.Choice{Emulator: "retroarch", Core: "pcsx_rearmed"}); err != nil {
+		t.Fatal(err)
+	}
+	f.runner.Pick = f.chosen.PickFor()
+	f.runner.Home = emulators.Home{Config: "/cfg", Data: t.TempDir()}
+	cores := emulators.CoresOf(emulators.RetroArch{}, f.runner.Home, store.Arch)
+	var installed []string
+	f.runner.InstallCore = func(b emulators.Build, core string) error {
+		installed = append(installed, b.ID+"/"+core)
+		if _, ok, err := cores.Find(core); err != nil || ok {
+			return err
+		}
+		zip := systemstest.Zip(map[string]string{emulators.CoreFile(core): string(emulatorstest.ELF(store.Arch))})
+		_, err := cores.Install(core, bytes.NewReader(zip), "2026-12-04")
+		return err
+	}
+	if err := f.runner.Run(game); err != nil || len(*f.calls) != 1 {
+		t.Fatalf("got %v and %d exec calls; want the game started", err, len(*f.calls))
+	}
+	core, err := cores.Path("pcsx_rearmed")
+	if err != nil || !slices.Equal(installed, []string{"retroarch/pcsx_rearmed"}) {
+		t.Fatalf("installed %v: %v", installed, err)
+	}
+	argv := (*f.calls)[0].argv
+	if !slices.Equal(argv[len(argv)-3:], []string{"-L", core, game}) || !slices.Contains(argv, "/cfg/retroarch/armcade/base.cfg") {
+		t.Errorf("argv %q", argv)
+	}
+
+	f.runner.InstallCore = nil
+	if err := os.RemoveAll(cores.Dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.runner.Run(game); errs.CodeOf(err) != errs.CodeCoreMissing {
+		t.Errorf("without an installer: got %v, want core_missing", err)
 	}
 }

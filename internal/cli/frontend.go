@@ -111,6 +111,23 @@ func installCores(ctx context.Context, env *Env, f emulators.Frontend, cores []s
 	return out, nil
 }
 
+// fetchCore installs what b's frontend lacks to load core, each only when missing: its resources (a system's build
+// has none of its own), the core at its newest build.
+func fetchCore(ctx context.Context, env *Env, b emulators.Build, core string) error {
+	f, err := frontendOf(b)
+	if err != nil {
+		return err
+	}
+	if err := installResources(ctx, env, b); err != nil {
+		return err
+	}
+	if _, ok, err := env.cores(f).Find(core); err != nil || ok {
+		return err
+	}
+	_, err = installCore(ctx, env, f, core, nil)
+	return err
+}
+
 // coresUpdate is what update did, or with --check would do, to a frontend's installed cores.
 type coresUpdate struct {
 	Emulator string       `json:"emulator"` // the frontend's adapter: "retroarch"

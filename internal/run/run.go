@@ -35,10 +35,14 @@ type Runner struct {
 	Check      func(emulators.Build) ([]*errs.Error, error) // what stops it from running (package check)
 	// Install installs a missing emulator (its latest release); nil reports it instead.
 	Install func(b emulators.Build) error
+	// InstallCore installs what b's frontend lacks to load core, each only when missing: its resources, the core
+	// (its newest build). nil reports a missing core instead.
+	InstallCore func(b emulators.Build, core string) error
 	// Prepare writes the config the emulator needs to run the game unattended (emulators.Preparer); nil skips it.
 	Prepare   func(emulators.Build) error
 	Emulators emulators.Installations
-	Arch      platform.Arch // the device's
+	Home      emulators.Home // where emulators keep their files, for their commands
+	Arch      platform.Arch  // the device's
 	Environ   []string
 	Exec      func(argv0 string, argv, envv []string) error // syscall.Exec in production
 	// Supervise starts a mounted build instead of Exec, staying until it is done (Supervise in production).
@@ -49,23 +53,25 @@ type Runner struct {
 
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
 // emulators chosen for them, the real environment and exec.
-func New(among []systems.System, store emulators.Store, chosen choices.Store,
+func New(among []systems.System, store emulators.Store, home emulators.Home, chosen choices.Store,
 	check func(emulators.Build) ([]*errs.Error, error), install func(emulators.Build) error,
-	prepare func(emulators.Build) error, logs string) Runner {
+	installCore func(emulators.Build, string) error, prepare func(emulators.Build) error, logs string) Runner {
 	return Runner{
-		Prepare:    prepare,
-		Systems:    among,
-		Pick:       chosen.PickFor(),
-		PickSystem: chosen.SystemPick,
-		Check:      check,
-		Install:    install,
-		Emulators:  emulators.NewInstallations(store),
-		Arch:       store.Arch,
-		Environ:    os.Environ(),
-		Exec:       syscall.Exec,
-		Supervise:  Supervise,
-		Now:        time.Now,
-		Logs:       logs,
+		Prepare:     prepare,
+		Systems:     among,
+		Pick:        chosen.PickFor(),
+		PickSystem:  chosen.SystemPick,
+		Check:       check,
+		Install:     install,
+		InstallCore: installCore,
+		Emulators:   emulators.NewInstallations(store),
+		Home:        home,
+		Arch:        store.Arch,
+		Environ:     os.Environ(),
+		Exec:        syscall.Exec,
+		Supervise:   Supervise,
+		Now:         time.Now,
+		Logs:        logs,
 	}
 }
 
@@ -96,8 +102,9 @@ const (
 	StatusFailed  Status = "failed"
 )
 
-// Plan checks everything the game at path (absolute) needs and builds its command. A missing emulator is
-// installed, but only once nothing else stops the game: no download for a game that cannot run anyway.
+// Plan checks everything the game at path (absolute) needs and builds its command. A missing emulator, or a
+// frontend's core, is installed, but only once nothing else stops the game: no download for a game that cannot run
+// anyway.
 func (r Runner) Plan(path string) (Plan, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return Plan{}, errs.New(errs.CodeGameMissing, errs.Params{"path": path}, "game file not found: "+path)
@@ -165,9 +172,27 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch})
+	core, err := r.core(build, pick.Core)
+	if err != nil {
+		return Plan{}, err
+	}
+	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch, Core: core, Home: r.Home})
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil
+}
+
+// core returns the file of the core b's frontend loads, installing what it lacks; "" for no core.
+func (r Runner) core(b emulators.Build, core string) (string, error) {
+	f, ok := b.Emulator.(emulators.Frontend)
+	if core == "" || !ok {
+		return "", nil
+	}
+	if r.InstallCore != nil {
+		if err := r.InstallCore(b, core); err != nil {
+			return "", err
+		}
+	}
+	return emulators.CoresOf(f, r.Home, r.Arch).Path(core)
 }
 
 // executable returns what runs b's installed version, tidying up first what an older armcade installed (Ready).

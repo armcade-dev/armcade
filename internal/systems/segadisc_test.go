@@ -43,16 +43,16 @@ func TestSegaCD(t *testing.T) {
 		"a chd":     {write(t, "g.chd", systemstest.CHD(track, "MODE1_RAW")), nil},
 		"a bin/cue": {filepath.Join(dir, "g.cue"), []string{filepath.Join(dir, "g.bin")}},
 	} {
-		f, err := Recognise(everySystem(), tt.path)
+		f, err := Recognise(All(), tt.path)
 		want := File{Path: tt.path, System: SegaCDID, Kind: KindGame, Parts: tt.parts}
 		if err != nil || !reflect.DeepEqual(f, want) {
 			t.Errorf("%s: got %+v, %v; want %+v", name, f, err, want)
 		}
-		if f, err := Recognise(All(), tt.path); errs.CodeOf(err) != errs.CodeGameUnknown {
-			t.Errorf("%s among the other systems: got %+v, %v; want game_unknown", name, f, err)
+		if f, err := Recognise(modern(Keys{}), tt.path); errs.CodeOf(err) != errs.CodeGameUnknown {
+			t.Errorf("%s among the modern systems: got %+v, %v; want game_unknown", name, f, err)
 		}
 	}
-	if f, err := Recognise(everySystem(), filepath.Join(dir, "g.bin")); err == nil {
+	if f, err := Recognise(All(), filepath.Join(dir, "g.bin")); err == nil {
 		t.Errorf("the track of a bin/cue on its own: recognised as %s", f.System)
 	}
 }
@@ -100,13 +100,13 @@ func TestDreamcast(t *testing.T) {
 		"a gd-rom chd":                  {write(t, "g.chd", systemstest.GDROM(data)), "", nil},
 		"a cdi":                         {write(t, "g.cdi", []byte("image")), "", nil},
 	} {
-		f, err := Recognise(everySystem(), tt.path)
+		f, err := Recognise(All(), tt.path)
 		if err != nil || f.System != DreamcastID || f.Identity != tt.identity || f.Title != "" ||
 			(tt.parts != nil && !slices.Equal(f.Parts, tt.parts)) {
 			t.Errorf("%s: got %+v, %v; want dreamcast, %q, parts %v", name, f, err, tt.identity, tt.parts)
 		}
-		if f, err := Recognise(All(), tt.path); errs.CodeOf(err) != errs.CodeGameUnknown {
-			t.Errorf("%s among the other systems: got %+v, %v; want game_unknown", name, f, err)
+		if f, err := Recognise(modern(Keys{}), tt.path); errs.CodeOf(err) != errs.CodeGameUnknown {
+			t.Errorf("%s among the modern systems: got %+v, %v; want game_unknown", name, f, err)
 		}
 	}
 }
@@ -152,12 +152,12 @@ func TestDiscsOfTheOtherSystemsAreStillTheirs(t *testing.T) {
 		"a ps2 iso":                {write(t, "g.iso", ps2), "ps2:SLUS-20062"},
 		"a psp chd":                {write(t, "g.chd", systemstest.CHD(psp, "")), "psp:ULUS10041"},
 	} {
-		if f, err := Recognise(everySystem(), tt.path); err != nil || f.Identity != tt.identity {
+		if f, err := Recognise(All(), tt.path); err != nil || f.Identity != tt.identity {
 			t.Errorf("%s: got %+v, %v; want %s", name, f, err, tt.identity)
 		}
 	}
 	bin := write(t, "g.bin", systemstest.RawBin(psx))
-	if f, err := Recognise(everySystem(), bin); errs.CodeOf(err) != errs.CodeGameUnknown {
+	if f, err := Recognise(All(), bin); errs.CodeOf(err) != errs.CodeGameUnknown {
 		t.Errorf("a psx track: got %+v, %v; want game_unknown", f, err)
 	}
 }
@@ -170,7 +170,7 @@ func TestCandidatesOfTheClassicSystems(t *testing.T) {
 		"/roms/g.gb":  {GBID, GBCID},
 		"/roms/g.gdi": {DreamcastID},
 	} {
-		if got := Candidates(everySystem(), path); !slices.Equal(got, want) {
+		if got := Candidates(All(), path); !slices.Equal(got, want) {
 			t.Errorf("Candidates(%q) = %v, want %v", path, got, want)
 		}
 	}

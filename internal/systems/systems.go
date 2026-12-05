@@ -69,13 +69,15 @@ type Keys struct {
 }
 
 // With returns every supported system, reading files with keys.
-func With(keys Keys) []System {
+func With(keys Keys) []System { return slices.Concat(modern(keys), classic()) }
+
+// modern returns the consoles of standalone emulators.
+func modern(keys Keys) []System {
 	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}, N3DS{}}
 }
 
-// classic returns the cartridge and CD consoles recognised ahead of their emulators. They are not in With yet:
-// every system there is expected to have an emulator (doctor and `systems list` report on each one), so these
-// join it when theirs arrive.
+// classic returns the cartridge and CD consoles libretro cores run. They come last: their discs share extensions
+// with the PlayStations', which are tried first.
 func classic() []System {
 	return slices.Concat(nintendoCartridges(), segaCartridges(), otherCartridges(), []System{SegaCD{}, Dreamcast{}})
 }

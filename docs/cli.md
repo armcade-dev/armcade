@@ -10,7 +10,7 @@ games (see [architecture](architecture.md#games-are-paths)).
 ```text
 armcade
 ├── version                                   v1  {version, api, arch}
-├── doctor                                    v1  each system's emulator and what stops it (as emulators list), a
+├── doctor                                    v1  each system's emulator (and core) and what stops it, a
 │                                                 Vulkan driver, 1 GiB free for armcade's data; ok: nothing found
 ├── device show                               v1  detected arch, page size, language, controllers (joysticks),
 │                                                 screens (connected outputs), Vulkan drivers
@@ -160,7 +160,7 @@ What runs a game is not in the listing, as it depends on the device and not on t
 `systems use`); for a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
 system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
 recommended core (`emulators cores`). Its `problems` list what `run` would have to solve or fail on today
-(`emulator_missing`, which `run` installs; `core_missing`; `system_files_missing`, `firmware_outdated`;
+(`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`, `firmware_outdated`;
 `emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
 `install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see

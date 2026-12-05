@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/emulators/emulatorstest"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -144,5 +145,36 @@ func TestRetroArchsCores(t *testing.T) {
 	got := RecommendedCores(RetroArch{}, systems.ID("psx"))
 	if len(got) < 2 || got[0].ID != "swanstation" || got[1].ID != "pcsx_rearmed" {
 		t.Errorf("psx: %+v, want SwanStation then PCSX-ReARMed", got)
+	}
+}
+
+// Every system RetroArch runs by default has a core recommended, and every system a core is recommended for is one
+// armcade recognises.
+func TestRetroArchsCoresCoverItsSystems(t *testing.T) {
+	c, err := catalog.Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[systems.ID]bool{}
+	for _, s := range systems.All() {
+		known[s.ID()] = true
+	}
+	for _, core := range (RetroArch{}).Cores() {
+		for _, s := range core.Systems {
+			if !known[s] {
+				t.Errorf("%s: system %q unknown", core.ID, s)
+			}
+		}
+	}
+	for system, byArch := range c.Defaults {
+		for arch, id := range byArch {
+			if b, ok := c.Emulators[id]; ok && b.Adapter == retroarchID &&
+				len(RecommendedCores(RetroArch{}, systems.ID(system))) == 0 {
+				t.Errorf("%s on %s: RetroArch with no core recommended", system, arch)
+			}
+		}
+	}
+	if c.Defaults["psx"][platform.ARM64] != "duckstation" {
+		t.Error("PSX games run with DuckStation unless chosen otherwise")
 	}
 }

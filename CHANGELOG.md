@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Classic consoles through RetroArch: NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master
+  System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket
+  (Color) and WonderSwan (Color), recognised by content; `run` installs the core a game needs. PlayStation games
+  can run on it too; DuckStation stays their default.
 - RetroArch (`retroarch`, `retroarch-system`), with its menu assets, core info and shaders from the libretro
   buildbot, shared by its builds. Setting: `controller`.
 - RetroArch's libretro cores, from the buildbot: `emulators cores` lists them for a picker, the recommended ones
