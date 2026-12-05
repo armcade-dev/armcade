@@ -40,6 +40,11 @@ game: a `.bin` is one only with a Mega Drive header, so a CD's track or another 
 | `atarilynx` | `.lnx` | Magic `LYNX` | — |
 | `ngp`, `ngpc` | `.ngp` `.ngc` `.ngpc` | SNK's licence text at 0; `ngpc` when the colour flag (`0x23`) is `0x10`, whatever the extension | — |
 | `wonderswan`, `wonderswancolor` | `.ws`, `.wsc` | Extension: the header is the ROM's last bytes, not read from a zip | — |
+| `segacd` | `.chd` `.cue` `.iso` | `SEGADISCSYSTEM` at the start of the data track. Parts: a `.cue`'s tracks | — |
+| `dreamcast` | `.gdi` `.cue` `.chd` `.cdi` | `.gdi`: a sheet (a count, then a line a track), its track files the parts. `.cue`: its third file, the GD-ROM's data track, starts with `SEGA SEGAKATANA `. `.chd`: GD-ROM metadata (`CHGD`), which a CD's CHD lacks. `.cdi`: extension | Product number of the boot sector, from a `.gdi` or `.cue`: `dreamcast:MK-51058`; none from a `.chd` or `.cdi` |
+
+The discs share `.chd`, `.cue` and `.iso` with the PlayStations, which are tried first and take only a disc whose
+file system says `PLAYSTATION` or `PSP GAME`; a GD-ROM CHD is not one `chd.Open` reads, so only `dreamcast` takes it.
 
 ## Emulators are builds
 

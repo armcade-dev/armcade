@@ -38,6 +38,42 @@ type Disc struct {
 
 // Open opens the CHD at path. Close it when done.
 func Open(path string) (*Disc, error) {
+	f, err := open(path)
+	if err != nil {
+		return nil, err
+	}
+	header := C.chd_get_header(f)
+	d := &Disc{f: f, hunkBytes: int64(header.hunkbytes), unitBytes: int64(header.unitbytes), hunkNum: -1}
+	if err := d.layout(); err != nil {
+		d.Close()
+		return nil, err
+	}
+	d.hunk = make([]byte, d.hunkBytes)
+	return d, nil
+}
+
+// IsGDROM reports whether the CHD at path is a GD-ROM, a Dreamcast disc: one whose tracks GD-ROM metadata
+// describes. Open refuses those, as a GD-ROM's game is not in its first track. A file that is no CHD is none.
+func IsGDROM(path string) (bool, error) {
+	f, err := open(path)
+	if errors.Is(err, ErrFormat) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	d := &Disc{f: f}
+	defer d.Close()
+	for _, tag := range []C.uint32_t{C.GDROM_TRACK_METADATA_TAG, C.GDROM_OLD_METADATA_TAG} {
+		if _, ok := d.metadata(tag); ok {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// open opens the CHD at path with libchdr.
+func open(path string) (*C.chd_file, error) {
 	if err := checkMagic(path); err != nil {
 		return nil, err
 	}
@@ -48,14 +84,7 @@ func Open(path string) (*Disc, error) {
 	if err := C.chd_open(cpath, C.CHD_OPEN_READ, nil, &f); failed(err) {
 		return nil, openError(err)
 	}
-	header := C.chd_get_header(f)
-	d := &Disc{f: f, hunkBytes: int64(header.hunkbytes), unitBytes: int64(header.unitbytes), hunkNum: -1}
-	if err := d.layout(); err != nil {
-		d.Close()
-		return nil, err
-	}
-	d.hunk = make([]byte, d.hunkBytes)
-	return d, nil
+	return f, nil
 }
 
 // checkMagic tells a file that is not a CHD (ErrFormat) from one libchdr fails to read (an I/O error), which

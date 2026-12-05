@@ -54,6 +54,29 @@ func TestOpenRejectsWhatIsNotACHDDisc(t *testing.T) {
 	}
 }
 
+func TestAGDROMIsToldFromACD(t *testing.T) {
+	image := systemstest.PS2Disc("SLUS_200.62")
+	for name, tt := range map[string]struct {
+		data []byte
+		want bool
+	}{
+		"a gd-rom":  {systemstest.GDROM(image), true},
+		"a cd":      {systemstest.CHD(image, "MODE1_RAW"), false},
+		"a dvd":     {systemstest.CHD(image, ""), false},
+		"not a chd": {[]byte("hello"), false},
+	} {
+		if got, err := chd.IsGDROM(write(t, tt.data)); err != nil || got != tt.want {
+			t.Errorf("%s: got %v, %v; want %v", name, got, err, tt.want)
+		}
+	}
+	if _, err := chd.Open(write(t, systemstest.GDROM(image))); !errors.Is(err, chd.ErrFormat) {
+		t.Errorf("Open on a gd-rom: %v, want ErrFormat", err)
+	}
+	if _, err := chd.IsGDROM(filepath.Join(t.TempDir(), "missing.chd")); err == nil {
+		t.Error("a missing file: no error")
+	}
+}
+
 func TestReadingPastTheEnd(t *testing.T) {
 	d, err := chd.Open(write(t, systemstest.CHD(systemstest.PS2Disc("SLUS_200.62"), "")))
 	if err != nil {
