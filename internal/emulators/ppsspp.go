@@ -39,6 +39,7 @@ type ppssppSetting struct {
 	setting, section, key string
 	values                map[string]string // armcade's value → what PPSSPP stores
 	def                   string            // PPSSPP's default, in armcade's values; "" when it has none fixed
+	auto                  string            // what PPSSPP stores for a default armcade has no value for: reads unset
 }
 
 var ppssppSettings = []ppssppSetting{
@@ -46,13 +47,13 @@ var ppssppSettings = []ppssppSetting{
 	// 1000 pixels wide or more, 1x below.
 	{config.RenderScale, "Graphics", "InternalResolution", map[string]string{
 		"1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7", "8": "8", "9": "9", "10": "10",
-	}, ""},
+	}, "", "0"},
 	// The PSP's system language (PSP_SYSTEMPARAM_LANGUAGE_*); its -1, the default, follows PPSSPP's own UI
 	// language.
 	{config.Language, "SystemParam", "GameLanguage", map[string]string{
 		"ja": "0", "en-US": "1", "fr-FR": "2", "es-ES": "3", "de-DE": "4", "it-IT": "5", "nl-NL": "6", "pt-PT": "7",
 		"ru-RU": "8", "ko-KR": "9", "zh-TW": "10", "zh-CN": "11",
-	}, ""},
+	}, "", "-1"},
 }
 
 // Settings: the internal resolution and the system language, for PPSSPP or a game.
@@ -104,10 +105,8 @@ func (PPSSPP) ReadSettings(home Home, at Place) (map[string]string, error) {
 		if !ok {
 			continue
 		}
-		for option, stored := range s.values {
-			if stored == raw {
-				values[s.setting] = option
-			}
+		if raw != s.auto {
+			readOption(values, s.setting, raw, s.values)
 		}
 	}
 	return values, nil

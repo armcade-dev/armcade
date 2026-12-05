@@ -145,9 +145,7 @@ func (MelonDS) ReadSettings(home Home, at Place) (map[string]string, error) {
 	}
 	for _, e := range melondsEnums {
 		if raw, ok := f.Get(e.table, e.name); ok {
-			if option, ok := optionOf(e.values, raw); ok {
-				values[e.key] = option
-			}
+			readOption(values, e.key, raw, e.values)
 		}
 	}
 	return values, nil

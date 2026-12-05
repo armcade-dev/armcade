@@ -27,7 +27,8 @@ type Configurable interface {
 	// only it has.
 	Settings() []config.Setting
 	// ReadSettings returns the value of each setting in the emulator's config, in armcade's values, its default
-	// included when the config says it uses it; a setting the config does not hold is left out. With a game (its
+	// included when the config says it uses it; a setting the config does not hold is left out, and one it holds
+	// with a value armcade has none for is under config.StoredKey, as stored (readOption). With a game (its
 	// identity), only the settings the game sets itself, over the emulator's.
 	ReadSettings(home Home, at Place) (map[string]string, error)
 	// ApplySettings writes values, already validated against Settings, into the emulator's config, or the game's
@@ -209,10 +210,8 @@ func readQtEnums(f *ini.File, enums []qtEnum, values map[string]string, perGame 
 			}
 			continue
 		}
-		for option, stored := range e.values {
-			if ok && stored == raw {
-				values[e.setting] = option
-			}
+		if ok {
+			readOption(values, e.setting, raw, e.values)
 		}
 	}
 }
@@ -362,6 +361,16 @@ func qtUnquote(v string) string {
 
 // onOff maps an on/off setting to the booleans DuckStation and ARMSX2 write.
 var onOff = map[string]string{"on": "true", "off": "false"}
+
+// readOption records what an emulator stored for key: armcade's value for raw, values mapping one to the other, or
+// raw itself under config.StoredKey when armcade has none for it, so it never reads as the default.
+func readOption(values map[string]string, key, raw string, options map[string]string) {
+	if option, ok := optionOf(options, raw); ok {
+		values[key] = option
+		return
+	}
+	values[config.StoredKey(key)] = raw
+}
 
 // optionOf returns armcade's value of what an emulator stored, values mapping one to the other.
 func optionOf(values map[string]string, stored string) (string, bool) {

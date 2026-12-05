@@ -91,7 +91,8 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		}
 		out := specsOutput{Emulator: t.ID, Game: t.Game, Settings: []specValue{}}
 		for i, s := range offered {
-			out.Settings = append(out.Settings, specValue{Setting: s, Value: values[i].Value, From: values[i].From})
+			out.Settings = append(out.Settings, specValue{Setting: s, Value: values[i].Value, Stored: values[i].Stored,
+				From: values[i].From})
 		}
 		return env.Print(out)
 	}
@@ -171,12 +172,13 @@ type specsOutput struct {
 	Settings []specValue `json:"settings"`
 }
 
-// specValue is a setting and its value in the emulator's config; "" when at the emulator's default. For a game,
-// From says whether the value is the game's own or the emulator's.
+// specValue is a setting and its value in the emulator's config; "" when at the emulator's default, or when it holds
+// one armcade has none for (Stored). For a game, From says whether the value is the game's own or the emulator's.
 type specValue struct {
 	config.Setting
-	Value string        `json:"value"`
-	From  config.Source `json:"from,omitempty"`
+	Value  string        `json:"value"`
+	Stored string        `json:"stored,omitempty"`
+	From   config.Source `json:"from,omitempty"`
 }
 
 func (o specsOutput) String() string {
@@ -190,9 +192,13 @@ func (o specsOutput) String() string {
 		if len(s.Options) > 0 {
 			accepts = strings.Join(s.Options, " ")
 		}
-		rows[i] = []string{key, s.Value, s.Help, accepts}
+		value := s.Value
+		if s.Stored != "" {
+			value = s.Stored + " (the emulator's own)"
+		}
+		rows[i] = []string{key, value, s.Help, accepts}
 		if o.Game != "" {
-			rows[i] = []string{key, s.Value, string(s.From), s.Help, accepts}
+			rows[i] = []string{key, value, string(s.From), s.Help, accepts}
 		}
 	}
 	if o.Game != "" {
@@ -205,7 +211,10 @@ type valueOutput config.Value
 
 func (o valueOutput) String() string {
 	value := o.Value
-	if value == "" {
+	switch {
+	case o.Stored != "":
+		value = o.Stored + " (the emulator's own, armcade has no value for it)"
+	case value == "":
 		value = "(emulator's default)"
 	}
 	if o.From == config.SourceEmulator {

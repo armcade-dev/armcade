@@ -108,6 +108,8 @@ func (RPCS3) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if raw, ok := yamlGet(doc, "Video", "Resolution Scale"); ok {
 		if pct, err := strconv.Atoi(raw); err == nil && pct%25 == 0 && pct >= 50 && float64(pct) <= rpcs3MaxScale*100 {
 			values[config.RenderScale] = strconv.FormatFloat(float64(pct)/100, 'f', -1, 64)
+		} else {
+			values[config.StoredKey(config.RenderScale)] = raw
 		}
 	}
 	for _, s := range []struct {
@@ -119,9 +121,7 @@ func (RPCS3) ReadSettings(home Home, at Place) (map[string]string, error) {
 		{config.Region, "System", "License Area", rpcs3Regions},
 	} {
 		if raw, ok := yamlGet(doc, s.section, s.native); ok {
-			if option, ok := optionOf(s.values, raw); ok {
-				values[s.key] = option
-			}
+			readOption(values, s.key, raw, s.values)
 		}
 	}
 	if at.Game == "" {

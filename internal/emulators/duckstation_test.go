@@ -1,6 +1,7 @@
 package emulators
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -94,6 +95,22 @@ func TestDuckStationAspectRatioIsItsName(t *testing.T) {
 	g, _ := DuckStation{}.ReadSettings(home, Place{Game: crash})
 	if o[config.AspectRatio] != "stretch" || g[config.AspectRatio] != "auto" {
 		t.Errorf("read back %v and %v", o, g)
+	}
+}
+
+func TestDuckStationValuesArmcadeHasNoneForReadAsTheyAre(t *testing.T) {
+	home := Home{Data: t.TempDir()}
+	path := filepath.Join(home.Data, "duckstation", "settings.ini")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("[GPU]\nResolutionScale=0\n[Display]\nAspectRatio=PAR 1:1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := DuckStation{}.ReadSettings(home, Place{})
+	want := map[string]string{config.StoredKey(config.RenderScale): "0", config.StoredKey(config.AspectRatio): "PAR 1:1"}
+	if !maps.Equal(got, want) {
+		t.Errorf("read %v, want %v", got, want)
 	}
 }
 

@@ -202,16 +202,14 @@ func (DuckStation) ReadSettings(home Home, at Place) (map[string]string, error) 
 	}
 	if raw, ok := f.Get("GPU", "ResolutionScale"); ok && duckstationScales[raw] != "" {
 		values[config.RenderScale] = raw
+	} else if ok {
+		values[config.StoredKey(config.RenderScale)] = raw
 	}
 	if raw, ok := f.Get("Display", "AspectRatio"); ok {
-		if option, ok := optionOf(duckstationAspectRatios, raw); ok {
-			values[config.AspectRatio] = option
-		}
+		readOption(values, config.AspectRatio, raw, duckstationAspectRatios)
 	}
 	if raw, ok := f.Get("GPU", "WidescreenHack"); ok {
-		if option, ok := optionOf(onOff, raw); ok {
-			values[config.Widescreen] = option
-		}
+		readOption(values, config.Widescreen, raw, onOff)
 	}
 	return values, nil
 }

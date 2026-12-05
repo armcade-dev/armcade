@@ -1,0 +1,148 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "dolphin",
+    "settings": [
+      {
+        "key": "controller",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "steam"
+        ],
+        "help": "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches",
+        "native": "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)",
+        "value": ""
+      },
+      {
+        "key": "render_scale",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12"
+        ],
+        "default": "1",
+        "help": "internal resolution, as a multiple of the console's (0.75 is three quarters of it)",
+        "native": "GFX.ini [Settings] InternalResolution",
+        "value": ""
+      },
+      {
+        "key": "async_shaders",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "build shaders in the background, so the game does not stop for them: less stutter",
+        "native": "GFX.ini [Settings] ShaderCompilationMode",
+        "value": ""
+      },
+      {
+        "key": "precompile_shaders",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "build the shaders cached by earlier runs before the game starts: a longer start, less stutter",
+        "native": "GFX.ini [Settings] WaitForShadersBeforeStarting",
+        "value": ""
+      },
+      {
+        "key": "aspect_ratio",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "auto",
+          "4:3",
+          "16:9",
+          "stretch"
+        ],
+        "default": "auto",
+        "help": "shape of the picture: the game's own (auto), forced 4:3 or 16:9, or stretched to the screen",
+        "native": "GFX.ini [Settings] AspectRatio",
+        "value": "",
+        "stored": "4"
+      },
+      {
+        "key": "language",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "en-US",
+          "fr-FR",
+          "de-DE",
+          "it-IT",
+          "es-ES",
+          "nl-NL"
+        ],
+        "default": "en-US",
+        "help": "language of the console's system and of games that follow it",
+        "systems": [
+          "gc"
+        ],
+        "native": "Dolphin.ini [Core] SelectedLanguage",
+        "value": ""
+      },
+      {
+        "key": "language",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "ja",
+          "en-US",
+          "fr-FR",
+          "de-DE",
+          "it-IT",
+          "es-ES",
+          "nl-NL",
+          "ko-KR",
+          "zh-CN",
+          "zh-TW"
+        ],
+        "default": "en-US",
+        "help": "language of the console's system and of games that follow it",
+        "systems": [
+          "wii"
+        ],
+        "native": "the Wii NAND's SYSCONF IPL.LNG",
+        "value": ""
+      }
+    ]
+  }
+}

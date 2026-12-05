@@ -109,3 +109,23 @@ func TestSetDefaultControllerBindsSteamsPad(t *testing.T) {
 		}
 	}
 }
+
+func TestAValueArmcadeHasNoneForReadsAsStoredNotDefault(t *testing.T) {
+	home := emulators.Home{Config: t.TempDir(), Data: t.TempDir()}
+	dolphin := config.EmulatorTarget("dolphin")
+	if _, err := Set(home, dolphin, config.AspectRatio, "16:9"); err != nil {
+		t.Fatal(err)
+	}
+	game := filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GALE01.ini")
+	if err := os.MkdirAll(filepath.Dir(game), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(game, []byte("[Video_Settings]\nAspectRatio = 4\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	v, err := Get(home, config.GameTarget("dolphin", "gc:GALE01"), config.AspectRatio)
+	want := config.Value{Key: config.AspectRatio, Stored: "4", From: config.SourceGame}
+	if err != nil || v.Key != want.Key || v.Value != "" || v.Stored != want.Stored || v.From != want.From {
+		t.Errorf("got %+v, %v; want %+v", v, err, want)
+	}
+}

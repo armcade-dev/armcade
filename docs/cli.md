@@ -18,7 +18,9 @@ armcade
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program
 │                                                 (eden-nightly's are eden's); specs: what it takes, the values each
-│                                                 accepts and the one it has (one call for a settings screen).
+│                                                 accepts and the one it has (one call for a settings screen); one
+│                                                 set in the emulator's menu to a value armcade has none for gives
+│                                                 value "" and stored: the emulator's own text, as it holds it.
 │                                                 --game: the game's own, over the emulator's; each value says
 │                                                 where it comes from (from: game|emulator). --system: one of the
 │                                                 emulator's systems, for a setting each holds on its own (Dolphin's
