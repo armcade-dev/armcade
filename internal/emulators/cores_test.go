@@ -73,7 +73,7 @@ func TestCoresAreInstalledOneVersionEachInRetroArchsDataFolder(t *testing.T) {
 }
 
 func TestCoreStatusesAreTheRecommendedInOrderThenTheOtherInstalled(t *testing.T) {
-	s := testCores(t, platform.Current())
+	s := testCores(t, platform.AMD64) // where the buildbot builds every recommended core
 	installCore(t, s, "snes9x", "2026-01-02")
 	installCore(t, s, "2048", "2026-01-03")
 	got, err := s.Statuses()
@@ -96,6 +96,19 @@ func TestCoreStatusesAreTheRecommendedInOrderThenTheOtherInstalled(t *testing.T)
 	if last := got[len(got)-1]; last.ID != "2048" || last.Name != "2048" || last.Systems != nil ||
 		last.Installed != "2026-01-03" {
 		t.Errorf("the other installed core: got %+v", last)
+	}
+}
+
+func TestCoreStatusesLeaveOutTheCoresNotBuiltForTheDevice(t *testing.T) {
+	s := testCores(t, platform.ARM64)
+	installCore(t, s, "sameboy", "2026-01-02") // copied by hand: shown, as any installed core
+	got, err := s.Statuses()
+	if err != nil {
+		t.Fatal(err)
+	}
+	has := func(id string) bool { return slices.ContainsFunc(got, func(c CoreStatus) bool { return c.ID == id }) }
+	if has("bsnes_hd_beta") || !has("sameboy") || !has("snes9x") {
+		t.Errorf("aarch64 offers %v", got)
 	}
 }
 
