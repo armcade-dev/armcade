@@ -14,6 +14,23 @@ interfaces. Each emulator adapter translates that vocabulary into its own config
 
 Adding a second emulator for a system means a new adapter, not new knowledge about BIOS or game files.
 
+### Classic systems
+
+Recognised (`internal/systems`, `classic()`) ahead of the emulators that will run them, and not yet among the systems
+the CLI reads (`With()`): they join them with their emulators, as every system there is expected to have one. A ROM
+comes plain or as the only file of a zip, of which only the header is inflated. No title is read from a ROM: the ones in
+headers are truncated and uppercase, so the file name gives it. A file with the extension that fails the check is not a
+game.
+
+| System | Files | Recognised by | Identity |
+|---|---|---|---|
+| `nes` | `.nes` `.unf` `.unif` `.fds` | Magic: iNES `NES\x1A`, `UNIF`, a disk's `FDS\x1A` or `\x01*NINTENDO-HVC*` | — |
+| `snes` | `.sfc` `.smc` | Extension, 32 KiB or more: no magic, and the header's checksum is wrong in hacks that run | — |
+| `gb`, `gbc` | `.gb` `.gbc` | Header checksum (`0x14D`). `gbc` when the CGB flag (`0x143`) is `0xC0`, Color only, or the file is a `.gbc` | — |
+| `gba` | `.gba` | Fixed byte `0x96` at `0xB2` and the header's complement check (`0xBD`) | Game code: `gba:AMKE` |
+| `n64` | `.z64` `.n64` `.v64` | First four bytes, in any of the three byte orders, whatever the extension | Game code at `0x3B`: `n64:NSME` |
+| `virtualboy` | `.vb` | Extension | — |
+
 ## Emulators are builds
 
 What the user picks is one name, an emulator: a **build** of a program (`eden`, `eden-gcc`, `eden-nightly`,

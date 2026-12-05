@@ -73,6 +73,13 @@ func With(keys Keys) []System {
 	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}, N3DS{}}
 }
 
+// classic returns the cartridge and CD consoles recognised ahead of their emulators. They are not in With yet:
+// every system there is expected to have an emulator (doctor and `systems list` report on each one), so these
+// join it when theirs arrive.
+func classic() []System {
+	return nintendoCartridges()
+}
+
 // Recognise identifies the game at path among the given systems: a file, a zip holding a Zipped system's file, or a
 // folder a FolderSystem's marker says is a game.
 func Recognise(among []System, path string) (File, error) {
