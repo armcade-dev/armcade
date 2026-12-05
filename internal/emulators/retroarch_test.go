@@ -216,3 +216,39 @@ func TestRetroArchCfgEditsInPlace(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestRetroArchAchievementsRoundTrip(t *testing.T) {
+	home := retroarchHome(t)
+	r := RetroArch{}
+	if s, err := r.ReadAchievements(home); err != nil || s.Account != (Achievements{}) || s.Enabled || !s.Hardcore {
+		t.Errorf("before: %+v, %v (hardcore is RetroArch's default)", s, err)
+	}
+	ana := Achievements{User: "ana", Token: "tok"}
+	if err := r.SetAchievements(home, ana); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := r.ReadAchievements(home); s.Account != ana || !s.Enabled {
+		t.Errorf("signed in: %+v", s)
+	}
+	cfg := retroarchArmcadeCfg(home)
+	if info, err := os.Stat(cfg); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("armcade.cfg holds the token: %v, %v", info, err)
+	}
+	// RetroArch saved the appended account into base.cfg, and the user turned hardcore off in its menu.
+	base := "cheevos_username = \"ana\"\ncheevos_token = \"tok\"\ncheevos_hardcore_mode_enable = \"false\"\n"
+	if err := os.WriteFile(retroarchBaseCfg(home), []byte(base), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := r.ReadAchievements(home); s.Hardcore {
+		t.Errorf("hardcore off in base.cfg: %+v", s)
+	}
+	if err := r.SetAchievements(home, Achievements{}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := r.ReadAchievements(home); s.Account != (Achievements{}) || s.Enabled {
+		t.Errorf("signed out: %+v", s)
+	}
+	if got := readFile(t, retroarchBaseCfg(home)); strings.Contains(got, "tok") || !strings.Contains(got, "hardcore") {
+		t.Errorf("base.cfg after signing out: %q", got)
+	}
+}

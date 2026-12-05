@@ -270,3 +270,44 @@ func retroarchForget(home Home, keys []string) error {
 	}
 	return nil
 }
+
+// SetAchievements writes the account into armcade.cfg (cheevos_username, cheevos_token, cheevos_enable), where it
+// wins over what RetroArch keeps in base.cfg. Signing out also removes the copy RetroArch saved there. Hardcore
+// (cheevos_hardcore_mode_enable, on by default in RetroArch) is left as it is.
+func (RetroArch) SetAchievements(home Home, a Achievements) error {
+	if a.User == "" {
+		if err := retroarchForget(home, []string{"cheevos_username", "cheevos_token"}); err != nil {
+			return err
+		}
+		return editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) { f.set("cheevos_enable", "false") })
+	}
+	return editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) {
+		f.set("cheevos_username", a.User)
+		f.set("cheevos_token", a.Token)
+		f.set("cheevos_enable", "true")
+	})
+}
+
+// ReadAchievements reads the account from armcade.cfg, and hardcore from it or, as RetroArch's own setting, from
+// base.cfg.
+func (RetroArch) ReadAchievements(home Home) (AchievementsState, error) {
+	f, err := readRetroarchCfg(retroarchArmcadeCfg(home))
+	if err != nil {
+		return AchievementsState{}, err
+	}
+	base, err := readRetroarchCfg(retroarchBaseCfg(home))
+	if err != nil {
+		return AchievementsState{}, err
+	}
+	var s AchievementsState
+	s.Account.User, _ = f.get("cheevos_username")
+	s.Account.Token, _ = f.get("cheevos_token")
+	enabled, _ := f.get("cheevos_enable")
+	hardcore, ok := f.get("cheevos_hardcore_mode_enable")
+	if !ok {
+		hardcore, ok = base.get("cheevos_hardcore_mode_enable")
+	}
+	s.Enabled = enabled == "true"
+	s.Hardcore = !ok || hardcore == "true" // RetroArch's default is on
+	return s, nil
+}

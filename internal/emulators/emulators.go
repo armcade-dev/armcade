@@ -110,6 +110,7 @@ var (
 	_ Configurable     = RetroArch{}
 	_ Preparer         = RetroArch{}
 	_ Frontend         = RetroArch{}
+	_ AchievementsUser = RetroArch{}
 	_ CoreFilesUser    = RetroArch{}
 )
 
