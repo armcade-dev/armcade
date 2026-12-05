@@ -57,6 +57,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- A setting changed in the emulator's own menu to a value armcade has none for (Dolphin's custom aspect ratio,
+  DuckStation's automatic resolution) no longer reads as the default: `config get` and `specs` give it in `stored`,
+  as the emulator holds it, with `value` "". PPSSPP's auto resolution and its UI-following language still read
+  unset, as they are its defaults.
 - PlayStation games start again: DuckStation's builds only run from their AppImage, so armcade keeps it instead of
   extracting it (`"run": "mounted"` in the catalog). A DuckStation installed before is installed again by the next
   `run`. Closing a game from Steam no longer makes it dump core: `run` keeps its mount until it has exited.

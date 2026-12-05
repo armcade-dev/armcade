@@ -30,6 +30,8 @@ func TestJSONContract(t *testing.T) {
 	write(t, filepath.Join(roms, "manuals.zip"), string(systemstest.Zip(map[string]string{"manual.pdf": "pdf"})))
 	keys := filepath.Join(t.TempDir(), "prod.keys")
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
+	// Set in Dolphin's own menu to a value armcade has none for (Custom): it reads as native, not as the default.
+	write(t, filepath.Join(dirs.UserConfig, "dolphin-emu", "GFX.ini"), "[Settings]\nAspectRatio = 4\n")
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +54,8 @@ func TestJSONContract(t *testing.T) {
 		{"config-set", []string{"config", "set", "--emulator", "eden", "language", "es-ES"}},
 		{"config-get", []string{"config", "get", "--emulator", "eden", "language"}},
 		{"config-specs", []string{"config", "specs", "--emulator", "eden"}},
+		{"config-get-stored", []string{"config", "get", "--emulator", "dolphin", "aspect_ratio"}},
+		{"config-specs-stored", []string{"config", "specs", "--emulator", "dolphin"}},
 		{"config-set-game", []string{"config", "set", "--emulator", "eden", "--game", mk8, "render_scale", "2"}},
 		{"config-specs-game", []string{"config", "specs", "--emulator", "eden", "--game", mk8}},
 		{"systems-use", []string{"systems", "use", "switch", "eden-nightly"}}, // a system's own choice, not the catalog default

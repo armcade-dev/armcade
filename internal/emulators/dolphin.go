@@ -202,12 +202,9 @@ func (Dolphin) ReadSettings(home Home, at Place) (map[string]string, error) {
 		}
 		if s.values == nil {
 			values[s.setting] = raw
+			continue
 		}
-		for option, stored := range s.values {
-			if stored == raw {
-				values[s.setting] = option
-			}
-		}
+		readOption(values, s.setting, raw, s.values)
 	}
 	return values, nil
 }

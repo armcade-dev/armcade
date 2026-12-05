@@ -109,10 +109,10 @@ func Get(home emulators.Home, t config.Target, key string) (config.Value, error)
 			return config.Value{}, err
 		}
 		got = append(got, values[key])
-		bySystem[system] = values[key].Value
+		bySystem[system] = values[key].Value + values[key].Stored
 	}
 	for _, v := range got[1:] {
-		if v.Value != got[0].Value {
+		if v.Value != got[0].Value || v.Stored != got[0].Stored {
 			return config.Value{}, errs.New(errs.CodeSettingDiffers, errs.Params{"key": key, "values": bySystem},
 				fmt.Sprintf("%s differs between systems (%v): ask for one with --system", key, bySystem))
 		}
@@ -167,11 +167,13 @@ func read(home emulators.Home, t config.Target, system systems.ID) (map[string]c
 	}
 	out := map[string]config.Value{}
 	for _, key := range keys(Supported(emulatorOf(t))) {
-		v := config.Value{Key: key, Value: emulator[key]}
+		v := config.Value{Key: key, Value: emulator[key], Stored: emulator[config.StoredKey(key)]}
 		if t.Scope == config.ScopeGame {
 			v.From = config.SourceEmulator
-			if own, ok := game[key]; ok {
-				v.Value, v.From = own, config.SourceGame
+			own, ok := game[key]
+			stored, set := game[config.StoredKey(key)]
+			if ok || set {
+				v.Value, v.Stored, v.From = own, stored, config.SourceGame
 			}
 		}
 		out[key] = v

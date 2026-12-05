@@ -243,21 +243,21 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 		values[config.Controller] = "steam"
 	}
 	if raw, ok := f.Get("EmuCore/GS", "upscale_multiplier"); ok {
+		scale := raw
 		if v, err := strconv.ParseFloat(raw, 64); err == nil {
-			if scale := strconv.FormatFloat(v, 'f', -1, 64); slices.Contains(armsx2Scales, scale) {
-				values[config.RenderScale] = scale
-			}
+			scale = strconv.FormatFloat(v, 'f', -1, 64) // a float in any form: 2, 2.0
+		}
+		if slices.Contains(armsx2Scales, scale) {
+			values[config.RenderScale] = scale
+		} else {
+			values[config.StoredKey(config.RenderScale)] = raw
 		}
 	}
 	if raw, ok := f.Get("EmuCore/GS", "AspectRatio"); ok {
-		if option, ok := optionOf(armsx2AspectRatios, raw); ok {
-			values[config.AspectRatio] = option
-		}
+		readOption(values, config.AspectRatio, raw, armsx2AspectRatios)
 	}
 	if raw, ok := f.Get("EmuCore", "EnableWideScreenPatches"); ok {
-		if option, ok := optionOf(onOff, raw); ok {
-			values[config.Widescreen] = option
-		}
+		readOption(values, config.Widescreen, raw, onOff)
 	}
 	return values, nil
 }
