@@ -63,13 +63,6 @@ armcade
 │                                                 it recommends, a system's best first, then the other installed
 │                                                 ones, {id, name, systems, installed}
 │   ├── show <name>                           v1  version, required system files (present, version, region)
-│   ├── cores <name> [--system <s>]           v1  the cores a frontend (RetroArch, any of its builds) can load, for
-│                                                 a picker: those recommended for the system first (any system's
-│                                                 without one), then every other one built for the device, by ID:
-│                                                 {emulator, system, cores: [{id, name, recommended, systems,
-│                                                 latest, installed}]}, leaving out recommended ones the
-│                                                 buildbot does not build for it; offline, every recommended and
-│                                                 installed one, without latest
 │   ├── install <name> [--version <v>] [--from <file>] [--core <c>]…
 │                                             v1  latest upstream release of that emulator, the one tagged <v>,
 │                                                 or a local AppImage, replacing the installed one; a build's
@@ -164,7 +157,7 @@ What runs a game is not in the listing, as it depends on the device and not on t
 `emulator`, the one `run` would use, and `emulator_choice`, why (`game`, `system` or `default`, see `games use` and
 `systems use`); for a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
 system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
-recommended core (`emulators cores`). Its `problems` list what `run` would have to solve or fail on today
+recommended core (`emulators list` gives them). Its `problems` list what `run` would have to solve or fail on today
 (`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`, `firmware_outdated`;
 `emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in

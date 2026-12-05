@@ -14,8 +14,9 @@ All notable changes to this project are documented in this file. The format is b
   can run on it too; DuckStation stays their default.
 - RetroArch (`retroarch`, `retroarch-system`), with its menu assets, core info and shaders from the libretro
   buildbot, shared by its builds. Setting: `controller`.
-- RetroArch's libretro cores, from the buildbot: `emulators cores` lists them for a picker, the recommended ones
-  first; `emulators install retroarch --core <c>` installs one, `emulators update` updates them.
+- RetroArch's libretro cores, from the buildbot: `emulators list` gives the recommended ones, a system's best
+  first, and the installed ones; `emulators install retroarch --core <c>` installs one, `emulators update` updates
+  them.
 - The core RetroArch runs a system's or a game's games with: `--core` on `systems use` and `games use`; a game without
   one takes its system's, else the system's first recommended core. `core` and `core_choice` in `games show`,
   `games use`, `systems list` and `systems use`.

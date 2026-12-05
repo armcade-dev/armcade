@@ -561,14 +561,14 @@ remote catalog stays readable.
   headless. Installing any RetroArch build downloads what is missing of the buildbot's `assets.zip`, `info.zip`
   and `shaders_slang.zip` (some 300 MB unpacked) into `assets/`, `info/` and `shaders/`; one there is never
   downloaded again, as the buildbot rebuilds them daily: delete its folder to refresh it.
-- Cores: the libretro buildbot's nightly builds, in `cores/`, installed by `run` when the game's is missing (with
-  the resources, for a system's build), or ahead with `emulators install retroarch --core <c>`; `emulators update` updates them with any build. `emulators cores retroarch --system <s>` lists the
-  ones to pick from: the recommended ones first, then every other core built for the device (named by its
-  `.info`), which armcade runs as any other, unchecked. Nightly cores load in the stable RetroArch too, as its own
-  Online Updater gives them: the libretro API is stable.
+- Cores: the libretro buildbot's nightly builds, in `cores/`, installed by `run` when the game's is missing (with the
+  resources, for a system's build), or ahead with `emulators install retroarch --core <c>`; `emulators update` updates
+  them with any build. `emulators list` gives the recommended ones and the installed ones; any other core the buildbot
+  builds installs by its ID (`--core <c>`) and runs as any other, unchecked. Nightly cores load in the stable RetroArch
+  too, as its own Online Updater gives them: the libretro API is stable.
 - Which cores armcade recommends: `internal/emulators/retroarch_cores.json`, the adapter's: every core known to
-  run each system (after blip's list), best first. `emulators cores` leaves out those the buildbot does not build
-  for the device:
+  run each system (after blip's list), best first. One the buildbot does not build for the device fails to install
+  (`not_found`):
 
   | Systems | Cores, default first |
   |---|---|

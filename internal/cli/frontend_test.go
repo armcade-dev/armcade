@@ -21,7 +21,6 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators/emulatorstest"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
-	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
@@ -251,57 +250,6 @@ func TestEmulatorsInstallRefusesACoreItCannotInstall(t *testing.T) {
 		if got := decode(t, lastLine(r.stdout)); got.Error == nil || got.Error.Code != tt.code {
 			t.Errorf("%s: got %q, want %s", name, r.stdout, tt.code)
 		}
-	}
-}
-
-func TestEmulatorsCoresOffersTheRecommendedOnesFirst(t *testing.T) {
-	b := newBuildbot(t)
-	env := b.env(t)
-	if r := runEnv(t, env, nil, "emulators", "install", "retroarch", "--core", "2048"); r.code != ExitOK {
-		t.Fatalf("code %d, stderr %q", r.code, r.stderr)
-	}
-	cores := func(env *Env, args ...string) []coreOffer {
-		t.Helper()
-		r := runEnv(t, env, nil, append([]string{"--json", "emulators", "cores", "retroarch-nightly"}, args...)...)
-		var out coresOutput
-		if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil || r.code != ExitOK || out.Emulator != "retroarch" {
-			t.Fatalf("code %d, stdout %q", r.code, r.stdout)
-		}
-		return out.Cores
-	}
-	want := []coreOffer{
-		{ID: "swanstation", Name: "SwanStation", Recommended: true, Systems: []systems.ID{"psx"}, Latest: "2026-12-04"},
-		{ID: "pcsx_rearmed", Name: "PCSX-ReARMed", Recommended: true, Systems: []systems.ID{"psx"}, Latest: "2026-12-01"},
-		{ID: "2048", Name: "2048", Latest: "2026-12-02", Installed: "2026-12-02"},
-	}
-	if got := cores(env, "--system", "psx"); !reflect.DeepEqual(got, want) {
-		t.Errorf("psx: got %+v\nwant %+v", got, want)
-	}
-	all := cores(env)
-	ids := make([]string, 0, len(all))
-	for _, c := range all {
-		ids = append(ids, c.ID)
-	}
-	if want := []string{"swanstation", "pcsx_rearmed", "2048"}; !slices.Equal(ids, want) {
-		t.Errorf("every system: got %v, want %v: the recommended ones the buildbot builds, then the others", ids, want)
-	}
-	info := filepath.Join(env.Dirs.UserData, "retroarch", "info", "2048_libretro.info")
-	if err := os.WriteFile(info, []byte("display_name = \"x\"\ncorename = \"2048 Puzzle\"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	env.HTTP = &http.Client{Transport: offline{}}
-	recommended := emulators.RecommendedCores(emulators.RetroArch{}, "psx")
-	offline := make([]coreOffer, 0, len(recommended)+1) // every recommended one: which the buildbot builds is unknown
-	for _, c := range recommended {
-		offline = append(offline, coreOffer{ID: c.ID, Name: c.Name, Recommended: true, Systems: c.Systems})
-	}
-	offline = append(offline, coreOffer{ID: "2048", Name: "2048 Puzzle", Installed: "2026-12-02"}) // named by its .info
-	if got := cores(env, "--system", "psx"); !reflect.DeepEqual(got, offline) {
-		t.Errorf("offline: got %+v\nwant %+v", got, offline)
-	}
-	r := runEnv(t, env, nil, "--json", "emulators", "cores", "eden")
-	if got := decode(t, r.stdout); got.Error == nil || got.Error.Code != errs.CodeUsage {
-		t.Errorf("eden: got %q, want usage", r.stdout)
 	}
 }
 
