@@ -73,10 +73,10 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   (Dolphin `-C` overrides, Eden and ARMSX2 prepared before each run).
 - [x] **RetroAchievements**: `retroachievements login|status|logout` ([design](retroachievements.md)), the
   account written into ARMSX2, Dolphin (over HTTP: its AppImage cannot reach HTTPS), DuckStation and PPSSPP.
-  - [ ] Validate on the Odin with a real account.
+  - [x] DuckStation validated with a real account (Retroid Pocket Duo).
+  - [ ] Validate ARMSX2, Dolphin and PPSSPP with a real account, signed in by `ra login`.
   - [ ] `hardcore` as armcade's choice, written into every emulator.
-  - [ ] DuckStation: its token is encrypted with a key from `/etc/machine-id` and the user.
-  - [ ] Dolphin, once its AppImage verifies HTTPS (an upstream fix in `Common/HttpRequest.cpp`).
+  - [ ] Dolphin over HTTPS, once its AppImage verifies it (an upstream fix in `Common/HttpRequest.cpp`).
 - [x] **DuckStation** (PlayStation): rolling `latest` and `preview` AppImages (aarch64, x86_64); BIN/CUE, CHD, ISO by
   serial; BIOS as a required system file; `controller`, `render_scale`, per game too; `run --bios psx`.
   - [ ] `.m3u` multi-disc games, PBP, ECM.
