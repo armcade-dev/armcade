@@ -20,7 +20,7 @@ Recognised (`internal/systems`, `classic()`) ahead of the emulators that will ru
 the CLI reads (`With()`): they join them with their emulators, as every system there is expected to have one. A ROM
 comes plain or as the only file of a zip, of which only the header is inflated. No title is read from a ROM: the ones in
 headers are truncated and uppercase, so the file name gives it. A file with the extension that fails the check is not a
-game.
+game: a `.bin` is one only with a Mega Drive header, so a CD's track or another console's ROM named so is none.
 
 | System | Files | Recognised by | Identity |
 |---|---|---|---|
@@ -30,6 +30,10 @@ game.
 | `gba` | `.gba` | Fixed byte `0x96` at `0xB2` and the header's complement check (`0xBD`) | Game code: `gba:AMKE` |
 | `n64` | `.z64` `.n64` `.v64` | First four bytes, in any of the three byte orders, whatever the extension | Game code at `0x3B`: `n64:NSME` |
 | `virtualboy` | `.vb` | Extension | — |
+| `megadrive` | `.md` `.gen` `.smd` `.bin` | `SEGA` in the header at `0x100`, also in a Super Magic Drive's interleaved dump | Product code and revision: `megadrive:T-50396-00` |
+| `sega32x` | `.32x` `.bin` | `SEGA 32X` there | As `megadrive`: `sega32x:MK-84506-00` |
+| `mastersystem`, `gamegear` | `.sms` `.gg` | Extension, as many dumps have no header; a `TMR SEGA` one (`0x7FF0`, `0x3FF0`, `0x1FF0`) says which by its region (3, 4: Master System; 5 to 7: Game Gear) | — |
+| `sg-1000` | `.sg` | Extension | — |
 
 ## Emulators are builds
 
