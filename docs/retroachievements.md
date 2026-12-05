@@ -82,6 +82,14 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Same with the default HTTPS host | Login fails (no CA bundle) and Dolphin clears the token |
 | Jak and Daxter USA Rev 1 in ARMSX2 | `Unknown game` (RetroAchievements supports specific dumps) |
 
+2026-12-05, Retroid Pocket Duo (ArmadaOS), DuckStation 20261126.0140 signed in by `ra login`:
+
+| Check | Result |
+|---|---|
+| The token armcade encrypts, read by DuckStation | Signed in: it adds `AvatarURL` to `[Cheevos]`, keeps the token and downloads the account's progress |
+| Castlevania: Symphony of the Night (USA), `SLUS-00067` | Identified, achievements shown |
+| Crash Bandicoot 3: Warped (Europe), `SCES-01420` | Nothing shown: DuckStation's list holds one hash for the game, seemingly not this dump's |
+
 ## Precedent and open points
 
 - [RetroDECK](https://retrodeck.readthedocs.io/en/latest/wiki_development/api/do-cheevos-login/) does the same:
