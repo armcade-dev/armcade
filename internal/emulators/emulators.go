@@ -70,6 +70,8 @@ type LaunchRequest struct {
 	Executable string // the emulator's AppImage
 	Game       string // absolute path of the game file
 	Arch       platform.Arch
+	Core       string // a frontend's: the file of the libretro core it loads
+	Home       Home   // where the emulator keeps its files
 }
 
 // Command is a process to exec.
@@ -105,11 +107,15 @@ var (
 	_ Configurable     = Azahar{}
 	_ Preparer         = Azahar{}
 	_ InstallDefaulter = Azahar{}
+	_ Configurable     = RetroArch{}
+	_ Preparer         = RetroArch{}
+	_ Frontend         = RetroArch{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{}}
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
+		RetroArch{}}
 }
 
 // Find returns the adapter with id.

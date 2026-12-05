@@ -177,6 +177,29 @@
       "adapter": "azahar",
       "name": "Azahar (system)",
       "install": {"type": "system", "commands": ["azahar"]}
+    },
+    "retroarch": {
+      "adapter": "retroarch",
+      "name": "RetroArch",
+      "install": {
+        "type": "appimage",
+        "origins": [
+          {
+            "type": "github",
+            "repo": "pkgforge-dev/RetroArch-AppImage-Enhanced",
+            "version_from": "published",
+            "files": {
+              "aarch64": "^RetroArch-.+-anylinux-aarch64\\.AppImage$",
+              "x86_64": "^RetroArch-.+-anylinux-x86_64\\.AppImage$"
+            }
+          }
+        ]
+      }
+    },
+    "retroarch-system": {
+      "adapter": "retroarch",
+      "name": "RetroArch (system)",
+      "install": {"type": "system", "commands": ["retroarch"]}
     }
   },
   "defaults": {

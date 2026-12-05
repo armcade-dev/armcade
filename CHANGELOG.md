@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- RetroArch (`retroarch`, `retroarch-system`), with its menu assets, core info and shaders from the libretro
+  buildbot, shared by its builds. Setting: `controller`.
 - RetroAchievements in Dolphin: `ra login` signs it in too. Its AppImage cannot reach HTTPS hosts, so it talks to
   RetroAchievements over plain HTTP: the login token travels unencrypted.
 - RetroAchievements in DuckStation: `ra login` signs it in too, with the token encrypted as DuckStation keeps it.

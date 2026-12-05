@@ -95,7 +95,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 			}
 			var v emulators.Version
 			if from != "" {
-				v, err = installFile(env, b, from, version)
+				v, err = installFile(cmd.Context(), env, b, from, version)
 			} else {
 				v, err = installRelease(cmd.Context(), env, b, version)
 			}
@@ -112,7 +112,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 }
 
 // installFile installs a local AppImage of b, as download does a release.
-func installFile(env *Env, b emulators.Build, from, version string) (emulators.Version, error) {
+func installFile(ctx context.Context, env *Env, b emulators.Build, from, version string) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
 	_, had, err := store.Installed(b)
 	if err != nil {
@@ -120,6 +120,9 @@ func installFile(env *Env, b emulators.Build, from, version string) (emulators.V
 	}
 	v, err := store.InstallFile(b, from, version)
 	if err != nil {
+		return v, err
+	}
+	if err := installResources(ctx, env, b); err != nil {
 		return v, err
 	}
 	return v, firstInstalled(env, b, had)
@@ -149,7 +152,8 @@ func installRelease(ctx context.Context, env *Env, b emulators.Build, version st
 	return download(ctx, env, b, release)
 }
 
-// download installs release of b, replacing the installed version, unless it is that one already.
+// download installs release of b, replacing the installed version, unless it is that one already, and what its
+// frontend lacks from the buildbot.
 func download(ctx context.Context, env *Env, b emulators.Build, release upstream.Build) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
 	installed, had, err := store.Installed(b)
@@ -157,7 +161,7 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 		return emulators.Version{}, err
 	}
 	if had && installed.Version == release.Version {
-		return installed, nil
+		return installed, installResources(ctx, env, b)
 	}
 	body, size, err := upstream.Download(ctx, env.HTTP, release.URL)
 	if err != nil {
@@ -167,6 +171,9 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 	p := newProgress(env, "download", b.ID, fmt.Sprintf("downloading %s %s", b.Name, release.Version), size)
 	v, err := store.Install(b, p.reader(body), release.Version)
 	if err != nil {
+		return v, err
+	}
+	if err := installResources(ctx, env, b); err != nil {
 		return v, err
 	}
 	return v, firstInstalled(env, b, had)

@@ -234,6 +234,23 @@
         ]
       },
       {
+        "id": "retroarch",
+        "name": "RetroArch",
+        "adapter": "retroarch",
+        "install": "appimage",
+        "systems": [],
+        "installed": false,
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          }
+        ]
+      },
+      {
         "id": "rpcs3",
         "name": "RPCS3",
         "adapter": "rpcs3",

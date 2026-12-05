@@ -215,6 +215,8 @@ first, the envelope last.
 {"ok": true, "data": {...}}
 ```
 
+`item` is the emulator, or what is downloaded for its program: `retroarch/assets`.
+
 - One line per whole percent; `progress` stays 0 when the size is unknown. The plugin backend adds its own job ID
   and sequence when relaying them to the frontend (one process per job).
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a

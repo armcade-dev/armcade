@@ -181,12 +181,13 @@ func read(home emulators.Home, t config.Target, system systems.ID) (map[string]c
 	return out, nil
 }
 
-// systemsOf returns the systems t is about: its own, or all of the emulator's.
+// systemsOf returns the systems t is about: its own, or all of the emulator's. An emulator that runs none itself
+// (RetroArch, whose cores do) holds its settings once, under no system.
 func systemsOf(t config.Target) []systems.ID {
-	if t.System != "" {
-		return []systems.ID{t.System}
+	if all := emulatorOf(t).Systems(); t.System == "" && len(all) > 0 {
+		return all
 	}
-	return emulatorOf(t).Systems()
+	return []systems.ID{t.System}
 }
 
 // entry returns the setting key offered at t for system.

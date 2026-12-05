@@ -537,6 +537,42 @@ remote catalog stays readable.
   (after 5 minutes unsaved) is a popup in its own pad-driven menu.
 - No system files: PPSSPP emulates the PSP's firmware.
 
+### RetroArch
+
+- Model: one emulator, `retroarch`, that runs no system itself: it loads a libretro core. Video, audio, input, the
+  menu and saves are RetroArch's, so what every core shares is set with `--emulator retroarch`. Its builds are the
+  catalog's like any other's (`retroarch`, `retroarch-system`); what it downloads from the libretro buildbot is the
+  adapter's (`Frontend`), kept in `~/.local/share/retroarch/` and shared by all of them, so a build added or removed
+  downloads nothing again. `emulators remove` leaves it, as saves.
+- Source: GitHub releases of `pkgforge-dev/RetroArch-AppImage-Enhanced` (aarch64, x86_64), the stable RetroArch
+  with its own Mesa. Its tags carry a build date (`1.22.2@2026-12-02_…`), so versions are publication times.
+- Resources: the AppImage holds no menu assets, core info or shaders, and RetroArch's Online Updater cannot run
+  headless. Installing any RetroArch build downloads what is missing of the buildbot's `assets.zip`, `info.zip`
+  and `shaders_slang.zip` (some 300 MB unpacked) into `assets/`, `info/` and `shaders/`; one there is never
+  downloaded again, as the buildbot rebuilds them daily: delete its folder to refresh it.
+- Config: two files in `$XDG_CONFIG_HOME/retroarch/armcade/`, both `0600`, never the user's `retroarch.cfg`:
+
+  | File | Passed as | Whose |
+  |---|---|---|
+  | `base.cfg` | `--config` | RetroArch's: it saves every setting there when it exits. Armcade only creates it, with `video_driver = "glcore"` (slang shaders and hardware-rendered cores need it) and `menu_driver = "ozone"` |
+  | `armcade.cfg` | `--appendconfig` | Armcade's: appended, its keys win over `base.cfg`'s. The pinned keys below and the settings armcade holds; other lines are kept |
+
+  RetroArch saves the appended values into the base config too, which is why armcade gives it one of its own.
+- Before each run (`Preparer`), in `armcade.cfg`, writing only what changed:
+  - Folders: `assets_directory`, `libretro_info_path` and `video_shader_dir` at its resources;
+    `system_directory`, `savefile_directory`, `savestate_directory` and `rgui_config_directory` at `system/`,
+    `saves/`, `states/` and `config/` of `$XDG_CONFIG_HOME/retroarch/`, created when missing.
+  - Nothing a pad cannot answer: `rgui_show_start_screen`, `quit_press_twice`, `menu_show_online_updater`,
+    `menu_show_core_updater` and `pause_nonactive` (Steam's overlay takes the focus) are `false`.
+  - `video_fullscreen` and `config_save_on_exit` are `true`; `input_menu_toggle_gamepad_combo = "4"`: Start+Select
+    opens RetroArch's menu.
+- `controller steam` → `input_joypad_driver = "sdl2"`, `input_autodetect_enable = "false"` (armcade installs no
+  autoconfig profiles) and player 1's 24 `input_player1_*` binds in SDL's GameController layout, RetroPad buttons by
+  position (b south, a east, y west, x north). It reads as `steam` only with all of them. `unset` removes exactly
+  those keys, from `base.cfg` too, where RetroArch saved its copy of them.
+- Launch: `<AppRun> --config <base.cfg> --appendconfig <armcade.cfg> -L <core>_libretro.so <game>`, with
+  `DISABLE_AUTO_UPDATES=1` for the AppImage's self-updater hook.
+
 ### RPCS3 (PS3)
 
 - Source: GitHub releases of `RPCS3/rpcs3-binaries-linux-arm64` (aarch64) and `RPCS3/rpcs3-binaries-linux`

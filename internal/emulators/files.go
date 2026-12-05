@@ -8,14 +8,72 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/state"
 )
 
-// maxUnpacked caps what a firmware zip may expand to: a firmware is a few hundred MB.
+// maxUnpacked caps what a zip may expand to: a firmware, or an emulator's assets, is a few hundred MB.
 const maxUnpacked = 4 << 30
+
+// errZip is a zip armcade does not unpack: not one, damaged, larger than maxUnpacked, or holding a file named out
+// of the folder it is unpacked into.
+var errZip = errors.New("invalid zip")
+
+// zipError marks err as errZip when it is the zip's fault and not the disk's.
+func zipError(err error) error {
+	bad := []error{zip.ErrFormat, zip.ErrAlgorithm, zip.ErrChecksum, zip.ErrInsecurePath, io.ErrUnexpectedEOF}
+	if slices.ContainsFunc(bad, func(target error) bool { return errors.Is(err, target) }) {
+		return fmt.Errorf("%w: %w", errZip, err)
+	}
+	return err
+}
+
+// unzip extracts the regular files of the zip at src into dst, a new folder: links and devices are left out, and a
+// name that leaves dst (zip-slip) refuses the whole zip. Each file's CRC-32 is checked as it is read.
+func unzip(src, dst string) error {
+	r, err := zip.OpenReader(src)
+	if err != nil {
+		return zipError(err)
+	}
+	defer func() { _ = r.Close() }() // read only
+	var total uint64
+	for _, f := range r.File {
+		if !f.Mode().IsRegular() {
+			continue
+		}
+		if !filepath.IsLocal(f.Name) {
+			return fmt.Errorf("%w: %q is outside it", errZip, f.Name)
+		}
+		if total += f.UncompressedSize64; total > maxUnpacked {
+			return fmt.Errorf("%w: it expands to more than 4 GiB", errZip)
+		}
+		if err := unzipFile(f, filepath.Join(dst, f.Name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// unzipFile writes f at path, executable when f is. Not atomic, as unzip's whole folder is moved in place after.
+func unzipFile(f *zip.File, path string) error {
+	in, err := f.Open() // fails reading past the declared size
+	if err != nil {
+		return zipError(err)
+	}
+	defer func() { _ = in.Close() }() // read only
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644|f.Mode().Perm()&0o111)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	return errors.Join(zipError(err), out.Close())
+}
 
 // copyFile replaces dst with a copy of src, atomically.
 func copyFile(src, dst string) error {

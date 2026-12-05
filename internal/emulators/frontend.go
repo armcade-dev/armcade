@@ -1,0 +1,61 @@
+package emulators
+
+import (
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/armcade-dev/armcade/internal/errs"
+)
+
+// Frontend is an emulator that runs games through the libretro cores it loads (RetroArch). What its releases lack
+// comes from the libretro buildbot, and is the program's: kept in its own folders, shared by all its builds, the
+// ones armcade installs and the system's.
+type Frontend interface {
+	Emulator
+	// Resources returns the zips it reads files from, each with the folder it is unpacked into.
+	Resources(home Home) []Resource
+}
+
+// Resource is a zip on the libretro buildbot (its menu assets, the cores' info) a frontend reads unpacked.
+type Resource struct {
+	Name string // "assets"
+	Path string // on the buildbot: "assets/frontend/assets.zip"
+	Dir  string // where it is unpacked
+}
+
+// MissingResources returns the resources of f that are not on disk. One that is there is never downloaded again:
+// the buildbot regenerates them daily (RetroArch's assets, over 100 MB), and following that would download them on
+// every update.
+func MissingResources(f Frontend, home Home) []Resource {
+	var missing []Resource
+	for _, r := range f.Resources(home) {
+		if !exists(r.Dir) {
+			missing = append(missing, r)
+		}
+	}
+	return missing
+}
+
+// InstallResource unpacks the zip read from r into res.Dir, replacing what is there once it is whole.
+func InstallResource(res Resource, r io.Reader) error {
+	parent := filepath.Dir(res.Dir)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	staged, err := os.CreateTemp(parent, stagePattern)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(staged.Name()) }()
+	_, err = io.Copy(staged, r)
+	if err := errors.Join(err, staged.Close()); err != nil {
+		return err
+	}
+	err = replaceDir(res.Dir, func(dir string) error { return unzip(staged.Name(), dir) })
+	if errors.Is(err, errZip) {
+		return errs.New(errs.CodeInvalidFile, errs.Params{"resource": res.Name}, err.Error())
+	}
+	return err
+}

@@ -281,3 +281,33 @@ func TestConfigLanguageOfAGameCubeGame(t *testing.T) {
 		t.Errorf("--system wii for a GameCube game: %+v", d)
 	}
 }
+
+// RetroArch runs no system itself: its settings are held once, for all its cores.
+func TestConfigOfRetroArch(t *testing.T) {
+	dirs := testDirs(t)
+	get := func(args ...string) config.Value {
+		t.Helper()
+		return configValue(t, runIn(t, dirs, append([]string{"--json", "config"}, args...)...))
+	}
+	if v := get("get", "--emulator", "retroarch", "controller"); v.Value != "" {
+		t.Errorf("before: %+v", v)
+	}
+	if v := get("set", "--emulator", "retroarch", "controller", "steam"); v.Value != "steam" {
+		t.Errorf("set: %+v", v)
+	}
+	var out specsOutput
+	r := runIn(t, dirs, "--json", "config", "specs", "--emulator", "retroarch")
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Settings) != 1 || out.Settings[0].Key != config.Controller || out.Settings[0].Value != "steam" {
+		t.Errorf("specs: %+v", out.Settings)
+	}
+	if v := get("unset", "--emulator", "retroarch", "controller"); v.Value != "" {
+		t.Errorf("unset: %+v", v)
+	}
+	r = runIn(t, dirs, "--json", "config", "get", "--emulator", "retroarch", "--system", "snes", "controller")
+	if d := decode(t, r.stdout); d.Error == nil {
+		t.Errorf("a system of RetroArch's: %+v", d)
+	}
+}

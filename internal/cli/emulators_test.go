@@ -48,9 +48,14 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 		}
 		return list[i]
 	}
+	c, err := catalog.Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	available := len(emulators.NewBuilds(c, nil).Available(platform.Current()))
 	before := emulatorsList(t, runIn(t, dirs, "--json", "emulators", "list"))
-	if len(before) != 10 || eden(before).Adapter != "eden" || eden(before).Installed {
-		t.Fatalf("before install, want the catalog's ten builds, eden not installed: %+v", before)
+	if len(before) != available || eden(before).Adapter != "eden" || eden(before).Installed {
+		t.Fatalf("before install, want the catalog's %d builds, eden not installed: %+v", available, before)
 	}
 
 	if r := runIn(t, dirs, "emulators", "install", "eden", "--from", self, "--version", "v0.2.1"); r.code != ExitOK {
