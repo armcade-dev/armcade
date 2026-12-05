@@ -52,18 +52,33 @@ armcade
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
 │                                                 its adapter: installed version, its icon (the file its AppImage
-│                                                 carries, if any), problems
+│                                                 carries, if any), problems; a frontend's cores, offline: those
+│                                                 it recommends, a system's best first, then the other installed
+│                                                 ones, {id, name, systems, installed}
 │   ├── show <name>                           v1  version, required system files (present, version, region)
-│   ├── install <name> [--version <v>] [--from <file>]   v1  latest upstream release of that emulator, the one
-│                                                 tagged <v>, or a local AppImage, replacing the installed one;
-│                                                 a build's first install sets controller steam
+│   ├── cores <name> [--system <s>]           v1  the cores a frontend (RetroArch, any of its builds) can load, for
+│                                                 a picker: those recommended for the system first (any system's
+│                                                 without one), then every other one built for the device, by ID:
+│                                                 {emulator, system, cores: [{id, name, recommended, systems,
+│                                                 latest, installed}]}, leaving out recommended ones the
+│                                                 buildbot does not build for it; offline, every recommended and
+│                                                 installed one, without latest
+│   ├── install <name> [--version <v>] [--from <file>] [--core <c>]…
+│                                             v1  latest upstream release of that emulator, the one tagged <v>,
+│                                                 or a local AppImage, replacing the installed one; a build's
+│                                                 first install sets controller steam; --core: its frontend's
+│                                                 cores too, at their newest build
 │   ├── update [<name>] [--check]             v1  job: latest release of each emulator's own source, so a nightly
 │                                                 stays a nightly; --check only reports (no name: every installed
 │                                                 emulator, all at once, each upstream given 5 s: one that does
-│                                                 not answer is that emulator's error); the old version is deleted
+│                                                 not answer is that emulator's error); the old version is
+│                                                 deleted. frontends: each frontend's installed cores, once per
+│                                                 program, {emulator, cores: [{core, current, latest, updated}],
+│                                                 error}
 │   ├── files list <name>                     v1  system files it reads (key, required, accepts) and where it has them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
-│   └── remove <name>                         v1  delete the emulator; its config and saves stay
+│   └── remove <name>                         v1  delete the emulator; its config and saves stay, and a frontend's
+│                                                 cores and resources, its other builds' too
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
@@ -215,7 +230,8 @@ first, the envelope last.
 {"ok": true, "data": {...}}
 ```
 
-`item` is the emulator, or what is downloaded for its program: `retroarch/assets`.
+`item` is the emulator, or what is downloaded for its program: `retroarch/assets`, a resource; `retroarch/snes9x`, a
+core.
 
 - One line per whole percent; `progress` stays 0 when the size is unknown. The plugin backend adds its own job ID
   and sequence when relaying them to the frontend (one process per job).
@@ -248,6 +264,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
+| `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
 | `emulator_unmanaged` | `emulator` | `install`, `update` or `remove` of an emulator the system installed: its package manager does that |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |

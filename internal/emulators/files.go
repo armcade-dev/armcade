@@ -75,6 +75,20 @@ func unzipFile(f *zip.File, path string) error {
 	return errors.Join(zipError(err), out.Close())
 }
 
+// stageFile copies r into a new hidden file in dir and returns its path, for the caller to remove.
+func stageFile(dir string, r io.Reader) (string, error) {
+	out, err := os.CreateTemp(dir, stagePattern)
+	if err != nil {
+		return "", err
+	}
+	_, err = io.Copy(out, r)
+	if err := errors.Join(err, out.Close()); err != nil {
+		_ = os.Remove(out.Name())
+		return "", err
+	}
+	return out.Name(), nil
+}
+
 // copyFile replaces dst with a copy of src, atomically.
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)

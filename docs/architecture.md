@@ -261,6 +261,9 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 │   ├── adopted                            # instead, for a system emulator: its first-run settings are set
 │   └── current-<arch> -> <name>-<version>-<arch>
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
+~/.local/share/retroarch/           # what RetroArch's builds share, from the libretro buildbot
+├── assets/  info/  shaders/        # its resources
+└── cores/<core>-<date>-<arch>/     # its libretro cores, one version each
 ```
 
 Emulator configs stay in their usual locations (`~/.config/...`), written only by adapters. The plugin keeps its own

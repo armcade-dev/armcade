@@ -1,11 +1,14 @@
 package emulators
 
 import (
+	_ "embed"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/state"
@@ -84,6 +87,27 @@ var retroarchResources = []struct{ key, name, path string }{
 	{"libretro_info_path", "info", "assets/frontend/info.zip"},
 	{"video_shader_dir", "shaders", "assets/frontend/shaders_slang.zip"},
 }
+
+// retroarchCores are the cores armcade recommends, in retroarch_cores.json: which runs each system well, best
+// first. Data the adapter owns, whichever of its builds loads them.
+//
+//go:embed retroarch_cores.json
+var retroarchCores []byte
+
+// retroarchCoreList parses retroarch_cores.json once. The tests read it: a damaged one never ships.
+var retroarchCoreList = sync.OnceValue(func() []Core {
+	var cores []Core
+	if err := json.Unmarshal(retroarchCores, &cores); err != nil {
+		panic("retroarch_cores.json: " + err.Error())
+	}
+	return cores
+})
+
+// Cores: retroarch_cores.json's.
+func (RetroArch) Cores() []Core { return retroarchCoreList() }
+
+// CoresDir: ~/.local/share/retroarch/cores/.
+func (RetroArch) CoresDir(home Home) string { return filepath.Join(retroarchData(home), "cores") }
 
 // Resources: in ~/.local/share/retroarch/<name>/.
 func (RetroArch) Resources(home Home) []Resource {

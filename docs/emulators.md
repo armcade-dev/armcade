@@ -550,6 +550,39 @@ remote catalog stays readable.
   headless. Installing any RetroArch build downloads what is missing of the buildbot's `assets.zip`, `info.zip`
   and `shaders_slang.zip` (some 300 MB unpacked) into `assets/`, `info/` and `shaders/`; one there is never
   downloaded again, as the buildbot rebuilds them daily: delete its folder to refresh it.
+- Cores: the libretro buildbot's nightly builds, in `cores/`, installed ahead with `emulators install retroarch
+  --core <c>`; `emulators update` updates them with any build. `emulators cores retroarch --system <s>` lists the
+  ones to pick from: the recommended ones first, then every other core built for the device (named by its
+  `.info`), which armcade runs as any other, unchecked. Nightly cores load in the stable RetroArch too, as its own
+  Online Updater gives them: the libretro API is stable.
+- Which cores armcade recommends: `internal/emulators/retroarch_cores.json`, the adapter's: every core known to
+  run each system (after blip's list), best first. `emulators cores` leaves out those the buildbot does not build
+  for the device:
+
+  | Systems | Cores, default first |
+  |---|---|
+  | `nes` | FCEUmm, Mesen, Nestopia, QuickNES, bnes, Emux NES, fixNES, MesenCE, RustyNES |
+  | `snes` | Snes9x, bsnes, Mesen-S, Beetle Supafaust, Snes9x 2010, Snes9x 2005 Plus, Snes9x 2005, Snes9x 2002, bsnes-mercury Performance, bsnes-mercury Balanced, bsnes-mercury Accuracy, bsnes 2014 Performance, bsnes 2014 Balanced, bsnes 2014 Accuracy, bsnes-hd beta, bsnes-jg, bsnes C++98 (v085), ChimeraSNES, Beetle bsnes, nSide (Super Famicom Accuracy), nSide (Super Famicom Balanced) |
+  | `gb`, `gbc` | Gambatte, mGBA, SameBoy, Gearboy, TGB Dual, DoubleCherryGB, Boytacean, Emux GB, fixGB, IroGB |
+  | `gba` | mGBA, gpSP, VBA-M, VBA Next, Beetle GBA, Meteor, TempGBA |
+  | `n64` | Mupen64Plus-Next, ParaLLEl N64 |
+  | `virtualboy` | Beetle VB |
+  | `megadrive` | Genesis Plus GX, PicoDrive, BlastEm, ClownMDEmu, Genesis Plus GX Wide |
+  | `mastersystem`, `gamegear` | Genesis Plus GX, PicoDrive, Gearsystem, SMS Plus GX, Emux SMS, Genesis Plus GX Wide |
+  | `sg-1000` | Genesis Plus GX, PicoDrive, Gearsystem, Emux SMS, Genesis Plus GX Wide |
+  | `segacd` | Genesis Plus GX, PicoDrive, ClownMDEmu, Genesis Plus GX Wide |
+  | `sega32x` | PicoDrive |
+  | `dreamcast` | Flycast, RetroDream |
+  | `psx` | SwanStation, PCSX-ReARMed, Beetle PSX HW, Beetle PSX, PCSX1, Rustation |
+  | `pcengine` | Beetle PCE Fast, Beetle PCE, Geargrafx, Beetle SuperGrafx |
+  | `atari2600` | Stella, Stella 2014, Stella 2023, Tia |
+  | `atari7800` | ProSystem |
+  | `atarilynx` | Handy, Beetle Lynx, Gearlynx, Holani |
+  | `ngp`, `ngpc` | Beetle NeoPop, RACE |
+  | `wonderswan`, `wonderswancolor` | Beetle WonderSwan |
+
+  Left out: melonDS DS, which hangs on SIGTERM unloading itself (Steam's "Exit game"); a core joins once its exit
+  from Steam is checked.
 - Config: two files in `$XDG_CONFIG_HOME/retroarch/armcade/`, both `0600`, never the user's `retroarch.cfg`:
 
   | File | Passed as | Whose |

@@ -240,6 +240,608 @@
         "install": "appimage",
         "systems": [],
         "installed": false,
+        "cores": [
+          {
+            "id": "fceumm",
+            "name": "FCEUmm",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "mesen",
+            "name": "Mesen",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "nestopia",
+            "name": "Nestopia",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "quicknes",
+            "name": "QuickNES",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "bnes",
+            "name": "bnes",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "emux_nes",
+            "name": "Emux NES",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "fixnes",
+            "name": "fixNES",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "mesen2",
+            "name": "MesenCE",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "rustynes",
+            "name": "RustyNES",
+            "systems": [
+              "nes"
+            ]
+          },
+          {
+            "id": "snes9x",
+            "name": "Snes9x",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes",
+            "name": "bsnes",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "mesen-s",
+            "name": "Mesen-S",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "mednafen_supafaust",
+            "name": "Beetle Supafaust",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "snes9x2010",
+            "name": "Snes9x 2010",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "snes9x2005_plus",
+            "name": "Snes9x 2005 Plus",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "snes9x2005",
+            "name": "Snes9x 2005",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "snes9x2002",
+            "name": "Snes9x 2002",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes_mercury_performance",
+            "name": "bsnes-mercury Performance",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes_mercury_balanced",
+            "name": "bsnes-mercury Balanced",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes_mercury_accuracy",
+            "name": "bsnes-mercury Accuracy",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes2014_performance",
+            "name": "bsnes 2014 Performance",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes2014_balanced",
+            "name": "bsnes 2014 Balanced",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes2014_accuracy",
+            "name": "bsnes 2014 Accuracy",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes_hd_beta",
+            "name": "bsnes-hd beta",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes-jg",
+            "name": "bsnes-jg",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "bsnes_cplusplus98",
+            "name": "bsnes C++98 (v085)",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "chimerasnes",
+            "name": "ChimeraSNES",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "mednafen_snes",
+            "name": "Beetle bsnes",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "higan_sfc",
+            "name": "nSide (Super Famicom Accuracy)",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "nside_sfc_balanced",
+            "name": "nSide (Super Famicom Balanced)",
+            "systems": [
+              "snes"
+            ]
+          },
+          {
+            "id": "gambatte",
+            "name": "Gambatte",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "mgba",
+            "name": "mGBA",
+            "systems": [
+              "gb",
+              "gbc",
+              "gba"
+            ]
+          },
+          {
+            "id": "sameboy",
+            "name": "SameBoy",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "gearboy",
+            "name": "Gearboy",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "tgbdual",
+            "name": "TGB Dual",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "DoubleCherryGB",
+            "name": "DoubleCherryGB",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "boytacean",
+            "name": "Boytacean",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "emux_gb",
+            "name": "Emux GB",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "fixgb",
+            "name": "fixGB",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "irogb",
+            "name": "IroGB",
+            "systems": [
+              "gb",
+              "gbc"
+            ]
+          },
+          {
+            "id": "gpsp",
+            "name": "gpSP",
+            "systems": [
+              "gba"
+            ]
+          },
+          {
+            "id": "vbam",
+            "name": "VBA-M",
+            "systems": [
+              "gba"
+            ]
+          },
+          {
+            "id": "vba_next",
+            "name": "VBA Next",
+            "systems": [
+              "gba"
+            ]
+          },
+          {
+            "id": "mednafen_gba",
+            "name": "Beetle GBA",
+            "systems": [
+              "gba"
+            ]
+          },
+          {
+            "id": "meteor",
+            "name": "Meteor",
+            "systems": [
+              "gba"
+            ]
+          },
+          {
+            "id": "tempgba",
+            "name": "TempGBA",
+            "systems": [
+              "gba"
+            ]
+          },
+          {
+            "id": "mupen64plus_next",
+            "name": "Mupen64Plus-Next",
+            "systems": [
+              "n64"
+            ]
+          },
+          {
+            "id": "parallel_n64",
+            "name": "ParaLLEl N64",
+            "systems": [
+              "n64"
+            ]
+          },
+          {
+            "id": "mednafen_vb",
+            "name": "Beetle VB",
+            "systems": [
+              "virtualboy"
+            ]
+          },
+          {
+            "id": "genesis_plus_gx",
+            "name": "Genesis Plus GX",
+            "systems": [
+              "megadrive",
+              "mastersystem",
+              "gamegear",
+              "sg-1000",
+              "segacd"
+            ]
+          },
+          {
+            "id": "picodrive",
+            "name": "PicoDrive",
+            "systems": [
+              "megadrive",
+              "mastersystem",
+              "gamegear",
+              "sg-1000",
+              "segacd",
+              "sega32x"
+            ]
+          },
+          {
+            "id": "blastem",
+            "name": "BlastEm",
+            "systems": [
+              "megadrive"
+            ]
+          },
+          {
+            "id": "clownmdemu",
+            "name": "ClownMDEmu",
+            "systems": [
+              "megadrive",
+              "segacd"
+            ]
+          },
+          {
+            "id": "gearsystem",
+            "name": "Gearsystem",
+            "systems": [
+              "mastersystem",
+              "gamegear",
+              "sg-1000"
+            ]
+          },
+          {
+            "id": "smsplus",
+            "name": "SMS Plus GX",
+            "systems": [
+              "mastersystem",
+              "gamegear"
+            ]
+          },
+          {
+            "id": "emux_sms",
+            "name": "Emux SMS",
+            "systems": [
+              "mastersystem",
+              "gamegear",
+              "sg-1000"
+            ]
+          },
+          {
+            "id": "genesis_plus_gx_wide",
+            "name": "Genesis Plus GX Wide",
+            "systems": [
+              "megadrive",
+              "mastersystem",
+              "gamegear",
+              "sg-1000",
+              "segacd"
+            ]
+          },
+          {
+            "id": "flycast",
+            "name": "Flycast",
+            "systems": [
+              "dreamcast"
+            ]
+          },
+          {
+            "id": "retrodream",
+            "name": "RetroDream",
+            "systems": [
+              "dreamcast"
+            ]
+          },
+          {
+            "id": "swanstation",
+            "name": "SwanStation",
+            "systems": [
+              "psx"
+            ]
+          },
+          {
+            "id": "pcsx_rearmed",
+            "name": "PCSX-ReARMed",
+            "systems": [
+              "psx"
+            ]
+          },
+          {
+            "id": "mednafen_psx_hw",
+            "name": "Beetle PSX HW",
+            "systems": [
+              "psx"
+            ]
+          },
+          {
+            "id": "mednafen_psx",
+            "name": "Beetle PSX",
+            "systems": [
+              "psx"
+            ]
+          },
+          {
+            "id": "pcsx1",
+            "name": "PCSX1",
+            "systems": [
+              "psx"
+            ]
+          },
+          {
+            "id": "rustation",
+            "name": "Rustation",
+            "systems": [
+              "psx"
+            ]
+          },
+          {
+            "id": "mednafen_pce_fast",
+            "name": "Beetle PCE Fast",
+            "systems": [
+              "pcengine"
+            ]
+          },
+          {
+            "id": "mednafen_pce",
+            "name": "Beetle PCE",
+            "systems": [
+              "pcengine"
+            ]
+          },
+          {
+            "id": "geargrafx",
+            "name": "Geargrafx",
+            "systems": [
+              "pcengine"
+            ]
+          },
+          {
+            "id": "mednafen_supergrafx",
+            "name": "Beetle SuperGrafx",
+            "systems": [
+              "pcengine"
+            ]
+          },
+          {
+            "id": "stella",
+            "name": "Stella",
+            "systems": [
+              "atari2600"
+            ]
+          },
+          {
+            "id": "stella2014",
+            "name": "Stella 2014",
+            "systems": [
+              "atari2600"
+            ]
+          },
+          {
+            "id": "stella2023",
+            "name": "Stella 2023",
+            "systems": [
+              "atari2600"
+            ]
+          },
+          {
+            "id": "tia",
+            "name": "Tia",
+            "systems": [
+              "atari2600"
+            ]
+          },
+          {
+            "id": "prosystem",
+            "name": "ProSystem",
+            "systems": [
+              "atari7800"
+            ]
+          },
+          {
+            "id": "handy",
+            "name": "Handy",
+            "systems": [
+              "atarilynx"
+            ]
+          },
+          {
+            "id": "mednafen_lynx",
+            "name": "Beetle Lynx",
+            "systems": [
+              "atarilynx"
+            ]
+          },
+          {
+            "id": "gearlynx",
+            "name": "Gearlynx",
+            "systems": [
+              "atarilynx"
+            ]
+          },
+          {
+            "id": "holani",
+            "name": "Holani",
+            "systems": [
+              "atarilynx"
+            ]
+          },
+          {
+            "id": "mednafen_ngp",
+            "name": "Beetle NeoPop",
+            "systems": [
+              "ngp",
+              "ngpc"
+            ]
+          },
+          {
+            "id": "race",
+            "name": "RACE",
+            "systems": [
+              "ngp",
+              "ngpc"
+            ]
+          },
+          {
+            "id": "mednafen_wswan",
+            "name": "Beetle WonderSwan",
+            "systems": [
+              "wonderswan",
+              "wonderswancolor"
+            ]
+          }
+        ],
         "problems": [
           {
             "code": "emulator_missing",

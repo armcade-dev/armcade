@@ -16,6 +16,11 @@ type Frontend interface {
 	Emulator
 	// Resources returns the zips it reads files from, each with the folder it is unpacked into.
 	Resources(home Home) []Resource
+	// Cores returns the cores armcade recommends, best first (RecommendedCores). Any other core the buildbot
+	// publishes can be chosen too.
+	Cores() []Core
+	// CoresDir returns where its cores are installed (CoreStore).
+	CoresDir(home Home) string
 }
 
 // Resource is a zip on the libretro buildbot (its menu assets, the cores' info) a frontend reads unpacked.
@@ -44,16 +49,12 @@ func InstallResource(res Resource, r io.Reader) error {
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	staged, err := os.CreateTemp(parent, stagePattern)
+	staged, err := stageFile(parent, r)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.Remove(staged.Name()) }()
-	_, err = io.Copy(staged, r)
-	if err := errors.Join(err, staged.Close()); err != nil {
-		return err
-	}
-	err = replaceDir(res.Dir, func(dir string) error { return unzip(staged.Name(), dir) })
+	defer func() { _ = os.Remove(staged) }()
+	err = replaceDir(res.Dir, func(dir string) error { return unzip(staged, dir) })
 	if errors.Is(err, errZip) {
 		return errs.New(errs.CodeInvalidFile, errs.Params{"resource": res.Name}, err.Error())
 	}
