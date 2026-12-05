@@ -10,11 +10,11 @@ games (see [architecture](architecture.md#games-are-paths)).
 ```text
 armcade
 ├── version                                   v1  {version, api, arch}
-├── doctor                                    v1  each system's emulator and what stops it (as emulators list), a
+├── doctor                                    v1  each system's emulator (and core) and what stops it, a
 │                                                 Vulkan driver, 1 GiB free for armcade's data; ok: nothing found
 ├── device show                               v1  detected arch, page size, language, controllers (joysticks),
 │                                                 screens (connected outputs), Vulkan drivers
-├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--system <s>] [--game <path>]
+├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--system <s>] [--core <c>] [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
 │                                                 (armcade stores none), shared by every build of its program
 │                                                 (eden-nightly's are eden's); specs: what it takes, the values each
@@ -25,15 +25,20 @@ armcade
 │                                                 where it comes from (from: game|emulator). --system: one of the
 │                                                 emulator's systems, for a setting each holds on its own (Dolphin's
 │                                                 GameCube and Wii languages); without it, set writes every system
-│                                                 that takes the value and get fails when they differ
+│                                                 that takes the value and get fails when they differ.
+│                                                 --core: a frontend's core (RetroArch's), whose settings are its
+│                                                 own (cores: [<c>]); without it, the frontend's. A setting is found
+│                                                 by emulator, system and core. A value set while the emulator
+│                                                 runs may be lost: most rewrite their config when they exit
 │
 ├── games
 │   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--all]
 │   │                                         v1  games by name (nothing opened); --long recognises each one:
 │   │                                             system, identity, files, size, extras
-│   ├── use <path> <emulator> | use <path> --default
+│   ├── use <path> <emulator> [--core <c>] | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
-│   │                                             missing); --default forgets it
+│   │                                             missing), and with a frontend's core (default: its system's);
+│   │                                             --default forgets it
 │   ├── show <path>...                        v1  what --long says, plus emulator, effective settings, what is
 │   │                                             missing to run;
 │   │                                             several paths: {games: […]}, one entry per path in order, a path
@@ -44,26 +49,44 @@ armcade
 │
 ├── systems
 │   ├── list                                  v1  each system and the emulator its games run with (system's choice
-│   │                                             or the catalog's default for the device)
-│   └── use <system> <emulator> | use <system> --default
+│   │                                             or the catalog's default for the device), and a frontend's core
+│   │                                             (core, core_choice)
+│   └── use <system> <emulator> [--core <c>] | use <system> --default
 │                                             v1  run the system's games with an emulator unless a game has its own
-│                                                 choice; --default forgets it
+│                                                 choice, and with a frontend's core (default: the first one it
+│                                                 recommends); --default forgets it
 │
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
 │                                                 its adapter: installed version, its icon (the file its AppImage
-│                                                 carries, if any), problems
+│                                                 carries, if any), problems; a frontend's cores, offline: those
+│                                                 it recommends, a system's best first, then the other installed
+│                                                 ones, {id, name, systems, installed}
 │   ├── show <name>                           v1  version, required system files (present, version, region)
-│   ├── install <name> [--version <v>] [--from <file>]   v1  latest upstream release of that emulator, the one
-│                                                 tagged <v>, or a local AppImage, replacing the installed one;
-│                                                 a build's first install sets controller steam
+│   ├── cores <name> [--system <s>]           v1  the cores a frontend (RetroArch, any of its builds) can load, for
+│                                                 a picker: those recommended for the system first (any system's
+│                                                 without one), then every other one built for the device, by ID:
+│                                                 {emulator, system, cores: [{id, name, recommended, systems,
+│                                                 latest, installed}]}, leaving out recommended ones the
+│                                                 buildbot does not build for it; offline, every recommended and
+│                                                 installed one, without latest
+│   ├── install <name> [--version <v>] [--from <file>] [--core <c>]…
+│                                             v1  latest upstream release of that emulator, the one tagged <v>,
+│                                                 or a local AppImage, replacing the installed one; a build's
+│                                                 first install sets controller steam; --core: its frontend's
+│                                                 cores too, at their newest build
 │   ├── update [<name>] [--check]             v1  job: latest release of each emulator's own source, so a nightly
 │                                                 stays a nightly; --check only reports (no name: every installed
 │                                                 emulator, all at once, each upstream given 5 s: one that does
-│                                                 not answer is that emulator's error); the old version is deleted
-│   ├── files list <name>                     v1  system files it reads (key, required, accepts) and where it has them
+│                                                 not answer is that emulator's error); the old version is
+│                                                 deleted. frontends: each frontend's installed cores, once per
+│                                                 program, {emulator, cores: [{core, current, latest, updated}],
+│                                                 error}
+│   ├── files list <name> [--core <c>]        v1  system files it reads (key, required, accepts) and where it has them;
+│                                                 --core: those a frontend's core reads, required when it needs them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
-│   └── remove <name>                         v1  delete the emulator; its config and saves stay
+│   └── remove <name>                         v1  delete the emulator; its config and saves stay, and a frontend's
+│                                                 cores and resources, its other builds' too
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
@@ -139,9 +162,11 @@ as `unknown`): its `files` is the folder alone and its `size` that of its tree.
 
 What runs a game is not in the listing, as it depends on the device and not on the file: `games show` gives
 `emulator`, the one `run` would use, and `emulator_choice`, why (`game`, `system` or `default`, see `games use` and
-`systems use`). Its `problems` list what `run` would have to solve or fail on today (`emulator_missing`, which
-`run` installs; `system_files_missing`, `firmware_outdated`; `emulator_unsupported` when no emulator runs the
-system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
+`systems use`); for a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
+system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
+recommended core (`emulators cores`). Its `problems` list what `run` would have to solve or fail on today
+(`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`, `firmware_outdated`;
+`emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
 `install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see
 [system emulators](emulators.md#system-emulators)). `games show` lists the game's folder only for a system with
@@ -215,6 +240,9 @@ first, the envelope last.
 {"ok": true, "data": {...}}
 ```
 
+`item` is the emulator, or what is downloaded for its program: `retroarch/assets`, a resource; `retroarch/snes9x`, a
+core.
+
 - One line per whole percent; `progress` stays 0 when the size is unknown. The plugin backend adds its own job ID
   and sequence when relaying them to the frontend (one process per job).
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
@@ -246,12 +274,13 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
+| `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
 | `emulator_unmanaged` | `emulator` | `install`, `update` or `remove` of an emulator the system installed: its package manager does that |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator`, or `key` and `path` | The file to install is not an AppImage (ELF executable), or not what its system file key says |
 | `version_invalid` | `version` | A version name that cannot name a file |
-| `system_files_missing` | `emulator`, `keys` | BIOS / keys / firmware required and absent |
+| `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |

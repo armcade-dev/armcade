@@ -18,14 +18,16 @@ func newConfigCmd(env *Env) *cobra.Command {
 		newConfigSpecsCmd(env), newConfigGetCmd(env), logged(newConfigSetCmd(env)), logged(newConfigUnsetCmd(env)))
 }
 
-// targetFlag adds the required --emulator and the optional --system and --game to cmd and returns a function
-// resolving the layer they select: the emulator's adapter, as every build of a program shares its config; one of
-// its systems, for a setting each holds on its own (without it, all); and the game's identity, which names its own
-// settings, on the game's system.
+// targetFlag adds the required --emulator and the optional --system, --core and --game to cmd and returns a
+// function resolving the setting's place, in three dimensions: the emulator's adapter, as every build of a program
+// shares its config; one of its systems, for a setting each holds on its own (without it, all); and for a frontend
+// (RetroArch), one of its cores, which has settings of its own. The game's identity names its own settings, on the
+// game's system.
 func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
-	var emulator, system, game string
+	var emulator, system, core, game string
 	cmd.Flags().StringVar(&emulator, "emulator", "", "the emulator whose settings these are (shared by all its builds)")
 	cmd.Flags().StringVar(&system, "system", "", "one of the emulator's systems (default: all of them)")
+	cmd.Flags().StringVar(&core, "core", "", "a core of a frontend (RetroArch): its own settings")
 	cmd.Flags().StringVar(&game, "game", "", "a game file: the game's own settings, over the emulator's")
 	_ = cmd.MarkFlagRequired("emulator") // the flag exists: cannot fail
 	return func() (config.Target, error) {
@@ -34,12 +36,19 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 			return config.Target{}, err
 		}
 		t := config.EmulatorTarget(e.ID())
+		runs := e.Systems()
+		if core != "" {
+			if runs, err = coreSystems(e, core); err != nil {
+				return config.Target{}, err
+			}
+			t.Core = core
+		}
 		if system != "" {
 			s, err := findSystem(system)
 			if err != nil {
 				return config.Target{}, err
 			}
-			if t.System = s.ID(); !slices.Contains(e.Systems(), t.System) {
+			if t.System = s.ID(); !slices.Contains(runs, t.System) {
 				return config.Target{}, unsupported(e, t.System)
 			}
 		}
@@ -62,6 +71,24 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 		t.System = f.System
 		return t, nil
 	}
+}
+
+// coreSystems returns the systems core, one of frontend e's, is recommended for.
+func coreSystems(e emulators.Emulator, core string) ([]systems.ID, error) {
+	if err := emulators.CheckCore(core); err != nil {
+		return nil, err
+	}
+	f, ok := e.(emulators.Frontend)
+	if !ok {
+		return nil, errs.UsageOf(e.Name() + " loads no cores")
+	}
+	var runs []systems.ID
+	for _, c := range f.Cores() {
+		if c.ID == core {
+			runs = c.Systems
+		}
+	}
+	return runs, nil
 }
 
 func unsupported(e emulators.Emulator, system systems.ID) error {
@@ -89,7 +116,7 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		out := specsOutput{Emulator: t.ID, Game: t.Game, Settings: []specValue{}}
+		out := specsOutput{Emulator: t.ID, Core: t.Core, Game: t.Game, Settings: []specValue{}}
 		for i, s := range offered {
 			out.Settings = append(out.Settings, specValue{Setting: s, Value: values[i].Value, Stored: values[i].Stored,
 				From: values[i].From})
@@ -168,6 +195,7 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 // specsOutput is what an emulator takes, with the value it has: everything a settings screen needs.
 type specsOutput struct {
 	Emulator string      `json:"emulator"`
+	Core     string      `json:"core,omitempty"` // with --core
 	Game     string      `json:"game,omitempty"` // the game's identity, with --game
 	Settings []specValue `json:"settings"`
 }

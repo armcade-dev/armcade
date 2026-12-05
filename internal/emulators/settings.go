@@ -37,11 +37,12 @@ type Configurable interface {
 	ApplySettings(home Home, at Place, values map[string]string) error
 }
 
-// Place is the config a setting is read from or written to: the emulator's for one of its systems, or a game's
-// (its identity) when Game is set.
+// Place is the config a setting is read from or written to: the emulator's for one of its systems, a game's (its
+// identity) when Game is set, or a frontend's core's when Core is.
 type Place struct {
 	Game   string
 	System systems.ID
+	Core   string
 }
 
 // Home is where emulators keep their own files: their config (~/.config) and their data (~/.local/share), where

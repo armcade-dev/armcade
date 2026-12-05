@@ -3,12 +3,29 @@
 package emulatorstest
 
 import (
+	"debug/elf"
+	"encoding/binary"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/armcade-dev/armcade/internal/platform"
 )
+
+// ELF returns the header of an ELF shared object for arch: all a libretro core needs to pass for one.
+func ELF(arch platform.Arch) []byte {
+	machine := elf.EM_X86_64
+	if arch == platform.ARM64 {
+		machine = elf.EM_AARCH64
+	}
+	h := make([]byte, 64)
+	copy(h, "\x7fELF\x02\x01\x01") // 64-bit, little-endian
+	h[16], h[20] = byte(elf.ET_DYN), byte(elf.EV_CURRENT)
+	binary.LittleEndian.PutUint16(h[18:], uint16(machine))
+	return h
+}
 
 // Main runs the package's tests, unless the binary was started as an AppImage asked to extract itself: then it
 // writes squashfs-root/AppRun (a copy of itself) and an icon behind .DirIcon, as AppImage runtimes extract, and

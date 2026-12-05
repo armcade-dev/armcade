@@ -6,14 +6,25 @@ import "encoding/binary"
 // reads it as any other): a DVD when track is "", else a CD whose first track is of that type ("MODE2_RAW"), each
 // sector in a 2448-byte frame at the offset its type puts the data.
 func CHD(image []byte, track string) []byte {
-	const sector = 2048
-	unit, offset, tag, meta := sector, 0, "DVD ", ""
-	if track != "" {
-		unit, tag = 2448, "CHT2"
-		offset = map[string]int{"MODE1": 0, "MODE1_RAW": 16, "MODE2_RAW": 24, "MODE2_FORM1": 0}[track]
-		meta = "TRACK:1 TYPE:" + track + " SUBTYPE:NONE FRAMES:" + itoa(len(image)/sector) +
-			" PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0\x00"
+	if track == "" {
+		return chd(image, 2048, 0, "DVD ", "")
 	}
+	offset := map[string]int{"MODE1": 0, "MODE1_RAW": 16, "MODE2_RAW": 24, "MODE2_FORM1": 0}[track]
+	return chd(image, 2448, offset, "CHT2", "TRACK:1 TYPE:"+track+" SUBTYPE:NONE FRAMES:"+itoa(len(image)/2048)+
+		" PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0\x00")
+}
+
+// GDROM returns a CHD v5 image of a GD-ROM, a Dreamcast disc, whose first track holds the sectors of image: as a
+// CD's, described by GD-ROM metadata.
+func GDROM(image []byte) []byte {
+	return chd(image, 2448, 16, "CHGD", "TRACK:1 TYPE:MODE1_RAW SUBTYPE:NONE FRAMES:"+itoa(len(image)/2048)+
+		" PAD:0 PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0\x00")
+}
+
+// chd returns a CHD v5 image of the 2048-byte sectors of image, each at offset in a unit of unit bytes, with one
+// metadata entry of tag.
+func chd(image []byte, unit, offset int, tag, meta string) []byte {
+	const sector = 2048
 	units := (len(image) + sector - 1) / sector
 	hunkBytes := unit * 4
 	hunks := (units*unit + hunkBytes - 1) / hunkBytes

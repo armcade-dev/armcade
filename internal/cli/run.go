@@ -32,6 +32,9 @@ func newRunCmd(env *Env) *cobra.Command {
 				_, err := installRelease(cmd.Context(), env, b, "")
 				return err
 			}
+			installCore := func(b emulators.Build, core string) error {
+				return fetchCore(cmd.Context(), env, b, core)
+			}
 			prepare := func(b emulators.Build) error {
 				if err := adopt(env, b); err != nil {
 					return err
@@ -42,8 +45,8 @@ func newRunCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.choices(builds),
-				env.checker().Emulator, install, prepare, env.Dirs.Logs())
+			runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.home(), env.choices(builds),
+				env.checker().Pick, install, installCore, prepare, env.Dirs.Logs())
 			if bios != "" {
 				system, err := findSystem(bios)
 				if err != nil {

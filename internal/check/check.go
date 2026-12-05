@@ -48,6 +48,42 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 	return problems, nil
 }
 
+// Core returns what stops b's core from running games: core_missing when it is not installed, and the system files
+// it needs; empty when it is ready, or for no core ("").
+func (c *Checker) Core(b emulators.Build, core string) ([]*errs.Error, error) {
+	f, ok := b.Emulator.(emulators.Frontend)
+	if core == "" || !ok {
+		return nil, nil
+	}
+	var problems []*errs.Error
+	if _, ok, err := emulators.CoresOf(f, c.home, c.installed.Store.Arch).Find(core); err != nil {
+		return nil, err
+	} else if !ok {
+		problems = append(problems, emulators.CoreMissing(f, core))
+	}
+	installed, err := c.SystemFiles(b.Emulator)
+	if err != nil {
+		return nil, err
+	}
+	if missing := emulators.MissingCoreFiles(b.Emulator, core, installed); missing != nil {
+		problems = append(problems, missing)
+	}
+	return problems, nil
+}
+
+// Pick returns what stops b, and its core when it loads one, from running games: a new list, never nil.
+func (c *Checker) Pick(b emulators.Build, core string) ([]*errs.Error, error) {
+	emulator, err := c.Emulator(b)
+	if err != nil {
+		return nil, err
+	}
+	cores, err := c.Core(b, core)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]*errs.Error{}, emulator...), cores...), nil
+}
+
 // SystemFiles returns where the adapter e reads each system file installed in its own folders, by key.
 func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
 	user, ok := e.(emulators.SystemFilesUser)

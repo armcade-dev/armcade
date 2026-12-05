@@ -19,7 +19,7 @@ import (
 
 func newEmulatorsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("emulators", "Install and inspect emulators",
-		newEmulatorsListCmd(env), newEmulatorsShowCmd(env), logged(newEmulatorsInstallCmd(env)),
+		newEmulatorsListCmd(env), newEmulatorsShowCmd(env), newEmulatorsCoresCmd(env), logged(newEmulatorsInstallCmd(env)),
 		logged(newEmulatorsUpdateCmd(env)), newEmulatorsFilesCmd(env), logged(newEmulatorsRemoveCmd(env)))
 }
 
@@ -67,6 +67,11 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 				if statuses[i].Problems, err = checker.Emulator(available[i]); err != nil {
 					return err
 				}
+				if f, ok := available[i].Emulator.(emulators.Frontend); ok {
+					if statuses[i].Cores, err = env.cores(f).Statuses(); err != nil {
+						return err
+					}
+				}
 			}
 			return env.Print(emulatorsListOutput{statuses})
 		},
@@ -76,35 +81,54 @@ func newEmulatorsListCmd(env *Env) *cobra.Command {
 type installOutput struct {
 	Emulator string `json:"emulator"`
 	emulators.Version
+	Cores []emulators.InstalledCore `json:"cores,omitempty"` // those --core asked for
 }
 
 func (o installOutput) String() string {
-	return fmt.Sprintf("installed %s %s", o.Emulator, o.Version.Version)
+	lines := []string{fmt.Sprintf("installed %s %s", o.Emulator, o.Version.Version)}
+	for _, c := range o.Cores {
+		lines = append(lines, fmt.Sprintf("installed core %s %s", c.ID, c.Version))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func newEmulatorsInstallCmd(env *Env) *cobra.Command {
-	var from, version string
+	var (
+		from, version string
+		cores         []string
+	)
 	cmd := &cobra.Command{
-		Use:   "install <name> [--version <v>] [--from <file>]",
-		Short: "Install an emulator: the latest release it follows, a given version, or a local AppImage",
+		Use:   "install <name> [--version <v>] [--from <file>] [--core <c>]…",
+		Short: "Install an emulator: the latest release it follows, a given version, or a local AppImage; and cores",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			b, err := managedBuild(cmd.Context(), env, args[0])
 			if err != nil {
 				return err
 			}
+			var f emulators.Frontend
+			if len(cores) > 0 {
+				if f, err = frontendOf(b); err != nil {
+					return err
+				}
+			}
 			var v emulators.Version
 			if from != "" {
-				v, err = installFile(env, b, from, version)
+				v, err = installFile(cmd.Context(), env, b, from, version)
 			} else {
 				v, err = installRelease(cmd.Context(), env, b, version)
 			}
 			if err != nil {
 				return err
 			}
-			return env.Print(installOutput{b.ID, v})
+			installed, err := installCores(cmd.Context(), env, f, cores)
+			if err != nil {
+				return err
+			}
+			return env.Print(installOutput{b.ID, v, installed})
 		},
 	}
+	cmd.Flags().StringSliceVar(&cores, "core", nil, "a core of a frontend to install too, at its newest build")
 	cmd.Flags().StringVar(&from, "from", "", "local AppImage to install instead of downloading one")
 	cmd.Flags().StringVar(&version, "version", "",
 		"release to download (default: the latest); with --from, the name to give it (default: local-<sha256>)")
@@ -112,7 +136,7 @@ func newEmulatorsInstallCmd(env *Env) *cobra.Command {
 }
 
 // installFile installs a local AppImage of b, as download does a release.
-func installFile(env *Env, b emulators.Build, from, version string) (emulators.Version, error) {
+func installFile(ctx context.Context, env *Env, b emulators.Build, from, version string) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
 	_, had, err := store.Installed(b)
 	if err != nil {
@@ -120,6 +144,9 @@ func installFile(env *Env, b emulators.Build, from, version string) (emulators.V
 	}
 	v, err := store.InstallFile(b, from, version)
 	if err != nil {
+		return v, err
+	}
+	if err := installResources(ctx, env, b); err != nil {
 		return v, err
 	}
 	return v, firstInstalled(env, b, had)
@@ -149,7 +176,8 @@ func installRelease(ctx context.Context, env *Env, b emulators.Build, version st
 	return download(ctx, env, b, release)
 }
 
-// download installs release of b, replacing the installed version, unless it is that one already.
+// download installs release of b, replacing the installed version, unless it is that one already, and what its
+// frontend lacks from the buildbot.
 func download(ctx context.Context, env *Env, b emulators.Build, release upstream.Build) (emulators.Version, error) {
 	store := emulators.NewStore(env.Dirs, env.Arch)
 	installed, had, err := store.Installed(b)
@@ -157,7 +185,7 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 		return emulators.Version{}, err
 	}
 	if had && installed.Version == release.Version {
-		return installed, nil
+		return installed, installResources(ctx, env, b)
 	}
 	body, size, err := upstream.Download(ctx, env.HTTP, release.URL)
 	if err != nil {
@@ -167,6 +195,9 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 	p := newProgress(env, "download", b.ID, fmt.Sprintf("downloading %s %s", b.Name, release.Version), size)
 	v, err := store.Install(b, p.reader(body), release.Version)
 	if err != nil {
+		return v, err
+	}
+	if err := installResources(ctx, env, b); err != nil {
 		return v, err
 	}
 	return v, firstInstalled(env, b, had)
@@ -240,23 +271,39 @@ type updateResult struct {
 
 type updateOutput struct {
 	Emulators []updateResult `json:"emulators"`
+	// Frontends are the cores of each frontend that has some installed (with a name, the named build's), once
+	// per program: whichever of its builds loads them.
+	Frontends []coresUpdate `json:"frontends"`
 }
 
 func (o updateOutput) String() string {
-	if len(o.Emulators) == 0 {
+	if len(o.Emulators) == 0 && len(o.Frontends) == 0 {
 		return "no emulator installed"
 	}
-	lines := make([]string, len(o.Emulators))
-	for i, r := range o.Emulators {
+	lines := make([]string, 0, len(o.Emulators))
+	line := func(name string, e *errs.Error, updated bool, current, latest string) {
 		switch {
-		case r.Error != nil:
-			lines[i] = fmt.Sprintf("%s: %s", r.Emulator, r.Error.Message)
-		case r.Updated:
-			lines[i] = fmt.Sprintf("%s: %s → %s", r.Emulator, r.Current, r.Latest)
-		case r.Current == r.Latest:
-			lines[i] = fmt.Sprintf("%s: %s is the latest", r.Emulator, r.Current)
+		case e != nil:
+			lines = append(lines, fmt.Sprintf("%s: %s", name, e.Message))
+		case updated:
+			lines = append(lines, fmt.Sprintf("%s: %s → %s", name, current, latest))
+		case latest == "":
+			lines = append(lines, fmt.Sprintf("%s: %s, no longer published", name, current))
+		case current == latest:
+			lines = append(lines, fmt.Sprintf("%s: %s is the latest", name, current))
 		default:
-			lines[i] = fmt.Sprintf("%s: %s, %s available", r.Emulator, r.Current, r.Latest)
+			lines = append(lines, fmt.Sprintf("%s: %s, %s available", name, current, latest))
+		}
+	}
+	for _, r := range o.Emulators {
+		line(r.Emulator, r.Error, r.Updated, r.Current, r.Latest)
+	}
+	for _, f := range o.Frontends {
+		if f.Error != nil {
+			line(f.Emulator+"'s cores", f.Error, false, "", "")
+		}
+		for _, c := range f.Cores {
+			line(f.Emulator+"/"+c.Core, nil, c.Updated, c.Current, c.Latest)
 		}
 	}
 	return strings.Join(lines, "\n")
@@ -299,11 +346,54 @@ func newEmulatorsUpdateCmd(env *Env) *cobra.Command {
 					out.Emulators[i] = updateResult{Emulator: t.build.ID, Current: t.current, Error: asError(err, false)}
 				}
 			}
+			if out.Frontends, err = updateFrontends(cmd.Context(), env, args, check); err != nil {
+				return err
+			}
 			return env.Print(out)
 		},
 	}
 	cmd.Flags().BoolVar(&check, "check", false, "only report whether a newer release exists")
 	return cmd
+}
+
+// updateFrontends updates the cores of every frontend that has some installed, or with a name in args, of that
+// build's frontend; check only reports. Without a name, one failing is its entry's error.
+func updateFrontends(ctx context.Context, env *Env, args []string, check bool) ([]coresUpdate, error) {
+	frontends := []emulators.Frontend{}
+	if len(args) == 1 {
+		b, err := availableBuild(ctx, env, args[0])
+		if err != nil {
+			return nil, err
+		}
+		if f, ok := b.Emulator.(emulators.Frontend); ok {
+			frontends = append(frontends, f)
+		}
+	} else {
+		for _, e := range emulators.All() {
+			if f, ok := e.(emulators.Frontend); ok {
+				frontends = append(frontends, f)
+			}
+		}
+	}
+	out := []coresUpdate{}
+	for _, f := range frontends {
+		fctx, cancel := ctx, context.CancelFunc(func() {})
+		if check {
+			fctx, cancel = context.WithTimeout(ctx, updateCheckTimeout)
+		}
+		u, err := updateCores(fctx, env, f, check)
+		cancel()
+		switch {
+		case err != nil && len(args) == 1:
+			return nil, err
+		case err != nil:
+			u.Error = asError(err, false)
+		case len(u.Cores) == 0:
+			continue
+		}
+		out = append(out, u)
+	}
+	return out, nil
 }
 
 // updateCheckTimeout bounds each upstream's answer to update --check, which the plugin runs on its pages: a forge
@@ -405,7 +495,7 @@ func newEmulatorsShowCmd(env *Env) *cobra.Command {
 			if out.Problems, err = env.checker().Emulator(b); err != nil {
 				return err
 			}
-			f, err := files(env, b.Emulator)
+			f, err := files(env, b.Emulator, "")
 			if err != nil {
 				return err
 			}

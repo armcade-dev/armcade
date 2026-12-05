@@ -94,13 +94,13 @@ func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (ga
 			"no emulator runs "+string(game.System)+" games on this device"))
 		return out, nil
 	}
-	problems, err := checker.Emulator(pick.Build)
+	problems, err := checker.Pick(pick.Build, pick.Core)
 	if err != nil {
 		return gameShowOutput{}, err
 	}
-	// A new list, never nil (JSON [], not null), not problems: that slice is the checker's cache.
-	out.Problems = append(append([]*errs.Error{}, problems...), out.Problems...)
+	out.Problems = append(problems, out.Problems...)
 	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
+	out.Core, out.CoreChoice = pick.Core, pick.CoreSource
 	return out, nil
 }
 
@@ -147,19 +147,32 @@ func (o gamesListOutput) String() string {
 
 // gameUseOutput is what now runs a game.
 type gameUseOutput struct {
-	Path     string         `json:"path"`
-	Emulator string         `json:"emulator"`
-	Choice   choices.Source `json:"choice"` // game, system or default
+	Path       string         `json:"path"`
+	Emulator   string         `json:"emulator"`
+	Choice     choices.Source `json:"choice"`                // game, system or default
+	Core       string         `json:"core,omitempty"`        // a frontend's
+	CoreChoice choices.Source `json:"core_choice,omitempty"` // game, system or default
 }
 
 func (o gameUseOutput) String() string {
-	return fmt.Sprintf("%s runs with %s (%s)", o.Path, o.Emulator, o.Choice)
+	return fmt.Sprintf("%s runs with %s (%s)%s", o.Path, o.Emulator, o.Choice, coreText(o.Core, o.CoreChoice))
+}
+
+// coreText tells which core a frontend runs with and why; "" for no core.
+func coreText(core string, choice choices.Source) string {
+	if core == "" {
+		return ""
+	}
+	return fmt.Sprintf(", core %s (%s)", core, choice)
 }
 
 func newGamesUseCmd(env *Env) *cobra.Command {
-	var reset bool
+	var (
+		reset bool
+		core  string
+	)
 	cmd := &cobra.Command{
-		Use:   "use <path> <emulator> | use <path> --default",
+		Use:   "use <path> <emulator> [--core <c>] | use <path> --default",
 		Short: "Run a game with an emulator (eden, eden-nightly…) instead of its system's",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if reset {
@@ -180,7 +193,7 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			if reset {
 				err = chosen.ForgetGame(game.Path)
 			} else {
-				err = useForGame(cmd.Context(), env, chosen, game, args[1])
+				err = useForGame(cmd.Context(), env, chosen, game, args[1], core)
 			}
 			if err != nil {
 				return err
@@ -189,10 +202,11 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return env.Print(gameUseOutput{game.Path, pick.Build.ID, pick.Source})
+			return env.Print(gameUseOutput{game.Path, pick.Build.ID, pick.Source, pick.Core, pick.CoreSource})
 		},
 	}
 	cmd.Flags().BoolVar(&reset, "default", false, "forget the game's choice: its system's runs it again")
+	cmd.Flags().StringVar(&core, "core", "", "the core a frontend (retroarch) loads; default: the system's")
 	return cmd
 }
 
@@ -216,13 +230,25 @@ func gameToChoose(env *Env, path string) (systems.File, error) {
 	return game, nil
 }
 
-// useForGame records emulator as the game's choice.
-func useForGame(ctx context.Context, env *Env, chosen choices.Store, game systems.File, emulator string) error {
-	b, err := buildFor(ctx, env, emulator, game.System)
+// useForGame records emulator, and a frontend's core, as the game's choice.
+func useForGame(ctx context.Context, env *Env, chosen choices.Store, game systems.File, emulator, core string) error {
+	c, err := choiceFor(ctx, env, emulator, core, game.System)
 	if err != nil {
 		return err
 	}
-	return chosen.UseForGame(game.Path, choices.Choice{Emulator: b.ID})
+	return chosen.UseForGame(game.Path, c)
+}
+
+// choiceFor returns the choice of emulator, which must run games of system, and of core, which it must load.
+func choiceFor(ctx context.Context, env *Env, emulator, core string, system systems.ID) (choices.Choice, error) {
+	b, err := buildFor(ctx, env, emulator, system)
+	if err != nil || core == "" {
+		return choices.Choice{Emulator: b.ID}, err
+	}
+	if _, err := frontendOf(b); err != nil {
+		return choices.Choice{}, err
+	}
+	return choices.Choice{Emulator: b.ID, Core: core}, emulators.CheckCore(core)
 }
 
 // buildFor returns the emulator named id when it is built for the device and runs games of system.
@@ -244,6 +270,8 @@ type gameShowOutput struct {
 	games.Game
 	Emulator       string         `json:"emulator,omitempty"`
 	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
+	Core           string         `json:"core,omitempty"`            // the core a frontend loads
+	CoreChoice     choices.Source `json:"core_choice,omitempty"`     // game, system or default
 	Problems       []*errs.Error  `json:"problems"`
 	Settings       []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
 }
@@ -252,7 +280,7 @@ func (o gameShowOutput) String() string {
 	var b strings.Builder
 	fields := [][2]string{
 		{"title", o.Title}, {"system", string(o.System)}, {"identity", cmp.Or(o.Identity, "unknown")},
-		{"emulator", fmt.Sprintf("%s (%s)", cmp.Or(o.Emulator, "none"), o.EmulatorChoice)},
+		{"emulator", fmt.Sprintf("%s (%s)%s", cmp.Or(o.Emulator, "none"), o.EmulatorChoice, coreText(o.Core, o.CoreChoice))},
 		{"status", problemsText(o.Problems)}, {"path", o.Path},
 	}
 	for _, x := range o.Extras {

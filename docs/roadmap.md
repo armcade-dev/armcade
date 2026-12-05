@@ -112,6 +112,22 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] RetroAchievements.
   - [ ] Validate on the Odin.
 
+- [x] **RetroArch** (classic consoles): one emulator, the frontend as an AppImage
+  (`pkgforge-dev/RetroArch-AppImage-Enhanced`, aarch64 and x86_64) or the system's, all its builds sharing its menu
+  assets, core info, shaders and cores (`retroarch_cores.json` recommends them); the libretro core chosen per system
+  and per game, the recommended ones first, installed from the buildbot by `run`; NES, SNES, Game Boy, GBA, N64, Virtual Boy, Mega Drive, 32X, Master System, Game Gear, SG-1000, Sega CD,
+  Dreamcast, PC Engine, Atari 2600/7800/Lynx, Neo Geo Pocket and WonderSwan recognised; `controller`; the cores'
+  BIOS; RetroAchievements.
+  - [ ] The core dropdown in the plugin (`emulators cores`, `--core`).
+  - [ ] Validate on a device through `armcade run` from a Steam shortcut: the Ozone menu, Steam's pad, the exit.
+  - [ ] Settings of a core (`aspect_ratio`, `render_scale` through its options) and per game, in RetroArch's
+    override and `.opt` files.
+  - [ ] Shaders (a CRT filter) as a setting.
+  - [ ] Saturn, arcade and Neo Geo, PC Engine CD; `.m3u` multi-disc games.
+  - [ ] Cores that ignore SIGTERM (melonDS DS hangs unloading itself) before they are recommended.
+  - [ ] Try `retroarch-system` with a distribution's package; a nightly build (`retroarch-nightly`), which shares
+    the cores and resources as any build does.
+
 ## 6. Controllers
 
 To review: what armcade sets today is `controller=steam`, player 1 bound to Steam's virtual gamepad in Eden.

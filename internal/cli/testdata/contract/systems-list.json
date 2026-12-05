@@ -43,6 +43,160 @@
       {
         "system": "n3ds",
         "choice": "default"
+      },
+      {
+        "system": "nes",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "fceumm",
+        "core_choice": "default"
+      },
+      {
+        "system": "snes",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "snes9x",
+        "core_choice": "default"
+      },
+      {
+        "system": "gb",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "gambatte",
+        "core_choice": "default"
+      },
+      {
+        "system": "gbc",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "gambatte",
+        "core_choice": "default"
+      },
+      {
+        "system": "gba",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mgba",
+        "core_choice": "default"
+      },
+      {
+        "system": "n64",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mupen64plus_next",
+        "core_choice": "default"
+      },
+      {
+        "system": "virtualboy",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_vb",
+        "core_choice": "default"
+      },
+      {
+        "system": "megadrive",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default"
+      },
+      {
+        "system": "sega32x",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "picodrive",
+        "core_choice": "default"
+      },
+      {
+        "system": "mastersystem",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default"
+      },
+      {
+        "system": "gamegear",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default"
+      },
+      {
+        "system": "sg-1000",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default"
+      },
+      {
+        "system": "pcengine",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_pce_fast",
+        "core_choice": "default"
+      },
+      {
+        "system": "atari2600",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "stella",
+        "core_choice": "default"
+      },
+      {
+        "system": "atari7800",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "prosystem",
+        "core_choice": "default"
+      },
+      {
+        "system": "atarilynx",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "handy",
+        "core_choice": "default"
+      },
+      {
+        "system": "ngp",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_ngp",
+        "core_choice": "default"
+      },
+      {
+        "system": "ngpc",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_ngp",
+        "core_choice": "default"
+      },
+      {
+        "system": "wonderswan",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_wswan",
+        "core_choice": "default"
+      },
+      {
+        "system": "wonderswancolor",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_wswan",
+        "core_choice": "default"
+      },
+      {
+        "system": "segacd",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default"
+      },
+      {
+        "system": "dreamcast",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "flycast",
+        "core_choice": "default"
       }
     ]
   }

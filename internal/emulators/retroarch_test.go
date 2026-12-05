@@ -1,0 +1,334 @@
+package emulators
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/armcade-dev/armcade/internal/config"
+)
+
+func retroarchHome(t *testing.T) Home {
+	return Home{Config: t.TempDir(), Data: "/data"}
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestRetroArchStartsAGameWithItsCoreOnArmcadesConfig(t *testing.T) {
+	home := Home{Config: "/cfg"}
+	cmd := RetroArch{}.Command(LaunchRequest{Executable: "/e/AppRun", Home: home,
+		Core: "/e/cores/snes9x-2026-12-04-aarch64/snes9x_libretro.so", Game: "/roms/smw.sfc"})
+	want := []string{"/e/AppRun", "--config", "/cfg/retroarch/armcade/base.cfg",
+		"--appendconfig", "/cfg/retroarch/armcade/armcade.cfg",
+		"-L", "/e/cores/snes9x-2026-12-04-aarch64/snes9x_libretro.so", "/roms/smw.sfc"}
+	if !slices.Equal(cmd.Args, want) || !slices.Equal(cmd.Env, []string{"DISABLE_AUTO_UPDATES=1"}) {
+		t.Errorf("command %+v", cmd)
+	}
+	if menu := (RetroArch{}).Command(LaunchRequest{Executable: "/e/AppRun", Home: home}); !slices.Equal(menu.Args, want[:5]) {
+		t.Errorf("without a core, its menu: %+v", menu)
+	}
+}
+
+func TestRetroArchPrepareSeedsBaseAndPinsArmcadesKeys(t *testing.T) {
+	home := retroarchHome(t)
+	root := filepath.Join(home.Config, "retroarch")
+	if err := (RetroArch{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, retroarchBaseCfg(home)); got != "video_driver = \"glcore\"\nmenu_driver = \"ozone\"\n" {
+		t.Errorf("base.cfg %q", got)
+	}
+	want := `assets_directory = "/data/retroarch/assets"
+config_save_on_exit = "true"
+global_core_options = "false"
+input_menu_toggle_gamepad_combo = "4"
+libretro_info_path = "/data/retroarch/info"
+menu_show_core_updater = "false"
+menu_show_online_updater = "false"
+pause_nonactive = "false"
+quit_press_twice = "false"
+rgui_config_directory = "` + root + `/config"
+rgui_show_start_screen = "false"
+savefile_directory = "` + root + `/saves"
+savestate_directory = "` + root + `/states"
+system_directory = "` + root + `/system"
+video_fullscreen = "true"
+video_shader_dir = "/data/retroarch/shaders"
+`
+	if got := readFile(t, retroarchArmcadeCfg(home)); got != want {
+		t.Errorf("armcade.cfg:\n%s\nwant:\n%s", got, want)
+	}
+	for _, name := range []string{"armcade/base.cfg", "armcade/armcade.cfg"} { // they hold the RetroAchievements token
+		if info, err := os.Stat(filepath.Join(root, name)); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v, %v", name, info.Mode(), err)
+		}
+	}
+	for _, dir := range []string{"system", "saves", "states", "config"} {
+		if info, err := os.Stat(filepath.Join(root, dir)); err != nil || !info.IsDir() {
+			t.Errorf("%s folder: %v", dir, err)
+		}
+	}
+}
+
+func TestRetroArchPrepareWritesOnlyWhatChanged(t *testing.T) {
+	home := retroarchHome(t)
+	if err := (RetroArch{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	for _, path := range []string{retroarchBaseCfg(home), retroarchArmcadeCfg(home)} {
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (RetroArch{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{retroarchBaseCfg(home), retroarchArmcadeCfg(home)} {
+		if info, _ := os.Stat(path); !info.ModTime().Equal(old) {
+			t.Errorf("second Prepare rewrote %s", path)
+		}
+	}
+}
+
+func TestRetroArchPrepareKeepsWhatItDoesNotPin(t *testing.T) {
+	home := retroarchHome(t)
+	base := "video_driver = \"vulkan\"\nmenu_driver = \"xmb\"\npause_nonactive = \"true\"\n"
+	armcade := "# mine\npause_nonactive = \"true\"\naudio_volume = \"-3.0\"\nvideo_fullscreen=false\n"
+	for path, content := range map[string]string{retroarchBaseCfg(home): base, retroarchArmcadeCfg(home): armcade} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (RetroArch{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, retroarchBaseCfg(home)); got != base {
+		t.Errorf("base.cfg is RetroArch's to write, got %q", got)
+	}
+	got := readFile(t, retroarchArmcadeCfg(home))
+	wantStart := "# mine\npause_nonactive = \"false\"\naudio_volume = \"-3.0\"\nvideo_fullscreen = \"true\"\n"
+	if !strings.HasPrefix(got, wantStart) || strings.Count(got, "pause_nonactive") != 1 {
+		t.Errorf("armcade.cfg:\n%s", got)
+	}
+}
+
+func TestRetroArchControllerRoundTrip(t *testing.T) {
+	home := retroarchHome(t)
+	ra := RetroArch{}
+	read := func() string {
+		t.Helper()
+		values, err := ra.ReadSettings(home, Place{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return values[config.Controller]
+	}
+	if got := read(); got != "" {
+		t.Errorf("controller before %q", got)
+	}
+	if err := ra.ApplySettings(home, Place{}, map[string]string{config.Controller: "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := readFile(t, retroarchArmcadeCfg(home))
+	for _, line := range []string{`input_joypad_driver = "sdl2"`, `input_autodetect_enable = "false"`,
+		`input_player1_b_btn = "0"`, `input_player1_start_btn = "6"`, `input_player1_r2_axis = "+5"`,
+		`input_player1_l_y_minus_axis = "-1"`} {
+		if !strings.Contains(cfg, line+"\n") {
+			t.Errorf("armcade.cfg lacks %s:\n%s", line, cfg)
+		}
+	}
+	if n := strings.Count(cfg, "\n"); n != len(retroarchSteamPad) || n != 26 {
+		t.Errorf("%d lines for %d keys", n, len(retroarchSteamPad))
+	}
+	if got := read(); got != "steam" {
+		t.Errorf("controller set %q", got)
+	}
+	if err := ra.Prepare(home); err != nil { // pins its keys beside the pad's
+		t.Fatal(err)
+	}
+	if got := read(); got != "steam" {
+		t.Errorf("controller after Prepare %q", got)
+	}
+
+	// RetroArch saved the appended binds into base.cfg when it exited.
+	saved := "video_driver = \"glcore\"\ninput_player1_b_btn = \"0\"\ninput_joypad_driver = \"sdl2\"\n"
+	if err := os.WriteFile(retroarchBaseCfg(home), []byte(saved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ra.ApplySettings(home, Place{}, map[string]string{config.Controller: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); got != "" {
+		t.Errorf("controller unset %q", got)
+	}
+	cfg = readFile(t, retroarchArmcadeCfg(home))
+	if strings.Contains(cfg, "input_") && !strings.Contains(cfg, "input_menu_toggle_gamepad_combo") ||
+		strings.Count(cfg, "input_") != 1 || !strings.Contains(cfg, "pause_nonactive") {
+		t.Errorf("unset left binds or took pinned keys:\n%s", cfg)
+	}
+	if got := readFile(t, retroarchBaseCfg(home)); got != "video_driver = \"glcore\"\n" {
+		t.Errorf("base.cfg after unset %q", got)
+	}
+}
+
+func TestRetroArchPadReadsAsSteamOnlyWithEveryBind(t *testing.T) {
+	home := retroarchHome(t)
+	ra := RetroArch{}
+	if err := ra.ApplySettings(home, Place{}, map[string]string{config.Controller: "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	err := editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) { f.set("input_player1_a_btn", "5") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if values, err := ra.ReadSettings(home, Place{}); err != nil || values[config.Controller] != "" {
+		t.Errorf("controller %q, %v", values[config.Controller], err)
+	}
+}
+
+func TestRetroArchCfgEditsInPlace(t *testing.T) {
+	f := parseRetroarchCfg([]byte("# comment\na = \"1\"\n\nb=2\nc = \"x = y\"\n"))
+	for key, want := range map[string]string{"a": "1", "b": "2", "c": "x = y"} {
+		if got, ok := f.get(key); !ok || got != want {
+			t.Errorf("%s = %q, %v", key, got, ok)
+		}
+	}
+	if _, ok := f.get("comment"); ok {
+		t.Error("a comment read as a key")
+	}
+	f.set("b", "3")
+	f.set("d", "4")
+	f.delete("a")
+	if got, want := string(f.bytes()), "# comment\n\nb = \"3\"\nc = \"x = y\"\nd = \"4\"\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestRetroArchAchievementsRoundTrip(t *testing.T) {
+	home := retroarchHome(t)
+	r := RetroArch{}
+	if s, err := r.ReadAchievements(home); err != nil || s.Account != (Achievements{}) || s.Enabled || !s.Hardcore {
+		t.Errorf("before: %+v, %v (hardcore is RetroArch's default)", s, err)
+	}
+	ana := Achievements{User: "ana", Token: "tok"}
+	if err := r.SetAchievements(home, ana); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := r.ReadAchievements(home); s.Account != ana || !s.Enabled {
+		t.Errorf("signed in: %+v", s)
+	}
+	cfg := retroarchArmcadeCfg(home)
+	if info, err := os.Stat(cfg); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("armcade.cfg holds the token: %v, %v", info, err)
+	}
+	// RetroArch saved the appended account into base.cfg, and the user turned hardcore off in its menu.
+	base := "cheevos_username = \"ana\"\ncheevos_token = \"tok\"\ncheevos_hardcore_mode_enable = \"false\"\n"
+	if err := os.WriteFile(retroarchBaseCfg(home), []byte(base), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := r.ReadAchievements(home); s.Hardcore {
+		t.Errorf("hardcore off in base.cfg: %+v", s)
+	}
+	if err := r.SetAchievements(home, Achievements{}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := r.ReadAchievements(home); s.Account != (Achievements{}) || s.Enabled {
+		t.Errorf("signed out: %+v", s)
+	}
+	if got := readFile(t, retroarchBaseCfg(home)); strings.Contains(got, "tok") || !strings.Contains(got, "hardcore") {
+		t.Errorf("base.cfg after signing out: %q", got)
+	}
+}
+
+func TestRetroArchWritesACoresSettingsAsItsOptions(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	at := Place{Core: "swanstation"}
+	file := filepath.Join(home.Config, "retroarch", "config", "SwanStation", "SwanStation.opt")
+	if err := (RetroArch{}).ApplySettings(home, at, map[string]string{"render_scale": "4", "widescreen": "on"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(file)
+	want := "swanstation_GPU_ResolutionScale = \"4\"\nswanstation_Display_AspectRatio = \"16:9\"\n" +
+		"swanstation_GPU_WidescreenHack = \"true\"\n"
+	if string(data) != want {
+		t.Errorf("%s:\n%s\nwant:\n%s", file, data, want)
+	}
+	got, err := RetroArch{}.ReadSettings(home, at)
+	if err != nil || !maps.Equal(got, map[string]string{"render_scale": "4", "widescreen": "on"}) {
+		t.Errorf("read back: %v, %v", got, err)
+	}
+	// Off drops the 16:9 picture on: SwanStation's default applies again.
+	if err := (RetroArch{}).ApplySettings(home, at, map[string]string{"widescreen": "off", "render_scale": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(file); string(data) != "swanstation_GPU_WidescreenHack = \"false\"\n" {
+		t.Errorf("off and unset:\n%s", data)
+	}
+	if got, _ := (RetroArch{}).ReadSettings(home, Place{}); got["widescreen"] != "" {
+		t.Errorf("RetroArch's own settings hold no core's: %v", got)
+	}
+	// A picture shape chosen in the core's menu is the user's: widescreen off leaves it.
+	opt := "swanstation_Display_AspectRatio = \"4:3\"\nswanstation_GPU_WidescreenHack = \"true\"\n"
+	if err := os.WriteFile(file, []byte(opt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := (RetroArch{}).ApplySettings(home, at, map[string]string{"widescreen": "off"}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(file); string(data) !=
+		"swanstation_Display_AspectRatio = \"4:3\"\nswanstation_GPU_WidescreenHack = \"false\"\n" {
+		t.Errorf("off over the menu's 4:3:\n%s", data)
+	}
+}
+
+func TestRetroArchMapsRenderScalesToEachCoresOwnValues(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	for core, want := range map[string]string{
+		"flycast":          "Flycast/Flycast.opt:reicast_internal_resolution = \"1280x960\"\n",
+		"mupen64plus_next": "Mupen64Plus-Next/Mupen64Plus-Next.opt:mupen64plus-EnableNativeResFactor = \"2\"\n",
+	} {
+		if err := (RetroArch{}).ApplySettings(home, Place{Core: core}, map[string]string{"render_scale": "2"}); err != nil {
+			t.Fatal(err)
+		}
+		name, line, _ := strings.Cut(want, ":")
+		if data, _ := os.ReadFile(filepath.Join(home.Config, "retroarch", "config", name)); string(data) != line {
+			t.Errorf("%s: got %q, want %q", core, data, line)
+		}
+	}
+	// A core without options armcade knows has none to write.
+	if err := (RetroArch{}).ApplySettings(home, Place{Core: "snes9x"}, map[string]string{"render_scale": "2"}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestRetroArchReadsACoresOwnValueAsStoredAndItsDefaultsAsUnset(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	file := filepath.Join(home.Config, "retroarch", "config", "Mupen64Plus-Next", "Mupen64Plus-Next.opt")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// As RetroArch saves it when the core unloads: the factor at its default, a picture shape armcade has no value for.
+	opt := "mupen64plus-EnableNativeResFactor = \"0\"\nmupen64plus-aspect = \"16:9\"\n"
+	if err := os.WriteFile(file, []byte(opt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := RetroArch{}.ReadSettings(home, Place{Core: "mupen64plus_next"})
+	if want := map[string]string{config.StoredKey(config.Widescreen): "16:9"}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("read %v, %v; want %v", got, err, want)
+	}
+}

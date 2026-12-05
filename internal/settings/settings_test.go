@@ -99,7 +99,7 @@ func TestRenderScaleOffersEachEmulatorsOwnMultiples(t *testing.T) {
 }
 
 func TestSetDefaultControllerBindsSteamsPad(t *testing.T) {
-	for _, emulator := range []string{"eden", "dolphin", "armsx2"} {
+	for _, emulator := range []string{"eden", "dolphin", "armsx2", "retroarch"} {
 		home := emulators.Home{Config: t.TempDir(), Data: t.TempDir()}
 		if err := SetDefaultController(home, emulator); err != nil {
 			t.Fatal(err)

@@ -49,6 +49,7 @@ type Env struct {
 	FreeSpace func(path string) (uint64, error)
 	Stdin     io.Reader // secrets (a password) are read from it, never from arguments
 	RAURL     string    // RetroAchievements' server; a test server in tests
+	Buildbot  string    // the libretro buildbot, RetroArch's cores and resources; a test server in tests
 }
 
 // builds returns the emulators the catalog lists.
@@ -119,7 +120,7 @@ func NewRootCmd(env *Env) *cobra.Command {
 // Run executes armcade with args and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	env := &Env{Stdout: stdout, Stderr: stderr, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: upstream.NewClient(),
-		Stdin: os.Stdin, RAURL: retroachievements.URL}
+		Stdin: os.Stdin, RAURL: retroachievements.URL, Buildbot: upstream.Buildbot}
 	env.Device = device.Source{Root: os.DirFS("/"), Getenv: os.Getenv, PageSize: os.Getpagesize(), Arch: env.Arch}
 	env.FreeSpace = freeSpace
 	env.LookPath = exec.LookPath

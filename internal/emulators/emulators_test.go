@@ -16,7 +16,7 @@ import (
 func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 	seen := map[string]bool{}
 	for _, e := range All() {
-		if e.ID() == "" || seen[e.ID()] || len(e.Systems()) == 0 {
+		if e.ID() == "" || seen[e.ID()] || (len(e.Systems()) == 0 && e.ID() != retroarchID) {
 			t.Errorf("emulator %q: empty or duplicate ID, or no systems", e.ID())
 		}
 		seen[e.ID()] = true

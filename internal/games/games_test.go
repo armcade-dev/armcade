@@ -262,7 +262,7 @@ func TestCandidatesListByNameWithoutReadingContent(t *testing.T) {
 	want := []Candidate{
 		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}},
 		{filepath.Join(dir, "b/Patapon (Europe).chd"), "Patapon",
-			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID}},
+			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID}},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
@@ -321,8 +321,11 @@ func TestListGivesAGamesFilesAndSize(t *testing.T) {
 	g := l.Games[0]
 	want := []string{filepath.Join(dir, "g.cue"), filepath.Join(dir, "g.bin"), filepath.Join(dir, "g.sbi")}
 	size := int64(len(files["g.cue"]) + len(files["g.bin"]) + 3)
-	if !slices.Equal(g.Files, want) || g.Size != size || !slices.Equal(g.Systems, []systems.ID{systems.PSXID}) {
-		t.Errorf("got files %v, size %d, systems %v; want %v, %d, [psx]", g.Files, g.Size, g.Systems, want, size)
+	// Systems are what the name allows: every system reading cue sheets.
+	wantSystems := []systems.ID{systems.PSXID, systems.SegaCDID, systems.DreamcastID}
+	if !slices.Equal(g.Files, want) || g.Size != size || !slices.Equal(g.Systems, wantSystems) {
+		t.Errorf("got files %v, size %d, systems %v; want %v, %d, %v", g.Files, g.Size, g.Systems, want, size,
+			wantSystems)
 	}
 	if want := []Skipped{{filepath.Join(dir, "other.sbi"), SkipReasonUnknown}}; !slices.Equal(l.Skipped, want) {
 		t.Errorf("skipped %+v, want only %+v: a game's own files are not skipped", l.Skipped, want)

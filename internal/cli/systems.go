@@ -14,9 +14,11 @@ func newSystemsCmd(env *Env) *cobra.Command {
 
 // systemPick is the emulator a system's games run with, when they have no choice of their own.
 type systemPick struct {
-	System   systems.ID     `json:"system"`
-	Emulator string         `json:"emulator,omitempty"` // "" when none is built for the device
-	Choice   choices.Source `json:"choice"`             // system or default
+	System     systems.ID     `json:"system"`
+	Emulator   string         `json:"emulator,omitempty"` // "" when none is built for the device
+	Choice     choices.Source `json:"choice"`             // system or default
+	Core       string         `json:"core,omitempty"`     // the core a frontend loads
+	CoreChoice choices.Source `json:"core_choice,omitempty"`
 }
 
 type systemsOutput struct {
@@ -26,9 +28,9 @@ type systemsOutput struct {
 func (o systemsOutput) String() string {
 	rows := make([][]string, len(o.Systems))
 	for i, s := range o.Systems {
-		rows[i] = []string{string(s.System), s.Emulator, string(s.Choice)}
+		rows[i] = []string{string(s.System), s.Emulator, string(s.Choice), s.Core, string(s.CoreChoice)}
 	}
-	return table([]string{"SYSTEM", "EMULATOR", "CHOICE"}, rows)
+	return table([]string{"SYSTEM", "EMULATOR", "CHOICE", "CORE", "CORE CHOICE"}, rows)
 }
 
 func pickOf(chosen choices.Store, system systems.ID) (systemPick, error) {
@@ -36,7 +38,7 @@ func pickOf(chosen choices.Store, system systems.ID) (systemPick, error) {
 	if err != nil || !ok {
 		return systemPick{System: system, Choice: choices.SourceDefault}, err
 	}
-	return systemPick{System: system, Emulator: p.Build.ID, Choice: p.Source}, nil
+	return systemPick{System: system, Emulator: p.Build.ID, Choice: p.Source, Core: p.Core, CoreChoice: p.CoreSource}, nil
 }
 
 func newSystemsListCmd(env *Env) *cobra.Command {
@@ -65,13 +67,16 @@ func newSystemsListCmd(env *Env) *cobra.Command {
 type systemUseOutput systemPick
 
 func (o systemUseOutput) String() string {
-	return string(o.System) + " games run with " + o.Emulator + " (" + string(o.Choice) + ")"
+	return string(o.System) + " games run with " + o.Emulator + " (" + string(o.Choice) + ")" + coreText(o.Core, o.CoreChoice)
 }
 
 func newSystemsUseCmd(env *Env) *cobra.Command {
-	var reset bool
+	var (
+		reset bool
+		core  string
+	)
 	cmd := &cobra.Command{
-		Use:   "use <system> <emulator> | use <system> --default",
+		Use:   "use <system> <emulator> [--core <c>] | use <system> --default",
 		Short: "Run a system's games with an emulator, unless a game has its own choice",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if reset {
@@ -93,7 +98,7 @@ func newSystemsUseCmd(env *Env) *cobra.Command {
 			if reset {
 				err = chosen.ForgetSystem(system)
 			} else {
-				err = useForSystem(cmd, env, chosen, system, args[1])
+				err = useForSystem(cmd, env, chosen, system, args[1], core)
 			}
 			if err != nil {
 				return err
@@ -106,15 +111,16 @@ func newSystemsUseCmd(env *Env) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&reset, "default", false, "forget the system's choice: the catalog's default runs its games again")
+	cmd.Flags().StringVar(&core, "core", "", "the core a frontend (retroarch) loads; default: the first recommended")
 	return cmd
 }
 
-func useForSystem(cmd *cobra.Command, env *Env, chosen choices.Store, system systems.ID, id string) error {
-	b, err := buildFor(cmd.Context(), env, id, system)
+func useForSystem(cmd *cobra.Command, env *Env, chosen choices.Store, system systems.ID, id, core string) error {
+	c, err := choiceFor(cmd.Context(), env, id, core, system)
 	if err != nil {
 		return err
 	}
-	return chosen.UseForSystem(system, choices.Choice{Emulator: b.ID})
+	return chosen.UseForSystem(system, c)
 }
 
 // findSystem returns the system named id.

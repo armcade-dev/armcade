@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -168,7 +169,8 @@ type Status struct {
 	Systems   []systems.ID        `json:"systems"`
 	Installed bool                `json:"installed"`
 	Current   *Version            `json:"current,omitempty"`
-	Problems  []*errs.Error       `json:"problems"` // filled by the caller: see package check
+	Cores     []CoreStatus        `json:"cores,omitempty"` // a frontend's: filled by the caller, see CoreStore.Statuses
+	Problems  []*errs.Error       `json:"problems"`        // filled by the caller: see package check
 }
 
 // CurrentExecutable returns what runs the emulator's installed version (see Ready): the AppRun of its extracted
@@ -291,16 +293,22 @@ func (s Store) stage(id string, r io.Reader) (path, sum string, err error) {
 
 // checkArch maps the staged file's architecture to the store's errors.
 func (s Store) checkArch(b Build, path string) error {
+	return checkArch(s.Arch, path, "an AppImage", errs.Params{"emulator": b.ID})
+}
+
+// checkArch maps the architecture of the file at path, what (an AppImage, a core), to the errors of a file not for
+// the device's arch, which carry params.
+func checkArch(device platform.Arch, path, what string, params errs.Params) error {
 	arch, err := platform.ExecutableArch(path)
 	switch {
 	case errors.Is(err, platform.ErrNotExecutable):
-		return errs.New(errs.CodeInvalidFile, errs.Params{"emulator": b.ID}, "not an AppImage (ELF executable)")
+		return errs.New(errs.CodeInvalidFile, params, "not "+what+" (ELF executable)")
 	case err != nil && !errors.Is(err, platform.ErrUnsupportedArch):
 		return err
-	case arch != s.Arch:
-		return errs.New(errs.CodeArchMismatch,
-			errs.Params{"emulator": b.ID, "expected": s.Arch, "actual": arch},
-			"the AppImage is for "+string(arch)+", this device is "+string(s.Arch))
+	case arch != device:
+		params = maps.Clone(params)
+		params["expected"], params["actual"] = device, arch
+		return errs.New(errs.CodeArchMismatch, params, what+" is for "+string(arch)+", this device is "+string(device))
 	}
 	return nil
 }

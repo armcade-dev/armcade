@@ -49,6 +49,7 @@ func TestJSONContract(t *testing.T) {
 		{"emulators-install", []string{"emulators", "install", "eden", "--from", self, "--version", "v1"}},
 		{"emulators-files-add", []string{"emulators", "files", "add", "eden", "prod_keys=" + keys}},
 		{"emulators-files-list", []string{"emulators", "files", "list", "eden"}},
+		{"emulators-files-list-core", []string{"emulators", "files", "list", "retroarch", "--core", "swanstation"}},
 		{"emulators-list", []string{"emulators", "list"}},
 		{"emulators-show", []string{"emulators", "show", "eden"}},
 		{"config-set", []string{"config", "set", "--emulator", "eden", "language", "es-ES"}},
@@ -56,6 +57,8 @@ func TestJSONContract(t *testing.T) {
 		{"config-specs", []string{"config", "specs", "--emulator", "eden"}},
 		{"config-get-stored", []string{"config", "get", "--emulator", "dolphin", "aspect_ratio"}},
 		{"config-specs-stored", []string{"config", "specs", "--emulator", "dolphin"}},
+		{"config-set-core", []string{"config", "set", "--emulator", "retroarch", "--core", "swanstation", "render_scale", "4"}},
+		{"config-specs-core", []string{"config", "specs", "--emulator", "retroarch", "--core", "swanstation"}},
 		{"config-set-game", []string{"config", "set", "--emulator", "eden", "--game", mk8, "render_scale", "2"}},
 		{"config-specs-game", []string{"config", "specs", "--emulator", "eden", "--game", mk8}},
 		{"systems-use", []string{"systems", "use", "switch", "eden-nightly"}}, // a system's own choice, not the catalog default

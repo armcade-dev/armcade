@@ -70,6 +70,8 @@ type LaunchRequest struct {
 	Executable string // the emulator's AppImage
 	Game       string // absolute path of the game file
 	Arch       platform.Arch
+	Core       string // a frontend's: the file of the libretro core it loads
+	Home       Home   // where the emulator keeps its files
 }
 
 // Command is a process to exec.
@@ -81,35 +83,41 @@ type Command struct {
 // Every adapter implements the interfaces of what it does: a mismatch fails to build, not silently at run time.
 var (
 	_ Configurable     = Eden{}
-	_ SystemFilesUser  = Eden{}
-	_ Configurable     = Dolphin{}
-	_ Configurable     = ARMSX2{}
-	_ Configurable     = PPSSPP{}
-	_ SystemFilesUser  = ARMSX2{}
 	_ Preparer         = Eden{}
-	_ Preparer         = ARMSX2{}
-	_ BIOSBooter       = ARMSX2{}
-	_ Configurable     = DuckStation{}
-	_ SystemFilesUser  = DuckStation{}
-	_ Preparer         = DuckStation{}
-	_ BIOSBooter       = DuckStation{}
-	_ AchievementsUser = ARMSX2{}
-	_ AchievementsUser = PPSSPP{}
-	_ AchievementsUser = DuckStation{}
+	_ SystemFilesUser  = Eden{}
 	_ AchievementsUser = Dolphin{}
+	_ Configurable     = Dolphin{}
+	_ AchievementsUser = ARMSX2{}
+	_ BIOSBooter       = ARMSX2{}
+	_ Configurable     = ARMSX2{}
+	_ Preparer         = ARMSX2{}
+	_ SystemFilesUser  = ARMSX2{}
+	_ AchievementsUser = PPSSPP{}
+	_ Configurable     = PPSSPP{}
+	_ AchievementsUser = DuckStation{}
+	_ BIOSBooter       = DuckStation{}
+	_ Configurable     = DuckStation{}
+	_ Preparer         = DuckStation{}
+	_ SystemFilesUser  = DuckStation{}
+	_ Configurable     = RPCS3{}
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
-	_ Configurable     = RPCS3{}
 	_ Configurable     = MelonDS{}
 	_ Preparer         = MelonDS{}
 	_ Configurable     = Azahar{}
-	_ Preparer         = Azahar{}
 	_ InstallDefaulter = Azahar{}
+	_ Preparer         = Azahar{}
+	_ AchievementsUser = RetroArch{}
+	_ Configurable     = RetroArch{}
+	_ CoreFilesUser    = RetroArch{}
+	_ Frontend         = RetroArch{}
+	_ Preparer         = RetroArch{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{}}
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
+		RetroArch{}}
 }
 
 // Find returns the adapter with id.
@@ -139,6 +147,15 @@ type SystemFilesUser interface {
 	InstalledSystemFiles(home Home) (map[string]string, error)
 	// InstallSystemFile copies the file or folder at path where it reads key, replacing what is there.
 	InstallSystemFile(home Home, key, path string) error
+}
+
+// CoreFilesUser is a frontend whose cores read system files from its folders: which a core cannot run without
+// depends on the core (SwanStation needs a PlayStation BIOS, PCSX-ReARMed does not), so none is Required of the
+// frontend itself.
+type CoreFilesUser interface {
+	SystemFilesUser
+	// CoreSystemFiles returns the files core reads, Required when it runs no game without them.
+	CoreSystemFiles(core string) []SystemFile
 }
 
 // SystemFileRunner is a SystemFilesUser that installs its files by running itself (RPCS3 installs the PS3 firmware
@@ -193,4 +210,24 @@ func MissingSystemFiles(e Emulator, installed map[string]string) *errs.Error {
 	}
 	return errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": e.ID(), "keys": missing},
 		fmt.Sprintf("%s needs system files: %s", e.Name(), strings.Join(missing, ", ")))
+}
+
+// MissingCoreFiles returns a system_files_missing problem, with the core in its params, when installed lacks a
+// file e's core requires, else nil.
+func MissingCoreFiles(e Emulator, core string, installed map[string]string) *errs.Error {
+	user, ok := e.(CoreFilesUser)
+	if !ok || core == "" {
+		return nil
+	}
+	var missing []string
+	for _, f := range user.CoreSystemFiles(core) {
+		if f.Required && installed[f.Key] == "" {
+			missing = append(missing, f.Key)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": e.ID(), "core": core, "keys": missing},
+		fmt.Sprintf("%s's core %s needs system files: %s", e.Name(), core, strings.Join(missing, ", ")))
 }

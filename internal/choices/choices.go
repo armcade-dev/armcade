@@ -1,7 +1,7 @@
-// Package choices stores which emulator runs a game, when the user chose one: for the game itself, or for its whole
-// system. One small file per choice under ~/.config/armcade: games/<path>.json, named after the game's path (dashes
-// doubled, slashes made dashes), and systems/<system>.json. Without either, the catalog's default for the system runs
-// the game.
+// Package choices stores which emulator runs a game, and for a frontend (RetroArch) with which core, when the user
+// chose one: for the game itself, or for its whole system. One small file per choice under ~/.config/armcade:
+// games/<path>.json, named after the game's path (dashes doubled, slashes made dashes), and systems/<system>.json.
+// Without either, the catalog's default for the system runs the game.
 package choices
 
 import (
@@ -21,6 +21,9 @@ import (
 // armcade wrote may also hold a version, which is ignored.
 type Choice struct {
 	Emulator string `json:"emulator"`
+	// Core is the libretro core a frontend loads; "" takes the system's (see Store.Pick). Ignored for a build that
+	// loads none.
+	Core string `json:"core,omitempty"`
 }
 
 // Source is where a pick comes from.
@@ -37,6 +40,9 @@ const (
 type Pick struct {
 	Build  emulators.Build
 	Source Source
+	// Core is the core a frontend loads to run the game, CoreSource saying why; "" for a build that loads none.
+	Core       string
+	CoreSource Source
 }
 
 // Store reads and writes the choices, for builds that run on Arch.
@@ -58,13 +64,25 @@ func (s Store) systemFile(system systems.ID) string {
 }
 
 // Pick returns what runs the game at path, of system: its own choice, else its system's. A choice that no longer
-// fits (its emulator is gone, not built for the device, or does not run the system) is skipped.
+// fits (its emulator is gone, not built for the device, or does not run the system) is skipped. A frontend's core
+// is the game's own, else its system's when the system runs on the same frontend, else the system's default core.
 func (s Store) Pick(path string, system systems.ID) (Pick, bool, error) {
 	p, ok, err := s.read(s.gameFile(path), system, SourceGame)
-	if err != nil || ok {
-		return p, ok, err
+	if err != nil {
+		return Pick{}, false, err
 	}
-	return s.SystemPick(system)
+	sys, sysOK, err := s.SystemPick(system)
+	if err != nil || !ok {
+		return sys, sysOK, err
+	}
+	if p.Core == "" && p.Build.LoadsCores() {
+		if sysOK && sys.Build.Emulator.ID() == p.Build.Emulator.ID() { // any build of the same frontend
+			p.Core, p.CoreSource = sys.Core, sys.CoreSource
+		} else {
+			p.Core, p.CoreSource = defaultCore(p.Build, system)
+		}
+	}
+	return p, true, nil
 }
 
 // PickFor returns what runs a game, as a function of the game file.
@@ -72,14 +90,29 @@ func (s Store) PickFor() func(systems.File) (Pick, bool, error) {
 	return func(g systems.File) (Pick, bool, error) { return s.Pick(g.Path, g.System) }
 }
 
-// SystemPick returns what runs games of system that have no choice of their own: its choice, else the default.
+// SystemPick returns what runs games of system that have no choice of their own: its choice, else the default; a
+// frontend's core is the system's choice, else its default.
 func (s Store) SystemPick(system systems.ID) (Pick, bool, error) {
 	p, ok, err := s.read(s.systemFile(system), system, SourceSystem)
-	if err != nil || ok {
-		return p, ok, err
+	if err != nil {
+		return Pick{}, false, err
 	}
-	b, ok := s.Builds.Default(system, s.Arch)
-	return Pick{Build: b, Source: SourceDefault}, ok, nil
+	if !ok {
+		p.Build, ok = s.Builds.Default(system, s.Arch)
+		p.Source = SourceDefault
+	}
+	if ok && p.Core == "" {
+		p.Core, p.CoreSource = defaultCore(p.Build, system)
+	}
+	return p, ok, nil
+}
+
+// defaultCore is the core b runs games of system with when none is chosen.
+func defaultCore(b emulators.Build, system systems.ID) (string, Source) {
+	if core := b.DefaultCore(system); core != "" {
+		return core, SourceDefault
+	}
+	return "", ""
 }
 
 func (s Store) read(file string, system systems.ID, source Source) (Pick, bool, error) {
@@ -92,7 +125,11 @@ func (s Store) read(file string, system systems.ID, source Source) (Pick, bool, 
 	if !ok || !b.RunsOn(s.Arch) || !b.Runs(system) {
 		return Pick{}, false, nil
 	}
-	return Pick{Build: b, Source: source}, true, nil
+	p := Pick{Build: b, Source: source}
+	if c.Core != "" && b.LoadsCores() && emulators.CheckCore(c.Core) == nil {
+		p.Core, p.CoreSource = c.Core, source
+	}
+	return p, true, nil
 }
 
 // UseForGame makes c run the game at path.

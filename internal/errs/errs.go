@@ -22,6 +22,7 @@ const (
 	CodeIOFailed            Code = "io_failed"
 	CodeCancelled           Code = "cancelled"
 	CodeEmulatorMissing     Code = "emulator_missing"
+	CodeCoreMissing         Code = "core_missing"
 	CodeEmulatorUnmanaged   Code = "emulator_unmanaged"
 	CodeSystemFilesMissing  Code = "system_files_missing"
 	CodeSystemFileUnknown   Code = "system_file_unknown"

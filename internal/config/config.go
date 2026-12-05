@@ -8,6 +8,7 @@ type Target struct {
 	ID     string
 	Game   string     // the game's identity ("switch:0100152000022000") at the game scope
 	System systems.ID // one of the emulator's systems; "" for all of them
+	Core   string     // a frontend's core (RetroArch's): its own settings; "" for the frontend's
 }
 
 // EmulatorTarget is emulator id's own config.

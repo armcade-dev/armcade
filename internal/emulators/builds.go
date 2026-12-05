@@ -75,7 +75,43 @@ func (x Build) RunsOn(arch platform.Arch) bool {
 }
 
 // Runs tells whether the build runs games of system.
-func (x Build) Runs(system systems.ID) bool { return slices.Contains(x.Emulator.Systems(), system) }
+func (x Build) Runs(system systems.ID) bool { return slices.Contains(x.Systems(), system) }
+
+// Systems returns the systems the build runs: its adapter's, and for a frontend those of the cores it recommends.
+func (x Build) Systems() []systems.ID {
+	out := slices.Clone(x.Emulator.Systems())
+	f, ok := x.Emulator.(Frontend)
+	if !ok {
+		return out
+	}
+	for _, c := range f.Cores() {
+		for _, s := range c.Systems {
+			if !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// LoadsCores tells whether the build is of a frontend, which loads libretro cores.
+func (x Build) LoadsCores() bool {
+	_, ok := x.Emulator.(Frontend)
+	return ok
+}
+
+// DefaultCore returns the core the build runs games of system with when none is chosen: the first its frontend
+// recommends for it; "" for a build loading none, or none recommended.
+func (x Build) DefaultCore(system systems.ID) string {
+	f, ok := x.Emulator.(Frontend)
+	if !ok {
+		return ""
+	}
+	if cores := RecommendedCores(f, system); len(cores) > 0 {
+		return cores[0].ID
+	}
+	return ""
+}
 
 // Default returns the build that runs games of system on arch when nothing else is chosen: one the system
 // installed, as it is there already; else the catalog's, downloaded when missing; else the first available one that

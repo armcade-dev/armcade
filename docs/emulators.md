@@ -14,6 +14,38 @@ interfaces. Each emulator adapter translates that vocabulary into its own config
 
 Adding a second emulator for a system means a new adapter, not new knowledge about BIOS or game files.
 
+### Classic systems
+
+Consoles libretro cores run through [RetroArch](#retroarch) (`internal/systems`, `classic()`), tried after the others:
+their discs share extensions with the PlayStations', which keep them first. A ROM comes plain or as the only file of a
+zip, of which only the header is inflated. No title is read from a ROM: the ones in headers are truncated and
+uppercase, so the file name gives it. A file with the extension that fails the check is not a game: a `.bin` is one
+only with a Mega Drive header, so a CD's track or another console's ROM named so is none.
+
+| System | Files | Recognised by | Identity |
+|---|---|---|---|
+| `nes` | `.nes` `.unf` `.unif` `.fds` | Magic: iNES `NES\x1A`, `UNIF`, a disk's `FDS\x1A` or `\x01*NINTENDO-HVC*` | — |
+| `snes` | `.sfc` `.smc` | Extension, 32 KiB or more: no magic, and the header's checksum is wrong in hacks that run | — |
+| `gb`, `gbc` | `.gb` `.gbc` | Header checksum (`0x14D`). `gbc` when the CGB flag (`0x143`) is `0xC0`, Color only, or the file is a `.gbc` | — |
+| `gba` | `.gba` | Fixed byte `0x96` at `0xB2` and the header's complement check (`0xBD`) | Game code: `gba:AMKE` |
+| `n64` | `.z64` `.n64` `.v64` | First four bytes, in any of the three byte orders, whatever the extension | Game code at `0x3B`: `n64:NSME` |
+| `virtualboy` | `.vb` | Extension | — |
+| `megadrive` | `.md` `.gen` `.smd` `.bin` | `SEGA` in the header at `0x100`, also in a Super Magic Drive's interleaved dump | Product code and revision: `megadrive:T-50396-00` |
+| `sega32x` | `.32x` `.bin` | `SEGA 32X` there | As `megadrive`: `sega32x:MK-84506-00` |
+| `mastersystem`, `gamegear` | `.sms` `.gg` | Extension, as many dumps have no header; a `TMR SEGA` one (`0x7FF0`, `0x3FF0`, `0x1FF0`) says which by its region (3, 4: Master System; 5 to 7: Game Gear) | — |
+| `sg-1000` | `.sg` | Extension | — |
+| `pcengine` | `.pce` | Extension | — |
+| `atari2600` | `.a26` | Extension | — |
+| `atari7800` | `.a78` | `ATARI7800` at offset 1 | — |
+| `atarilynx` | `.lnx` | Magic `LYNX` | — |
+| `ngp`, `ngpc` | `.ngp` `.ngc` `.ngpc` | SNK's licence text at 0; `ngpc` when the colour flag (`0x23`) is `0x10`, whatever the extension | — |
+| `wonderswan`, `wonderswancolor` | `.ws`, `.wsc` | Extension: the header is the ROM's last bytes, not read from a zip | — |
+| `segacd` | `.chd` `.cue` `.iso` | `SEGADISCSYSTEM` at the start of the data track. Parts: a `.cue`'s tracks | — |
+| `dreamcast` | `.gdi` `.cue` `.chd` `.cdi` | `.gdi`: a sheet (a count, then a line a track), its track files the parts. `.cue`: its third file, the GD-ROM's data track, starts with `SEGA SEGAKATANA `. `.chd`: GD-ROM metadata (`CHGD`), which a CD's CHD lacks. `.cdi`: extension | Product number of the boot sector, from a `.gdi` or `.cue`: `dreamcast:MK-51058`; none from a `.chd` or `.cdi` |
+
+The discs share `.chd`, `.cue` and `.iso` with the PlayStations, which are tried first and take only a disc whose
+file system says `PLAYSTATION` or `PSP GAME`; a GD-ROM CHD is not one `chd.Open` reads, so only `dreamcast` takes it.
+
 ## Emulators are builds
 
 What the user picks is one name, an emulator: a **build** of a program (`eden`, `eden-gcc`, `eden-nightly`,
@@ -265,7 +297,7 @@ remote catalog stays readable.
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | Mounted, for a build that demands it | An entry whose `install` has `"run": "mounted"` keeps its AppImage (`emulators/<name>/<name>-<version>-<arch>.AppImage`) and runs that file, for a build that only starts from its AppImage: DuckStation's official ones check `APPIMAGE` and a FUSE mount, and show an empty "Process Startup Failed" otherwise. It is the exception, and `run` handles the exit above for it: it starts the AppImage with SIGINT and SIGTERM ignored (Steam sends one, then the other a second later) and stays as its parent instead of `exec`ing it. The FUSE process inherits that and outlives Steam's signals; the emulator sets its own handlers and exits as asked; `run` then sends SIGHUP to what still runs the AppImage's file, which unmounts, and exits with the emulator's status (validated with DuckStation on the Odin: no core dump, nothing left mounted). Such a build shows no icon (`current.icon`), which is read from extracted files. One installed extracted before reads as not installed, and `run` installs it again |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install |
+| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar, RetroArch): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install. RetroArch's cores come from the libretro buildbot: its `nightly/linux/<arch>/latest/.index-extended` lists every core's zip with its date, the core's version; it keeps only the newest |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -504,6 +536,99 @@ remote catalog stays readable.
   browser. Nothing modal at start or on quit: a first run only shows an on-screen hint, and its exit confirmation
   (after 5 minutes unsaved) is a popup in its own pad-driven menu.
 - No system files: PPSSPP emulates the PSP's firmware.
+
+### RetroArch
+
+- Model: one emulator, `retroarch`, that runs no system itself: it loads a libretro core, the second half of the
+  choice that runs a game (`games use <game> retroarch --core <c>`, `systems use <s> retroarch --core <c>`). A game
+  without a core of its own takes its system's when the system runs on RetroArch too, whichever build, else the
+  system's default: the first core recommended for it. The systems a build runs are those of the recommended cores.
+  Video, audio, input, the menu and saves are RetroArch's, so what every core shares is set with `--emulator
+  retroarch`. A core's own settings, its options, are set with `--core` too (`config set --emulator retroarch
+  --core swanstation render_scale 4`): RetroArch keeps them in `config/<core's name>/<core's name>.opt`, one file per
+  core (`global_core_options` pinned off), and only cores in `retroarch_options.go` have them (SwanStation,
+  Mupen64Plus-Next, Flycast: `render_scale`, `widescreen`), with the keys and values of each core's source; the
+  rest are set in the game, in RetroArch's menu (Start+Select → Quick Menu → Options). RetroArch rewrites the file
+  when the core unloads, so one set while a game runs is lost. The
+  core is not a `config` setting: game settings go by the game's identity, which SNES or NES games lack, and a core
+  is chosen for any game. Its builds are the
+  catalog's like any other's (`retroarch`, `retroarch-system`); what it downloads from the libretro buildbot is the
+  adapter's (`Frontend`), kept in `~/.local/share/retroarch/` and shared by all of them, so a build added or removed
+  downloads nothing again. `emulators remove` leaves it, as saves.
+- Source: GitHub releases of `pkgforge-dev/RetroArch-AppImage-Enhanced` (aarch64, x86_64), the stable RetroArch
+  with its own Mesa. Its tags carry a build date (`1.22.2@2026-12-02_…`), so versions are publication times.
+- Resources: the AppImage holds no menu assets, core info or shaders, and RetroArch's Online Updater cannot run
+  headless. Installing any RetroArch build downloads what is missing of the buildbot's `assets.zip`, `info.zip`
+  and `shaders_slang.zip` (some 300 MB unpacked) into `assets/`, `info/` and `shaders/`; one there is never
+  downloaded again, as the buildbot rebuilds them daily: delete its folder to refresh it.
+- Cores: the libretro buildbot's nightly builds, in `cores/`, installed by `run` when the game's is missing (with
+  the resources, for a system's build), or ahead with `emulators install retroarch --core <c>`; `emulators update` updates them with any build. `emulators cores retroarch --system <s>` lists the
+  ones to pick from: the recommended ones first, then every other core built for the device (named by its
+  `.info`), which armcade runs as any other, unchecked. Nightly cores load in the stable RetroArch too, as its own
+  Online Updater gives them: the libretro API is stable.
+- Which cores armcade recommends: `internal/emulators/retroarch_cores.json`, the adapter's: every core known to
+  run each system (after blip's list), best first. `emulators cores` leaves out those the buildbot does not build
+  for the device:
+
+  | Systems | Cores, default first |
+  |---|---|
+  | `nes` | FCEUmm, Mesen, Nestopia, QuickNES, bnes, Emux NES, fixNES, MesenCE, RustyNES |
+  | `snes` | Snes9x, bsnes, Mesen-S, Beetle Supafaust, Snes9x 2010, Snes9x 2005 Plus, Snes9x 2005, Snes9x 2002, bsnes-mercury Performance, bsnes-mercury Balanced, bsnes-mercury Accuracy, bsnes 2014 Performance, bsnes 2014 Balanced, bsnes 2014 Accuracy, bsnes-hd beta, bsnes-jg, bsnes C++98 (v085), ChimeraSNES, Beetle bsnes, nSide (Super Famicom Accuracy), nSide (Super Famicom Balanced) |
+  | `gb`, `gbc` | Gambatte, mGBA, SameBoy, Gearboy, TGB Dual, DoubleCherryGB, Boytacean, Emux GB, fixGB, IroGB |
+  | `gba` | mGBA, gpSP, VBA-M, VBA Next, Beetle GBA, Meteor, TempGBA |
+  | `n64` | Mupen64Plus-Next, ParaLLEl N64 |
+  | `virtualboy` | Beetle VB |
+  | `megadrive` | Genesis Plus GX, PicoDrive, BlastEm, ClownMDEmu, Genesis Plus GX Wide |
+  | `mastersystem`, `gamegear` | Genesis Plus GX, PicoDrive, Gearsystem, SMS Plus GX, Emux SMS, Genesis Plus GX Wide |
+  | `sg-1000` | Genesis Plus GX, PicoDrive, Gearsystem, Emux SMS, Genesis Plus GX Wide |
+  | `segacd` | Genesis Plus GX, PicoDrive, ClownMDEmu, Genesis Plus GX Wide |
+  | `sega32x` | PicoDrive |
+  | `dreamcast` | Flycast, RetroDream |
+  | `psx` | SwanStation, PCSX-ReARMed, Beetle PSX HW, Beetle PSX, PCSX1, Rustation |
+  | `pcengine` | Beetle PCE Fast, Beetle PCE, Geargrafx, Beetle SuperGrafx |
+  | `atari2600` | Stella, Stella 2014, Stella 2023, Tia |
+  | `atari7800` | ProSystem |
+  | `atarilynx` | Handy, Beetle Lynx, Gearlynx, Holani |
+  | `ngp`, `ngpc` | Beetle NeoPop, RACE |
+  | `wonderswan`, `wonderswancolor` | Beetle WonderSwan |
+
+  Left out: melonDS DS, which hangs on SIGTERM unloading itself (Steam's "Exit game"); a core joins once its exit
+  from Steam is checked.
+- Config: two files in `$XDG_CONFIG_HOME/retroarch/armcade/`, both `0600`, never the user's `retroarch.cfg`:
+
+  | File | Passed as | Whose |
+  |---|---|---|
+  | `base.cfg` | `--config` | RetroArch's: it saves every setting there when it exits. Armcade only creates it, with `video_driver = "glcore"` (slang shaders and hardware-rendered cores need it) and `menu_driver = "ozone"` |
+  | `armcade.cfg` | `--appendconfig` | Armcade's: appended, its keys win over `base.cfg`'s. The pinned keys below and the settings armcade holds; other lines are kept |
+
+  RetroArch saves the appended values into the base config too, which is why armcade gives it one of its own.
+- Before each run (`Preparer`), in `armcade.cfg`, writing only what changed:
+  - Folders: `assets_directory`, `libretro_info_path` and `video_shader_dir` at its resources;
+    `system_directory`, `savefile_directory`, `savestate_directory` and `rgui_config_directory` at `system/`,
+    `saves/`, `states/` and `config/` of `$XDG_CONFIG_HOME/retroarch/`, created when missing.
+  - Nothing a pad cannot answer: `rgui_show_start_screen`, `quit_press_twice`, `menu_show_online_updater`,
+    `menu_show_core_updater` and `pause_nonactive` (Steam's overlay takes the focus) are `false`.
+  - `video_fullscreen` and `config_save_on_exit` are `true`; `input_menu_toggle_gamepad_combo = "4"`: Start+Select
+    opens RetroArch's menu.
+- System files (`CoreFilesUser`): the cores read them from `system/`, which they all share, so `emulators files add
+  retroarch <key> <file>` installs one for every core. Which a core cannot run without depends on the core, so
+  none is required of RetroArch itself: a core's missing ones are `system_files_missing` with `core` in its params.
+
+  | Key | Copied as | Required by |
+  |---|---|---|
+  | `psx_bios` | its own name, found by size (512 KB): PCSX-ReARMed only finds `scph5500/5501/5502.bin` | SwanStation (PCSX-ReARMed has its own) |
+  | `segacd_bios_us`, `segacd_bios_eu`, `segacd_bios_jp` | `bios_CD_U.bin`, `bios_CD_E.bin`, `bios_CD_J.bin` | none: only Mega-CD games of that region |
+  | `dc_bios` | `dc/dc_boot.bin` (2 MB) | none: Flycast boots with its own, less compatible |
+- `controller steam` → `input_joypad_driver = "sdl2"`, `input_autodetect_enable = "false"` (armcade installs no
+  autoconfig profiles) and player 1's 24 `input_player1_*` binds in SDL's GameController layout, RetroPad buttons by
+  position (b south, a east, y west, x north). It reads as `steam` only with all of them. `unset` removes exactly
+  those keys, from `base.cfg` too, where RetroArch saved its copy of them.
+- Launch: `<AppRun> --config <base.cfg> --appendconfig <armcade.cfg> -L <core>_libretro.so <game>`, with
+  `DISABLE_AUTO_UPDATES=1` for the AppImage's self-updater hook.
+- Validated by hand on the Odin 3 (buildbot nightly) and the Retroid Pocket Duo (this AppImage): Snes9x, mGBA,
+  Mupen64Plus-Next (Super Mario 64, GL 3.3 core context), DeSmuME, SwanStation and PCSX-ReARMed load their games,
+  zipped ones and CHDs included; the pad's binds, Start+Select, GL and Vulkan, a clean exit from Steam (RetroArch
+  ends on SIGTERM). Not yet through this armcade on a device, nor the Ozone menu and the pad from a Steam shortcut.
 
 ### RPCS3 (PS3)
 

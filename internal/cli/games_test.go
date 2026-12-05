@@ -58,7 +58,7 @@ func TestGamesListAllShowsSkipped(t *testing.T) {
 }
 
 func TestGamesListUnknownSystem(t *testing.T) {
-	r := armcade(t, "--json", "games", "list", "--system", "dreamcast", gameDir(t))
+	r := armcade(t, "--json", "games", "list", "--system", "saturn", gameDir(t))
 	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeNotFound {
 		t.Errorf("got code %d, envelope %+v", r.code, d)
 	}

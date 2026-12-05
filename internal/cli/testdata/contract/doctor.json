@@ -156,6 +156,534 @@
             "message": "no emulator runs n3ds games on x86_64"
           }
         ]
+      },
+      {
+        "system": "nes",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "fceumm",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "fceumm",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core fceumm is not installed"
+          }
+        ]
+      },
+      {
+        "system": "snes",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "snes9x",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "snes9x",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core snes9x is not installed"
+          }
+        ]
+      },
+      {
+        "system": "gb",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "gambatte",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "gambatte",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core gambatte is not installed"
+          }
+        ]
+      },
+      {
+        "system": "gbc",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "gambatte",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "gambatte",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core gambatte is not installed"
+          }
+        ]
+      },
+      {
+        "system": "gba",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mgba",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mgba",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mgba is not installed"
+          }
+        ]
+      },
+      {
+        "system": "n64",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mupen64plus_next",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mupen64plus_next",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mupen64plus_next is not installed"
+          }
+        ]
+      },
+      {
+        "system": "virtualboy",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_vb",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mednafen_vb",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mednafen_vb is not installed"
+          }
+        ]
+      },
+      {
+        "system": "megadrive",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "genesis_plus_gx",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core genesis_plus_gx is not installed"
+          }
+        ]
+      },
+      {
+        "system": "sega32x",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "picodrive",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "picodrive",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core picodrive is not installed"
+          }
+        ]
+      },
+      {
+        "system": "mastersystem",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "genesis_plus_gx",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core genesis_plus_gx is not installed"
+          }
+        ]
+      },
+      {
+        "system": "gamegear",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "genesis_plus_gx",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core genesis_plus_gx is not installed"
+          }
+        ]
+      },
+      {
+        "system": "sg-1000",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "genesis_plus_gx",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core genesis_plus_gx is not installed"
+          }
+        ]
+      },
+      {
+        "system": "pcengine",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_pce_fast",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mednafen_pce_fast",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mednafen_pce_fast is not installed"
+          }
+        ]
+      },
+      {
+        "system": "atari2600",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "stella",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "stella",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core stella is not installed"
+          }
+        ]
+      },
+      {
+        "system": "atari7800",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "prosystem",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "prosystem",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core prosystem is not installed"
+          }
+        ]
+      },
+      {
+        "system": "atarilynx",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "handy",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "handy",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core handy is not installed"
+          }
+        ]
+      },
+      {
+        "system": "ngp",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_ngp",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mednafen_ngp",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mednafen_ngp is not installed"
+          }
+        ]
+      },
+      {
+        "system": "ngpc",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_ngp",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mednafen_ngp",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mednafen_ngp is not installed"
+          }
+        ]
+      },
+      {
+        "system": "wonderswan",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_wswan",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mednafen_wswan",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mednafen_wswan is not installed"
+          }
+        ]
+      },
+      {
+        "system": "wonderswancolor",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_wswan",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mednafen_wswan",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mednafen_wswan is not installed"
+          }
+        ]
+      },
+      {
+        "system": "segacd",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "genesis_plus_gx",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "genesis_plus_gx",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core genesis_plus_gx is not installed"
+          }
+        ]
+      },
+      {
+        "system": "dreamcast",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "flycast",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "flycast",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core flycast is not installed"
+          }
+        ]
       }
     ],
     "device": []

@@ -42,6 +42,7 @@ No Steam restarts: shortcuts are managed live through Steam's client API.
 | Nintendo DS | [melonDS](https://melonds.kuribo64.net/) |
 | Nintendo 3DS | [Azahar](https://azahar-emu.org/) |
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
+| NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
 
 ## Devices
 

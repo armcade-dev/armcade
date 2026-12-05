@@ -312,3 +312,25 @@ func TestGitHubLooksForATagPastTheFirstPageOfReleases(t *testing.T) {
 		t.Errorf("no tag matching: %v, want not_found", err)
 	}
 }
+
+func TestCoresReadsTheBuildbotsIndex(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /nightly/linux/aarch64/latest/.index-extended", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "2026-12-01 0a1b2c3d mgba_libretro.so.zip\n"+
+			"not a line of the index\n"+
+			"2026-12-02 0a1b2c3d README.zip\n"+
+			"2026-12-04 85D6CA7D mesen-s_libretro.so.zip\n")
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	got, err := Cores(t.Context(), srv.Client(), srv.URL, platform.ARM64)
+	dir := srv.URL + "/nightly/linux/aarch64/latest/"
+	want := []Core{{"mgba", "2026-12-01", dir + "mgba_libretro.so.zip"},
+		{"mesen-s", "2026-12-04", dir + "mesen-s_libretro.so.zip"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	}
+	if _, err := Cores(t.Context(), srv.Client(), srv.URL, platform.AMD64); errs.CodeOf(err) != errs.CodeDownloadFailed {
+		t.Errorf("an arch with no index: got %v, want download_failed", err)
+	}
+}

@@ -108,8 +108,8 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 A game is its file, or its folder when its system dumps games as files: `armcade run <path>`,
 `armcade games use <path> …`. There is no game registry and no discovery state; `games list <dir>` reads a folder
 on demand and stores nothing. The only thing armcade keeps about a game is
-the emulator or version the user chose for it, in one file named after its path, like Claude Code's project
-folders (dashes doubled, then slashes made dashes), written by `games use` and removed by `games use --default`.
+the emulator (and a frontend's core) the user chose for it, in one file named after its path, like Claude Code's
+project folders (dashes doubled, then slashes made dashes), written by `games use` and removed by `games use --default`.
 A system's choice (`systems use`) is one file per system the same way:
 
 ```text
@@ -206,9 +206,9 @@ emulator:
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
 3. Pick the emulator: the one chosen for the game, else the system's first emulator available on the device's arch.
-4. System files the emulator requires for this game? → else `system_files_missing`.
+4. System files the emulator, or the core it loads, requires for this game? → else `system_files_missing`.
 5. Emulator installed? → else its latest release is installed first, so a game runs on first use; a failed
-   download is `download_failed`. Checked after the system files: nothing is
+   download is `download_failed`; a frontend's missing core likewise. Checked after the system files: nothing is
    downloaded for a game that cannot run. A version outside the adapter's known range or installed with `--from` is
    logged, not blocked.
 6. Build the command (arguments + extra environment) from the adapter.
@@ -250,8 +250,8 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── games/<path: - as --, / as ->.json # emulator chosen for one game; only for games with a choice
-├── systems/<system>.json           # emulator chosen for a system's games; only for systems with a choice
+├── games/<path: - as --, / as ->.json # emulator (and core) chosen for one game; only for games with a choice
+├── systems/<system>.json           # emulator (and core) chosen for a system's games; only for systems with one
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)
@@ -261,6 +261,9 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 │   ├── adopted                            # instead, for a system emulator: its first-run settings are set
 │   └── current-<arch> -> <name>-<version>-<arch>
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
+~/.local/share/retroarch/           # what RetroArch's builds share, from the libretro buildbot
+├── assets/  info/  shaders/        # its resources
+└── cores/<core>-<date>-<arch>/     # its libretro cores, one version each
 ```
 
 Emulator configs stay in their usual locations (`~/.config/...`), written only by adapters. The plugin keeps its own

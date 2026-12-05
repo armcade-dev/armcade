@@ -8,6 +8,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Classic consoles through RetroArch: NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master
+  System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket
+  (Color) and WonderSwan (Color), recognised by content; `run` installs the core a game needs. PlayStation games
+  can run on it too; DuckStation stays their default.
+- RetroArch (`retroarch`, `retroarch-system`), with its menu assets, core info and shaders from the libretro
+  buildbot, shared by its builds. Setting: `controller`.
+- RetroArch's libretro cores, from the buildbot: `emulators cores` lists them for a picker, the recommended ones
+  first; `emulators install retroarch --core <c>` installs one, `emulators update` updates them.
+- The core RetroArch runs a system's or a game's games with: `--core` on `systems use` and `games use`; a game without
+  one takes its system's, else the system's first recommended core. `core` and `core_choice` in `games show`,
+  `games use`, `systems list` and `systems use`.
+- BIOS files for RetroArch's cores (`emulators files add retroarch psx_bios|segacd_bios_*|dc_bios <file>`), shared
+  by every core; a core missing one it needs is `system_files_missing` with the core in its params.
+- `emulators files list retroarch --core <c>`: the system files one core reads, required when it needs them.
+- A core's own settings, a third dimension after the emulator and the system: `config … --emulator retroarch --core
+  <c>`. SwanStation, Mupen64Plus-Next and Flycast take `render_scale` and `widescreen`, written to their options.
+- RetroAchievements in RetroArch, and so with every core: `ra login` signs it in too.
 - RetroAchievements in Dolphin: `ra login` signs it in too. Its AppImage cannot reach HTTPS hosts, so it talks to
   RetroAchievements over plain HTTP: the login token travels unencrypted.
 - RetroAchievements in DuckStation: `ra login` signs it in too, with the token encrypted as DuckStation keeps it.

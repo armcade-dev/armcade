@@ -27,6 +27,7 @@ UI › RetroAchievements: user + password (Steam keyboard)
 | PPSSPP | `ppsspp.ini` `[Achievements] AchievementsUserName`, `AchievementsEnable`; token alone in `PSP/SYSTEM/ppsspp_retroachievements.dat`, 0600. Hardcore: `AchievementsChallengeMode`, on by default |
 | DuckStation | `settings.ini` `[Cheevos] Username`, `Enabled`, and `Token` encrypted as DuckStation does: AES-128-CBC, zero padded, base64, keyed by the SHA-256 of `/etc/machine-id` and the user hashed 100 times more (first half the key, second the vector). Hardcore: `ChallengeMode`, off by default |
 | Dolphin | `RetroAchievements.ini` `[Achievements] Username`, `ApiToken`, `Enabled`, and `HostUrl` over plain HTTP (see [Dolphin](#dolphin)). Hardcore: `HardcoreEnabled`, on by default |
+| RetroArch | Its `armcade.cfg` (appended over `base.cfg`, see [RetroArch](emulators.md#retroarch)): `cheevos_username`, `cheevos_token`, `cheevos_enable`, 0600; signing out also removes the copy RetroArch saved in `base.cfg`. Every core plays through it. Hardcore: `cheevos_hardcore_mode_enable`, on by default |
 | melonDS | — (no RetroAchievements in melonDS, upstream or the build armcade installs) |
 | Eden, RPCS3, Azahar | — (RetroAchievements has no Switch, PS3 or 3DS sets) |
 

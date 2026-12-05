@@ -1,0 +1,321 @@
+package emulators
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+
+	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/state"
+	"github.com/armcade-dev/armcade/internal/systems"
+)
+
+// RetroArch is the libretro frontend (https://www.retroarch.com). It runs no system itself: it loads a libretro
+// core. Video, audio, input and the menu are RetroArch's, so what every core shares is set here. What it downloads
+// from the libretro buildbot (Frontend) lives in ~/.local/share/retroarch/, for all its builds.
+//
+// Armcade keeps two files in ~/.config/retroarch/armcade/, away from the user's own retroarch.cfg:
+//   - base.cfg, passed as --config: RetroArch's own, which it rewrites whole when it exits.
+//   - armcade.cfg, passed as --appendconfig, so its keys win: the ones armcade pins before each run and the
+//     settings it holds (the pad, the RetroAchievements account).
+//
+// RetroArch saves the appended values into the base config too, which is why that is never the user's.
+type RetroArch struct{}
+
+const retroarchID = "retroarch"
+
+func (RetroArch) ID() string { return retroarchID }
+
+func (RetroArch) Name() string { return "RetroArch" }
+
+// Systems: none of its own, as a game runs with a core.
+func (RetroArch) Systems() []systems.ID { return []systems.ID{} }
+
+// Command starts the game with the request's core, or with none RetroArch's menu.
+func (RetroArch) Command(r LaunchRequest) Command {
+	if r.Core == "" {
+		return retroarchCommand(r.Executable, r.Home)
+	}
+	return retroarchCommand(r.Executable, r.Home, "-L", r.Core, r.Game)
+}
+
+// retroarchCommand starts the RetroArch at exe on armcade's two config files, followed by args.
+// DISABLE_AUTO_UPDATES keeps the AppImage's self-updater hook from asking to update.
+func retroarchCommand(exe string, home Home, args ...string) Command {
+	return Command{
+		Args: append([]string{exe, "--config", retroarchBaseCfg(home), "--appendconfig", retroarchArmcadeCfg(home)},
+			args...),
+		Env: []string{"DISABLE_AUTO_UPDATES=1"},
+	}
+}
+
+func retroarchRoot(home Home) string { return filepath.Join(home.Config, "retroarch") }
+
+func retroarchBaseCfg(home Home) string {
+	return filepath.Join(retroarchRoot(home), "armcade", "base.cfg")
+}
+
+func retroarchArmcadeCfg(home Home) string {
+	return filepath.Join(retroarchRoot(home), "armcade", "armcade.cfg")
+}
+
+// retroarchSeed is what a new base.cfg starts with, RetroArch's to change afterwards: the glcore video driver, which
+// slang shaders and hardware-rendered cores need, and the Ozone menu, made for a pad.
+const retroarchSeed = "video_driver = \"glcore\"\nmenu_driver = \"ozone\"\n"
+
+// retroarchFolders are the keys naming the folders RetroArch keeps its files in, each under its config folder:
+// BIOS files, saves, savestates, and the overrides and options of cores and games.
+var retroarchFolders = map[string]string{
+	"system_directory":      "system",
+	"savefile_directory":    "saves",
+	"savestate_directory":   "states",
+	"rgui_config_directory": "config",
+}
+
+// retroarchData is where RetroArch keeps what armcade downloads for it from the buildbot, whichever build runs.
+func retroarchData(home Home) string { return filepath.Join(home.Data, "retroarch") }
+
+// retroarchResources are the buildbot's zips its AppImage lacks, and the RetroArch's key naming each one's folder:
+// its menu's icons and fonts, the cores' info files (their names, the BIOS files they read) and slang shaders.
+var retroarchResources = []struct{ key, name, path string }{
+	{"assets_directory", "assets", "assets/frontend/assets.zip"},
+	{"libretro_info_path", "info", "assets/frontend/info.zip"},
+	{"video_shader_dir", "shaders", "assets/frontend/shaders_slang.zip"},
+}
+
+// retroarchCores are the cores armcade recommends, in retroarch_cores.json: which runs each system well, best
+// first. Data the adapter owns, whichever of its builds loads them.
+//
+//go:embed retroarch_cores.json
+var retroarchCores []byte
+
+// retroarchCoreList parses retroarch_cores.json once. The tests read it: a damaged one never ships.
+var retroarchCoreList = sync.OnceValue(func() []Core {
+	var cores []Core
+	if err := json.Unmarshal(retroarchCores, &cores); err != nil {
+		panic("retroarch_cores.json: " + err.Error())
+	}
+	return cores
+})
+
+// Cores: retroarch_cores.json's.
+func (RetroArch) Cores() []Core { return retroarchCoreList() }
+
+// CoresDir: ~/.local/share/retroarch/cores/.
+func (RetroArch) CoresDir(home Home) string { return filepath.Join(retroarchData(home), "cores") }
+
+// Resources: in ~/.local/share/retroarch/<name>/.
+func (RetroArch) Resources(home Home) []Resource {
+	out := make([]Resource, len(retroarchResources))
+	for i, r := range retroarchResources {
+		out[i] = Resource{Name: r.name, Path: r.path, Dir: filepath.Join(retroarchData(home), r.name)}
+	}
+	return out
+}
+
+// retroarchUnattended keep RetroArch from showing what a game launched from Steam must not: its start screen, a
+// second press to quit, its updaters (armcade installs cores and assets), a pause when Steam's overlay takes the
+// focus, a window. It saves its config on exit, so what is changed in its menu stays, and Start+Select
+// (input_menu_toggle_gamepad_combo 4) opens that menu.
+var retroarchUnattended = map[string]string{
+	"rgui_show_start_screen":          "false",
+	"quit_press_twice":                "false",
+	"menu_show_online_updater":        "false",
+	"menu_show_core_updater":          "false",
+	"pause_nonactive":                 "false",
+	"video_fullscreen":                "true",
+	"config_save_on_exit":             "true",
+	"global_core_options":             "false", // each core's options in a file of its own (retroarchOptions)
+	"input_menu_toggle_gamepad_combo": "4",
+}
+
+// retroarchPinned returns the keys of armcade.cfg that Prepare sets, whatever they held.
+func retroarchPinned(home Home) map[string]string {
+	pinned := maps.Clone(retroarchUnattended)
+	for key, dir := range retroarchFolders {
+		pinned[key] = filepath.Join(retroarchRoot(home), dir)
+	}
+	for _, r := range retroarchResources {
+		pinned[r.key] = filepath.Join(retroarchData(home), r.name)
+	}
+	return pinned
+}
+
+// Prepare creates RetroArch's folders and base.cfg when missing, and pins armcade.cfg's keys.
+func (RetroArch) Prepare(home Home) error {
+	for _, dir := range retroarchFolders {
+		if err := os.MkdirAll(filepath.Join(retroarchRoot(home), dir), 0o755); err != nil {
+			return err
+		}
+	}
+	if base := retroarchBaseCfg(home); !exists(base) {
+		// For its user alone: RetroArch saves the appended values there, the RetroAchievements token included.
+		if err := state.WriteFile(base, []byte(retroarchSeed), 0o600); err != nil {
+			return err
+		}
+	}
+	pinned := retroarchPinned(home)
+	return editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) {
+		for _, key := range slices.Sorted(maps.Keys(pinned)) {
+			f.set(key, pinned[key])
+		}
+	})
+}
+
+// retroarchSteamPad binds player 1 to Steam's virtual gamepad: the sdl2 joypad driver, which gives it SDL's
+// GameController layout whatever the handheld's own controls are, with RetroArch's autoconfig off, as armcade
+// installs no autoconfig profiles. RetroPad buttons go by position, as on a SNES pad: b is the south button.
+// Validated on the Odin 3.
+var retroarchSteamPad = map[string]string{
+	"input_joypad_driver":          "sdl2",
+	"input_autodetect_enable":      "false",
+	"input_player1_b_btn":          "0",
+	"input_player1_a_btn":          "1",
+	"input_player1_y_btn":          "2",
+	"input_player1_x_btn":          "3",
+	"input_player1_select_btn":     "4",
+	"input_player1_start_btn":      "6",
+	"input_player1_l3_btn":         "7",
+	"input_player1_r3_btn":         "8",
+	"input_player1_l_btn":          "9",
+	"input_player1_r_btn":          "10",
+	"input_player1_up_btn":         "11",
+	"input_player1_down_btn":       "12",
+	"input_player1_left_btn":       "13",
+	"input_player1_right_btn":      "14",
+	"input_player1_l2_axis":        "+4",
+	"input_player1_r2_axis":        "+5",
+	"input_player1_l_x_plus_axis":  "+0",
+	"input_player1_l_x_minus_axis": "-0",
+	"input_player1_l_y_plus_axis":  "+1",
+	"input_player1_l_y_minus_axis": "-1",
+	"input_player1_r_x_plus_axis":  "+2",
+	"input_player1_r_x_minus_axis": "-2",
+	"input_player1_r_y_plus_axis":  "+3",
+	"input_player1_r_y_minus_axis": "-3",
+}
+
+// Settings: player 1's pad, for every core, and the options of the cores armcade knows (retroarchOptions).
+func (RetroArch) Settings() []config.Setting {
+	return append([]config.Setting{{Spec: vocabulary(config.Controller),
+		Native: "armcade.cfg input_joypad_driver, input_autodetect_enable, input_player1_*"}}, retroarchCoreSettings()...)
+}
+
+func retroarchNoGame(at Place) error {
+	if at.Game != "" {
+		return fmt.Errorf("retroarch has no per-game settings: %q", at.Game)
+	}
+	return nil
+}
+
+// ReadSettings reads armcade.cfg, or a core's options file. The pad reads as steam only when every key of
+// retroarchSteamPad is there.
+func (RetroArch) ReadSettings(home Home, at Place) (map[string]string, error) {
+	if err := retroarchNoGame(at); err != nil {
+		return nil, err
+	}
+	if at.Core != "" {
+		return readCoreSettings(home, at.Core)
+	}
+	f, err := readRetroarchCfg(retroarchArmcadeCfg(home))
+	if err != nil {
+		return nil, err
+	}
+	values := map[string]string{}
+	steam := true
+	for key, want := range retroarchSteamPad {
+		if got, ok := f.get(key); !ok || got != want {
+			steam = false
+		}
+	}
+	if steam {
+		values[config.Controller] = "steam"
+	}
+	return values, nil
+}
+
+// ApplySettings writes the pad into armcade.cfg, or a core's options into its file. Unset, it removes exactly the keys of retroarchSteamPad, from
+// base.cfg too, where RetroArch saved them when it last exited: RetroArch's own binding applies again.
+func (RetroArch) ApplySettings(home Home, at Place, values map[string]string) error {
+	if err := retroarchNoGame(at); err != nil {
+		return err
+	}
+	if at.Core != "" {
+		return applyCoreSettings(home, at.Core, values)
+	}
+	pad, ok := values[config.Controller]
+	if !ok {
+		return nil
+	}
+	keys := slices.Sorted(maps.Keys(retroarchSteamPad))
+	if pad == "" {
+		return retroarchForget(home, keys)
+	}
+	return editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) {
+		for _, key := range keys {
+			f.set(key, retroarchSteamPad[key])
+		}
+	})
+}
+
+// retroarchForget removes keys from armcade.cfg and from base.cfg, which holds the copy RetroArch saved of every
+// appended value when it last exited.
+func retroarchForget(home Home, keys []string) error {
+	for _, path := range []string{retroarchArmcadeCfg(home), retroarchBaseCfg(home)} {
+		err := editRetroarchCfg(path, func(f *retroarchCfg) {
+			for _, key := range keys {
+				f.delete(key)
+			}
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetAchievements writes the account into armcade.cfg (cheevos_username, cheevos_token, cheevos_enable), where it
+// wins over what RetroArch keeps in base.cfg. Signing out also removes the copy RetroArch saved there. Hardcore
+// (cheevos_hardcore_mode_enable, on by default in RetroArch) is left as it is.
+func (RetroArch) SetAchievements(home Home, a Achievements) error {
+	if a.User == "" {
+		if err := retroarchForget(home, []string{"cheevos_username", "cheevos_token"}); err != nil {
+			return err
+		}
+		return editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) { f.set("cheevos_enable", "false") })
+	}
+	return editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) {
+		f.set("cheevos_username", a.User)
+		f.set("cheevos_token", a.Token)
+		f.set("cheevos_enable", "true")
+	})
+}
+
+// ReadAchievements reads the account from armcade.cfg, and hardcore from it or, as RetroArch's own setting, from
+// base.cfg.
+func (RetroArch) ReadAchievements(home Home) (AchievementsState, error) {
+	f, err := readRetroarchCfg(retroarchArmcadeCfg(home))
+	if err != nil {
+		return AchievementsState{}, err
+	}
+	base, err := readRetroarchCfg(retroarchBaseCfg(home))
+	if err != nil {
+		return AchievementsState{}, err
+	}
+	var s AchievementsState
+	s.Account.User, _ = f.get("cheevos_username")
+	s.Account.Token, _ = f.get("cheevos_token")
+	enabled, _ := f.get("cheevos_enable")
+	hardcore, ok := f.get("cheevos_hardcore_mode_enable")
+	if !ok {
+		hardcore, ok = base.get("cheevos_hardcore_mode_enable")
+	}
+	s.Enabled = enabled == "true"
+	s.Hardcore = !ok || hardcore == "true" // RetroArch's default is on
+	return s, nil
+}
