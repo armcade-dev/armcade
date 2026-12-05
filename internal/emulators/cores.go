@@ -23,7 +23,12 @@ type Core struct {
 	ID      string       `json:"id"` // its file's name without _libretro.so: "snes9x"
 	Name    string       `json:"name"`
 	Systems []systems.ID `json:"systems"`
+	// Arches are the only ones the buildbot builds it for, when it skips some (bsnes-hd: x86_64); empty for all.
+	Arches []platform.Arch `json:"arches,omitempty"`
 }
+
+// BuiltFor says whether the buildbot builds c for arch.
+func (c Core) BuiltFor(arch platform.Arch) bool { return len(c.Arches) == 0 || slices.Contains(c.Arches, arch) }
 
 // RecommendedCores returns the cores f recommends for system, best first: the first is the system's default.
 func RecommendedCores(f Frontend, system systems.ID) []Core {
@@ -78,8 +83,8 @@ type CoreStatus struct {
 	Installed string       `json:"installed,omitempty"`
 }
 
-// Statuses returns the cores the store's frontend recommends, in its order (a system's best first), then the other
-// ones installed, by ID. Nothing is asked online.
+// Statuses returns the cores the store's frontend recommends and the buildbot builds for the store's arch, in its order
+// (a system's best first), then the other ones installed, by ID. Nothing is asked online.
 func (s CoreStore) Statuses() ([]CoreStatus, error) {
 	installed, err := s.List()
 	if err != nil {
@@ -94,6 +99,9 @@ func (s CoreStore) Statuses() ([]CoreStatus, error) {
 	}
 	var out []CoreStatus
 	for _, c := range s.Frontend.Cores() {
+		if !c.BuiltFor(s.Arch) && version(c.ID) == "" {
+			continue
+		}
 		out = append(out, CoreStatus{ID: c.ID, Name: c.Name, Systems: c.Systems, Installed: version(c.ID)})
 	}
 	for _, c := range installed {

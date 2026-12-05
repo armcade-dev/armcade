@@ -567,24 +567,24 @@ remote catalog stays readable.
   builds installs by its ID (`--core <c>`) and runs as any other, unchecked. Nightly cores load in the stable RetroArch
   too, as its own Online Updater gives them: the libretro API is stable.
 - Which cores armcade recommends: `internal/emulators/retroarch_cores.json`, the adapter's: every core known to
-  run each system (after blip's list), best first. One the buildbot does not build for the device fails to install
-  (`not_found`):
+  run each system (after blip's list) that the buildbot builds for Linux, best first; `arches` names the only
+  architectures of one it skips some on, and `emulators list` offers it only there (marked below):
 
   | Systems | Cores, default first |
   |---|---|
-  | `nes` | FCEUmm, Mesen, Nestopia, QuickNES, bnes, Emux NES, fixNES, MesenCE, RustyNES |
-  | `snes` | Snes9x, bsnes, Mesen-S, Beetle Supafaust, Snes9x 2010, Snes9x 2005 Plus, Snes9x 2005, Snes9x 2002, bsnes-mercury Performance, bsnes-mercury Balanced, bsnes-mercury Accuracy, bsnes 2014 Performance, bsnes 2014 Balanced, bsnes 2014 Accuracy, bsnes-hd beta, bsnes-jg, bsnes C++98 (v085), ChimeraSNES, Beetle bsnes, nSide (Super Famicom Accuracy), nSide (Super Famicom Balanced) |
-  | `gb`, `gbc` | Gambatte, mGBA, SameBoy, Gearboy, TGB Dual, DoubleCherryGB, Boytacean, Emux GB, fixGB, IroGB |
-  | `gba` | mGBA, gpSP, VBA-M, VBA Next, Beetle GBA, Meteor, TempGBA |
+  | `nes` | FCEUmm, Mesen, Nestopia, QuickNES, fixNES, MesenCE, RustyNES |
+  | `snes` | Snes9x, bsnes, Mesen-S, Beetle Supafaust, Snes9x 2010, Snes9x 2005 Plus, Snes9x 2005, Snes9x 2002, bsnes-mercury Performance, bsnes-mercury Balanced, bsnes-mercury Accuracy, bsnes 2014 Performance, bsnes 2014 Balanced, bsnes 2014 Accuracy, bsnes-hd beta (x86_64), bsnes-jg, bsnes C++98 (v085), Beetle bsnes, nSide (Super Famicom Balanced) |
+  | `gb`, `gbc` | Gambatte, mGBA, SameBoy (x86_64), Gearboy, TGB Dual, DoubleCherryGB, fixGB, IroGB |
+  | `gba` | mGBA, gpSP, VBA-M, VBA Next, Beetle GBA, Meteor |
   | `n64` | Mupen64Plus-Next, ParaLLEl N64 |
   | `virtualboy` | Beetle VB |
   | `megadrive` | Genesis Plus GX, PicoDrive, BlastEm, ClownMDEmu, Genesis Plus GX Wide |
-  | `mastersystem`, `gamegear` | Genesis Plus GX, PicoDrive, Gearsystem, SMS Plus GX, Emux SMS, Genesis Plus GX Wide |
-  | `sg-1000` | Genesis Plus GX, PicoDrive, Gearsystem, Emux SMS, Genesis Plus GX Wide |
+  | `mastersystem`, `gamegear` | Genesis Plus GX, PicoDrive, Gearsystem, SMS Plus GX, Genesis Plus GX Wide |
+  | `sg-1000` | Genesis Plus GX, PicoDrive, Gearsystem, Genesis Plus GX Wide |
   | `segacd` | Genesis Plus GX, PicoDrive, ClownMDEmu, Genesis Plus GX Wide |
   | `sega32x` | PicoDrive |
-  | `dreamcast` | Flycast, RetroDream |
-  | `psx` | SwanStation, PCSX-ReARMed, Beetle PSX HW, Beetle PSX, PCSX1, Rustation |
+  | `dreamcast` | Flycast |
+  | `psx` | SwanStation, PCSX-ReARMed, Beetle PSX HW, Beetle PSX |
   | `pcengine` | Beetle PCE Fast, Beetle PCE, Geargrafx, Beetle SuperGrafx |
   | `atari2600` | Stella, Stella 2014, Stella 2023, Tia |
   | `atari7800` | ProSystem |

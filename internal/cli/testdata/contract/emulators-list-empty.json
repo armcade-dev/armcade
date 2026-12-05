@@ -300,20 +300,6 @@
             ]
           },
           {
-            "id": "bnes",
-            "name": "bnes",
-            "systems": [
-              "nes"
-            ]
-          },
-          {
-            "id": "emux_nes",
-            "name": "Emux NES",
-            "systems": [
-              "nes"
-            ]
-          },
-          {
             "id": "fixnes",
             "name": "fixNES",
             "systems": [
@@ -454,22 +440,8 @@
             ]
           },
           {
-            "id": "chimerasnes",
-            "name": "ChimeraSNES",
-            "systems": [
-              "snes"
-            ]
-          },
-          {
             "id": "mednafen_snes",
             "name": "Beetle bsnes",
-            "systems": [
-              "snes"
-            ]
-          },
-          {
-            "id": "higan_sfc",
-            "name": "nSide (Super Famicom Accuracy)",
             "systems": [
               "snes"
             ]
@@ -531,22 +503,6 @@
             ]
           },
           {
-            "id": "boytacean",
-            "name": "Boytacean",
-            "systems": [
-              "gb",
-              "gbc"
-            ]
-          },
-          {
-            "id": "emux_gb",
-            "name": "Emux GB",
-            "systems": [
-              "gb",
-              "gbc"
-            ]
-          },
-          {
             "id": "fixgb",
             "name": "fixGB",
             "systems": [
@@ -593,13 +549,6 @@
           {
             "id": "meteor",
             "name": "Meteor",
-            "systems": [
-              "gba"
-            ]
-          },
-          {
-            "id": "tempgba",
-            "name": "TempGBA",
             "systems": [
               "gba"
             ]
@@ -681,15 +630,6 @@
             ]
           },
           {
-            "id": "emux_sms",
-            "name": "Emux SMS",
-            "systems": [
-              "mastersystem",
-              "gamegear",
-              "sg-1000"
-            ]
-          },
-          {
             "id": "genesis_plus_gx_wide",
             "name": "Genesis Plus GX Wide",
             "systems": [
@@ -703,13 +643,6 @@
           {
             "id": "flycast",
             "name": "Flycast",
-            "systems": [
-              "dreamcast"
-            ]
-          },
-          {
-            "id": "retrodream",
-            "name": "RetroDream",
             "systems": [
               "dreamcast"
             ]
@@ -738,20 +671,6 @@
           {
             "id": "mednafen_psx",
             "name": "Beetle PSX",
-            "systems": [
-              "psx"
-            ]
-          },
-          {
-            "id": "pcsx1",
-            "name": "PCSX1",
-            "systems": [
-              "psx"
-            ]
-          },
-          {
-            "id": "rustation",
-            "name": "Rustation",
             "systems": [
               "psx"
             ]
