@@ -3,7 +3,10 @@
 // caller's (Qt, for one, writes "Paths\gamedirs\1\path" and quotes some values).
 package ini
 
-import "strings"
+import (
+	"iter"
+	"strings"
+)
 
 // File is an INI file as lines.
 type File struct {
@@ -73,7 +76,7 @@ func (f *File) DeleteFunc(section string, match func(key string) bool) {
 }
 
 // keys yields the index of every key line in section.
-func (f *File) keys(section string) func(yield func(int) bool) {
+func (f *File) keys(section string) iter.Seq[int] {
 	return func(yield func(int) bool) {
 		in := false
 		for i, l := range f.lines {

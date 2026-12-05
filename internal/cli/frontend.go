@@ -24,7 +24,7 @@ func installResources(ctx context.Context, env *Env, b emulators.Build) error {
 	if !ok {
 		return nil
 	}
-	for _, res := range emulators.MissingResources(f, env.home()) {
+	for res := range emulators.MissingResources(f, env.home()) {
 		body, size, err := upstream.Download(ctx, env.HTTP, env.Buildbot+"/"+res.Path)
 		if err != nil {
 			return err

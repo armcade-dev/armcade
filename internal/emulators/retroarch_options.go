@@ -108,16 +108,13 @@ func retroarchCoreSettings() []config.Setting {
 
 // keys returns every core option the setting writes, sorted.
 func (o retroarchOption) keys() []string {
-	var keys []string
+	keys := map[string]struct{}{}
 	for _, written := range o.values {
 		for key := range written {
-			if !slices.Contains(keys, key) {
-				keys = append(keys, key)
-			}
+			keys[key] = struct{}{}
 		}
 	}
-	slices.Sort(keys)
-	return keys
+	return slices.Sorted(maps.Keys(keys))
 }
 
 // stored returns what f holds of the setting's own options (those every value sets) when no value of armcade's

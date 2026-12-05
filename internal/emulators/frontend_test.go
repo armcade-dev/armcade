@@ -12,9 +12,8 @@ import (
 )
 
 func missingResources(home Home) []string {
-	missing := MissingResources(RetroArch{}, home)
-	names := make([]string, 0, len(missing))
-	for _, r := range missing {
+	names := []string{}
+	for r := range MissingResources(RetroArch{}, home) {
 		names = append(names, r.Name)
 	}
 	return names
