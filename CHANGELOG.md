@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - `self update [--check] [--version <v>]`: armcade replaces itself with its newest release (or the one named), once
