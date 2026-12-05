@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/emulators/emulatorstest"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -306,4 +307,60 @@ func TestEmulatorsCoresOffersTheRecommendedOnesFirst(t *testing.T) {
 func lastLine(s string) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")
 	return lines[len(lines)-1]
+}
+
+func TestChooseTheCoreOfASystemAndOfAGame(t *testing.T) {
+	env := newBuildbot(t).env(t)
+	game := filepath.Join(t.TempDir(), "Crash Bandicoot.iso")
+	if err := os.WriteFile(game, systemstest.PSXDisc("SCUS_944.26"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	show := func() gameShowOutput {
+		t.Helper()
+		r := runEnv(t, env, nil, "--json", "games", "show", game)
+		var out gameShowOutput
+		if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
+			t.Fatalf("code %d, stdout %q", r.code, r.stdout)
+		}
+		return out
+	}
+	ok := func(args ...string) {
+		t.Helper()
+		if r := runEnv(t, env, nil, args...); r.code != ExitOK {
+			t.Fatalf("%v: code %d, stderr %q", args, r.code, r.stderr)
+		}
+	}
+	ok("systems", "use", "psx", "retroarch", "--core", "pcsx_rearmed")
+	got := show()
+	var codes []errs.Code
+	for _, p := range got.Problems {
+		codes = append(codes, p.Code)
+	}
+	if got.Emulator != "retroarch" || got.Core != "pcsx_rearmed" || got.CoreChoice != choices.SourceSystem ||
+		!slices.Equal(codes, []errs.Code{errs.CodeEmulatorMissing, errs.CodeCoreMissing}) {
+		t.Errorf("the system's core: got %s %s (%s), problems %v", got.Emulator, got.Core, got.CoreChoice, codes)
+	}
+	ok("games", "use", game, "retroarch", "--core", "2048")
+	if got := show(); got.Core != "2048" || got.CoreChoice != choices.SourceGame {
+		t.Errorf("the game's own core: got %s (%s)", got.Core, got.CoreChoice)
+	}
+	ok("games", "use", game, "retroarch-nightly")
+	if got := show(); got.Emulator != "retroarch-nightly" || got.Core != "pcsx_rearmed" ||
+		got.CoreChoice != choices.SourceSystem {
+		t.Errorf("another build of the system's frontend, its core: got %s %s (%s)", got.Emulator, got.Core,
+			got.CoreChoice)
+	}
+	ok("systems", "use", "psx", "retroarch")
+	r := runEnv(t, env, nil, "--json", "systems", "list")
+	if !strings.Contains(r.stdout, `{"system":"psx","emulator":"retroarch","choice":"system","core":"swanstation","core_choice":"default"}`) {
+		t.Errorf("systems list: %s", r.stdout)
+	}
+	r = runEnv(t, env, nil, "--json", "games", "use", game, "retroarch", "--core", "../x")
+	if got := decode(t, r.stdout); got.Error == nil || got.Error.Code != errs.CodeUsage {
+		t.Errorf("a core that is no file: got %q, want usage", r.stdout)
+	}
+	r = runEnv(t, env, nil, "--json", "games", "use", game, "eden", "--core", "swanstation")
+	if got := decode(t, r.stdout); got.Error == nil {
+		t.Errorf("a core for an emulator loading none: got %q", r.stdout)
+	}
 }

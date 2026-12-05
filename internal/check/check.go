@@ -48,6 +48,23 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 	return problems, nil
 }
 
+// Core returns what stops b's core from running games: core_missing when it is not installed; empty otherwise, or
+// for no core ("").
+func (c *Checker) Core(b emulators.Build, core string) ([]*errs.Error, error) {
+	if core == "" {
+		return nil, nil
+	}
+	f, ok := b.Emulator.(emulators.Frontend)
+	if !ok {
+		return nil, nil
+	}
+	_, ok, err := emulators.CoresOf(f, c.home, c.installed.Store.Arch).Find(core)
+	if err != nil || ok {
+		return nil, err
+	}
+	return []*errs.Error{emulators.CoreMissing(f, core)}, nil
+}
+
 // SystemFiles returns where the adapter e reads each system file installed in its own folders, by key.
 func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
 	user, ok := e.(emulators.SystemFilesUser)

@@ -108,8 +108,8 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 A game is its file, or its folder when its system dumps games as files: `armcade run <path>`,
 `armcade games use <path> …`. There is no game registry and no discovery state; `games list <dir>` reads a folder
 on demand and stores nothing. The only thing armcade keeps about a game is
-the emulator or version the user chose for it, in one file named after its path, like Claude Code's project
-folders (dashes doubled, then slashes made dashes), written by `games use` and removed by `games use --default`.
+the emulator (and a frontend's core) the user chose for it, in one file named after its path, like Claude Code's
+project folders (dashes doubled, then slashes made dashes), written by `games use` and removed by `games use --default`.
 A system's choice (`systems use`) is one file per system the same way:
 
 ```text
@@ -250,8 +250,8 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 
 ```text
 ~/.config/armcade/                  # 0700
-├── games/<path: - as --, / as ->.json # emulator chosen for one game; only for games with a choice
-├── systems/<system>.json           # emulator chosen for a system's games; only for systems with a choice
+├── games/<path: - as --, / as ->.json # emulator (and core) chosen for one game; only for games with a choice
+├── systems/<system>.json           # emulator (and core) chosen for a system's games; only for systems with one
 └── secrets.json                    # RetroAchievements token: plain text, 0600
 ~/.local/share/armcade/
 ├── bin/armcade                     # stable path stored in every shortcut (copied there by the plugin backend)

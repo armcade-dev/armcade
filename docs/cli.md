@@ -31,9 +31,10 @@ armcade
 │   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--all]
 │   │                                         v1  games by name (nothing opened); --long recognises each one:
 │   │                                             system, identity, files, size, extras
-│   ├── use <path> <emulator> | use <path> --default
+│   ├── use <path> <emulator> [--core <c>] | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
-│   │                                             missing); --default forgets it
+│   │                                             missing), and with a frontend's core (default: its system's);
+│   │                                             --default forgets it
 │   ├── show <path>...                        v1  what --long says, plus emulator, effective settings, what is
 │   │                                             missing to run;
 │   │                                             several paths: {games: […]}, one entry per path in order, a path
@@ -44,10 +45,12 @@ armcade
 │
 ├── systems
 │   ├── list                                  v1  each system and the emulator its games run with (system's choice
-│   │                                             or the catalog's default for the device)
-│   └── use <system> <emulator> | use <system> --default
+│   │                                             or the catalog's default for the device), and a frontend's core
+│   │                                             (core, core_choice)
+│   └── use <system> <emulator> [--core <c>] | use <system> --default
 │                                             v1  run the system's games with an emulator unless a game has its own
-│                                                 choice; --default forgets it
+│                                                 choice, and with a frontend's core (default: the first one it
+│                                                 recommends); --default forgets it
 │
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
@@ -154,9 +157,11 @@ as `unknown`): its `files` is the folder alone and its `size` that of its tree.
 
 What runs a game is not in the listing, as it depends on the device and not on the file: `games show` gives
 `emulator`, the one `run` would use, and `emulator_choice`, why (`game`, `system` or `default`, see `games use` and
-`systems use`). Its `problems` list what `run` would have to solve or fail on today (`emulator_missing`, which
-`run` installs; `system_files_missing`, `firmware_outdated`; `emulator_unsupported` when no emulator runs the
-system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
+`systems use`); for a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
+system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
+recommended core (`emulators cores`). Its `problems` list what `run` would have to solve or fail on today
+(`emulator_missing`, which `run` installs; `core_missing`; `system_files_missing`, `firmware_outdated`;
+`emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
 `install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see
 [system emulators](emulators.md#system-emulators)). `games show` lists the game's folder only for a system with
