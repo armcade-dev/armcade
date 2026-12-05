@@ -81,7 +81,7 @@ var melondsEnums = func() []melondsEnum {
 		return err != nil || n < 1 || n > 16
 	})
 	scale.Default = "1"
-	scales := map[string]string{}
+	scales := make(map[string]string, len(scale.Options))
 	for _, o := range scale.Options {
 		scales[o] = o
 	}

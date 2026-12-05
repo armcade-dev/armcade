@@ -102,7 +102,7 @@ func ProdKeys() string {
 
 // Firmware returns the files of a minimal Switch firmware dump: n NCAs, each name starting with prefix.
 func Firmware(prefix string, n int) map[string]string {
-	files := map[string]string{}
+	files := make(map[string]string, n)
 	for i := range n {
 		files[fmt.Sprintf("%s%02d.nca", prefix, i)] = strconv.Itoa(i)
 	}

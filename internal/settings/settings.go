@@ -130,7 +130,7 @@ func All(home emulators.Home, t config.Target) ([]config.Value, error) {
 		return []config.Value{}, err
 	}
 	bySystem := map[systems.ID]map[string]config.Value{}
-	out := []config.Value{}
+	out := make([]config.Value, 0, len(offered))
 	for _, s := range offered {
 		system := t.System
 		if system == "" {
@@ -167,8 +167,9 @@ func read(home emulators.Home, t config.Target, system systems.ID) (map[string]c
 			return nil, err
 		}
 	}
-	out := map[string]config.Value{}
-	for _, key := range keys(Supported(emulatorOf(t))) {
+	supported := keys(Supported(emulatorOf(t)))
+	out := make(map[string]config.Value, len(supported))
+	for _, key := range supported {
 		v := config.Value{Key: key, Value: emulator[key], Stored: emulator[config.StoredKey(key)]}
 		if t.Scope == config.ScopeGame {
 			v.From = config.SourceEmulator
