@@ -241,7 +241,7 @@ parent until it exits, to unmount it after (see [sources and versions](emulators
 | Put the CLI in place | On load, the backend copies `bin/armcade-linux-<arch>` to `~/.local/share/armcade/bin/armcade` when the sha256 differs (temp file, `chmod 755`, `os.replace`). The frontend does not sync shortcuts until that file exists |
 | Update | A new plugin release brings a new CLI; the copy above replaces it atomically (running games keep the old inode). A plugin downgrade downgrades the CLI too |
 | Dev mode | The deploy script builds the CLI and copies it into the plugin's `bin/` |
-| Without Decky | Later: copy the binary to the stable path by hand or with an install script |
+| Without Decky | Copy the release binary to the stable path once (the README's Install); `armcade self update` keeps it up to date |
 
 Shortcuts never point into the plugin folder: Decky deletes or replaces it on uninstall and update.
 Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now)).

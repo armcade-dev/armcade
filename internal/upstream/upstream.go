@@ -39,6 +39,9 @@ func (r Release) Find(pattern *regexp.Regexp) (Asset, bool) {
 	return Asset{}, false
 }
 
+// GitHubAPI is the GitHub API's base URL.
+const GitHubAPI = "https://api.github.com"
+
 // Releases reads an upstream project's releases.
 type Releases interface {
 	// Release returns the release tagged version, or the latest stable one when version is "".
@@ -53,7 +56,7 @@ func For(o catalog.Origin, client *http.Client) (Releases, error) {
 	case catalog.OriginTypeDolphin:
 		return Dolphin{Client: client, URL: cmp.Or(o.URL, "https://dolphin-emu.org"), Track: o.Track}, nil
 	case catalog.OriginTypeGitHub:
-		return GitHub{Client: client, URL: cmp.Or(o.URL, "https://api.github.com"), Repo: o.Repo, Tags: o.Tags,
+		return GitHub{Client: client, URL: cmp.Or(o.URL, GitHubAPI), Repo: o.Repo, Tags: o.Tags,
 			VersionFrom: cmp.Or(o.VersionFrom, catalog.VersionSourceTag)}, nil
 	}
 	return nil, fmt.Errorf("unsupported origin type %q", o.Type)

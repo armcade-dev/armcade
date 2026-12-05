@@ -88,7 +88,8 @@ chmod +x ~/.local/share/armcade/bin/armcade
 ```
 
 `~/.local/share/armcade/bin/armcade` is the path every Steam shortcut runs. Each release lists the files'
-checksums in `SHA256SUMS`.
+checksums in `SHA256SUMS`. From then on, `armcade self update` installs each new release, checked against them
+(`--check` only says whether there is one).
 
 ## Use
 

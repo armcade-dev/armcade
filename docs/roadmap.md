@@ -141,9 +141,10 @@ To review: what armcade sets today is `controller=steam`, player 1 bound to Stea
 
 ## 7. Updating armcade
 
-- [ ] `self update [--check] [--version <v>]`: the CLI updates itself from its GitHub releases, checked against
-  `SHA256SUMS` and swapped atomically, for use without Decky. The plugin then copies its bundled CLI only when it
-  is newer than the installed one (`version --json`), so it never downgrades a CLI updated this way.
+- [x] `self update [--check] [--version <v>]`: the CLI updates itself from its GitHub releases, checked against
+  `SHA256SUMS` and swapped atomically, for use without Decky.
+- [ ] The plugin copies its bundled CLI only when it is newer than the installed one (`version --json`), so it never
+  downgrades a CLI updated this way.
 
 ## Not now
 
