@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "data": {
+    "games": [
+      {
+        "path": "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp",
+        "system": "switch",
+        "systems": [
+          "switch"
+        ],
+        "title": "Mario Kart 8 Deluxe",
+        "kind": "update",
+        "identity": "switch:0100152000022800",
+        "base": "switch:0100152000022000",
+        "version": 393216,
+        "extras": [],
+        "files": [
+          "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"
+        ],
+        "size": 113
+      },
+      {
+        "path": "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp",
+        "system": "switch",
+        "systems": [
+          "switch"
+        ],
+        "title": "Mario Kart 8 Deluxe Booster Course Pass",
+        "kind": "dlc",
+        "identity": "switch:0100152000023001",
+        "base": "switch:0100152000022000",
+        "version": 0,
+        "extras": [],
+        "files": [
+          "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp"
+        ],
+        "size": 113
+      }
+    ]
+  }
+}

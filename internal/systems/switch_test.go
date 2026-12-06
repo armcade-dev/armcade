@@ -69,6 +69,25 @@ func TestSwitchRecognise(t *testing.T) {
 	}
 }
 
+func TestSwitchReadsAnUpdatesVersionFromItsMetadata(t *testing.T) {
+	update := systemstest.NSPOf(systemstest.Entry{Name: "0100152000022800000000000000000a.tik"},
+		systemstest.ContentMetaOf("0100152000022800", 1376256))
+	f, err := Recognise(All(), write(t, "Mario Kart 8 Deluxe [UPD][3.0.5].nsp", update))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Kind != KindUpdate || f.Version == nil || *f.Version != 1376256 {
+		t.Errorf("got kind %s, version %v; want update 1376256", f.Kind, f.Version)
+	}
+	f, err = Recognise(All(), write(t, "Mario Kart 8 Deluxe [UPD].nsp", systemstest.NSP("0100152000022800000000000000000a.tik")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Version != nil {
+		t.Errorf("without metadata, got version %d; want none", *f.Version)
+	}
+}
+
 func TestSwitchReadsTheTitleIDFromEncryptedMetadata(t *testing.T) {
 	meta := func(name string, id uint64) systemstest.Entry {
 		return systemstest.Entry{Name: name, Data: systemstest.NCA(switchfs.Meta, id)}

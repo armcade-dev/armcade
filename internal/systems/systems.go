@@ -34,6 +34,8 @@ type File struct {
 	Kind     Kind
 	Identity string // content identity ("switch:0100152000022000"); "" when unreadable
 	Base     string // for updates and DLC: identity of the game they belong to
+	// Version is an update's or DLC's, as its content metadata gives it; nil when the file does not carry it.
+	Version *int
 	// Parts are the unit's other paths, besides Path: a .cue's tracks, a sidecar next to the game. Some may be
 	// missing.
 	Parts []string

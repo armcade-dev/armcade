@@ -54,12 +54,15 @@ func partition(magic string, entrySize int, entries []Entry) []byte {
 }
 
 // ContentMeta returns a .cnmt.xml naming titleID (16 hex digits), as dump tools write it.
-func ContentMeta(titleID string) Entry {
+func ContentMeta(titleID string) Entry { return ContentMetaOf(titleID, 0) }
+
+// ContentMetaOf returns a .cnmt.xml naming titleID (16 hex digits) at version.
+func ContentMetaOf(titleID string, version int) Entry {
 	return Entry{Name: "62d9351e57ddb5d9c6096a846794d756.cnmt.xml", Data: []byte(`<?xml version="1.0" encoding="utf-8"?>
 <ContentMeta>
   <Type>Application</Type>
   <Id>0x` + titleID + `</Id>
-  <Version>0</Version>
+  <Version>` + strconv.Itoa(version) + `</Version>
 </ContentMeta>
 `)}
 }

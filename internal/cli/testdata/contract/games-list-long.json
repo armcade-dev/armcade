@@ -11,7 +11,10 @@
         "title": "Mario Kart 8 Deluxe",
         "kind": "game",
         "identity": "switch:0100152000022000",
-        "extras": [],
+        "extras": [
+          "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp",
+          "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"
+        ],
         "files": [
           "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
         ],

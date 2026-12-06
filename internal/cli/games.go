@@ -33,7 +33,7 @@ func newGamesCmd(env *Env) *cobra.Command {
 func newGamesListCmd(env *Env) *cobra.Command {
 	var (
 		recursive, all, long bool
-		system               string
+		system, kind         string
 	)
 	cmd := &cobra.Command{
 		Use:     "list <dir>",
@@ -49,7 +49,11 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if all && !long {
 				return errs.UsageOf("--all needs --long")
 			}
-			opts := games.Options{Recursive: recursive, Systems: env.systems()}
+			kinds, err := parseKinds(kind)
+			if err != nil {
+				return err
+			}
+			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: kinds}
 			if !long {
 				found, err := games.Candidates(args[0], opts)
 				if err != nil {
@@ -76,8 +80,25 @@ func newGamesListCmd(env *Env) *cobra.Command {
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
 	cmd.Flags().BoolVarP(&long, "long", "l", false, "recognise each game by content: its system, identity, files")
 	cmd.Flags().StringVar(&system, "system", "", "only this system (e.g. switch)")
+	cmd.Flags().StringVar(&kind, "kind", string(systems.KindGame),
+		"only these kinds, comma-separated: game, update, dlc; an update or DLC not asked for goes under its game")
 	cmd.Flags().BoolVar(&all, "all", false, "with --long, also list files that are not games, and why")
 	return cmd
+}
+
+// parseKinds reads --kind: kinds separated by commas, each game, update or dlc.
+func parseKinds(s string) ([]systems.Kind, error) {
+	var kinds []systems.Kind
+	for name := range strings.SplitSeq(s, ",") {
+		k := systems.Kind(strings.TrimSpace(name))
+		if !slices.Contains([]systems.Kind{systems.KindGame, systems.KindUpdate, systems.KindDLC}, k) {
+			return nil, errs.UsageOf(fmt.Sprintf("--kind %q: want game, update or dlc, comma-separated", name))
+		}
+		if !slices.Contains(kinds, k) {
+			kinds = append(kinds, k)
+		}
+	}
+	return kinds, nil
 }
 
 // annotate returns what games show says of game: the emulator chosen for it and what stops it from running. A

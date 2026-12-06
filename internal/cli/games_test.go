@@ -345,6 +345,13 @@ func listKeys(t *testing.T, r result) []map[string]json.RawMessage {
 	return l.Games
 }
 
+func TestGamesListBadKindIsUsage(t *testing.T) {
+	r := armcade(t, "--json", "games", "list", gameDir(t), "--kind", "game,demo")
+	if d := decode(t, r.stdout); d.OK || d.Error == nil || d.Error.Code != errs.CodeUsage || r.code != ExitUsage {
+		t.Errorf("got %s, want usage", r.stdout)
+	}
+}
+
 func TestGamesListIsByNameUnlessLong(t *testing.T) {
 	dir := gameDir(t)
 	byName := listKeys(t, armcade(t, "--json", "games", "list", dir))

@@ -79,6 +79,9 @@ func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error
 		f.Kind, f.Identity = kind, switchIdentity(titleID)
 		if kind != KindGame {
 			f.Base = switchIdentity(base)
+			if f.Version, err = cnmtVersion(r, entries, titleID); err != nil {
+				return File{}, false, err
+			}
 		}
 	}
 	return f, true, nil
@@ -152,30 +155,72 @@ func pickTitle(ids []uint64) (uint64, bool) {
 // cnmtMaxSize bounds the content metadata read: a real .cnmt.xml is a few KB.
 const cnmtMaxSize = 1 << 16
 
-// cnmtTitleID reads the title ID from the plain-text content metadata (.cnmt.xml) many NSPs carry, for those
-// without a ticket (titles that need none).
-func cnmtTitleID(r io.ReaderAt, entries []switchfs.Entry) (uint64, bool, error) {
-	var ids []uint64
+// contentMeta is what a plain-text content metadata (.cnmt.xml) says of its title.
+type contentMeta struct {
+	titleID uint64
+	version *int // nil when it gives none
+}
+
+// cnmtMetas reads the plain-text content metadata many NSPs carry; one that cannot be parsed is left out.
+func cnmtMetas(r io.ReaderAt, entries []switchfs.Entry) ([]contentMeta, error) {
+	var metas []contentMeta
 	for _, e := range entries {
 		if !strings.HasSuffix(strings.ToLower(e.Name), ".cnmt.xml") || e.Size > cnmtMaxSize {
 			continue
 		}
 		data := make([]byte, e.Size)
 		if read, err := readAt(r, data, e.Offset); !read {
-			return 0, false, err
+			return nil, err
 		}
 		var meta struct {
-			ID string `xml:"Id"`
+			ID      string `xml:"Id"`
+			Version string `xml:"Version"`
 		}
 		if xml.Unmarshal(data, &meta) != nil {
 			continue
 		}
-		if titleID, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(meta.ID), "0x"), 16, 64); err == nil {
-			ids = append(ids, titleID)
+		titleID, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(meta.ID), "0x"), 16, 64)
+		if err != nil {
+			continue
 		}
+		m := contentMeta{titleID: titleID}
+		if v, err := strconv.ParseUint(strings.TrimSpace(meta.Version), 10, 32); err == nil {
+			version := int(v)
+			m.version = &version
+		}
+		metas = append(metas, m)
+	}
+	return metas, nil
+}
+
+// cnmtTitleID reads the title ID from the plain-text content metadata, for NSPs without a ticket (titles that need
+// none).
+func cnmtTitleID(r io.ReaderAt, entries []switchfs.Entry) (uint64, bool, error) {
+	metas, err := cnmtMetas(r, entries)
+	if err != nil {
+		return 0, false, err
+	}
+	ids := make([]uint64, 0, len(metas))
+	for _, m := range metas {
+		ids = append(ids, m.titleID)
 	}
 	id, ok := pickTitle(ids)
 	return id, ok, nil
+}
+
+// cnmtVersion reads titleID's version from the plain-text content metadata: what orders a title's updates, which
+// file names do not always say. Nil when no metadata gives it.
+func cnmtVersion(r io.ReaderAt, entries []switchfs.Entry, titleID uint64) (*int, error) {
+	metas, err := cnmtMetas(r, entries)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range metas {
+		if m.titleID == titleID {
+			return m.version, nil
+		}
+	}
+	return nil, nil
 }
 
 // metaTitleID reads the title ID from the encrypted header of the content metadata NCAs (*.cnmt.nca, or .ncz in a

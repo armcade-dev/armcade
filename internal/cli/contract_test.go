@@ -28,6 +28,11 @@ func TestJSONContract(t *testing.T) {
 	write(t, filepath.Join(roms, "Mario Kart DS (Europe).zip"), string(systemstest.Zip(map[string]string{
 		"Mario Kart DS (Europe).nds": string(systemstest.NDSHeader("AMCP", "MARIOKARTDS", 0))})))
 	write(t, filepath.Join(roms, "manuals.zip"), string(systemstest.Zip(map[string]string{"manual.pdf": "pdf"})))
+	// An update and a DLC of Mario Kart 8 Deluxe: under its extras, or items of their own with --kind.
+	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"),
+		string(systemstest.SwitchGame("0100152000022800")))
+	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp"),
+		string(systemstest.SwitchGame("0100152000023001")))
 	keys := filepath.Join(t.TempDir(), "prod.keys")
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
 	// Set in Dolphin's own menu to a value armcade has none for (Custom): it reads as native, not as the default.
@@ -66,6 +71,7 @@ func TestJSONContract(t *testing.T) {
 		{"games-use", []string{"games", "use", mk8, "eden"}},
 		{"games-list", []string{"games", "list", roms}},
 		{"games-list-long", []string{"games", "list", roms, "--long"}},
+		{"games-list-extras", []string{"games", "list", roms, "--long", "--kind", "update,dlc"}},
 		{"games-show", []string{"games", "show", mk8}},
 		{"games-show-many", []string{"games", "show", mk8, filepath.Join(roms, "gone.nsp")}},
 		{"games-copy", []string{"games", "copy", mk8, filepath.Join(roms, "copy")}},

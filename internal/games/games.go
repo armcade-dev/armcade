@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -25,7 +27,8 @@ type Game struct {
 	Title    string       `json:"title"`
 	Kind     systems.Kind `json:"kind"`
 	Identity string       `json:"identity,omitempty"`
-	Base     string       `json:"base,omitempty"` // an update's or DLC's game identity
+	Base     string       `json:"base,omitempty"`    // an update's or DLC's game identity
+	Version  *int         `json:"version,omitempty"` // an update's or DLC's: its metadata's, else a "[v65536]" in its name
 	Extras   []string     `json:"extras"`
 	Files    []string     `json:"files"` // every existing file of the game, Path first: a .cue's tracks, its .sbi
 	Size     int64        `json:"size"`  // bytes of Files
@@ -39,6 +42,7 @@ type Candidate struct {
 	Systems []systems.ID `json:"systems"`
 	Kind    systems.Kind `json:"kind"`
 	Base    string       `json:"base,omitempty"`
+	Version *int         `json:"version,omitempty"`
 }
 
 // Skipped is a file that is not listed as a game, and why; a recognised one says its kind (an update without its
@@ -70,6 +74,16 @@ type Listing struct {
 type Options struct {
 	Recursive bool
 	Systems   []systems.System // the systems to recognise
+	// Kinds are the kinds listed as items of their own; none means games alone. An update or DLC whose kind is not
+	// asked for goes under its game's Extras.
+	Kinds []systems.Kind
+}
+
+func (o Options) lists(kind systems.Kind) bool {
+	if len(o.Kinds) == 0 {
+		return kind == systems.KindGame
+	}
+	return slices.Contains(o.Kinds, kind)
 }
 
 // List recognises the games in dir.
@@ -79,29 +93,36 @@ func List(dir string, opts Options) (Listing, error) {
 		return Listing{}, err
 	}
 
-	listing := Listing{Games: []Game{}} // [] rather than null in JSON
+	// Games are kept even when not asked for: the extras not asked for are attached to them, and their files are
+	// not skipped.
+	var found []Game
 	var extras []systems.File
+	listing := Listing{}
 	for _, path := range paths {
 		f, err := systems.Recognise(opts.Systems, path)
 		switch {
 		case err != nil:
 			listing.Skipped = append(listing.Skipped, Skipped{Path: path, Reason: reason(err)})
-		case f.Kind == systems.KindGame:
-			listing.Games = append(listing.Games, Of(f, opts.Systems))
+		case f.Kind == systems.KindGame || opts.lists(f.Kind):
+			found = append(found, Of(f, opts.Systems))
 		default:
 			extras = append(extras, f)
 		}
 	}
-	listing.Skipped = append(listing.Skipped, attach(listing.Games, extras)...)
+	listing.Skipped = append(listing.Skipped, attach(found, extras)...)
 	listing.Skipped = slices.DeleteFunc(listing.Skipped, func(sk Skipped) bool {
-		return slices.ContainsFunc(listing.Games, func(g Game) bool { return slices.Contains(g.Files, sk.Path) })
+		return slices.ContainsFunc(found, func(g Game) bool { return slices.Contains(g.Files, sk.Path) })
 	})
+	listing.Games = slices.DeleteFunc(found, func(g Game) bool { return !opts.lists(g.Kind) })
+	if listing.Games == nil {
+		listing.Games = []Game{} // [] rather than null in JSON
+	}
 
 	slices.SortFunc(listing.Games, func(a, b Game) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
 	return listing, nil
 }
 
-// Candidates lists the files in dir whose name a system among opts.Systems allows. Only zips are opened, and only
+// Candidates lists the files in dir whose name a system among opts.Systems allows, of the kinds opts asks for. Only zips are opened, and only
 // their directory (systems.Candidates).
 func Candidates(dir string, opts Options) ([]Candidate, error) {
 	paths, err := files(dir, opts.Recursive, opts.Systems)
@@ -116,7 +137,10 @@ func Candidates(dir string, opts Options) ([]Candidate, error) {
 			if slices.Contains(c.Systems, systems.SwitchID) {
 				c.Kind, c.Base = systems.SwitchNameKind(path)
 			}
-			found = append(found, c)
+			if opts.lists(c.Kind) {
+				c.Version = version(c.Kind, path)
+				found = append(found, c)
+			}
 		}
 	}
 	slices.SortFunc(found, func(a, b Candidate) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
@@ -159,8 +183,25 @@ func Of(f systems.File, among []systems.System) Game {
 	return Game{
 		Path: f.Path, System: f.System, Systems: nameSystems(among, f.Path),
 		Title: cmp.Or(f.Title, titles.Clean(f.Path)), Kind: f.Kind,
-		Identity: f.Identity, Base: f.Base, Extras: []string{}, Files: files, Size: size,
+		Identity: f.Identity, Base: f.Base, Version: cmp.Or(f.Version, version(f.Kind, f.Path)), Extras: []string{}, Files: files,
+		Size: size,
 	}
+}
+
+// versionTag is the version dump tools put in a file's name: "Game [0100152000022800][v65536].nsp".
+var versionTag = regexp.MustCompile(`\[v(\d+)\]`)
+
+// version returns the version an update's or DLC's name gives; nil for a game or a name without one.
+func version(kind systems.Kind, path string) *int {
+	m := versionTag.FindStringSubmatch(filepath.Base(path))
+	if kind == systems.KindGame || m == nil {
+		return nil
+	}
+	v, err := strconv.Atoi(m[1])
+	if err != nil {
+		return nil
+	}
+	return &v
 }
 
 // nameSystems returns the systems among that path's name allows: a file's extension, a folder's markers.
@@ -193,7 +234,7 @@ func attach(games []Game, extras []systems.File) []Skipped {
 	for _, x := range extras {
 		found := false
 		for i := range games {
-			if games[i].Identity == x.Base {
+			if games[i].Kind == systems.KindGame && games[i].Identity == x.Base {
 				games[i].Extras = append(games[i].Extras, x.Path)
 				found = true
 			}

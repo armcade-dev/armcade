@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -213,7 +214,7 @@ func TestCandidatesListAGameFolderOnce(t *testing.T) {
 		"Blur (Europe)/PS3_GAME/USRDIR/game.nsp": nil,
 	})
 	got, err := Candidates(root, Options{Recursive: true, Systems: []systems.System{systems.Switch{}, folders{}}})
-	want := []Candidate{{filepath.Join(root, "Blur (Europe)"), "Blur", []systems.ID{"folders"}, systems.KindGame, ""}}
+	want := []Candidate{{filepath.Join(root, "Blur (Europe)"), "Blur", []systems.ID{"folders"}, systems.KindGame, "", nil}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
 	}
@@ -263,9 +264,9 @@ func TestCandidatesListByNameWithoutReadingContent(t *testing.T) {
 	})
 	got, err := Candidates(dir, Options{Recursive: true, Systems: systems.All()})
 	want := []Candidate{
-		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}, systems.KindGame, ""},
+		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}, systems.KindGame, "", nil},
 		{filepath.Join(dir, "b/Patapon (Europe).chd"), "Patapon",
-			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID}, systems.KindGame, ""},
+			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID}, systems.KindGame, "", nil},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
@@ -279,7 +280,8 @@ func TestCandidatesTellASwitchKindByName(t *testing.T) {
 		"MK8D [0100152000022000][v0].nsp":     nil,
 		"MK8D.nsp":                            nil,
 	})
-	got, err := Candidates(dir, Options{Systems: systems.All()})
+	all := []systems.Kind{systems.KindGame, systems.KindUpdate, systems.KindDLC}
+	got, err := Candidates(dir, Options{Systems: systems.All(), Kinds: all})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,6 +300,93 @@ func TestCandidatesTellASwitchKindByName(t *testing.T) {
 	if len(got) != len(want) {
 		t.Errorf("got %d candidates, want %d", len(got), len(want))
 	}
+	games, err := Candidates(dir, Options{Systems: systems.All()})
+	if err != nil || len(games) != 2 || games[0].Kind != systems.KindGame || games[1].Kind != systems.KindGame {
+		t.Errorf("by default got %+v, %v; want the two games alone", games, err)
+	}
+}
+
+// extrasTree holds a game, its update and DLC, and an update whose game is not there. Their title IDs are in their
+// names only, as an NSP without ticket nor plain metadata read without keys.
+func extrasTree(t *testing.T) string {
+	t.Helper()
+	return tree(t, map[string][]byte{
+		"MK8D [0100152000022000][v0].nsp":       systemstest.SwitchGame(mk8),
+		"MK8D [0100152000022800][v393216].nsp":  systemstest.NSP("x.nca"),
+		"Booster [0100152000023001].nsp":        systemstest.NSP("x.nca"),
+		"Orphan [0100AAAA00000800][v65536].nsp": systemstest.NSP("x.nca"),
+	})
+}
+
+func listKinds(t *testing.T, dir string, kinds ...systems.Kind) Listing {
+	t.Helper()
+	l, err := List(dir, Options{Systems: systems.All(), Kinds: kinds})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func TestListByDefaultGroupsExtrasUnderTheirGame(t *testing.T) {
+	dir := extrasTree(t)
+	l := listKinds(t, dir)
+	if len(l.Games) != 1 || l.Games[0].Kind != systems.KindGame || len(l.Games[0].Extras) != 2 ||
+		l.Games[0].Version != nil {
+		t.Fatalf("got %+v, want the game alone, with its two extras and no version", l.Games)
+	}
+	want := []Skipped{{Path: filepath.Join(dir, "Orphan [0100AAAA00000800][v65536].nsp"),
+		Reason: SkipReasonNoBaseGame, Kind: systems.KindUpdate, Base: "switch:0100AAAA00000000"}}
+	if !slices.Equal(l.Skipped, want) {
+		t.Errorf("skipped %+v, want %+v", l.Skipped, want)
+	}
+}
+
+func TestListKindsAskedForAreItemsOfTheirOwn(t *testing.T) {
+	dir := extrasTree(t)
+	l := listKinds(t, dir, systems.KindUpdate, systems.KindDLC)
+	type item struct {
+		name, identity, base string
+		kind                 systems.Kind
+		version              int // -1: none
+	}
+	want := []item{
+		{"Booster [0100152000023001].nsp", "switch:0100152000023001", "switch:" + mk8, systems.KindDLC, -1},
+		{"MK8D [0100152000022800][v393216].nsp", "switch:0100152000022800", "switch:" + mk8, systems.KindUpdate, 393216},
+		{"Orphan [0100AAAA00000800][v65536].nsp", "switch:0100AAAA00000800", "switch:0100AAAA00000000",
+			systems.KindUpdate, 65536},
+	}
+	got := make([]item, len(l.Games))
+	for i, g := range l.Games {
+		v := -1
+		if g.Version != nil {
+			v = *g.Version
+		}
+		got[i] = item{filepath.Base(g.Path), g.Identity, g.Base, g.Kind, v}
+		if len(g.Extras) != 0 || len(g.Files) != 1 || g.Size == 0 {
+			t.Errorf("%s: extras %v, files %v, size %d; want no extras, its own file and size", g.Path, g.Extras,
+				g.Files, g.Size)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if len(l.Skipped) != 0 {
+		t.Errorf("skipped %+v, want none: the orphan update is listed", l.Skipped)
+	}
+}
+
+func TestListAKindNotAskedForStaysWithItsGame(t *testing.T) {
+	l := listKinds(t, extrasTree(t), systems.KindGame, systems.KindUpdate)
+	kinds := make([]systems.Kind, 0, len(l.Games))
+	for _, g := range l.Games {
+		kinds = append(kinds, g.Kind)
+		if g.Kind == systems.KindGame && (len(g.Extras) != 1 || !strings.Contains(g.Extras[0], "Booster")) {
+			t.Errorf("game extras %v, want the DLC alone", g.Extras)
+		}
+	}
+	if !slices.Equal(kinds, []systems.Kind{systems.KindGame, systems.KindUpdate, systems.KindUpdate}) {
+		t.Errorf("got kinds %v, want the game and both updates", kinds)
+	}
 }
 
 func TestCandidatesScreensZips(t *testing.T) {
@@ -310,8 +399,8 @@ func TestCandidatesScreensZips(t *testing.T) {
 	})
 	opts := Options{Systems: systems.All()}
 	want := []Candidate{
-		{filepath.Join(dir, "Mario Kart DS.zip"), "Mario Kart DS", []systems.ID{systems.NDSID}, systems.KindGame, ""},
-		{filepath.Join(dir, "Nintendogs.nds"), "Nintendogs", []systems.ID{systems.NDSID}, systems.KindGame, ""},
+		{filepath.Join(dir, "Mario Kart DS.zip"), "Mario Kart DS", []systems.ID{systems.NDSID}, systems.KindGame, "", nil},
+		{filepath.Join(dir, "Nintendogs.nds"), "Nintendogs", []systems.ID{systems.NDSID}, systems.KindGame, "", nil},
 	}
 	for range 2 {
 		got, err := Candidates(dir, opts)

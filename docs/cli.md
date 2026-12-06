@@ -32,7 +32,7 @@ armcade
 │                                                 runs may be lost: most rewrite their config when they exit
 │
 ├── games
-│   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--all]
+│   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all]
 │   │                                         v1  games by name (nothing opened); --long recognises each one:
 │   │                                             system, kind, identity, base, files, size, extras
 │   ├── use <path> <emulator> [--core <c>] | use <path> --default
@@ -137,7 +137,7 @@ Without `--long` only zips are opened, and only their directory: a zip holding o
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
 their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
 `kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`,
-anything else is a `game`. `--system <s>` keeps the ones `s` takes.
+anything else is a `game`. `--system <s>` keeps the ones `s` takes; `--kind` (below) works on the name's kind.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
@@ -163,6 +163,20 @@ as `unknown`): its `files` is the folder alone and its `size` that of its tree.
  "files": ["/…/psx/CTR (Europe).cue", "/…/psx/CTR (Europe).bin", "/…/psx/CTR (Europe).sbi"], "size": 734003200}
 ```
 
+`--kind` (comma-separated `game`, `update`, `dlc`; default `game`) keeps those kinds, like `--system`. A kind asked
+for comes as items of its own, with its own `identity`, its game's `base` and its `files` and `size`; one not asked
+for stays under its game's `extras` (or `skipped` as `no_base_game`). `--kind update,dlc` lists updates and DLC
+alone, so a caller matches them by `base` to the games it knows. An update or DLC says its `version` (an integer; the
+newest update has the highest) from its plain-text content metadata, else from a `[v65536]` in its name; nothing is
+decrypted for it, so a file with neither has none.
+
+```json
+{"path": "/run/media/armada/USB/switch/MK8D [0100152000022800][v393216].nsp", "system": "switch",
+ "systems": ["switch"], "title": "MK8D", "kind": "update", "identity": "switch:0100152000022800",
+ "base": "switch:0100152000022000", "version": 393216, "extras": [],
+ "files": ["/run/media/armada/USB/switch/MK8D [0100152000022800][v393216].nsp"], "size": 1073741824}
+```
+
 What runs a game is not in the listing, as it depends on the device and not on the file: `games show` gives
 `emulator`, the one `run` would use, and `emulator_choice`, why (`game`, `system` or `default`, see `games use` and
 `systems use`); for a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
@@ -179,7 +193,7 @@ updates and DLC as files (Switch); any other game is read alone.
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
 | Multi-disc | Each disc is its own game (no `.m3u` support yet) |
-| Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` with its `kind` and `base` |
+| Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` with its `kind` and `base`; with `--kind update,dlc`, items of their own |
 | Region or revision duplicates | Each file is its own game |
 | Unrecognised file | With `--long`, not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
 | BIOS, keys, firmware | Skipped as `unknown` (they are installed with `emulators files add`) |
