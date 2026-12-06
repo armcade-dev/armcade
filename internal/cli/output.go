@@ -2,18 +2,21 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 )
 
-// envelope is the single JSON shape every command prints with --json (docs/cli.md#output).
+// envelope is the JSON shape every command prints last with --json (docs/cli.md#output).
 type envelope struct {
 	OK    bool        `json:"ok"`
 	Data  any         `json:"data,omitempty"`
@@ -29,17 +32,79 @@ func (e *Env) Print(v fmt.Stringer) error {
 	return err
 }
 
+// countOutput is the envelope's data after a stream of items: how many there were.
+type countOutput struct {
+	Count int `json:"count"`
+}
+
+func (o countOutput) String() string { return strconv.Itoa(o.Count) }
+
+// rowsPerFlush is how many rows of a streamed table are aligned together: the first ones show at once.
+const rowsPerFlush = 50
+
+// stream prints items as they come, each with its row: with --json one JSON line per item and the envelope with
+// their count last (docs/cli.md#output); otherwise a table under header, flushed every rowsPerFlush rows so it
+// shows as it grows, its columns aligned per block, or empty when there is none. An item that is an error ends the
+// stream with it. When ctx is done, items stops being read (the ones printed stay) and the stream ends cancelled.
+func (e *Env) stream(ctx context.Context, header []string, items iter.Seq2[any, []string], empty string) error {
+	cancelled := errs.New(errs.CodeCancelled, nil, "cancelled")
+	n := 0
+	w := tabwriter.NewWriter(e.Stdout, 0, 0, 2, ' ', 0)
+	for item, row := range items {
+		if ctx.Err() != nil {
+			_ = w.Flush() // the rows shown stay
+			return cancelled
+		}
+		if err, ok := item.(error); ok {
+			return err
+		}
+		if e.JSON {
+			if err := json.NewEncoder(e.Stdout).Encode(item); err != nil {
+				return err
+			}
+			n++
+			continue
+		}
+		if n == 0 {
+			writeRow(w, header)
+		}
+		writeRow(w, row)
+		if n++; n%rowsPerFlush == 0 {
+			if err := w.Flush(); err != nil {
+				return err
+			}
+		}
+	}
+	if ctx.Err() != nil { // items may end early when ctx is done
+		_ = w.Flush()
+		return cancelled
+	}
+	if e.JSON {
+		return e.Print(countOutput{n})
+	}
+	if n == 0 {
+		_, err := fmt.Fprintln(e.Stdout, empty)
+		return err
+	}
+	return w.Flush()
+}
+
+// writeRow writes cells as a table's row: "-" in an empty one.
+func writeRow(w io.Writer, row []string) {
+	cells := make([]string, len(row))
+	for i, c := range row {
+		cells[i] = cmp.Or(c, "-")
+	}
+	_, _ = fmt.Fprintln(w, strings.Join(cells, "\t"))
+}
+
 // table lays rows out under an upper-case header, every table the same way: columns two spaces apart, "-" in an
 // empty cell.
 func table(header []string, rows [][]string) string {
 	var b strings.Builder
 	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	for _, row := range append([][]string{header}, rows...) {
-		cells := make([]string, len(row))
-		for i, c := range row {
-			cells[i] = cmp.Or(c, "-")
-		}
-		_, _ = fmt.Fprintln(w, strings.Join(cells, "\t"))
+		writeRow(w, row)
 	}
 	_ = w.Flush()
 	return strings.TrimSuffix(b.String(), "\n")

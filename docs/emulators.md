@@ -259,8 +259,8 @@ at it when the setting changes:
 |---|---|
 | Eden | `[UI] Paths\external_content_dirs` in `qt-config.ini`, as its only entry (Armcade owns the list). Eden scans it, subfolders included, when it boots a game (validated with updates on x86_64) |
 
-`games list` attaches only the updates and DLC found next to their game; the ones in `updates.dir` are the
-emulator's business.
+`games show` gives as `extras` only the updates and DLC found next to their game; the ones in `updates.dir` are
+the emulator's business.
 
 ## Sources and versions
 

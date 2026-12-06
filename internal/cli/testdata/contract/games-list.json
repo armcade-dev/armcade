@@ -1,23 +1,42 @@
 {
+  "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
+  "title": "Mario Kart 8 Deluxe",
+  "systems": [
+    "switch"
+  ],
+  "kind": "game"
+}
+{
+  "path": "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp",
+  "title": "Mario Kart 8 Deluxe Booster Course Pass",
+  "systems": [
+    "switch"
+  ],
+  "kind": "dlc",
+  "base": "switch:0100152000022000",
+  "version": 0
+}
+{
+  "path": "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp",
+  "title": "Mario Kart 8 Deluxe",
+  "systems": [
+    "switch"
+  ],
+  "kind": "update",
+  "base": "switch:0100152000022000",
+  "version": 393216
+}
+{
+  "path": "$ROMS/Mario Kart DS (Europe).zip",
+  "title": "Mario Kart DS",
+  "systems": [
+    "nds"
+  ],
+  "kind": "game"
+}
+{
   "ok": true,
   "data": {
-    "games": [
-      {
-        "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
-        "title": "Mario Kart 8 Deluxe",
-        "systems": [
-          "switch"
-        ],
-        "kind": "game"
-      },
-      {
-        "path": "$ROMS/Mario Kart DS (Europe).zip",
-        "title": "Mario Kart DS",
-        "systems": [
-          "nds"
-        ],
-        "kind": "game"
-      }
-    ]
+    "count": 4
   }
 }

@@ -28,7 +28,7 @@ func TestJSONContract(t *testing.T) {
 	write(t, filepath.Join(roms, "Mario Kart DS (Europe).zip"), string(systemstest.Zip(map[string]string{
 		"Mario Kart DS (Europe).nds": string(systemstest.NDSHeader("AMCP", "MARIOKARTDS", 0))})))
 	write(t, filepath.Join(roms, "manuals.zip"), string(systemstest.Zip(map[string]string{"manual.pdf": "pdf"})))
-	// An update and a DLC of Mario Kart 8 Deluxe: under its extras, or items of their own with --kind.
+	// An update and a DLC of Mario Kart 8 Deluxe: items of their own, under its extras in games show.
 	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"),
 		string(systemstest.SwitchGame("0100152000022800")))
 	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp"),
@@ -72,8 +72,9 @@ func TestJSONContract(t *testing.T) {
 		{"games-list", []string{"games", "list", roms}},
 		{"games-list-long", []string{"games", "list", roms, "--long"}},
 		{"games-list-extras", []string{"games", "list", roms, "--long", "--kind", "update,dlc"}},
+		// A path given that is gone is an item where it comes; with --all, the files of no system come last.
+		{"games-list-all", []string{"games", "list", roms, filepath.Join(roms, "gone"), "--long", "--all", "--kind", "game"}},
 		{"games-show", []string{"games", "show", mk8}},
-		{"games-show-many", []string{"games", "show", mk8, filepath.Join(roms, "gone.nsp")}},
 		{"games-copy", []string{"games", "copy", mk8, filepath.Join(roms, "copy")}},
 		{"games-remove", []string{"games", "remove", filepath.Join(roms, "copy", "Mario Kart 8 Deluxe (Europe).nsp")}},
 		{"run-last-none", []string{"run", "--last"}},

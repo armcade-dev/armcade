@@ -1,40 +1,71 @@
 {
+  "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
+  "system": "switch",
+  "systems": [
+    "switch"
+  ],
+  "title": "Mario Kart 8 Deluxe",
+  "kind": "game",
+  "identity": "switch:0100152000022000",
+  "files": [
+    "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
+  ],
+  "size": 113,
+  "problems": [],
+  "own": true
+}
+{
+  "path": "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp",
+  "system": "switch",
+  "systems": [
+    "switch"
+  ],
+  "title": "Mario Kart 8 Deluxe Booster Course Pass",
+  "kind": "dlc",
+  "identity": "switch:0100152000023001",
+  "base": "switch:0100152000022000",
+  "version": 0,
+  "files": [
+    "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp"
+  ],
+  "size": 113,
+  "problems": []
+}
+{
+  "path": "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp",
+  "system": "switch",
+  "systems": [
+    "switch"
+  ],
+  "title": "Mario Kart 8 Deluxe",
+  "kind": "update",
+  "identity": "switch:0100152000022800",
+  "base": "switch:0100152000022000",
+  "version": 393216,
+  "files": [
+    "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"
+  ],
+  "size": 113,
+  "problems": []
+}
+{
+  "path": "$ROMS/Mario Kart DS (Europe).zip",
+  "system": "nds",
+  "systems": [
+    "nds"
+  ],
+  "title": "Mario Kart DS",
+  "kind": "game",
+  "identity": "nds:AMCP",
+  "files": [
+    "$ROMS/Mario Kart DS (Europe).zip"
+  ],
+  "size": 198,
+  "problems": []
+}
+{
   "ok": true,
   "data": {
-    "games": [
-      {
-        "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
-        "system": "switch",
-        "systems": [
-          "switch"
-        ],
-        "title": "Mario Kart 8 Deluxe",
-        "kind": "game",
-        "identity": "switch:0100152000022000",
-        "extras": [
-          "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp",
-          "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"
-        ],
-        "files": [
-          "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
-        ],
-        "size": 113
-      },
-      {
-        "path": "$ROMS/Mario Kart DS (Europe).zip",
-        "system": "nds",
-        "systems": [
-          "nds"
-        ],
-        "title": "Mario Kart DS",
-        "kind": "game",
-        "identity": "nds:AMCP",
-        "extras": [],
-        "files": [
-          "$ROMS/Mario Kart DS (Europe).zip"
-        ],
-        "size": 198
-      }
-    ]
+    "count": 4
   }
 }

@@ -153,6 +153,21 @@ func All(home emulators.Home, t config.Target) ([]config.Value, error) {
 	return out, nil
 }
 
+// Own reports whether the game of t, a game target, sets any setting itself on t's system (all the emulator's
+// without one). It reads the game's config alone, not the emulator's.
+func Own(home emulators.Home, t config.Target) (bool, error) {
+	if offered, err := Offered(t); err != nil || len(offered) == 0 {
+		return false, err
+	}
+	for _, system := range systemsOf(t) {
+		values, err := configurable(t).ReadSettings(home, place(t, system))
+		if err != nil || len(values) > 0 {
+			return len(values) > 0, err
+		}
+	}
+	return false, nil
+}
+
 // read returns the values at t on system, by key. A game's is its own when it sets one, else the emulator's: what
 // the game runs with.
 func read(home emulators.Home, t config.Target, system systems.ID) (map[string]config.Value, error) {

@@ -1,14 +1,20 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/choices"
@@ -16,6 +22,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/switchfs"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -37,22 +44,65 @@ func gameDir(t *testing.T) string {
 	return dir
 }
 
+// streamed splits a streamed command's stdout: its items, one JSON line each, and the envelope, last.
+func streamed(t *testing.T, stdout string) ([]map[string]json.RawMessage, decoded) {
+	t.Helper()
+	lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
+	items := make([]map[string]json.RawMessage, 0, len(lines)-1)
+	for _, line := range lines[:len(lines)-1] {
+		var item map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &item); err != nil || item["ok"] != nil || item["type"] != nil {
+			t.Fatalf("not an item: %q (%v)", line, err)
+		}
+		items = append(items, item)
+	}
+	return items, decode(t, lines[len(lines)-1])
+}
+
+// listGames returns the games games list --long printed with --json.
+func listGames(t *testing.T, stdout string) []games.Game {
+	t.Helper()
+	items, d := streamed(t, stdout)
+	if !d.OK {
+		t.Fatalf("listing failed: %q", stdout)
+	}
+	out := make([]games.Game, len(items))
+	for i, item := range items {
+		b, _ := json.Marshal(item)
+		if err := json.Unmarshal(b, &out[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
 func TestGamesListJSON(t *testing.T) {
 	dir := gameDir(t)
 	r := armcade(t, "--json", "games", "ls", "--long", dir)
-	d := decode(t, r.stdout)
-	var l games.Listing
-	if err := json.Unmarshal(d.Data, &l); err != nil {
-		t.Fatal(err)
+	items, d := streamed(t, r.stdout)
+	if r.code != ExitOK || len(items) != 1 || string(items[0]["title"]) != `"Mario Kart 8 Deluxe"` ||
+		string(d.Data) != `{"count":1}` {
+		t.Errorf("got code %d, stdout %s", r.code, r.stdout)
 	}
-	if r.code != ExitOK || len(l.Games) != 1 || l.Games[0].Title != "Mario Kart 8 Deluxe" || l.Skipped != nil {
-		t.Errorf("got code %d, listing %+v", r.code, l)
+}
+
+func TestGamesListGoesOnPastAMissingPath(t *testing.T) {
+	dir := gameDir(t)
+	gone := filepath.Join(t.TempDir(), "gone")
+	for _, long := range []string{"--long=false", "--long"} {
+		r := armcade(t, "--json", "games", "list", long, gone, dir)
+		items, d := streamed(t, r.stdout)
+		if r.code != ExitOK || len(items) != 2 || string(items[0]["reason"]) != `"missing"` ||
+			string(items[0]["path"]) != `"`+gone+`"` || items[0]["system"] != nil || items[1]["title"] == nil ||
+			string(d.Data) != `{"count":2}` {
+			t.Errorf("%s: got code %d, stdout %s", long, r.code, r.stdout)
+		}
 	}
 }
 
 func TestGamesListAllShowsSkipped(t *testing.T) {
 	r := armcade(t, "games", "list", "--long", "--all", gameDir(t))
-	if r.code != ExitOK || !strings.Contains(r.stdout, "Mario Kart 8 Deluxe") || !strings.Contains(r.stdout, "skipped: unknown") {
+	if r.code != ExitOK || !strings.Contains(r.stdout, "Mario Kart 8 Deluxe") || !strings.Contains(r.stdout, "unknown") {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
 	}
 }
@@ -64,10 +114,9 @@ func TestGamesListUnknownSystem(t *testing.T) {
 	}
 }
 
-// TestGamesListEmptyFolderJSON pins the raw JSON: the plugin iterates data.games, so it must be [] and not null.
 func TestGamesListEmptyFolderJSON(t *testing.T) {
 	r := armcade(t, "--json", "games", "list", t.TempDir())
-	if want := `{"ok":true,"data":{"games":[]}}` + "\n"; r.code != ExitOK || r.stdout != want {
+	if want := `{"ok":true,"data":{"count":0}}` + "\n"; r.code != ExitOK || r.stdout != want {
 		t.Errorf("got code %d, stdout %q; want %q", r.code, r.stdout, want)
 	}
 }
@@ -231,11 +280,7 @@ func TestGamesListIdentifiesXCIsWithTheInstalledKeys(t *testing.T) {
 	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe.xci"), string(xci))
 	identity := func() string {
 		t.Helper()
-		var l games.Listing
-		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "list", "--long", roms).stdout).Data, &l); err != nil {
-			t.Fatal(err)
-		}
-		return l.Games[0].Identity
+		return listGames(t, runIn(t, dirs, "--json", "games", "list", "--long", roms).stdout)[0].Identity
 	}
 	if id := identity(); id != "" {
 		t.Errorf("without keys: identity %q, want none", id)
@@ -273,34 +318,13 @@ func TestGamesShow(t *testing.T) {
 	}
 }
 
-// Several paths give one entry each, in order: a path that cannot be shown carries its error and the rest still show.
-func TestGamesShowSeveral(t *testing.T) {
-	dirs := testDirs(t)
+// games show is for one game: a library is read with games list --long and doctor.
+func TestGamesShowTakesOnePath(t *testing.T) {
 	roms := gameDir(t)
 	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
-	gone := filepath.Join(roms, "nope.nsp")
-	var out struct {
-		Games []struct {
-			Path   string      `json:"path"`
-			System string      `json:"system"`
-			Error  *errs.Error `json:"error"`
-		} `json:"games"`
-	}
-	data := decode(t, runIn(t, dirs, "--json", "games", "show", gone, mk8, filepath.Join(roms, "notes.txt")).stdout).Data
-	if err := json.Unmarshal(data, &out); err != nil {
-		t.Fatal(err)
-	}
-	if len(out.Games) != 3 {
-		t.Fatalf("got %d entries, want 3", len(out.Games))
-	}
-	if e := out.Games[0]; e.Error == nil || e.Error.Code != errs.CodeGameMissing || e.Path != gone {
-		t.Errorf("missing game: got %+v", e)
-	}
-	if e := out.Games[1]; e.Error != nil || e.Path != mk8 || e.System != "switch" {
-		t.Errorf("game: got %+v", e)
-	}
-	if e := out.Games[2]; e.Error == nil || e.Error.Code != errs.CodeGameUnknown {
-		t.Errorf("not a game: got %+v", e)
+	r := armcade(t, "--json", "games", "show", mk8, mk8)
+	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.CodeUsage {
+		t.Errorf("got code %d, stdout %s; want usage", r.code, r.stdout)
 	}
 }
 
@@ -317,11 +341,7 @@ func TestGamesThroughALinkAreTheirRealPath(t *testing.T) {
 	if d := decode(t, runIn(t, dirs, "--json", "games", "use", filepath.Join(link, mk8), "eden").stdout); !d.OK {
 		t.Fatalf("games use through the link: %+v", d)
 	}
-	var l games.Listing
-	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", link).stdout).Data, &l); err != nil {
-		t.Fatal(err)
-	}
-	if g := l.Games[0]; g.Path != filepath.Join(roms, mk8) {
+	if g := listGames(t, runIn(t, dirs, "--json", "games", "ls", link).stdout)[0]; g.Path != filepath.Join(roms, mk8) {
 		t.Errorf("listed %s, want %s", g.Path, filepath.Join(roms, mk8))
 	}
 	var g gameShowOutput
@@ -336,13 +356,8 @@ func TestGamesThroughALinkAreTheirRealPath(t *testing.T) {
 
 func listKeys(t *testing.T, r result) []map[string]json.RawMessage {
 	t.Helper()
-	var l struct {
-		Games []map[string]json.RawMessage `json:"games"`
-	}
-	if err := json.Unmarshal(decode(t, r.stdout).Data, &l); err != nil {
-		t.Fatal(err)
-	}
-	return l.Games
+	items, _ := streamed(t, r.stdout)
+	return items
 }
 
 func TestGamesListBadKindIsUsage(t *testing.T) {
@@ -371,10 +386,65 @@ func TestGamesListIsByNameUnlessLong(t *testing.T) {
 		files[0] != filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp") || size <= 0 {
 		t.Errorf("--long: got %v", long[0])
 	}
-	for _, key := range []string{"emulator", "emulator_choice", "problems"} {
+	for _, key := range []string{"emulator", "emulator_choice", "own"} {
 		if long[0][key] != nil {
-			t.Errorf("--long gives %s: that is games show's", key)
+			t.Errorf("--long gives %s: that is games show's, or a game's own choices", key)
 		}
+	}
+	if string(long[0]["problems"]) != "[]" {
+		t.Errorf("--long: got problems %s, want []: the system's are doctor's", long[0]["problems"])
+	}
+}
+
+// --long gives a game's own problems, those of the file, not its system's.
+func TestGamesListGivesAGamesOwnProblems(t *testing.T) {
+	dir := t.TempDir()
+	iso := filepath.Join(dir, "Blur.iso")
+	disc := systemstest.PS3Disc("BLUS30187", "Blur")
+	copy(disc, []byte{0, 0, 0, 2}) // encrypted regions, as a Redump dump
+	write(t, iso, string(disc))
+	dump := filepath.Join(dir, "Mario Kart 7.3ds")
+	write(t, dump, string(systemstest.NCSD(0x0004000000030800, false)))
+	want := map[string]errs.Code{iso: errs.CodeDiscKeyMissing, dump: errs.CodeGameEncrypted}
+	items, _ := streamed(t, armcade(t, "--json", "games", "list", "--long", dir).stdout)
+	if len(items) != 2 {
+		t.Fatalf("got %v", items)
+	}
+	for _, item := range items {
+		var path string
+		var problems []*errs.Error
+		_ = json.Unmarshal(item["path"], &path)
+		_ = json.Unmarshal(item["problems"], &problems)
+		if len(problems) != 1 || problems[0].Code != want[path] || problems[0].Params["path"] != path {
+			t.Errorf("%s: got problems %+v, want %s", path, problems, want[path])
+		}
+	}
+}
+
+// own marks a game with its own emulator choice or its own settings in the emulator that runs it.
+func TestGamesListMarksAGameWithItsOwnChoices(t *testing.T) {
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	own := func(dirs paths.Dirs) string {
+		t.Helper()
+		items, _ := streamed(t, runIn(t, dirs, "--json", "games", "list", "--long", roms).stdout)
+		if len(items) != 1 {
+			t.Fatalf("got %v", items)
+		}
+		return string(items[0]["own"])
+	}
+	dirs := testDirs(t)
+	if got := own(dirs); got != "" {
+		t.Errorf("nothing chosen: got own %s", got)
+	}
+	runIn(t, dirs, "games", "use", mk8, "eden-nightly")
+	if got := own(dirs); got != "true" {
+		t.Errorf("its own emulator: got own %q", got)
+	}
+	runIn(t, dirs, "games", "use", mk8, "--default")
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "--game", mk8, "render_scale", "3")
+	if got := own(dirs); got != "true" {
+		t.Errorf("its own settings: got own %q", got)
 	}
 }
 
@@ -604,5 +674,48 @@ func TestAnEncrypted3DSDumpIsListedAndRefusedToRun(t *testing.T) {
 	r := runEnv(t, env, nil, "--json", "run", dump)
 	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeGameEncrypted {
 		t.Errorf("run: code %d, envelope %+v, want game_encrypted", r.code, d)
+	}
+}
+
+func TestGamesListStopsWhenCancelled(t *testing.T) {
+	dir := gameDir(t)
+	dump := filepath.Join(dir, "dump") // a long walk with no item
+	if err := os.Mkdir(dump, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 500 {
+		if err := os.WriteFile(filepath.Join(dump, strconv.Itoa(i)+".dat"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, long := range []string{"--long=false", "--long"} {
+		before := runtime.NumGoroutine()
+		ctx, cancel := context.WithCancel(t.Context())
+		env := testEnv(testDirs(t))
+		var reads atomic.Int32 // the walk asks the time at every entry it reads (--json): SIGTERM at the 20th
+		env.Now = func() time.Time {
+			if reads.Add(1) == 20 {
+				cancel()
+			}
+			return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		}
+		var out, errOut bytes.Buffer
+		env.Stdout, env.Stderr = &out, &errOut
+		root := NewRootCmd(env)
+		root.SetContext(ctx)
+		code := execute(root, env, []string{"--json", "games", "list", long, dir}, &errOut)
+		cancel()
+		lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+		last := decode(t, lines[len(lines)-1])
+		if code != ExitError || last.OK || last.Error.Code != errs.CodeCancelled {
+			t.Errorf("%s: got code %d, stdout %s", long, code, out.String())
+		}
+		if n := reads.Load(); n > 20 {
+			t.Errorf("%s: the walk read %d entries, want it stopped at the 20th", long, n)
+		}
+		// Every goroutine of the listing has ended when the command returns.
+		if after := runtime.NumGoroutine(); after > before {
+			t.Errorf("%s: %d goroutines before, %d after", long, before, after)
+		}
 	}
 }

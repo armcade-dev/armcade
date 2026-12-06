@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/device"
@@ -55,7 +56,8 @@ func runWith(t *testing.T, dirs paths.Dirs, extra func(env *Env) *cobra.Command,
 // testEnv returns an environment on dirs with the embedded catalog and no network.
 func testEnv(dirs paths.Dirs) *Env {
 	return &Env{Dirs: dirs, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: &http.Client{Transport: offline{}},
-		Device: fakeDevice, FreeSpace: func(string) (uint64, error) { return 64 << 30, nil }}
+		Device: fakeDevice, FreeSpace: func(string) (uint64, error) { return 64 << 30, nil },
+		Now: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }} // frozen: outputs stay the same
 }
 
 // fakeDevice is a handheld with Steam's virtual pad and one screen, in Spanish.

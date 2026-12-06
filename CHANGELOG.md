@@ -8,11 +8,35 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- `kind` (`game`, `update`, `dlc`) on `games list` items, `games show`, `games copy|move|remove` results and
-  `skipped` entries of a recognised file, with `base`, the game's identity, for an update or DLC. Without `--long`
-  it is what the name tells: a Switch title ID in brackets, else `game`.
-- `games list --kind game,update,dlc` (default `game`): a kind asked for comes as items of its own, so `--kind
-  update,dlc` lists updates and DLC alone, with their `base` and `version` (from their content metadata, else a `[v65536]` in their name).
+- `kind` (`game`, `update`, `dlc`) on `games list` items, `games show` and `games copy|move|remove` results, with
+  `base`, the game's identity, for an update or DLC. Without `--long` it is what the name tells: a Switch title ID
+  in brackets, else `game`.
+- `games list --kind game,update,dlc` (default all): every file is an item of its own, updates and DLC with their
+  `base` and `version` (from their content metadata, else a `[v65536]` in their name).
+- `games list <path>...`: several paths, folders or files; a path that does not exist is an item `{path, reason:
+  "missing"}` and the listing goes on.
+- `games list --long` items carry `problems`, the file's own (`disc_key_missing`, `game_encrypted`; its system's
+  are in `doctor`), and `own: true` for a game with its own emulator choice or settings.
+- `games list --json` prints a progress line `{"type": "progress", "step": "scan", "item": "<folder>",
+  "progress": 0}` at most every 250 ms while it walks, so a client can show where it is when no item comes.
+
+### Changed
+
+- `games list` streams: one JSON line per item, as soon as it is known, then `{"ok": true, "data": {"count": N}}`
+  (or the error envelope if it fails midway); no more `data.games`. Files are read on every core
+  (`ARMCADE_WORKERS` overrides it); items keep the walk's order, no longer sorted by title. Without `--json`, the
+  table shows as it grows.
+- `games show` takes one path again: the many-path form (`{games: […]}`) is gone; a library is read with
+  `games list --long` and `doctor`.
+- `games list` items carry no `extras` (`games show` keeps them) and `skipped` is gone: with `--all`, a file of no
+  system is an item `{path, reason: "unknown"}`, last; an unreadable file is listed as `unreadable` even without
+  `--all`. `no_base_game` is gone: an update or DLC is listed whether its game is there or not.
+
+### Fixed
+
+- `games list` no longer crawls through folders of many files that are not games (a Switch 2 or PS5 dump): a
+  file's real path is looked up only when it is a symlink, and without `--all` a file whose name no system takes is
+  left out by the walk, before any worker reads it.
 
 ## [0.2.0] - 2026-12-05
 

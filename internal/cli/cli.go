@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/check"
@@ -53,6 +54,15 @@ type Env struct {
 	Releases  string    // the GitHub API, where armcade's own releases are; a test server in tests
 	// Executable returns the path of the running armcade (os.Executable), which self update replaces.
 	Executable func() (string, error)
+	Now        func() time.Time // the clock; nil is time.Now, a frozen one in tests
+}
+
+// clock returns e.Now, or time.Now when unset.
+func (e *Env) clock() func() time.Time {
+	if e.Now == nil {
+		return time.Now
+	}
+	return e.Now
 }
 
 // builds returns the emulators the catalog lists.
