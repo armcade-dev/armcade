@@ -116,7 +116,7 @@ armcade
 
 Plus cobra's `help` and `completion`.
 
-Global flags: `--json`, `--log-level`. Paths are always the XDG ones (`~/.config/armcade`, `~/.local/share/armcade`);
+Global flag: `--json`. Paths are always the XDG ones (`~/.config/armcade`, `~/.local/share/armcade`);
 tests inject directories in code. Game paths, and the folder `games list` reads, are made absolute, cleaned and
 resolved (`paths.Resolve`: `filepath.Abs`, then `filepath.EvalSymlinks`) before use, and the JSON gives them resolved:
 a game is its path, so a file reached through a link (`/run/media/SANDISK` → `/run/media/armada/SANDISK`) must have

@@ -18,6 +18,12 @@
   <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-9b3dff?labelColor=17122f"></a>
 </p>
 
+<p align="center">
+  <a href="https://armcade.dev">armcade.dev</a> ·
+  <a href="https://armcade.dev/cli">CLI reference</a> ·
+  <a href="https://discord.gg/xChZfWQVYz">Discord</a>
+</p>
+
 ---
 
 Armcade puts your retro games in the Steam library of SteamOS-like **ARM** handhelds: a gamescope session with
@@ -77,8 +83,19 @@ detected, not hard-coded.
 
 ## Install
 
-The Decky plugin will bundle the CLI. Until it is released, or to use the CLI on its own, take the static binary of the
-[latest release](https://github.com/armcade-dev/armcade/releases/latest); it has no dependencies:
+On the handheld, in desktop mode or over SSH:
+
+```sh
+curl -fsS https://armcade.dev | sh
+```
+
+It installs the [Decky plugin](https://github.com/armcade-dev/armcade-decky), which brings the CLI along. If Steam
+has no Decky Loader, it offers to install it first, with Decky's own installer; without Steam, it installs the CLI on
+its own. Either way `armcade` lands in `~/.local/share/armcade/bin/armcade`, the path every Steam shortcut runs,
+linked from `~/.local/bin`. Every download is checked against its release's `SHA256SUMS`.
+[Read the script](https://armcade.dev/install) first if you like; `sh -s -- -y` answers yes to its question.
+
+By hand, the CLI is one static binary with no dependencies:
 
 ```sh
 mkdir -p ~/.local/share/armcade/bin
@@ -87,9 +104,8 @@ curl -fL -o ~/.local/share/armcade/bin/armcade \
 chmod +x ~/.local/share/armcade/bin/armcade
 ```
 
-`~/.local/share/armcade/bin/armcade` is the path every Steam shortcut runs. Each release lists the files'
-checksums in `SHA256SUMS`. From then on, `armcade self update` installs each new release, checked against them
-(`--check` only says whether there is one).
+From then on, `armcade self update` installs each new release, checked against its checksums (`--check` only says
+whether there is one).
 
 ## Use
 
@@ -101,8 +117,8 @@ armcade run ~/ROMs/snes/"ActRaiser (USA).zip"  # installs its emulator and core 
 armcade config specs --emulator dolphin        # an emulator's settings and their values
 ```
 
-Every command takes `--json` for programs. [docs/cli.md](docs/cli.md) has the commands, their output and the error
-codes.
+Every command takes `--json` for programs. The [CLI reference](https://armcade.dev/cli) explains each command;
+[docs/cli.md](docs/cli.md) has the commands, their output and the error codes in full.
 
 ## Documentation
 
