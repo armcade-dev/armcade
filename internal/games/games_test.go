@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -35,16 +35,38 @@ func tree(t *testing.T, files map[string][]byte) string {
 	return root
 }
 
-func list(t *testing.T, dir string, recursive bool) Listing {
-	t.Helper()
-	l, err := List(dir, Options{Recursive: recursive, Systems: systems.All()})
-	if err != nil {
-		t.Fatal(err)
+// listing is what a listing yielded, its items split by what they are.
+type listing struct {
+	Games   []Game
+	Skipped []Skipped
+}
+
+func collect(items iter.Seq[Listed[Game]]) listing {
+	var l listing
+	for it := range items {
+		if it.Skipped != nil {
+			l.Skipped = append(l.Skipped, *it.Skipped)
+		} else {
+			l.Games = append(l.Games, it.Found)
+		}
 	}
 	return l
 }
 
-func titlesOf(l Listing) []string {
+func candidates(dir string, opts Options) []Candidate {
+	var out []Candidate
+	for it := range Candidates([]string{dir}, opts) {
+		out = append(out, it.Found)
+	}
+	return out
+}
+
+func list(t *testing.T, dir string, recursive bool) listing {
+	t.Helper()
+	return collect(List([]string{dir}, Options{Recursive: recursive, Systems: systems.All()}))
+}
+
+func titlesOf(l listing) []string {
 	out := make([]string, 0, len(l.Games))
 	for _, g := range l.Games {
 		out = append(out, g.Title)
@@ -52,7 +74,7 @@ func titlesOf(l Listing) []string {
 	return out
 }
 
-func TestListGroupsUpdatesAndDLCUnderTheirGame(t *testing.T) {
+func TestListGivesEveryFileAsAnItemWithItsKindInWalkOrder(t *testing.T) {
 	root := tree(t, map[string][]byte{
 		"Mario Kart 8 Deluxe (Europe).nsp":           systemstest.SwitchGame(mk8),
 		"updates/MK8D v3.0.nsp":                      systemstest.SwitchGame("0100152000022800"),
@@ -62,27 +84,36 @@ func TestListGroupsUpdatesAndDLCUnderTheirGame(t *testing.T) {
 		"readme.txt":  []byte("hi"),
 		".hidden.nsp": systemstest.SwitchGame(mk8),
 	})
-	l := list(t, root, true)
+	l := collect(List([]string{root}, Options{Recursive: true, Systems: systems.All(), All: true}))
 
-	if got, want := titlesOf(l), []string{"Mario Kart 8 Deluxe", "Super Mario Odyssey"}; !slices.Equal(got, want) {
-		t.Fatalf("titles %v, want %v", got, want)
+	type item struct {
+		name string
+		kind systems.Kind
+		base string
 	}
-	mk := l.Games[0]
-	wantExtras := []string{
-		filepath.Join(root, "dlc/MK8D Booster Course Pass.nsp"),
-		filepath.Join(root, "updates/MK8D v3.0.nsp"),
+	want := []item{
+		{"Mario Kart 8 Deluxe (Europe).nsp", systems.KindGame, ""},
+		{"Orphan DLC [0100AAAA00001001].nsp", systems.KindDLC, "switch:0100AAAA00000000"},
+		{"Super Mario Odyssey [0100000000010000].xci", systems.KindGame, ""},
+		{"MK8D Booster Course Pass.nsp", systems.KindDLC, "switch:" + mk8},
+		{"MK8D v3.0.nsp", systems.KindUpdate, "switch:" + mk8},
 	}
-	if mk.Identity != "switch:"+mk8 || mk.System != "switch" || mk.Kind != systems.KindGame || mk.Base != "" ||
-		!slices.Equal(mk.Extras, wantExtras) {
-		t.Errorf("got %+v, want identity, system and extras %v", mk, wantExtras)
+	got := make([]item, len(l.Games))
+	for i, g := range l.Games {
+		got[i] = item{filepath.Base(g.Path), g.Kind, g.Base}
 	}
-	wantSkipped := []Skipped{
-		{Path: filepath.Join(root, "readme.txt"), Reason: SkipReasonUnknown},
-		{Path: filepath.Join(root, "Orphan DLC [0100AAAA00001001].nsp"), Reason: SkipReasonNoBaseGame,
-			Kind: systems.KindDLC, Base: "switch:0100AAAA00000000"},
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
-	if !slices.Equal(l.Skipped, wantSkipped) {
-		t.Errorf("skipped %v, want %v", l.Skipped, wantSkipped)
+	if want := []Skipped{{filepath.Join(root, "readme.txt"), SkipReasonUnknown}}; !slices.Equal(l.Skipped, want) {
+		t.Errorf("skipped %v, want %v", l.Skipped, want)
+	}
+}
+
+func TestListLeavesOutFilesOfNoSystemWithoutAll(t *testing.T) {
+	root := tree(t, map[string][]byte{"readme.txt": []byte("hi"), "A.nsp": systemstest.SwitchGame(mk8)})
+	if l := list(t, root, true); len(l.Games) != 1 || len(l.Skipped) != 0 {
+		t.Errorf("got %+v, want the game alone", l)
 	}
 }
 
@@ -96,12 +127,66 @@ func TestListNotRecursive(t *testing.T) {
 	}
 }
 
-func TestListMissingFolder(t *testing.T) {
-	_, err := List(filepath.Join(t.TempDir(), "gone"), Options{Systems: systems.All()})
-	if errs.CodeOf(err) != errs.CodeNotFound {
-		t.Errorf("got %v, want %s", err, errs.CodeNotFound)
+func TestListSeveralPathsGoesOnPastAMissingOne(t *testing.T) {
+	a := tree(t, map[string][]byte{"A.nsp": systemstest.SwitchGame("0100000000010000")})
+	b := tree(t, map[string][]byte{"B.nsp": systemstest.SwitchGame("0100000000020000"), "C.nsp": nil})
+	if err := os.Chmod(filepath.Join(b, "C.nsp"), 0); err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(t.TempDir(), "gone")
+	roots := []string{a, gone, filepath.Join(b, "B.nsp"), b} // B twice: as a file given and found in b
+	for _, recursive := range []bool{false, true} {
+		var got []string
+		for it := range List(roots, Options{Recursive: recursive, Systems: systems.All()}) {
+			if it.Skipped != nil {
+				got = append(got, string(it.Skipped.Reason)+" "+it.Skipped.Path)
+				continue
+			}
+			got = append(got, string(it.Found.Kind)+" "+it.Found.Path)
+		}
+		want := []string{
+			"game " + filepath.Join(a, "A.nsp"), "missing " + gone, "game " + filepath.Join(b, "B.nsp"),
+			"unreadable " + filepath.Join(b, "C.nsp"), // listed without --all: it may be a game
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("recursive %v: got %q, want %q", recursive, got, want)
+		}
+	}
+	var got []Listed[Candidate]
+	for it := range Candidates([]string{gone, a}, Options{Systems: systems.All()}) {
+		got = append(got, it)
+	}
+	if len(got) != 2 || got[0].Skipped == nil || *got[0].Skipped != (Skipped{gone, SkipReasonMissing}) ||
+		got[1].Found.Path != filepath.Join(a, "A.nsp") {
+		t.Errorf("candidates %+v, want the missing path, then A", got)
 	}
 }
+
+func TestListStopsWhenTheCallerDoes(t *testing.T) {
+	files := map[string][]byte{}
+	for i := range 100 {
+		files[fmt.Sprintf("sub%d/G%03d.nsp", i%7, i)] = systemstest.SwitchGame(mk8)
+	}
+	root := tree(t, files)
+	walked := 0
+	for range walkAll(root) {
+		if walked++; walked == 3 {
+			break
+		}
+	}
+	n := 0
+	for range List([]string{root}, Options{Recursive: true, Systems: systems.All()}) {
+		if n++; n == 3 {
+			break
+		}
+	}
+	if walked != 3 || n != 3 {
+		t.Errorf("walked %d, listed %d; want 3 each", walked, n)
+	}
+}
+
+// walkAll walks root recursively among every system.
+func walkAll(root string) iter.Seq[entry] { return files([]string{root}, true, systems.All()) }
 
 func TestListFollowsASymlinkedFolderAndGivesRealPaths(t *testing.T) {
 	resolved := tree(t, map[string][]byte{"A.nsp": systemstest.SwitchGame("0100000000010000")})
@@ -137,12 +222,6 @@ func TestListGivesAFileAndALinkToItOnce(t *testing.T) {
 	}
 	if got := titlesOf(list(t, root, false)); !slices.Equal(got, []string{"A"}) {
 		t.Errorf("got %v, want only A", got)
-	}
-}
-
-func TestListEmptyFolderHasNoGamesNotNil(t *testing.T) {
-	if l := list(t, t.TempDir(), true); l.Games == nil || len(l.Games) != 0 {
-		t.Errorf("got %#v, want an empty, non-nil slice", l.Games)
 	}
 }
 
@@ -185,10 +264,7 @@ func TestListGivesAGameFolderAsOneGameWithoutWalkingIntoIt(t *testing.T) {
 		false: {filepath.Join(root, "Blur")},
 		true:  {filepath.Join(root, "Blur"), filepath.Join(root, "PS3/LittleBigPlanet")},
 	} {
-		l, err := List(root, Options{Recursive: recursive, Systems: among})
-		if err != nil {
-			t.Fatal(err)
-		}
+		l := collect(List([]string{root}, Options{Recursive: recursive, Systems: among, All: true}))
 		var got []string
 		for _, g := range l.Games {
 			got = append(got, g.Path)
@@ -213,10 +289,10 @@ func TestCandidatesListAGameFolderOnce(t *testing.T) {
 		"Blur (Europe)/GAME/ID.TXT":              []byte("?"), // by name nothing is read: a candidate all the same
 		"Blur (Europe)/PS3_GAME/USRDIR/game.nsp": nil,
 	})
-	got, err := Candidates(root, Options{Recursive: true, Systems: []systems.System{systems.Switch{}, folders{}}})
+	got := candidates(root, Options{Recursive: true, Systems: []systems.System{systems.Switch{}, folders{}}})
 	want := []Candidate{{filepath.Join(root, "Blur (Europe)"), "Blur", []systems.ID{"folders"}, systems.KindGame, "", nil}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v; want %+v", got, want)
 	}
 }
 
@@ -229,17 +305,17 @@ func TestListTheRootWhenItIsAGameFolderAndTheGameFoldersInIt(t *testing.T) {
 	among := []systems.System{systems.Switch{}, folders{}}
 	want := []string{root, filepath.Join(root, "LittleBigPlanet")}
 	for _, recursive := range []bool{false, true} {
-		l, err := List(root, Options{Recursive: recursive, Systems: among})
+		l := collect(List([]string{root}, Options{Recursive: recursive, Systems: among, All: true}))
 		var got []string
 		for _, g := range l.Games {
 			got = append(got, g.Path)
 		}
-		if err != nil || !slices.Equal(got, want) || len(l.Skipped) != 0 {
-			t.Errorf("List recursive %v: got %v, skipped %v, %v; want %v", recursive, got, l.Skipped, err, want)
+		if !slices.Equal(got, want) || len(l.Skipped) != 0 {
+			t.Errorf("List recursive %v: got %v, skipped %v; want %v", recursive, got, l.Skipped, want)
 		}
-		c, err := Candidates(root, Options{Recursive: recursive, Systems: among})
-		if err != nil || len(c) != 2 || c[0].Path != root {
-			t.Errorf("Candidates recursive %v: got %+v, %v; want %v", recursive, c, err, want)
+		c := candidates(root, Options{Recursive: recursive, Systems: among})
+		if len(c) != 2 || c[0].Path != root {
+			t.Errorf("Candidates recursive %v: got %+v; want %v", recursive, c, want)
 		}
 	}
 }
@@ -262,14 +338,14 @@ func TestCandidatesListByNameWithoutReadingContent(t *testing.T) {
 		"a.nsp":                  nil,
 		"notes.txt":              nil,
 	})
-	got, err := Candidates(dir, Options{Recursive: true, Systems: systems.All()})
+	got := candidates(dir, Options{Recursive: true, Systems: systems.All()})
 	want := []Candidate{
 		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}, systems.KindGame, "", nil},
 		{filepath.Join(dir, "b/Patapon (Europe).chd"), "Patapon",
 			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID}, systems.KindGame, "", nil},
 	}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v; want %+v", got, want)
 	}
 }
 
@@ -280,11 +356,7 @@ func TestCandidatesTellASwitchKindByName(t *testing.T) {
 		"MK8D [0100152000022000][v0].nsp":     nil,
 		"MK8D.nsp":                            nil,
 	})
-	all := []systems.Kind{systems.KindGame, systems.KindUpdate, systems.KindDLC}
-	got, err := Candidates(dir, Options{Systems: systems.All(), Kinds: all})
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := candidates(dir, Options{Systems: systems.All()}) // every kind by default
 	base := "switch:" + mk8
 	want := map[string][2]string{
 		"MK8D [0100152000022800][v65536].nsp": {string(systems.KindUpdate), base},
@@ -300,9 +372,9 @@ func TestCandidatesTellASwitchKindByName(t *testing.T) {
 	if len(got) != len(want) {
 		t.Errorf("got %d candidates, want %d", len(got), len(want))
 	}
-	games, err := Candidates(dir, Options{Systems: systems.All()})
-	if err != nil || len(games) != 2 || games[0].Kind != systems.KindGame || games[1].Kind != systems.KindGame {
-		t.Errorf("by default got %+v, %v; want the two games alone", games, err)
+	games := candidates(dir, Options{Systems: systems.All(), Kinds: []systems.Kind{systems.KindGame}})
+	if len(games) != 2 || games[0].Kind != systems.KindGame || games[1].Kind != systems.KindGame {
+		t.Errorf("--kind game got %+v; want the two games alone", games)
 	}
 }
 
@@ -318,26 +390,20 @@ func extrasTree(t *testing.T) string {
 	})
 }
 
-func listKinds(t *testing.T, dir string, kinds ...systems.Kind) Listing {
+func listKinds(t *testing.T, dir string, kinds ...systems.Kind) listing {
 	t.Helper()
-	l, err := List(dir, Options{Systems: systems.All(), Kinds: kinds})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return l
+	return collect(List([]string{dir}, Options{Systems: systems.All(), Kinds: kinds}))
 }
 
-func TestListByDefaultGroupsExtrasUnderTheirGame(t *testing.T) {
-	dir := extrasTree(t)
-	l := listKinds(t, dir)
-	if len(l.Games) != 1 || l.Games[0].Kind != systems.KindGame || len(l.Games[0].Extras) != 2 ||
-		l.Games[0].Version != nil {
-		t.Fatalf("got %+v, want the game alone, with its two extras and no version", l.Games)
+func TestListGivesEveryKindByDefault(t *testing.T) {
+	l := listKinds(t, extrasTree(t))
+	kinds := make([]systems.Kind, 0, len(l.Games))
+	for _, g := range l.Games {
+		kinds = append(kinds, g.Kind)
 	}
-	want := []Skipped{{Path: filepath.Join(dir, "Orphan [0100AAAA00000800][v65536].nsp"),
-		Reason: SkipReasonNoBaseGame, Kind: systems.KindUpdate, Base: "switch:0100AAAA00000000"}}
-	if !slices.Equal(l.Skipped, want) {
-		t.Errorf("skipped %+v, want %+v", l.Skipped, want)
+	want := []systems.Kind{systems.KindDLC, systems.KindGame, systems.KindUpdate, systems.KindUpdate}
+	if !slices.Equal(kinds, want) || len(l.Skipped) != 0 {
+		t.Errorf("got kinds %v, skipped %v; want %v, none skipped", kinds, l.Skipped, want)
 	}
 }
 
@@ -362,9 +428,8 @@ func TestListKindsAskedForAreItemsOfTheirOwn(t *testing.T) {
 			v = *g.Version
 		}
 		got[i] = item{filepath.Base(g.Path), g.Identity, g.Base, g.Kind, v}
-		if len(g.Extras) != 0 || len(g.Files) != 1 || g.Size == 0 {
-			t.Errorf("%s: extras %v, files %v, size %d; want no extras, its own file and size", g.Path, g.Extras,
-				g.Files, g.Size)
+		if len(g.Files) != 1 || g.Size == 0 {
+			t.Errorf("%s: files %v, size %d; want its own file and size", g.Path, g.Files, g.Size)
 		}
 	}
 	if !slices.Equal(got, want) {
@@ -375,14 +440,11 @@ func TestListKindsAskedForAreItemsOfTheirOwn(t *testing.T) {
 	}
 }
 
-func TestListAKindNotAskedForStaysWithItsGame(t *testing.T) {
+func TestListOnlyTheKindsAskedFor(t *testing.T) {
 	l := listKinds(t, extrasTree(t), systems.KindGame, systems.KindUpdate)
 	kinds := make([]systems.Kind, 0, len(l.Games))
 	for _, g := range l.Games {
 		kinds = append(kinds, g.Kind)
-		if g.Kind == systems.KindGame && (len(g.Extras) != 1 || !strings.Contains(g.Extras[0], "Booster")) {
-			t.Errorf("game extras %v, want the DLC alone", g.Extras)
-		}
 	}
 	if !slices.Equal(kinds, []systems.Kind{systems.KindGame, systems.KindUpdate, systems.KindUpdate}) {
 		t.Errorf("got kinds %v, want the game and both updates", kinds)
@@ -403,17 +465,9 @@ func TestCandidatesScreensZips(t *testing.T) {
 		{filepath.Join(dir, "Nintendogs.nds"), "Nintendogs", []systems.ID{systems.NDSID}, systems.KindGame, "", nil},
 	}
 	for range 2 {
-		got, err := Candidates(dir, opts)
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("got %+v, %v; want %+v", got, err, want)
+		if got := candidates(dir, opts); !reflect.DeepEqual(got, want) {
+			t.Errorf("got %+v; want %+v", got, want)
 		}
-	}
-}
-
-func TestCandidatesOfAFolderWithoutGamesIsEmptyNotNil(t *testing.T) {
-	got, err := Candidates(tree(t, map[string][]byte{"notes.txt": nil}), Options{Systems: systems.All()})
-	if err != nil || got == nil || len(got) != 0 {
-		t.Errorf("got %#v, %v; want an empty list", got, err)
 	}
 }
 
@@ -434,9 +488,9 @@ func TestListGivesAGamesFilesAndSize(t *testing.T) {
 	files := psxBinCue("g.bin")
 	files["g.sbi"], files["other.sbi"] = []byte("SBI"), []byte("SBI")
 	dir := tree(t, files)
-	l, err := List(dir, Options{Systems: systems.All()})
-	if err != nil || len(l.Games) != 1 {
-		t.Fatalf("got %+v, %v", l, err)
+	l := collect(List([]string{dir}, Options{Systems: systems.All(), All: true}))
+	if len(l.Games) != 1 {
+		t.Fatalf("got %+v", l)
 	}
 	g := l.Games[0]
 	want := []string{filepath.Join(dir, "g.cue"), filepath.Join(dir, "g.bin"), filepath.Join(dir, "g.sbi")}
@@ -448,15 +502,16 @@ func TestListGivesAGamesFilesAndSize(t *testing.T) {
 			wantSystems)
 	}
 	if want := []Skipped{{Path: filepath.Join(dir, "other.sbi"), Reason: SkipReasonUnknown}}; !slices.Equal(l.Skipped, want) {
-		t.Errorf("skipped %+v, want only %+v: a game's own files are not skipped", l.Skipped, want)
+		t.Errorf("skipped %+v, want only %+v: a game's own files, even the .bin before its .cue, are not", l.Skipped,
+			want)
 	}
 }
 
 func TestListLeavesOutATrackThatIsMissing(t *testing.T) {
 	dir := tree(t, psxBinCue("g.bin", "g2.bin"))
-	l, err := List(dir, Options{Systems: systems.All()})
-	if err != nil || len(l.Games) != 1 {
-		t.Fatalf("got %+v, %v", l, err)
+	l := list(t, dir, false)
+	if len(l.Games) != 1 {
+		t.Fatalf("got %+v", l)
 	}
 	if want := []string{filepath.Join(dir, "g.cue"), filepath.Join(dir, "g.bin")}; !slices.Equal(l.Games[0].Files, want) {
 		t.Errorf("files %v, want %v", l.Games[0].Files, want)
@@ -465,8 +520,8 @@ func TestListLeavesOutATrackThatIsMissing(t *testing.T) {
 
 func TestListTitlesAGameByWhatItSays(t *testing.T) {
 	root := tree(t, map[string][]byte{"BLUS30187.iso": systemstest.PS3Disc("BLUS30187", "Blur")})
-	l, err := List(root, Options{Systems: []systems.System{systems.PS3{}}})
-	if err != nil || !slices.Equal(titlesOf(l), []string{"Blur"}) {
-		t.Errorf("got %v, %v; want the PARAM.SFO's title, not the file name", titlesOf(l), err)
+	l := collect(List([]string{root}, Options{Systems: []systems.System{systems.PS3{}}}))
+	if !slices.Equal(titlesOf(l), []string{"Blur"}) {
+		t.Errorf("got %v; want the PARAM.SFO's title, not the file name", titlesOf(l))
 	}
 }

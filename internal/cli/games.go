@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,11 +37,11 @@ func newGamesListCmd(env *Env) *cobra.Command {
 		system, kind         string
 	)
 	cmd := &cobra.Command{
-		Use:     "list <dir>",
+		Use:     "list <path>...",
 		Aliases: []string{"ls"},
-		Short:   "List the games in a folder: by name, or recognised by content with --long",
-		Args:    cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		Short:   "List the games in folders or files: by name, or recognised by content with --long",
+		Args:    cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
 			if system != "" {
 				if _, err := findSystem(system); err != nil {
 					return err
@@ -53,42 +54,83 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: kinds}
+			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: kinds, All: all}
 			if !long {
-				found, err := games.Candidates(args[0], opts)
-				if err != nil {
-					return err
-				}
-				found = slices.DeleteFunc(found, func(c games.Candidate) bool {
-					return system != "" && !slices.Contains(c.Systems, systems.ID(system))
-				})
-				return env.Print(gamesCandidatesOutput{Games: found})
+				return env.stream(cmd.Context(), []string{"TITLE", "SYSTEMS", "KIND", "PATH"},
+					candidateItems(games.Candidates(args, opts), systems.ID(system)), "no games found")
 			}
-			listing, err := games.List(args[0], opts)
-			if err != nil {
-				return err
-			}
-			listing.Games = slices.DeleteFunc(listing.Games, func(g games.Game) bool {
-				return system != "" && g.System != systems.ID(system)
-			})
-			if !all {
-				listing.Skipped = nil
-			}
-			return env.Print(gamesListOutput(listing))
+			return env.stream(cmd.Context(), []string{"TITLE", "SYSTEM", "KIND", "SIZE", "PATH"},
+				gameItems(games.List(args, opts), systems.ID(system)), "no games found")
 		},
 	}
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
 	cmd.Flags().BoolVarP(&long, "long", "l", false, "recognise each game by content: its system, identity, files")
 	cmd.Flags().StringVar(&system, "system", "", "only this system (e.g. switch)")
-	cmd.Flags().StringVar(&kind, "kind", string(systems.KindGame),
-		"only these kinds, comma-separated: game, update, dlc; an update or DLC not asked for goes under its game")
-	cmd.Flags().BoolVar(&all, "all", false, "with --long, also list files that are not games, and why")
+	cmd.Flags().StringVar(&kind, "kind", "", "only these kinds, comma-separated: game, update, dlc; default all")
+	cmd.Flags().BoolVar(&all, "all", false, "with --long, also list the files that are not games, and why")
 	return cmd
 }
 
-// parseKinds reads --kind: kinds separated by commas, each game, update or dlc.
+// candidateItems are the items of games list without --long, of system alone when one is given; a path given that
+// cannot be read comes all the same.
+func candidateItems(listed iter.Seq[games.Listed[games.Candidate]], system systems.ID) iter.Seq2[any, []string] {
+	return func(yield func(any, []string) bool) {
+		for l := range listed {
+			if sk := l.Skipped; sk != nil {
+				if !yield(sk, []string{"", string(sk.Reason), "", sk.Path}) {
+					return
+				}
+				continue
+			}
+			c := l.Found
+			if system != "" && !slices.Contains(c.Systems, system) {
+				continue
+			}
+			ids := make([]string, len(c.Systems))
+			for i, id := range c.Systems {
+				ids[i] = string(id)
+			}
+			if !yield(c, []string{c.Title, strings.Join(ids, ","), string(c.Kind), c.Path}) {
+				return
+			}
+		}
+	}
+}
+
+// gameItem is an item of games list --long: a game, update or DLC.
+type gameItem struct {
+	games.Game
+}
+
+// gameItems are the items of games list --long, of system alone when one is given; a file not recognised (--all)
+// or a path given that cannot be read comes all the same.
+func gameItems(listed iter.Seq[games.Listed[games.Game]], system systems.ID) iter.Seq2[any, []string] {
+	return func(yield func(any, []string) bool) {
+		for l := range listed {
+			if sk := l.Skipped; sk != nil {
+				if !yield(sk, []string{"", string(sk.Reason), "", "", sk.Path}) {
+					return
+				}
+				continue
+			}
+			g := l.Found
+			if system != "" && g.System != system {
+				continue
+			}
+			row := []string{g.Title, string(g.System), string(g.Kind), strconv.FormatInt(g.Size, 10), g.Path}
+			if !yield(gameItem{g}, row) {
+				return
+			}
+		}
+	}
+}
+
+// parseKinds reads --kind: kinds separated by commas, each game, update or dlc; none for "".
 func parseKinds(s string) ([]systems.Kind, error) {
 	var kinds []systems.Kind
+	if s == "" {
+		return nil, nil
+	}
 	for name := range strings.SplitSeq(s, ",") {
 		k := systems.Kind(strings.TrimSpace(name))
 		if !slices.Contains([]systems.Kind{systems.KindGame, systems.KindUpdate, systems.KindDLC}, k) {
@@ -123,47 +165,6 @@ func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (ga
 	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
 	out.Core, out.CoreChoice = pick.Core, pick.CoreSource
 	return out, nil
-}
-
-// gamesCandidatesOutput is games list without --long: the files whose name a system allows.
-type gamesCandidatesOutput struct {
-	Games []games.Candidate `json:"games"`
-}
-
-func (o gamesCandidatesOutput) String() string {
-	if len(o.Games) == 0 {
-		return "no games found"
-	}
-	rows := make([][]string, len(o.Games))
-	for i, c := range o.Games {
-		ids := make([]string, len(c.Systems))
-		for j, id := range c.Systems {
-			ids[j] = string(id)
-		}
-		rows[i] = []string{c.Title, strings.Join(ids, ","), c.Path}
-	}
-	return table([]string{"TITLE", "SYSTEMS", "PATH"}, rows)
-}
-
-// gamesListOutput is games list --long: the games recognised, and with --all the files skipped.
-type gamesListOutput games.Listing
-
-func (o gamesListOutput) String() string {
-	if len(o.Games)+len(o.Skipped) == 0 {
-		return "no games found"
-	}
-	var rows [][]string
-	for _, g := range o.Games {
-		extras := ""
-		if n := len(g.Extras); n > 0 {
-			extras = fmt.Sprintf("+%d", n)
-		}
-		rows = append(rows, []string{g.Title, string(g.System), extras, strconv.FormatInt(g.Size, 10), g.Path})
-	}
-	for _, s := range o.Skipped {
-		rows = append(rows, []string{"", "skipped: " + string(s.Reason), "", "", s.Path})
-	}
-	return table([]string{"TITLE", "SYSTEM", "EXTRAS", "SIZE", "PATH"}, rows)
 }
 
 // gameUseOutput is what now runs a game.
@@ -293,6 +294,7 @@ type gameShowOutput struct {
 	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
 	Core           string         `json:"core,omitempty"`            // the core a frontend loads
 	CoreChoice     choices.Source `json:"core_choice,omitempty"`     // game, system or default
+	Extras         []string       `json:"extras"`                    // its updates and DLC in its folder
 	Problems       []*errs.Error  `json:"problems"`
 	Settings       []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
 }
@@ -355,38 +357,27 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			"running; several paths give one entry each",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// A game whose system has updates and DLC as files has its folder listed, once per folder, to find them
-			// next to it; any other game is read alone, without opening the rest of its folder.
-			folders := map[string]games.Listing{}
-			entry := func(game systems.File) (games.Game, error) {
-				if !systems.HasExtras(game.System) {
-					return games.Of(game, env.systems()), nil
+			// A game whose system has updates and DLC as files has its folder listed to find them next to it; any
+			// other game is read alone, without opening the rest of its folder.
+			extras := func(g games.Game) []string {
+				found := []string{}
+				if !systems.HasExtras(g.System) || g.Identity == "" {
+					return found
 				}
-				dir := filepath.Dir(game.Path)
-				listing, listed := folders[dir]
-				if !listed {
-					var err error
-					if listing, err = games.List(dir, games.Options{Systems: env.systems()}); err != nil {
-						return games.Game{}, err
+				opts := games.Options{Systems: env.systems(), Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC}}
+				for l := range games.List([]string{filepath.Dir(g.Path)}, opts) {
+					if l.Skipped == nil && l.Found.Base == g.Identity {
+						found = append(found, l.Found.Path)
 					}
-					folders[dir] = listing
 				}
-				i := slices.IndexFunc(listing.Games, func(g games.Game) bool { return g.Path == game.Path })
-				if i < 0 {
-					return games.Game{}, errs.New(errs.CodeGameUnknown, errs.Params{"path": game.Path},
-						"not a game: "+game.Path)
-				}
-				return listing.Games[i], nil
+				return found
 			}
 			show := func(path string) (gameShowOutput, error) {
 				game, err := gameToChoose(env, path)
 				if err != nil {
 					return gameShowOutput{}, err
 				}
-				g, err := entry(game)
-				if err != nil {
-					return gameShowOutput{}, err
-				}
+				g := games.Of(game, env.systems())
 				builds, err := env.builds(cmd.Context())
 				if err != nil {
 					return gameShowOutput{}, err
@@ -395,6 +386,7 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 				if err != nil {
 					return gameShowOutput{}, err
 				}
+				out.Extras = extras(g)
 				if b, ok := builds.Find(out.Emulator); ok {
 					if out.Settings, err = gameSettings(env, b.Emulator, out.Identity, out.System); err != nil {
 						return gameShowOutput{}, err

@@ -1,0 +1,46 @@
+{
+  "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
+  "system": "switch",
+  "systems": [
+    "switch"
+  ],
+  "title": "Mario Kart 8 Deluxe",
+  "kind": "game",
+  "identity": "switch:0100152000022000",
+  "files": [
+    "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
+  ],
+  "size": 113
+}
+{
+  "path": "$ROMS/Mario Kart DS (Europe).zip",
+  "system": "nds",
+  "systems": [
+    "nds"
+  ],
+  "title": "Mario Kart DS",
+  "kind": "game",
+  "identity": "nds:AMCP",
+  "files": [
+    "$ROMS/Mario Kart DS (Europe).zip"
+  ],
+  "size": 198
+}
+{
+  "path": "$ROMS/gone",
+  "reason": "missing"
+}
+{
+  "path": "$ROMS/manuals.zip",
+  "reason": "unknown"
+}
+{
+  "path": "$ROMS/notes.txt",
+  "reason": "unknown"
+}
+{
+  "ok": true,
+  "data": {
+    "count": 5
+  }
+}

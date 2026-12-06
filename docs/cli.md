@@ -32,15 +32,15 @@ armcade
 │                                                 runs may be lost: most rewrite their config when they exit
 │
 ├── games
-│   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all]
-│   │                                         v1  games by name (nothing opened); --long recognises each one:
-│   │                                             system, kind, identity, base, files, size, extras
+│   ├── list (ls) <path>... [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all]
+│   │                                         v1  streamed: games by name (nothing opened); --long recognises each
+│   │                                             one: system, kind, identity, base, files, size
 │   ├── use <path> <emulator> [--core <c>] | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing), and with a frontend's core (default: its system's);
 │   │                                             --default forgets it
-│   ├── show <path>...                        v1  what --long says, plus emulator, effective settings, what is
-│   │                                             missing to run;
+│   ├── show <path>...                        v1  what --long says, plus extras, emulator, effective settings,
+│   │                                             what is missing to run;
 │   │                                             several paths: {games: […]}, one entry per path in order, a path
 │   │                                             that cannot be shown as {path, error} (one process for a library)
 │   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, kind,
@@ -118,7 +118,7 @@ armcade
 Plus cobra's `help` and `completion`.
 
 Global flag: `--json`. Paths are always the XDG ones (`~/.config/armcade`, `~/.local/share/armcade`);
-tests inject directories in code. Game paths, and the folder `games list` reads, are made absolute, cleaned and
+tests inject directories in code. Game paths, and the paths `games list` reads, are made absolute, cleaned and
 resolved (`paths.Resolve`: `filepath.Abs`, then `filepath.EvalSymlinks`) before use, and the JSON gives them resolved:
 a game is its path, so a file reached through a link (`/run/media/SANDISK` → `/run/media/armada/SANDISK`) must have
 one path only. A path that does not resolve (a missing game) stays as given, made absolute, so `game_missing` names it.
@@ -129,15 +129,25 @@ Later candidates: `saves backup|restore`, CHD conversion, RetroAchievements hash
 
 ### `games list`
 
-Reads `<dir>` (recursive by default) and stores nothing. As `ls` and `ls -l`: recognising reads content, which
-costs from 1 ms (a Switch file) to 75 ms (a PSP CHD) a game on the Odin, so a caller that syncs a library asks for
-it only for files it does not know yet.
+Reads each `<path>` given, a folder (recursive by default) or a file, and stores nothing. As `ls` and `ls -l`:
+recognising reads content, which costs from 1 ms (a Switch file) to 75 ms (a PSP CHD) a game on the Odin, so a
+caller that syncs a library asks for it only for files it does not know yet.
+
+It streams (see [Output](#output)): one item per file, as soon as it and every file before it are done, then
+`{"count": N}`. Files are read on every core at once (`ARMCADE_WORKERS=<n>` sets how many, to measure a slow disk),
+yet items come in the order the walk finds them: each path given in turn, a folder in lexical order. That order is
+the same on every run; it is not by title, which callers sort by themselves. A file reached twice (a link to it, a
+path given twice) is listed once.
+
+A path given that does not exist (a disk unplugged) is an item `{"path", "reason": "missing"}`, and one that cannot
+be read `unreadable`, where it comes; the listing goes on with the other paths.
 
 Without `--long` only zips are opened, and only their directory: a zip holding one file is listed with the systems
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
 their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
-`kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`,
-anything else is a `game`. `--system <s>` keeps the ones `s` takes; `--kind` (below) works on the name's kind.
+`kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`
+and the `version` in its name, anything else is a `game`. `--system <s>` keeps the ones `s` takes; `--kind` (below)
+works on the name's kind.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
@@ -145,37 +155,40 @@ anything else is a `game`. `--system <s>` keeps the ones `s` takes; `--kind` (be
 ```
 
 With `--long` (`-l`) each one is recognised by content, not only by extension (an `.iso` can be PS2, GameCube, Wii
-or PSP): what is not a game drops out (`--all` lists it as `skipped`, and needs `--long`), updates and DLC go under
-their game's `extras`, and each game says its `kind` (`game`; `update` or `dlc` with `base`, the identity of their
-game), its `files` (every existing file of the game, `path` first: a `.cue`'s
-tracks, a PlayStation game's `.sbi`) and their `size` in bytes.
+or PSP). Each file is an item of its own with its `kind` (`game`; `update` or `dlc` with `base`, the identity of
+their game, and `version`), its `files` (every existing file of the game, `path` first: a `.cue`'s tracks, a
+PlayStation game's `.sbi`) and their `size` in bytes. A caller groups updates and DLC under their game by `base`
+(`games show` lists them as the game's `extras`).
+
+A file of no system is left out; `--all` (which needs `--long`) lists it as `{"path", "reason": "unknown"}`. A file
+that a system takes but that cannot be read is listed as `unreadable` even without `--all`: it may be a game. Both
+come after the games, as a `.bin` comes before the `.cue` that names it: only once every game is known are its files
+told apart, and a game's own files are never listed on their own.
 
 A game can be a folder, for systems that dump games as their files (`systems.FolderSystem`). Such a system names
 markers, paths inside the folder (a PS3 disc: `PS3_GAME/PARAM.SFO`), compared without case, as dumps copied from
 exFAT or NTFS differ. A folder holding one is a candidate by name, its `title` the folder's name and its `systems`
-the ones whose marker it holds, and is never walked into, even without `--recursive`; when `<dir>` is one (a dump
-unpacked straight into the system's folder), it is listed with the game folders in it, but not its files. `--long` passes the marker to the system, which says whether it is a game (one it refuses is `skipped`
-as `unknown`): its `files` is the folder alone and its `size` that of its tree.
+the ones whose marker it holds, and is never walked into, even without `--recursive`; when a path given is one (a
+dump unpacked straight into the system's folder), it is listed with the game folders in it, but not its files.
+`--long` passes the marker to the system, which says whether it is a game (one it refuses is `unknown`): its `files`
+is the folder alone and its `size` that of its tree.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).cue", "system": "psx", "systems": ["psx"], "title": "CTR",
- "kind": "game", "identity": "psx:SCES-02105", "extras": [],
+ "kind": "game", "identity": "psx:SCES-02105",
  "files": ["/…/psx/CTR (Europe).cue", "/…/psx/CTR (Europe).bin", "/…/psx/CTR (Europe).sbi"], "size": 734003200}
-```
-
-`--kind` (comma-separated `game`, `update`, `dlc`; default `game`) keeps those kinds, like `--system`. A kind asked
-for comes as items of its own, with its own `identity`, its game's `base` and its `files` and `size`; one not asked
-for stays under its game's `extras` (or `skipped` as `no_base_game`). `--kind update,dlc` lists updates and DLC
-alone, so a caller matches them by `base` to the games it knows. An update or DLC says its `version` (an integer; the
-newest update has the highest) from its plain-text content metadata, else from a `[v65536]` in its name; nothing is
-decrypted for it, so a file with neither has none.
-
-```json
 {"path": "/run/media/armada/USB/switch/MK8D [0100152000022800][v393216].nsp", "system": "switch",
  "systems": ["switch"], "title": "MK8D", "kind": "update", "identity": "switch:0100152000022800",
- "base": "switch:0100152000022000", "version": 393216, "extras": [],
+ "base": "switch:0100152000022000", "version": 393216,
  "files": ["/run/media/armada/USB/switch/MK8D [0100152000022800][v393216].nsp"], "size": 1073741824}
+{"path": "/run/media/armada/USB/switch/notes.txt", "reason": "unknown"}
+{"ok": true, "data": {"count": 3}}
 ```
+
+`--kind` (comma-separated `game`, `update`, `dlc`; default all three) keeps those kinds, like `--system`: `--kind
+game` for games alone, `--kind update,dlc` for updates and DLC alone. An update or DLC says its `version` (an
+integer; the newest update has the highest) from its plain-text content metadata, else from a `[v65536]` in its
+name; nothing is decrypted for it, so a file with neither has none.
 
 What runs a game is not in the listing, as it depends on the device and not on the file: `games show` gives
 `emulator`, the one `run` would use, and `emulator_choice`, why (`game`, `system` or `default`, see `games use` and
@@ -186,17 +199,20 @@ recommended core (`emulators list` gives them). Its `problems` list what `run` w
 `emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
 `install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see
-[system emulators](emulators.md#system-emulators)). `games show` lists the game's folder only for a system with
-updates and DLC as files (Switch); any other game is read alone.
+[system emulators](emulators.md#system-emulators)). `games show` also gives the game's `extras`, the updates and DLC
+in its folder whose `base` is its identity: it lists the folder only for a system with updates and DLC as files
+(Switch); any other game is read alone.
 
 | Case | Result |
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
 | Multi-disc | Each disc is its own game (no `.m3u` support yet) |
-| Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` with its `kind` and `base`; with `--kind update,dlc`, items of their own |
+| Switch update / DLC | Items of their own, with `base` (title ID suffix `000` = base), whether their game is there or not; an XCI needs keys for its ID; under the game's `extras` in `games show` |
 | Region or revision duplicates | Each file is its own game |
-| Unrecognised file | With `--long`, not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
-| BIOS, keys, firmware | Skipped as `unknown` (they are installed with `emulators files add`) |
+| Unrecognised file | With `--long`, not listed; `--all` lists it last as `{path, reason: "unknown"}` |
+| Unreadable file | Listed last as `{path, reason: "unreadable"}`, with or without `--all` |
+| Path given that is gone | `{path, reason: "missing"}` where it comes; the other paths are listed |
+| BIOS, keys, firmware | `unknown` (they are installed with `emulators files add`) |
 
 `title` is the file name without region, revision and disc tags, as stores write it: No-Intro's and Redump's
 trailing article back in front and their ` - ` as `: ` (`Legend of Zelda, The - The Wind Waker (Europe)` → `The
@@ -241,7 +257,7 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 
 stdout carries the result, stderr carries logs. Exit code 0 on success, 1 on error, 2 on usage error.
 
-With `--json`, every command prints one envelope:
+With `--json`, stdout is JSON lines, and the last line is the envelope:
 
 ```json
 {"ok": true, "data": {...}}
@@ -250,9 +266,16 @@ With `--json`, every command prints one envelope:
                         "message": "Game file not found"}}
 ```
 
-Jobs (`emulators install|update`, `games copy|move`, and `run` or `emulators files add` when they install an
-emulator) print JSON-lines: progress lines
-first, the envelope last.
+Most commands print the envelope alone. Before it, a command may print progress lines (`{"type": "progress", …}`)
+and items, one per line, with no `type`. A client tells the lines apart by `ok` (the envelope), then `type`
+(progress); any other line is an item.
+
+- Jobs (`emulators install|update`, `games copy|move`, and `run` or `emulators files add` when they install an
+  emulator) print progress lines.
+- Listings that can be long or slow (`games list`) stream their items, each as soon as it is known, and end with
+  `{"ok": true, "data": {"count": N}}`. A listing that fails midway ends with the error envelope instead, so a
+  client knows it is incomplete; on SIGTERM it stops at once, the items printed staying, and ends `cancelled`.
+  Without `--json`, their table grows as rows come, aligned 50 rows at a time.
 
 ```json
 {"type": "progress", "step": "download", "item": "eden", "progress": 0.25}
@@ -269,8 +292,8 @@ core.
 
 Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 
-- `data` is always an object, lists inside a named field (`{"emulators": […]}`), so a result can grow without
-  breaking the plugin. `internal/cli/testdata/contract/` holds the exact output of each command, checked by a test:
+- `data` is always an object, lists inside a named field (`{"emulators": […]}`) or streamed as items, so a result
+  can grow without breaking the plugin. `internal/cli/testdata/contract/` holds the exact output of each command, checked by a test:
   changing one of those files is changing the contract.
 - `code` + `params` are the contract: the plugin turns them into text in the user's language. So are setting keys
   and option values; `help` and `message` are English for terminals and logs.

@@ -37,22 +37,65 @@ func gameDir(t *testing.T) string {
 	return dir
 }
 
+// streamed splits a streamed command's stdout: its items, one JSON line each, and the envelope, last.
+func streamed(t *testing.T, stdout string) ([]map[string]json.RawMessage, decoded) {
+	t.Helper()
+	lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
+	items := make([]map[string]json.RawMessage, 0, len(lines)-1)
+	for _, line := range lines[:len(lines)-1] {
+		var item map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &item); err != nil || item["ok"] != nil || item["type"] != nil {
+			t.Fatalf("not an item: %q (%v)", line, err)
+		}
+		items = append(items, item)
+	}
+	return items, decode(t, lines[len(lines)-1])
+}
+
+// listGames returns the games games list --long printed with --json.
+func listGames(t *testing.T, stdout string) []games.Game {
+	t.Helper()
+	items, d := streamed(t, stdout)
+	if !d.OK {
+		t.Fatalf("listing failed: %q", stdout)
+	}
+	out := make([]games.Game, len(items))
+	for i, item := range items {
+		b, _ := json.Marshal(item)
+		if err := json.Unmarshal(b, &out[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
 func TestGamesListJSON(t *testing.T) {
 	dir := gameDir(t)
 	r := armcade(t, "--json", "games", "ls", "--long", dir)
-	d := decode(t, r.stdout)
-	var l games.Listing
-	if err := json.Unmarshal(d.Data, &l); err != nil {
-		t.Fatal(err)
+	items, d := streamed(t, r.stdout)
+	if r.code != ExitOK || len(items) != 1 || string(items[0]["title"]) != `"Mario Kart 8 Deluxe"` ||
+		string(d.Data) != `{"count":1}` {
+		t.Errorf("got code %d, stdout %s", r.code, r.stdout)
 	}
-	if r.code != ExitOK || len(l.Games) != 1 || l.Games[0].Title != "Mario Kart 8 Deluxe" || l.Skipped != nil {
-		t.Errorf("got code %d, listing %+v", r.code, l)
+}
+
+func TestGamesListGoesOnPastAMissingPath(t *testing.T) {
+	dir := gameDir(t)
+	gone := filepath.Join(t.TempDir(), "gone")
+	for _, long := range []string{"--long=false", "--long"} {
+		r := armcade(t, "--json", "games", "list", long, gone, dir)
+		items, d := streamed(t, r.stdout)
+		if r.code != ExitOK || len(items) != 2 || string(items[0]["reason"]) != `"missing"` ||
+			string(items[0]["path"]) != `"`+gone+`"` || items[0]["system"] != nil || items[1]["title"] == nil ||
+			string(d.Data) != `{"count":2}` {
+			t.Errorf("%s: got code %d, stdout %s", long, r.code, r.stdout)
+		}
 	}
 }
 
 func TestGamesListAllShowsSkipped(t *testing.T) {
 	r := armcade(t, "games", "list", "--long", "--all", gameDir(t))
-	if r.code != ExitOK || !strings.Contains(r.stdout, "Mario Kart 8 Deluxe") || !strings.Contains(r.stdout, "skipped: unknown") {
+	if r.code != ExitOK || !strings.Contains(r.stdout, "Mario Kart 8 Deluxe") || !strings.Contains(r.stdout, "unknown") {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
 	}
 }
@@ -64,10 +107,9 @@ func TestGamesListUnknownSystem(t *testing.T) {
 	}
 }
 
-// TestGamesListEmptyFolderJSON pins the raw JSON: the plugin iterates data.games, so it must be [] and not null.
 func TestGamesListEmptyFolderJSON(t *testing.T) {
 	r := armcade(t, "--json", "games", "list", t.TempDir())
-	if want := `{"ok":true,"data":{"games":[]}}` + "\n"; r.code != ExitOK || r.stdout != want {
+	if want := `{"ok":true,"data":{"count":0}}` + "\n"; r.code != ExitOK || r.stdout != want {
 		t.Errorf("got code %d, stdout %q; want %q", r.code, r.stdout, want)
 	}
 }
@@ -231,11 +273,7 @@ func TestGamesListIdentifiesXCIsWithTheInstalledKeys(t *testing.T) {
 	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe.xci"), string(xci))
 	identity := func() string {
 		t.Helper()
-		var l games.Listing
-		if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "list", "--long", roms).stdout).Data, &l); err != nil {
-			t.Fatal(err)
-		}
-		return l.Games[0].Identity
+		return listGames(t, runIn(t, dirs, "--json", "games", "list", "--long", roms).stdout)[0].Identity
 	}
 	if id := identity(); id != "" {
 		t.Errorf("without keys: identity %q, want none", id)
@@ -317,11 +355,7 @@ func TestGamesThroughALinkAreTheirRealPath(t *testing.T) {
 	if d := decode(t, runIn(t, dirs, "--json", "games", "use", filepath.Join(link, mk8), "eden").stdout); !d.OK {
 		t.Fatalf("games use through the link: %+v", d)
 	}
-	var l games.Listing
-	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "ls", link).stdout).Data, &l); err != nil {
-		t.Fatal(err)
-	}
-	if g := l.Games[0]; g.Path != filepath.Join(roms, mk8) {
+	if g := listGames(t, runIn(t, dirs, "--json", "games", "ls", link).stdout)[0]; g.Path != filepath.Join(roms, mk8) {
 		t.Errorf("listed %s, want %s", g.Path, filepath.Join(roms, mk8))
 	}
 	var g gameShowOutput
@@ -336,13 +370,8 @@ func TestGamesThroughALinkAreTheirRealPath(t *testing.T) {
 
 func listKeys(t *testing.T, r result) []map[string]json.RawMessage {
 	t.Helper()
-	var l struct {
-		Games []map[string]json.RawMessage `json:"games"`
-	}
-	if err := json.Unmarshal(decode(t, r.stdout).Data, &l); err != nil {
-		t.Fatal(err)
-	}
-	return l.Games
+	items, _ := streamed(t, r.stdout)
+	return items
 }
 
 func TestGamesListBadKindIsUsage(t *testing.T) {

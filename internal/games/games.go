@@ -1,9 +1,11 @@
-// Package games lists the games in a folder. It stores nothing: every call reads the folder again.
+// Package games lists the games in folders. It stores nothing: every call reads the folders again.
 package games
 
 import (
 	"cmp"
+	"errors"
 	"io/fs"
+	"iter"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,8 +19,8 @@ import (
 	"github.com/armcade-dev/armcade/internal/titles"
 )
 
-// Game is a playable game file, with the updates and DLC found for it. What runs it is not here: that depends on
-// the device, not on the file.
+// Game is a game, update or DLC file, recognised by its content. What runs it is not here: that depends on the
+// device, not on the file.
 type Game struct {
 	Path     string       `json:"path"`
 	System   systems.ID   `json:"system"`
@@ -28,9 +30,8 @@ type Game struct {
 	Identity string       `json:"identity,omitempty"`
 	Base     string       `json:"base,omitempty"`    // an update's or DLC's game identity
 	Version  *int         `json:"version,omitempty"` // an update's or DLC's: its metadata's, else a "[v65536]" in its name
-	Extras   []string     `json:"extras"`
-	Files    []string     `json:"files"` // every existing file of the game, Path first: a .cue's tracks, its .sbi
-	Size     int64        `json:"size"`  // bytes of Files
+	Files    []string     `json:"files"`             // every existing file of the game, Path first: a .cue's tracks, its .sbi
+	Size     int64        `json:"size"`              // bytes of Files
 }
 
 // Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
@@ -44,123 +45,130 @@ type Candidate struct {
 	Version *int         `json:"version,omitempty"`
 }
 
-// Skipped is a file that is not listed as a game, and why; a recognised one says its kind (an update without its
-// game, with that game's identity).
+// Skipped is a file listed as none of a system's, and why.
 type Skipped struct {
-	Path   string       `json:"path"`
-	Reason SkipReason   `json:"reason"`
-	Kind   systems.Kind `json:"kind,omitempty"`
-	Base   string       `json:"base,omitempty"`
+	Path   string     `json:"path"`
+	Reason SkipReason `json:"reason"`
 }
 
-// SkipReason is why a file is not listed as a game.
+// SkipReason is why a file is not a game.
 type SkipReason string
 
 // The reasons a file is skipped for.
 const (
-	SkipReasonUnknown    SkipReason = "unknown"      // not a file of any supported system
-	SkipReasonNoBaseGame SkipReason = "no_base_game" // update or DLC whose game is not in the folder
+	SkipReasonUnknown    SkipReason = "unknown" // not a file of any supported system
 	SkipReasonUnreadable SkipReason = "unreadable"
+	SkipReasonMissing    SkipReason = "missing" // a path given that does not exist: a disk unplugged, a file removed
 )
 
-// Listing is the result of List.
-type Listing struct {
-	Games   []Game    `json:"games"`
-	Skipped []Skipped `json:"skipped,omitempty"`
+// Listed is one file of a listing: what it is (a Game, a Candidate) or, with Skipped set, why it is none.
+type Listed[T any] struct {
+	Found   T
+	Skipped *Skipped
 }
 
 // Options narrow a listing.
 type Options struct {
 	Recursive bool
 	Systems   []systems.System // the systems to recognise
-	// Kinds are the kinds listed as items of their own; none means games alone. An update or DLC whose kind is not
-	// asked for goes under its game's Extras.
-	Kinds []systems.Kind
+	Kinds     []systems.Kind   // the kinds listed; none means every kind
+	All       bool             // List also gives the files found that are of no system, last
 }
 
 func (o Options) lists(kind systems.Kind) bool {
-	if len(o.Kinds) == 0 {
-		return kind == systems.KindGame
-	}
-	return slices.Contains(o.Kinds, kind)
+	return len(o.Kinds) == 0 || slices.Contains(o.Kinds, kind)
 }
 
-// List recognises the games in dir.
-func List(dir string, opts Options) (Listing, error) {
-	paths, err := files(dir, opts.Recursive, opts.Systems)
-	if err != nil {
-		return Listing{}, err
+// List recognises the files under roots (folders or files) by their content, each file read by a worker of its own
+// (ordered), and yields the games, updates and DLC of the kinds opts asks for in the order the walk finds them,
+// each as soon as it and every one before it are known. A root that does not exist or cannot be read is yielded
+// as Skipped where it comes. The files found that cannot be read (or are gone) come last, and with opts.All the
+// ones of no system too: a .bin may come before the .cue that names it, and only once every game is known are its
+// files told from the rest. Without opts.All a file of no system is left out, but one that may be a game is not.
+func List(roots []string, opts Options) iter.Seq[Listed[Game]] {
+	type result struct {
+		Listed[Game]
+		given bool // a root that could not be walked, rather than a file found
 	}
-
-	// Games are kept even when not asked for: the extras not asked for are attached to them, and their files are
-	// not skipped.
-	var found []Game
-	var extras []systems.File
-	listing := Listing{}
-	for _, path := range paths {
-		f, err := systems.Recognise(opts.Systems, path)
-		switch {
-		case err != nil:
-			listing.Skipped = append(listing.Skipped, Skipped{Path: path, Reason: reason(err)})
-		case f.Kind == systems.KindGame || opts.lists(f.Kind):
-			found = append(found, Of(f, opts.Systems))
-		default:
-			extras = append(extras, f)
+	recognise := func(e entry) result {
+		if e.reason != "" {
+			return result{Listed[Game]{Skipped: &Skipped{e.path, e.reason}}, true}
 		}
+		f, err := systems.Recognise(opts.Systems, e.path)
+		if err != nil {
+			return result{Listed[Game]{Skipped: &Skipped{e.path, reason(err)}}, false}
+		}
+		return result{Listed[Game]{Found: Of(f, opts.Systems)}, false}
 	}
-	listing.Skipped = append(listing.Skipped, attach(found, extras)...)
-	listing.Skipped = slices.DeleteFunc(listing.Skipped, func(sk Skipped) bool {
-		return slices.ContainsFunc(found, func(g Game) bool { return slices.Contains(g.Files, sk.Path) })
-	})
-	listing.Games = slices.DeleteFunc(found, func(g Game) bool { return !opts.lists(g.Kind) })
-	if listing.Games == nil {
-		listing.Games = []Game{} // [] rather than null in JSON
-	}
-
-	slices.SortFunc(listing.Games, func(a, b Game) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
-	return listing, nil
-}
-
-// Candidates lists the files in dir whose name a system among opts.Systems allows, of the kinds opts asks for. Only zips are opened, and only
-// their directory (systems.Candidates).
-func Candidates(dir string, opts Options) ([]Candidate, error) {
-	paths, err := files(dir, opts.Recursive, opts.Systems)
-	if err != nil {
-		return nil, err
-	}
-	ids := slices.Collect(ordered(slices.Values(paths), workers(), func(path string) []systems.ID {
-		return nameSystems(opts.Systems, path)
-	}))
-	found := []Candidate{} // [] rather than null in JSON
-	for i, path := range paths {
-		if len(ids[i]) > 0 {
-			c := Candidate{Path: path, Title: titles.Clean(path), Systems: ids[i], Kind: systems.KindGame}
-			if slices.Contains(c.Systems, systems.SwitchID) {
-				c.Kind, c.Base = systems.SwitchNameKind(path)
+	return func(yield func(Listed[Game]) bool) {
+		claimed := map[string]bool{} // the files of every game recognised, listed or not
+		var held []Skipped
+		for r := range ordered(files(roots, opts.Recursive, opts.Systems), workers(), recognise) {
+			switch {
+			case r.given:
+			case r.Skipped != nil:
+				if opts.All || r.Skipped.Reason != SkipReasonUnknown {
+					held = append(held, *r.Skipped)
+				}
+				continue
+			default:
+				for _, path := range r.Found.Files {
+					claimed[path] = true
+				}
+				if !opts.lists(r.Found.Kind) {
+					continue
+				}
 			}
-			if opts.lists(c.Kind) {
-				c.Version = version(c.Kind, path)
-				found = append(found, c)
+			if !yield(r.Listed) {
+				return
+			}
+		}
+		for _, sk := range held {
+			if !claimed[sk.Path] && !yield(Listed[Game]{Skipped: &sk}) {
+				return
 			}
 		}
 	}
-	slices.SortFunc(found, func(a, b Candidate) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
-	return found, nil
 }
 
-// byTitle orders games by title, without case, then by path.
-func byTitle(titleA, pathA, titleB, pathB string) int {
-	return cmp.Or(cmp.Compare(strings.ToLower(titleA), strings.ToLower(titleB)), cmp.Compare(pathA, pathB))
+// Candidates yields the files under roots (folders or files) whose name a system among opts.Systems allows, of the
+// kinds opts asks for, in the order the walk finds them; a root that does not exist or cannot be read as Skipped.
+// Only zips are opened, and only their directory (systems.Candidates).
+func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
+	candidate := func(e entry) *Listed[Candidate] {
+		if e.reason != "" {
+			return &Listed[Candidate]{Skipped: &Skipped{e.path, e.reason}}
+		}
+		ids := nameSystems(opts.Systems, e.path)
+		if len(ids) == 0 {
+			return nil
+		}
+		c := Candidate{Path: e.path, Title: titles.Clean(e.path), Systems: ids, Kind: systems.KindGame}
+		if slices.Contains(c.Systems, systems.SwitchID) {
+			c.Kind, c.Base = systems.SwitchNameKind(e.path)
+		}
+		if !opts.lists(c.Kind) {
+			return nil
+		}
+		c.Version = version(c.Kind, e.path)
+		return &Listed[Candidate]{Found: c}
+	}
+	return func(yield func(Listed[Candidate]) bool) {
+		for c := range ordered(files(roots, opts.Recursive, opts.Systems), workers(), candidate) {
+			if c != nil && !yield(*c) {
+				return
+			}
+		}
+	}
 }
 
-// Of returns the game f is, alone: its extras are found by listing its folder (List). among are the systems its
-// name is checked against.
+// Of returns the game f is. among are the systems its name is checked against.
 func Of(f systems.File, among []systems.System) Game {
 	files, size := unit(f)
 	return Game{
 		Path: f.Path, System: f.System, Systems: nameSystems(among, f.Path),
 		Title: cmp.Or(f.Title, titles.Clean(f.Path)), Kind: f.Kind,
-		Identity: f.Identity, Base: f.Base, Version: cmp.Or(f.Version, version(f.Kind, f.Path)), Extras: []string{}, Files: files,
+		Identity: f.Identity, Base: f.Base, Version: cmp.Or(f.Version, version(f.Kind, f.Path)), Files: files,
 		Size: size,
 	}
 }
@@ -205,54 +213,77 @@ func unit(f systems.File) ([]string, int64) {
 	return files, size
 }
 
-// attach adds each update or DLC to every game with its base identity, and returns the ones without a game.
-func attach(games []Game, extras []systems.File) []Skipped {
-	var orphans []Skipped
-	for _, x := range extras {
-		found := false
-		for i := range games {
-			if games[i].Kind == systems.KindGame && games[i].Identity == x.Base {
-				games[i].Extras = append(games[i].Extras, x.Path)
-				found = true
-			}
-		}
-		if !found {
-			orphans = append(orphans, Skipped{Path: x.Path, Reason: SkipReasonNoBaseGame, Kind: x.Kind, Base: x.Base})
-		}
-	}
-	return orphans
-}
-
 func reason(err error) SkipReason {
-	if errs.CodeOf(err) == errs.CodeGameUnknown {
+	if code := errs.CodeOf(err); code == errs.CodeGameUnknown {
 		return SkipReasonUnknown
+	} else if code == errs.CodeGameMissing {
+		return SkipReasonMissing
 	}
 	return SkipReasonUnreadable
 }
 
-// files returns the regular, non-hidden files in dir and its game folders (a marker of a system among, see
-// systems.FolderCandidates: nothing is opened), by their real paths (paths.Resolve), sorted and each once. A game
-// folder is never walked into, even when not recursive. When dir is one (a dump unpacked straight into a system's
-// folder), it is listed with the game folders in it, and its files, the game's own, are not. dir may be a
-// symlink (mount points often are). Symlinked files are listed when they point at a regular file; symlinked folders
-// are not followed, so link loops cannot happen.
-func files(dir string, recursive bool, among []systems.System) ([]string, error) {
-	root, err := paths.Resolve(dir)
-	if err != nil {
-		return nil, err
+// entry is a file or game folder the walk found, or a root it could not walk, with the reason.
+type entry struct {
+	path   string
+	reason SkipReason
+}
+
+// files yields, for each of roots in turn, the regular, non-hidden files in it and its game folders (a marker of a
+// system among, see systems.FolderCandidates: nothing is opened), by their real paths (paths.Resolve), each once,
+// in lexical order, as the walk finds them. A game folder is never walked into, even when not recursive. When a
+// root is one (a dump unpacked straight into a system's folder), it is yielded with the game folders in it, and
+// its files, the game's own, are not. A root that is a file is yielded itself; one that does not exist or cannot
+// be read, with its reason. A root may be a symlink (mount points often are). Symlinked files are yielded when they
+// point at a regular file; symlinked folders are not followed, so link loops cannot happen.
+func files(roots []string, recursive bool, among []systems.System) iter.Seq[entry] {
+	return func(yield func(entry) bool) {
+		seen := map[string]bool{}
+		emit := func(e entry) bool {
+			if seen[e.path] {
+				return true
+			}
+			seen[e.path] = true
+			return yield(e)
+		}
+		for _, root := range roots {
+			path, err := paths.Resolve(root)
+			if err != nil {
+				path = root
+			}
+			info, err := os.Stat(path)
+			var more bool
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+				more = emit(entry{path, SkipReasonMissing})
+			case err != nil:
+				more = emit(entry{path, SkipReasonUnreadable})
+			case info.IsDir():
+				more = walk(path, recursive, among, emit)
+			default:
+				more = !info.Mode().IsRegular() || emit(entry{path: path})
+			}
+			if !more {
+				return
+			}
+		}
 	}
-	if info, err := os.Stat(root); err != nil || !info.IsDir() {
-		return nil, errs.NotFoundOf("dir", root)
-	}
+}
+
+// walk emits what files yields of the folder root, a real path, and reports whether emit wants more.
+func walk(root string, recursive bool, among []systems.System, emit func(entry) bool) bool {
 	isGame := func(dir string) bool { return len(systems.FolderCandidates(among, dir)) > 0 }
-	var found []string
 	rootIsGame := isGame(root)
-	if rootIsGame {
-		found = append(found, root)
+	if rootIsGame && !emit(entry{path: root}) {
+		return false
 	}
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	more := true
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error { // the callback returns no error
 		if path == root {
-			return err
+			if err != nil && !rootIsGame {
+				more = emit(entry{root, SkipReasonUnreadable})
+				return fs.SkipAll
+			}
+			return nil
 		}
 		hidden := strings.HasPrefix(d.Name(), ".")
 		if d.IsDir() {
@@ -260,7 +291,10 @@ func files(dir string, recursive bool, among []systems.System) ([]string, error)
 				return fs.SkipDir // an unreadable subfolder must not stop the listing
 			}
 			if isGame(path) {
-				found = append(found, path) // under the resolved root and not a link: already its real path
+				more = emit(entry{path: path}) // under the resolved root and not a link: already its real path
+				if !more {
+					return fs.SkipAll
+				}
 				return fs.SkipDir
 			}
 			if !recursive {
@@ -272,13 +306,14 @@ func files(dir string, recursive bool, among []systems.System) ([]string, error)
 			return nil
 		}
 		if path, err = paths.Resolve(path); err != nil {
-			return err
+			return nil
 		}
-		found = append(found, path)
+		if more = emit(entry{path: path}); !more {
+			return fs.SkipAll
+		}
 		return nil
 	})
-	slices.Sort(found)
-	return slices.Compact(found), err
+	return more
 }
 
 func isRegularFile(path string, d fs.DirEntry) bool {

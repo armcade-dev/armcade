@@ -42,7 +42,7 @@ Related docs: [CLI](cli.md) · [Emulators, settings and system files](emulators.
 | RetroAchievements | Sign in, write the token into every emulator | Login form |
 | System files | Recognise the files the user picks, install copies where each emulator reads them, check before running | File browser |
 | Game updates, DLC | Point emulators at `updates.dir` | UI |
-| Games | `games list <dir>`: candidates by name; `--long`: recognised, with their files and size; `games show`: what runs them | Which folders; shortcut per game (add, rename, remove) |
+| Games | `games list <path>…`: candidates by name, streamed; `--long`: recognised, with their files and size; `games show`: what runs them | Which folders; shortcut per game (add, rename, remove) |
 | Run | `run <path>`: check, clean environment, `exec` | Put `run <path>` in the shortcut |
 | Artwork | — | SteamGridDB search, resize, `SetCustomArtworkForApp` |
 | Launch errors | `run --last` | Listen for the game stopping, toast the translated error |

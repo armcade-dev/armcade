@@ -8,11 +8,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- `kind` (`game`, `update`, `dlc`) on `games list` items, `games show`, `games copy|move|remove` results and
-  `skipped` entries of a recognised file, with `base`, the game's identity, for an update or DLC. Without `--long`
-  it is what the name tells: a Switch title ID in brackets, else `game`.
-- `games list --kind game,update,dlc` (default `game`): a kind asked for comes as items of its own, so `--kind
-  update,dlc` lists updates and DLC alone, with their `base` and `version` (from their content metadata, else a `[v65536]` in their name).
+- `kind` (`game`, `update`, `dlc`) on `games list` items, `games show` and `games copy|move|remove` results, with
+  `base`, the game's identity, for an update or DLC. Without `--long` it is what the name tells: a Switch title ID
+  in brackets, else `game`.
+- `games list --kind game,update,dlc` (default all): every file is an item of its own, updates and DLC with their
+  `base` and `version` (from their content metadata, else a `[v65536]` in their name).
+- `games list <path>...`: several paths, folders or files; a path that does not exist is an item `{path, reason:
+  "missing"}` and the listing goes on.
+
+### Changed
+
+- `games list` streams: one JSON line per item, as soon as it is known, then `{"ok": true, "data": {"count": N}}`
+  (or the error envelope if it fails midway); no more `data.games`. Files are read on every core
+  (`ARMCADE_WORKERS` overrides it); items keep the walk's order, no longer sorted by title. Without `--json`, the
+  table shows as it grows.
+- `games list` items carry no `extras` (`games show` keeps them) and `skipped` is gone: with `--all`, a file of no
+  system is an item `{path, reason: "unknown"}`, last; an unreadable file is listed as `unreadable` even without
+  `--all`. `no_base_game` is gone: an update or DLC is listed whether its game is there or not.
 
 ## [0.2.0] - 2026-12-05
 
