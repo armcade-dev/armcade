@@ -117,6 +117,28 @@ func TestListLeavesOutFilesOfNoSystemWithoutAll(t *testing.T) {
 	}
 }
 
+func TestListGivesFilesOfNoSystemNameWithAllAsUnknown(t *testing.T) {
+	root := tree(t, map[string][]byte{"readme.txt": []byte("hi"), "A.nsp": systemstest.SwitchGame(mk8)})
+	l := collect(List([]string{root}, Options{Recursive: true, Systems: systems.All(), All: true}))
+	want := []Skipped{{filepath.Join(root, "readme.txt"), SkipReasonUnknown}}
+	if len(l.Games) != 1 || !slices.Equal(l.Skipped, want) {
+		t.Errorf("got %+v, want the game, then readme.txt as unknown", l)
+	}
+}
+
+func TestWalkLeavesOutFilesNoSystemMayTakeByName(t *testing.T) {
+	root := tree(t, map[string][]byte{
+		"readme.txt": nil, "A.nsp": nil, "B.zip": nil, "sub/data.bin.bak": nil, "sub/C.chd": nil,
+	})
+	var got []string
+	for e := range files([]string{root}, true, systems.All(), false) {
+		got = append(got, filepath.Base(e.path))
+	}
+	if want := []string{"A.nsp", "B.zip", "C.chd"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestListNotRecursive(t *testing.T) {
 	root := tree(t, map[string][]byte{
 		"A.nsp":     systemstest.SwitchGame("0100000000010000"),
@@ -185,8 +207,8 @@ func TestListStopsWhenTheCallerDoes(t *testing.T) {
 	}
 }
 
-// walkAll walks root recursively among every system.
-func walkAll(root string) iter.Seq[entry] { return files([]string{root}, true, systems.All()) }
+// walkAll walks root recursively among every system, every file found.
+func walkAll(root string) iter.Seq[entry] { return files([]string{root}, true, systems.All(), true) }
 
 func TestListFollowsASymlinkedFolderAndGivesRealPaths(t *testing.T) {
 	resolved := tree(t, map[string][]byte{"A.nsp": systemstest.SwitchGame("0100000000010000")})

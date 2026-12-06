@@ -103,7 +103,7 @@ func List(roots []string, opts Options) iter.Seq[Listed[Game]] {
 	return func(yield func(Listed[Game]) bool) {
 		claimed := map[string]bool{} // the files of every game recognised, listed or not
 		var held []Skipped
-		for r := range ordered(files(roots, opts.Recursive, opts.Systems), workers(), recognise) {
+		for r := range ordered(files(roots, opts.Recursive, opts.Systems, opts.All), workers(), recognise) {
 			switch {
 			case r.given:
 			case r.Skipped != nil:
@@ -154,7 +154,7 @@ func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
 		return &Listed[Candidate]{Found: c}
 	}
 	return func(yield func(Listed[Candidate]) bool) {
-		for c := range ordered(files(roots, opts.Recursive, opts.Systems), workers(), candidate) {
+		for c := range ordered(files(roots, opts.Recursive, opts.Systems, false), workers(), candidate) {
 			if c != nil && !yield(*c) {
 				return
 			}
@@ -234,8 +234,10 @@ type entry struct {
 // root is one (a dump unpacked straight into a system's folder), it is yielded with the game folders in it, and
 // its files, the game's own, are not. A root that is a file is yielded itself; one that does not exist or cannot
 // be read, with its reason. A root may be a symlink (mount points often are). Symlinked files are yielded when they
-// point at a regular file; symlinked folders are not followed, so link loops cannot happen.
-func files(roots []string, recursive bool, among []systems.System) iter.Seq[entry] {
+// point at a regular file; symlinked folders are not followed, so link loops cannot happen. Unless all, a file in a
+// folder is left out, before anything reads it, when no system among may take its name (systems.MayTake): the dump
+// folder of a console no system is for can hold tens of thousands.
+func files(roots []string, recursive bool, among []systems.System, all bool) iter.Seq[entry] {
 	return func(yield func(entry) bool) {
 		seen := map[string]bool{}
 		emit := func(e entry) bool {
@@ -258,7 +260,7 @@ func files(roots []string, recursive bool, among []systems.System) iter.Seq[entr
 			case err != nil:
 				more = emit(entry{path, SkipReasonUnreadable})
 			case info.IsDir():
-				more = walk(path, recursive, among, emit)
+				more = walk(path, recursive, among, all, emit)
 			default:
 				more = !info.Mode().IsRegular() || emit(entry{path: path})
 			}
@@ -270,8 +272,9 @@ func files(roots []string, recursive bool, among []systems.System) iter.Seq[entr
 }
 
 // walk emits what files yields of the folder root, a real path, and reports whether emit wants more.
-func walk(root string, recursive bool, among []systems.System, emit func(entry) bool) bool {
+func walk(root string, recursive bool, among []systems.System, all bool, emit func(entry) bool) bool {
 	isGame := func(dir string) bool { return len(systems.FolderCandidates(among, dir)) > 0 }
+	mayTake := systems.MayTake(among)
 	rootIsGame := isGame(root)
 	if rootIsGame && !emit(entry{path: root}) {
 		return false
@@ -302,7 +305,7 @@ func walk(root string, recursive bool, among []systems.System, emit func(entry) 
 			}
 			return nil
 		}
-		if err != nil || hidden || rootIsGame || !isRegularFile(path, d) {
+		if err != nil || hidden || rootIsGame || !all && !mayTake(path) || !isRegularFile(path, d) {
 			return nil
 		}
 		if d.Type()&fs.ModeSymlink != 0 { // anything else under the resolved root is already its real path

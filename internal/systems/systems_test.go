@@ -121,6 +121,24 @@ func TestCandidatesAreTheSystemsTheNameAllows(t *testing.T) {
 	}
 }
 
+func TestMayTakeByNameAlone(t *testing.T) {
+	for _, tc := range []struct {
+		among []System
+		path  string
+		want  bool
+	}{
+		{All(), "/roms/Mario Kart.NSP", true},
+		{All(), "/roms/notes.txt", false},
+		{All(), "/roms/Tetris.zip", true}, // not opened: it may hold a cartridge
+		{[]System{PS2{}}, "/roms/Tetris.zip", false},
+		{[]System{PS2{}}, "/roms/Mario Kart.nsp", false},
+	} {
+		if got := MayTake(tc.among)(tc.path); got != tc.want {
+			t.Errorf("MayTake(%d systems, %q) = %v, want %v", len(tc.among), tc.path, got, tc.want)
+		}
+	}
+}
+
 func TestOnlySwitchHasExtras(t *testing.T) {
 	if !HasExtras(SwitchID) || HasExtras(PSPID) {
 		t.Error("want extras for switch only")

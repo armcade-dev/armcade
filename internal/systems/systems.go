@@ -143,6 +143,22 @@ func Candidates(among []System, path string) []ID {
 	return ids
 }
 
+// MayTake returns a test of a path's name alone: whether a system among could take it, Candidates without opening
+// anything, so a zip may when a system among is Zipped. A listing drops what none may take before reading it; the
+// extensions are gathered once, as a listing tests every file it walks.
+func MayTake(among []System) func(path string) bool {
+	exts := map[string]bool{}
+	for _, s := range among {
+		for _, ext := range s.Extensions() {
+			exts[ext] = true
+		}
+		if _, ok := s.(Zipped); ok {
+			exts[".zip"] = true
+		}
+	}
+	return func(path string) bool { return exts[strings.ToLower(filepath.Ext(path))] }
+}
+
 // takes reports whether s reads files with path's extension.
 func takes(s System, path string) bool {
 	return slices.Contains(s.Extensions(), strings.ToLower(filepath.Ext(path)))

@@ -33,7 +33,8 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - `games list` no longer crawls through folders of many files that are not games (a Switch 2 or PS5 dump): a
-  file's real path is looked up only when it is a symlink.
+  file's real path is looked up only when it is a symlink, and without `--all` a file whose name no system takes is
+  left out by the walk, before any worker reads it.
 
 ## [0.2.0] - 2026-12-05
 

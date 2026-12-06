@@ -166,7 +166,9 @@ library is read with a few listings and one `doctor`. A game with its own emulat
 settings in the emulator its system runs it with (`config set --game`) has `"own": true`; it is left out otherwise.
 The choices are read once per listing; a game's settings file and the file itself again, on every core.
 
-A file of no system is left out; `--all` (which needs `--long`) lists it as `{"path", "reason": "unknown"}`. A file
+A file of no system is left out; `--all` (which needs `--long`) lists it as `{"path", "reason": "unknown"}`. Without
+`--all`, a file whose name no system takes is left out by the walk, unread, as without `--long`: a dump folder of a
+console no system is for (tens of thousands of files) costs only its listing. A file
 that a system takes but that cannot be read is listed as `unreadable` even without `--all`: it may be a game. Both
 come after the games, as a `.bin` comes before the `.cue` that names it: only once every game is known are its files
 told apart, and a game's own files are never listed on their own.
