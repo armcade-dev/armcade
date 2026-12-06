@@ -17,6 +17,8 @@ All notable changes to this project are documented in this file. The format is b
   "missing"}` and the listing goes on.
 - `games list --long` items carry `problems`, the file's own (`disc_key_missing`, `game_encrypted`; its system's
   are in `doctor`), and `own: true` for a game with its own emulator choice or settings.
+- `games list --json` prints a progress line `{"type": "progress", "step": "scan", "item": "<folder>",
+  "progress": 0}` at most every 250 ms while it walks, so a client can show where it is when no item comes.
 
 ### Changed
 

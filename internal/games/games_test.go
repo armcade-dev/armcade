@@ -131,7 +131,7 @@ func TestWalkLeavesOutFilesNoSystemMayTakeByName(t *testing.T) {
 		"readme.txt": nil, "A.nsp": nil, "B.zip": nil, "sub/data.bin.bak": nil, "sub/C.chd": nil,
 	})
 	var got []string
-	for e := range files([]string{root}, true, systems.All(), false) {
+	for e := range files([]string{root}, Options{Recursive: true, Systems: systems.All()}) {
 		got = append(got, filepath.Base(e.path))
 	}
 	if want := []string{"A.nsp", "B.zip", "C.chd"}; !slices.Equal(got, want) {
@@ -154,6 +154,22 @@ func TestListGoesOnPastAnUnreadableFolder(t *testing.T) {
 	l := collect(List([]string{root, locked}, Options{Recursive: true, Systems: systems.All()}))
 	if want := []Skipped{{locked, SkipReasonUnreadable}}; len(l.Games) != 1 || !slices.Equal(l.Skipped, want) {
 		t.Errorf("got %+v, want C, then %s unreadable", l, locked)
+	}
+}
+
+func TestListTellsScanningTheFoldersItWalks(t *testing.T) {
+	root := tree(t, map[string][]byte{"a/x.dat": nil, "a/y.dat": nil, "b/c/z.dat": nil})
+	var dirs []string
+	opts := Options{Recursive: true, Systems: systems.All(), Scanning: func(dir string) {
+		if len(dirs) == 0 || dirs[len(dirs)-1] != dir {
+			dirs = append(dirs, dir)
+		}
+	}}
+	for range List([]string{root}, opts) {
+	}
+	rel := func(p ...string) string { return filepath.Join(append([]string{root}, p...)...) }
+	if want := []string{root, rel("a"), root, rel("b"), rel("b", "c")}; !slices.Equal(dirs, want) {
+		t.Errorf("got %v, want %v", dirs, want)
 	}
 }
 
@@ -225,8 +241,39 @@ func TestListStopsWhenTheCallerDoes(t *testing.T) {
 	}
 }
 
+func TestListStopsWhenDoneEvenWhereNoItemComes(t *testing.T) {
+	files := map[string][]byte{"A.nsp": systemstest.SwitchGame(mk8), "Z.nsp": systemstest.SwitchGame(mk8)}
+	for i := range 500 {
+		files[fmt.Sprintf("Dump/%03d.dat", i)] = nil // a folder of files no system takes: nothing for the caller
+	}
+	root := tree(t, files)
+	for _, candidates := range []bool{false, true} {
+		done := make(chan struct{})
+		scanned := 0
+		opts := Options{Recursive: true, Systems: systems.All(), Done: done, Scanning: func(string) {
+			if scanned++; scanned == 10 {
+				close(done) // inside Dump/
+			}
+		}}
+		var got []string
+		if candidates {
+			for it := range Candidates([]string{root}, opts) {
+				got = append(got, it.Found.Path)
+			}
+		} else {
+			for it := range List([]string{root}, opts) {
+				got = append(got, it.Found.Path)
+			}
+		}
+		// The walk stops at the next entry: Z.nsp, after Dump/, is never found.
+		if scanned != 10 || !slices.Equal(got, []string{filepath.Join(root, "A.nsp")}) {
+			t.Errorf("candidates %v: scanned %d entries, got %v; want 10, then A alone", candidates, scanned, got)
+		}
+	}
+}
+
 // walkAll walks root recursively among every system, every file found.
-func walkAll(root string) iter.Seq[entry] { return files([]string{root}, true, systems.All(), true) }
+func walkAll(root string) iter.Seq[entry] { return files([]string{root}, Options{Recursive: true, Systems: systems.All(), All: true}) }
 
 func TestListFollowsASymlinkedFolderAndGivesRealPaths(t *testing.T) {
 	resolved := tree(t, map[string][]byte{"A.nsp": systemstest.SwitchGame("0100000000010000")})

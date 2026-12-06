@@ -73,6 +73,22 @@ type Options struct {
 	Systems   []systems.System // the systems to recognise
 	Kinds     []systems.Kind   // the kinds listed; none means every kind
 	All       bool             // List also gives the files found that are of no system, last
+	// Scanning, when set, is told the folder the walk is in, as often as every entry it reads, from the walk's own
+	// goroutine: how a caller shows where a long walk is while no item comes.
+	Scanning func(dir string)
+	// Done, when closed, stops the walk before its next entry (a cancelled job: ctx.Done()); the listing then ends
+	// early, without the files it held for last.
+	Done <-chan struct{}
+}
+
+// stopped reports whether Done is closed.
+func (o Options) stopped() bool {
+	select {
+	case <-o.Done:
+		return true
+	default:
+		return false
+	}
 }
 
 func (o Options) lists(kind systems.Kind) bool {
@@ -103,7 +119,7 @@ func List(roots []string, opts Options) iter.Seq[Listed[Game]] {
 	return func(yield func(Listed[Game]) bool) {
 		claimed := map[string]bool{} // the files of every game recognised, listed or not
 		var held []Skipped
-		for r := range ordered(files(roots, opts.Recursive, opts.Systems, opts.All), workers(), recognise) {
+		for r := range ordered(files(roots, opts), workers(), recognise) {
 			switch {
 			case r.given:
 			case r.Skipped != nil:
@@ -122,6 +138,9 @@ func List(roots []string, opts Options) iter.Seq[Listed[Game]] {
 			if !yield(r.Listed) {
 				return
 			}
+		}
+		if opts.stopped() {
+			return
 		}
 		for _, sk := range held {
 			if !claimed[sk.Path] && !yield(Listed[Game]{Skipped: &sk}) {
@@ -153,8 +172,9 @@ func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
 		c.Version = version(c.Kind, e.path)
 		return &Listed[Candidate]{Found: c}
 	}
+	opts.All = false // a file no system takes by name is no candidate
 	return func(yield func(Listed[Candidate]) bool) {
-		for c := range ordered(files(roots, opts.Recursive, opts.Systems, false), workers(), candidate) {
+		for c := range ordered(files(roots, opts), workers(), candidate) {
 			if c != nil && !yield(*c) {
 				return
 			}
@@ -228,16 +248,17 @@ type entry struct {
 	reason SkipReason
 }
 
-// files yields, for each of roots in turn, the regular, non-hidden files in it and its game folders (a marker of a
-// system among, see systems.FolderCandidates: nothing is opened), by their real paths (paths.Resolve), each once,
-// in lexical order, as the walk finds them. A game folder is never walked into, even when not recursive. When a
-// root is one (a dump unpacked straight into a system's folder), it is yielded with the game folders in it, and
-// its files, the game's own, are not. A root that is a file is yielded itself; one that does not exist or cannot
-// be read, with its reason. A root may be a symlink (mount points often are). Symlinked files are yielded when they
-// point at a regular file; symlinked folders are not followed, so link loops cannot happen. Unless all, a file in a
-// folder is left out, before anything reads it, when no system among may take its name (systems.MayTake): the dump
-// folder of a console no system is for can hold tens of thousands.
-func files(roots []string, recursive bool, among []systems.System, all bool) iter.Seq[entry] {
+// files yields, for each of roots in turn, the regular, non-hidden files in it (in its subfolders too when
+// opts.Recursive) and its game folders (a marker of a system among opts.Systems, see systems.FolderCandidates:
+// nothing is opened), by their real paths (paths.Resolve), each once, in lexical order, as the walk finds them. A
+// game folder is never walked into, even when not recursive. When a root is one (a dump unpacked straight into a
+// system's folder), it is yielded with the game folders in it, and its files, the game's own, are not. A root that
+// is a file is yielded itself; one that does not exist or cannot be read, with its reason. A root may be a symlink
+// (mount points often are). Symlinked files are yielded when they point at a regular file; symlinked folders are not
+// followed, so link loops cannot happen. Unless opts.All, a file in a folder is left out, before anything reads it,
+// when no system may take its name (systems.MayTake): the dump folder of a console no system is for can hold tens
+// of thousands.
+func files(roots []string, opts Options) iter.Seq[entry] {
 	return func(yield func(entry) bool) {
 		seen := map[string]bool{}
 		emit := func(e entry) bool {
@@ -248,6 +269,9 @@ func files(roots []string, recursive bool, among []systems.System, all bool) ite
 			return yield(e)
 		}
 		for _, root := range roots {
+			if opts.stopped() {
+				return
+			}
 			path, err := paths.Resolve(root)
 			if err != nil {
 				path = root
@@ -260,7 +284,7 @@ func files(roots []string, recursive bool, among []systems.System, all bool) ite
 			case err != nil:
 				more = emit(entry{path, SkipReasonUnreadable})
 			case info.IsDir():
-				more = walk(path, recursive, among, all, emit)
+				more = walk(path, opts, emit)
 			default:
 				more = !info.Mode().IsRegular() || emit(entry{path: path})
 			}
@@ -273,11 +297,15 @@ func files(roots []string, recursive bool, among []systems.System, all bool) ite
 
 // walk emits what files yields of the folder root, a real path, and reports whether emit wants more. Each folder
 // is read once, its game folder markers looked for in that listing, in lexical order as filepath.WalkDir would.
-func walk(root string, recursive bool, among []systems.System, all bool, emit func(entry) bool) bool {
+func walk(root string, opts Options, emit func(entry) bool) bool {
 	isGame := func(dir string, entries []fs.DirEntry) bool {
-		return len(systems.FolderCandidatesIn(among, dir, entries)) > 0
+		return len(systems.FolderCandidatesIn(opts.Systems, dir, entries)) > 0
 	}
-	mayTake := systems.MayTake(among)
+	mayTake := systems.MayTake(opts.Systems)
+	scanning := opts.Scanning
+	if scanning == nil {
+		scanning = func(string) {}
+	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return emit(entry{root, SkipReasonUnreadable})
@@ -289,6 +317,10 @@ func walk(root string, recursive bool, among []systems.System, all bool, emit fu
 	var folder func(dir string, entries []fs.DirEntry) bool
 	folder = func(dir string, entries []fs.DirEntry) bool {
 		for _, d := range entries {
+			if opts.stopped() {
+				return false
+			}
+			scanning(dir)
 			path := filepath.Join(dir, d.Name())
 			switch {
 			case strings.HasPrefix(d.Name(), "."):
@@ -301,12 +333,12 @@ func walk(root string, recursive bool, among []systems.System, all bool, emit fu
 					if !emit(entry{path: path}) {
 						return false
 					}
-				case recursive:
+				case opts.Recursive:
 					if !folder(path, inner) {
 						return false
 					}
 				}
-			case rootIsGame || !all && !mayTake(path) || !isRegularFile(path, d):
+			case rootIsGame || !opts.All && !mayTake(path) || !isRegularFile(path, d):
 			default:
 				if d.Type()&fs.ModeSymlink != 0 { // anything else under the resolved root is already its real path
 					resolved, err := paths.Resolve(path)

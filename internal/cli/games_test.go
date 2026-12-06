@@ -1,14 +1,20 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/choices"
@@ -668,5 +674,48 @@ func TestAnEncrypted3DSDumpIsListedAndRefusedToRun(t *testing.T) {
 	r := runEnv(t, env, nil, "--json", "run", dump)
 	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeGameEncrypted {
 		t.Errorf("run: code %d, envelope %+v, want game_encrypted", r.code, d)
+	}
+}
+
+func TestGamesListStopsWhenCancelled(t *testing.T) {
+	dir := gameDir(t)
+	dump := filepath.Join(dir, "dump") // a long walk with no item
+	if err := os.Mkdir(dump, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 500 {
+		if err := os.WriteFile(filepath.Join(dump, strconv.Itoa(i)+".dat"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, long := range []string{"--long=false", "--long"} {
+		before := runtime.NumGoroutine()
+		ctx, cancel := context.WithCancel(t.Context())
+		env := testEnv(testDirs(t))
+		var reads atomic.Int32 // the walk asks the time at every entry it reads (--json): SIGTERM at the 20th
+		env.Now = func() time.Time {
+			if reads.Add(1) == 20 {
+				cancel()
+			}
+			return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		}
+		var out, errOut bytes.Buffer
+		env.Stdout, env.Stderr = &out, &errOut
+		root := NewRootCmd(env)
+		root.SetContext(ctx)
+		code := execute(root, env, []string{"--json", "games", "list", long, dir}, &errOut)
+		cancel()
+		lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+		last := decode(t, lines[len(lines)-1])
+		if code != ExitError || last.OK || last.Error.Code != errs.CodeCancelled {
+			t.Errorf("%s: got code %d, stdout %s", long, code, out.String())
+		}
+		if n := reads.Load(); n > 20 {
+			t.Errorf("%s: the walk read %d entries, want it stopped at the 20th", long, n)
+		}
+		// Every goroutine of the listing has ended when the command returns.
+		if after := runtime.NumGoroutine(); after > before {
+			t.Errorf("%s: %d goroutines before, %d after", long, before, after)
+		}
 	}
 }

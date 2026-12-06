@@ -142,6 +142,15 @@ path given twice) is listed once.
 A path given that does not exist (a disk unplugged) is an item `{"path", "reason": "missing"}`, and one that cannot
 be read `unreadable`, where it comes; the listing goes on with the other paths.
 
+With `--json`, the walk tells where it is, so a client can show it while no item comes (a big folder of no games):
+a progress line of step `scan` with the folder being walked, at most every 250 ms and the first after 250 ms, so a
+quick listing prints none. `progress` stays 0, as the files to come are unknown. Lines may come between items.
+Without `--json`, nothing.
+
+```json
+{"type": "progress", "step": "scan", "item": "/run/media/armada/WD/ROMs/switch2/0100A3D008C5C000", "progress": 0}
+```
+
 Without `--long` only zips are opened, and only their directory: a zip holding one file is listed with the systems
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
 their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
@@ -281,7 +290,7 @@ and items, one per line, with no `type`. A client tells the lines apart by `ok` 
 (progress); any other line is an item.
 
 - Jobs (`emulators install|update`, `games copy|move`, and `run` or `emulators files add` when they install an
-  emulator) print progress lines.
+  emulator) print progress lines, and so does `games list` while it walks (step `scan`).
 - Listings that can be long or slow (`games list`) stream their items, each as soon as it is known, and end with
   `{"ok": true, "data": {"count": N}}`. A listing that fails midway ends with the error envelope instead, so a
   client knows it is incomplete; on SIGTERM it stops at once, the items printed staying, and ends `cancelled`.
@@ -298,7 +307,7 @@ core.
 - One line per whole percent; `progress` stays 0 when the size is unknown. The plugin backend adds its own job ID
   and sequence when relaying them to the frontend (one process per job).
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
-  `run` that installs a missing emulator shows it too. Steps today: `download`.
+  `run` that installs a missing emulator shows it too. Steps today: `download`, `copy`, `scan` (`--json` only).
 
 Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 

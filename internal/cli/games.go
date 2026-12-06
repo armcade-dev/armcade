@@ -54,7 +54,16 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: kinds, All: all}
+			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: kinds, All: all,
+				Done: cmd.Context().Done()}
+			env := env
+			if env.JSON { // the walk reports where it is from its own goroutine, between the items
+				out := &syncWriter{w: env.Stdout}
+				opts.Scanning = scanProgress(out, env.clock())
+				listing := *env
+				listing.Stdout = out
+				env = &listing
+			}
 			if !long {
 				return env.stream(cmd.Context(), []string{"TITLE", "SYSTEMS", "KIND", "PATH"},
 					candidateItems(games.Candidates(args, opts), systems.ID(system)), "no games found")

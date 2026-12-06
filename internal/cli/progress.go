@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sync"
+	"time"
 )
 
 // progressLine is one progress report of a job with --json, printed before its envelope (docs/cli.md#output).
 type progressLine struct {
 	Type     string  `json:"type"`     // always "progress": tells it from the envelope
-	Step     string  `json:"step"`     // "download"
+	Step     string  `json:"step"`     // "download", "copy", "scan"
 	Item     string  `json:"item"`     // what the step works on: an emulator ID
 	Progress float64 `json:"progress"` // 0..1; stays 0 when the total is unknown
 }
@@ -70,4 +72,33 @@ func (c *countingReader) Read(b []byte) (int, error) {
 	c.n += int64(n)
 	c.report(c.n)
 	return n, err
+}
+
+// scanEvery is how often a listing reports the folder its walk is in.
+const scanEvery = 250 * time.Millisecond
+
+// scanProgress returns what tells a listing's walk is alive: given the folder the walk is in as often as it likes, it
+// prints a progress line of step "scan" with that folder, at most every scanEvery and the first only after one, so
+// a quick listing prints none. progress stays 0: how many files are to come is unknown. Lines go to out, which
+// items share from another goroutine (a syncWriter).
+func scanProgress(out io.Writer, now func() time.Time) func(dir string) {
+	last := now()
+	return func(dir string) {
+		if t := now(); t.Sub(last) >= scanEvery {
+			last = t
+			_ = json.NewEncoder(out).Encode(progressLine{Type: "progress", Step: "scan", Item: dir}) // a lost one fails nothing
+		}
+	}
+}
+
+// syncWriter lets two goroutines write lines to w: each json.Encoder.Encode is one Write, so lines never mix.
+type syncWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *syncWriter) Write(b []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(b)
 }
