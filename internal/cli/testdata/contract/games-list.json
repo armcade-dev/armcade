@@ -7,14 +7,16 @@
         "title": "Mario Kart 8 Deluxe",
         "systems": [
           "switch"
-        ]
+        ],
+        "kind": "game"
       },
       {
         "path": "$ROMS/Mario Kart DS (Europe).zip",
         "title": "Mario Kart DS",
         "systems": [
           "nds"
-        ]
+        ],
+        "kind": "game"
       }
     ]
   }

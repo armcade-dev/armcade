@@ -16,6 +16,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 // psxGame writes a BIN/CUE PlayStation game with its .sbi into a new folder and returns it recognised.
@@ -82,6 +83,18 @@ func TestCopyCopiesEveryFileOfTheGame(t *testing.T) {
 	}
 	if n := names(t, dest); len(n) != 3 {
 		t.Errorf("dest holds %v, want the three files only", n)
+	}
+}
+
+func TestCopyOfAnUpdateSaysItsKindAndBase(t *testing.T) {
+	dir := tree(t, map[string][]byte{"MK8D v3.nsp": systemstest.SwitchGame("0100152000022800")})
+	f, err := systems.Recognise(systems.All(), filepath.Join(dir, "MK8D v3.nsp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := roomy().Copy(t.Context(), Of(f, systems.All()), filepath.Join(dir, "copy"))
+	if err != nil || got.Kind != systems.KindUpdate || got.Base != "switch:"+mk8 {
+		t.Errorf("got %+v, %v; want kind update, base switch:%s", got, err, mk8)
 	}
 }
 

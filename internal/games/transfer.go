@@ -18,9 +18,12 @@ import (
 )
 
 // Copied is where a game's files went: Path is the copy of the game's path, Files every copied file, Path first.
+// Kind and Base are the game's.
 type Copied struct {
-	Path  string   `json:"path"`
-	Files []string `json:"files"`
+	Path  string       `json:"path"`
+	Kind  systems.Kind `json:"kind"`
+	Base  string       `json:"base,omitempty"`
+	Files []string     `json:"files"`
 }
 
 // Transfer copies and moves games between folders the caller names. Free and Rename are injected, so tests fake a
@@ -90,7 +93,7 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 
 // targets returns where g's files go in destdir, or already_exists for the first one that is there.
 func targets(g Game, destdir string) (Copied, error) {
-	out := Copied{Files: make([]string, len(g.Files))}
+	out := Copied{Kind: g.Kind, Base: g.Base, Files: make([]string, len(g.Files))}
 	for i, src := range g.Files {
 		dst := filepath.Join(destdir, filepath.Base(src))
 		if _, err := os.Lstat(dst); err == nil {
