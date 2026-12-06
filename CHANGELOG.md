@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Added
 
 - `kind` (`game`, `update`, `dlc`) on `games list` items, `games show` and `games copy|move|remove` results, with
