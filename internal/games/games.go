@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -129,7 +128,9 @@ func Candidates(dir string, opts Options) ([]Candidate, error) {
 	if err != nil {
 		return nil, err
 	}
-	ids := concurrently(paths, func(path string) []systems.ID { return nameSystems(opts.Systems, path) })
+	ids := slices.Collect(ordered(slices.Values(paths), workers(), func(path string) []systems.ID {
+		return nameSystems(opts.Systems, path)
+	}))
 	found := []Candidate{} // [] rather than null in JSON
 	for i, path := range paths {
 		if len(ids[i]) > 0 {
@@ -145,30 +146,6 @@ func Candidates(dir string, opts Options) ([]Candidate, error) {
 	}
 	slices.SortFunc(found, func(a, b Candidate) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
 	return found, nil
-}
-
-// workers bound the files read at once: a zip's directory is a seek and a small read, slow on a microSD or USB
-// disk, so a few in flight hide the latency without flooding the device.
-const workers = 8
-
-// concurrently returns f of each path, in paths' order, calling it from a fixed pool of workers.
-func concurrently[T any](paths []string, f func(string) T) []T {
-	out := make([]T, len(paths))
-	next := make(chan int)
-	var wg sync.WaitGroup
-	for range min(workers, len(paths)) {
-		wg.Go(func() {
-			for i := range next {
-				out[i] = f(paths[i])
-			}
-		})
-	}
-	for i := range paths {
-		next <- i
-	}
-	close(next)
-	wg.Wait()
-	return out
 }
 
 // byTitle orders games by title, without case, then by path.
