@@ -305,8 +305,10 @@ func walk(root string, recursive bool, among []systems.System, emit func(entry) 
 		if err != nil || hidden || rootIsGame || !isRegularFile(path, d) {
 			return nil
 		}
-		if path, err = paths.Resolve(path); err != nil {
-			return nil
+		if d.Type()&fs.ModeSymlink != 0 { // anything else under the resolved root is already its real path
+			if path, err = paths.Resolve(path); err != nil {
+				return nil
+			}
 		}
 		if more = emit(entry{path: path}); !more {
 			return fs.SkipAll

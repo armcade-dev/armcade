@@ -30,6 +30,11 @@ All notable changes to this project are documented in this file. The format is b
   system is an item `{path, reason: "unknown"}`, last; an unreadable file is listed as `unreadable` even without
   `--all`. `no_base_game` is gone: an update or DLC is listed whether its game is there or not.
 
+### Fixed
+
+- `games list` no longer crawls through folders of many files that are not games (a Switch 2 or PS5 dump): a
+  file's real path is looked up only when it is a symlink.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
