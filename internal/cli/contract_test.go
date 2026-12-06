@@ -75,7 +75,6 @@ func TestJSONContract(t *testing.T) {
 		// A path given that is gone is an item where it comes; with --all, the files of no system come last.
 		{"games-list-all", []string{"games", "list", roms, filepath.Join(roms, "gone"), "--long", "--all", "--kind", "game"}},
 		{"games-show", []string{"games", "show", mk8}},
-		{"games-show-many", []string{"games", "show", mk8, filepath.Join(roms, "gone.nsp")}},
 		{"games-copy", []string{"games", "copy", mk8, filepath.Join(roms, "copy")}},
 		{"games-remove", []string{"games", "remove", filepath.Join(roms, "copy", "Mario Kart 8 Deluxe (Europe).nsp")}},
 		{"run-last-none", []string{"run", "--last"}},

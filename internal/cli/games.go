@@ -393,95 +393,50 @@ func (o gameShowOutput) String() string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// gamesShowOutput is games show with several paths: one entry per path, in the order given.
-type gamesShowOutput struct {
-	Games []gameShowEntry `json:"games"`
-}
-
-// gameShowEntry is a game as games show gives it, or why its path could not be shown: one bad path (a file gone,
-// a disk unplugged) does not hide the rest of a library.
-type gameShowEntry struct {
-	*gameShowOutput
-	Path  string      `json:"path"`
-	Error *errs.Error `json:"error,omitempty"`
-}
-
-func (o gamesShowOutput) String() string {
-	rows := make([][]string, len(o.Games))
-	for i, g := range o.Games {
-		if g.Error != nil {
-			rows[i] = []string{"", "", "", g.Error.Message, g.Path}
-			continue
-		}
-		rows[i] = []string{g.Title, string(g.System), g.Emulator, problemsText(g.Problems), g.Path}
-	}
-	return table([]string{"TITLE", "SYSTEM", "EMULATOR", "STATUS", "PATH"}, rows)
-}
-
 func newGamesShowCmd(env *Env) *cobra.Command {
 	return &cobra.Command{
-		Use: "show <path>...",
-		Short: "Show a game: its system, identity, updates and DLC, emulator, settings and what stops it from " +
-			"running; several paths give one entry each",
-		Args: cobra.MinimumNArgs(1),
+		Use:   "show <path>",
+		Short: "Show a game: its system, identity, updates and DLC, emulator, settings and what stops it from running",
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// A game whose system has updates and DLC as files has its folder listed to find them next to it; any
-			// other game is read alone, without opening the rest of its folder.
-			extras := func(g games.Game) []string {
-				found := []string{}
-				if !systems.HasExtras(g.System) || g.Identity == "" {
-					return found
-				}
-				opts := games.Options{Systems: env.systems(), Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC}}
-				for l := range games.List([]string{filepath.Dir(g.Path)}, opts) {
-					if l.Skipped == nil && l.Found.Base == g.Identity {
-						found = append(found, l.Found.Path)
-					}
-				}
-				return found
+			game, err := gameToChoose(env, args[0])
+			if err != nil {
+				return err
 			}
-			show := func(path string) (gameShowOutput, error) {
-				game, err := gameToChoose(env, path)
-				if err != nil {
-					return gameShowOutput{}, err
-				}
-				g := games.Of(game, env.systems())
-				builds, err := env.builds(cmd.Context())
-				if err != nil {
-					return gameShowOutput{}, err
-				}
-				out, err := annotate(g, env.checker(), env.choices(builds))
-				if err != nil {
-					return gameShowOutput{}, err
-				}
-				out.Extras = extras(g)
-				if b, ok := builds.Find(out.Emulator); ok {
-					if out.Settings, err = gameSettings(env, b.Emulator, out.Identity, out.System); err != nil {
-						return gameShowOutput{}, err
-					}
-				}
-				return out, nil
+			g := games.Of(game, env.systems())
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
 			}
-			if len(args) == 1 {
-				out, err := show(args[0])
-				if err != nil {
+			out, err := annotate(g, env.checker(), env.choices(builds))
+			if err != nil {
+				return err
+			}
+			out.Extras = extras(env, g)
+			if b, ok := builds.Find(out.Emulator); ok {
+				if out.Settings, err = gameSettings(env, b.Emulator, out.Identity, out.System); err != nil {
 					return err
 				}
-				return env.Print(out)
-			}
-			out := gamesShowOutput{Games: make([]gameShowEntry, len(args))}
-			for i, path := range args {
-				game, err := show(path)
-				if err != nil {
-					abs, _ := paths.Resolve(path)
-					out.Games[i] = gameShowEntry{Path: cmp.Or(abs, path), Error: asError(err, false)}
-					continue
-				}
-				out.Games[i] = gameShowEntry{gameShowOutput: &game, Path: game.Path}
 			}
 			return env.Print(out)
 		},
 	}
+}
+
+// extras returns the updates and DLC of g in its folder. A game whose system has updates and DLC as files has its
+// folder listed to find them next to it; any other game is read alone, without opening the rest of its folder.
+func extras(env *Env, g games.Game) []string {
+	found := []string{}
+	if !systems.HasExtras(g.System) || g.Identity == "" {
+		return found
+	}
+	opts := games.Options{Systems: env.systems(), Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC}}
+	for l := range games.List([]string{filepath.Dir(g.Path)}, opts) {
+		if l.Skipped == nil && l.Found.Base == g.Identity {
+			found = append(found, l.Found.Path)
+		}
+	}
+	return found
 }
 
 // gameSettings returns the settings a game runs with in e: its own over e's, or e's alone for a game without

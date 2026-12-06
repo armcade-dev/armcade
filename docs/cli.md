@@ -40,10 +40,9 @@ armcade
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing), and with a frontend's core (default: its system's);
 │   │                                             --default forgets it
-│   ├── show <path>...                        v1  what --long says, plus extras, emulator, effective settings,
-│   │                                             what is missing to run;
-│   │                                             several paths: {games: […]}, one entry per path in order, a path
-│   │                                             that cannot be shown as {path, error} (one process for a library)
+│   ├── show <path>                           v1  one game: what --long says, plus extras, emulator, effective
+│   │                                             settings, what is missing to run (a library: games list --long
+│   │                                             and doctor)
 │   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, kind,
 │   │                                             base, files}
 │   ├── move <path> <destdir>                 job: the same, then remove the source; its choice follows it

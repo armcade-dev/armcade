@@ -312,34 +312,13 @@ func TestGamesShow(t *testing.T) {
 	}
 }
 
-// Several paths give one entry each, in order: a path that cannot be shown carries its error and the rest still show.
-func TestGamesShowSeveral(t *testing.T) {
-	dirs := testDirs(t)
+// games show is for one game: a library is read with games list --long and doctor.
+func TestGamesShowTakesOnePath(t *testing.T) {
 	roms := gameDir(t)
 	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
-	gone := filepath.Join(roms, "nope.nsp")
-	var out struct {
-		Games []struct {
-			Path   string      `json:"path"`
-			System string      `json:"system"`
-			Error  *errs.Error `json:"error"`
-		} `json:"games"`
-	}
-	data := decode(t, runIn(t, dirs, "--json", "games", "show", gone, mk8, filepath.Join(roms, "notes.txt")).stdout).Data
-	if err := json.Unmarshal(data, &out); err != nil {
-		t.Fatal(err)
-	}
-	if len(out.Games) != 3 {
-		t.Fatalf("got %d entries, want 3", len(out.Games))
-	}
-	if e := out.Games[0]; e.Error == nil || e.Error.Code != errs.CodeGameMissing || e.Path != gone {
-		t.Errorf("missing game: got %+v", e)
-	}
-	if e := out.Games[1]; e.Error != nil || e.Path != mk8 || e.System != "switch" {
-		t.Errorf("game: got %+v", e)
-	}
-	if e := out.Games[2]; e.Error == nil || e.Error.Code != errs.CodeGameUnknown {
-		t.Errorf("not a game: got %+v", e)
+	r := armcade(t, "--json", "games", "show", mk8, mk8)
+	if d := decode(t, r.stdout); r.code != ExitUsage || d.Error == nil || d.Error.Code != errs.CodeUsage {
+		t.Errorf("got code %d, stdout %s; want usage", r.code, r.stdout)
 	}
 }
 

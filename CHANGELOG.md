@@ -24,6 +24,8 @@ All notable changes to this project are documented in this file. The format is b
   (or the error envelope if it fails midway); no more `data.games`. Files are read on every core
   (`ARMCADE_WORKERS` overrides it); items keep the walk's order, no longer sorted by title. Without `--json`, the
   table shows as it grows.
+- `games show` takes one path again: the many-path form (`{games: […]}`) is gone; a library is read with
+  `games list --long` and `doctor`.
 - `games list` items carry no `extras` (`games show` keeps them) and `skipped` is gone: with `--all`, a file of no
   system is an item `{path, reason: "unknown"}`, last; an unreadable file is listed as `unreadable` even without
   `--all`. `no_base_game` is gone: an update or DLC is listed whether its game is there or not.

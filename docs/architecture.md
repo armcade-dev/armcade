@@ -170,9 +170,10 @@ whole, but commands are not atomic.
 
 ### Sync (plugin)
 
-1. For each folder the user picked: `armcade games list <dir> --long --json`, then `armcade games show <path>…
-   --json` for the games found. Games with `problems` (emulator not installed, system files missing) are shown to
-   the user before their shortcut is added.
+1. For each folder the user picked: `armcade games list <dir> --long --json`; for the library, the folders of its
+   shortcuts at once with `games list <dir>… --long --recursive=false --json`. A game's problems are its own
+   (`problems`: a missing disc key) plus its system's (emulator not installed, system files missing) from one
+   `armcade doctor --json`; they are shown to the user before its shortcut is added.
 2. List Steam's shortcuts whose exe is Armcade's binary and map them to games by the path in their launch options.
    Steam is the source of truth for which shortcuts exist; the CLI stores nothing about them.
 3. For each game without a shortcut:
