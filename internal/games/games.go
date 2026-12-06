@@ -271,54 +271,58 @@ func files(roots []string, recursive bool, among []systems.System, all bool) ite
 	}
 }
 
-// walk emits what files yields of the folder root, a real path, and reports whether emit wants more.
+// walk emits what files yields of the folder root, a real path, and reports whether emit wants more. Each folder
+// is read once, its game folder markers looked for in that listing, in lexical order as filepath.WalkDir would.
 func walk(root string, recursive bool, among []systems.System, all bool, emit func(entry) bool) bool {
-	isGame := func(dir string) bool { return len(systems.FolderCandidates(among, dir)) > 0 }
+	isGame := func(dir string, entries []fs.DirEntry) bool {
+		return len(systems.FolderCandidatesIn(among, dir, entries)) > 0
+	}
 	mayTake := systems.MayTake(among)
-	rootIsGame := isGame(root)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return emit(entry{root, SkipReasonUnreadable})
+	}
+	rootIsGame := isGame(root, entries)
 	if rootIsGame && !emit(entry{path: root}) {
 		return false
 	}
-	more := true
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error { // the callback returns no error
-		if path == root {
-			if err != nil && !rootIsGame {
-				more = emit(entry{root, SkipReasonUnreadable})
-				return fs.SkipAll
-			}
-			return nil
-		}
-		hidden := strings.HasPrefix(d.Name(), ".")
-		if d.IsDir() {
-			if err != nil || hidden {
-				return fs.SkipDir // an unreadable subfolder must not stop the listing
-			}
-			if isGame(path) {
-				more = emit(entry{path: path}) // under the resolved root and not a link: already its real path
-				if !more {
-					return fs.SkipAll
+	var folder func(dir string, entries []fs.DirEntry) bool
+	folder = func(dir string, entries []fs.DirEntry) bool {
+		for _, d := range entries {
+			path := filepath.Join(dir, d.Name())
+			switch {
+			case strings.HasPrefix(d.Name(), "."):
+			case d.IsDir():
+				inner, err := os.ReadDir(path)
+				switch {
+				case err != nil: // an unreadable subfolder must not stop the listing
+				case isGame(path, inner):
+					// Under the resolved root and not a link: already its real path.
+					if !emit(entry{path: path}) {
+						return false
+					}
+				case recursive:
+					if !folder(path, inner) {
+						return false
+					}
 				}
-				return fs.SkipDir
+			case rootIsGame || !all && !mayTake(path) || !isRegularFile(path, d):
+			default:
+				if d.Type()&fs.ModeSymlink != 0 { // anything else under the resolved root is already its real path
+					resolved, err := paths.Resolve(path)
+					if err != nil {
+						continue
+					}
+					path = resolved
+				}
+				if !emit(entry{path: path}) {
+					return false
+				}
 			}
-			if !recursive {
-				return fs.SkipDir
-			}
-			return nil
 		}
-		if err != nil || hidden || rootIsGame || !all && !mayTake(path) || !isRegularFile(path, d) {
-			return nil
-		}
-		if d.Type()&fs.ModeSymlink != 0 { // anything else under the resolved root is already its real path
-			if path, err = paths.Resolve(path); err != nil {
-				return nil
-			}
-		}
-		if more = emit(entry{path: path}); !more {
-			return fs.SkipAll
-		}
-		return nil
-	})
-	return more
+		return true
+	}
+	return folder(root, entries)
 }
 
 func isRegularFile(path string, d fs.DirEntry) bool {

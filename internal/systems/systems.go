@@ -206,10 +206,20 @@ func matchMarker(s System, marker, dir string) (File, bool, error) {
 // FolderCandidates returns the systems among whose markers dir holds, without opening any: what the folder may be,
 // not what it is. It is empty, not nil, when none.
 func FolderCandidates(among []System, dir string) []ID {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return []ID{}
+	}
+	return FolderCandidatesIn(among, dir, entries)
+}
+
+// FolderCandidatesIn is FolderCandidates of dir, whose entries the caller listed already (os.ReadDir): a walk reads
+// each folder once.
+func FolderCandidatesIn(among []System, dir string, entries []fs.DirEntry) []ID {
 	ids := []ID{}
 	for _, s := range among {
 		if fsys, ok := s.(FolderSystem); ok && slices.ContainsFunc(fsys.Markers(), func(m string) bool {
-			return findMarker(dir, m) != ""
+			return markerIn(dir, entries, m) != ""
 		}) {
 			ids = append(ids, s.ID())
 		}
@@ -220,17 +230,28 @@ func FolderCandidates(among []System, dir string) []ID {
 // findMarker returns the path of marker ("PS3_GAME/PARAM.SFO") inside dir, its names compared without case (a dump
 // copied from exFAT or NTFS may differ), or "" when dir does not hold it as a regular file.
 func findMarker(dir, marker string) string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	return markerIn(dir, entries, marker)
+}
+
+// markerIn is findMarker of dir, whose entries are listed already.
+func markerIn(dir string, entries []fs.DirEntry, marker string) string {
 	path := dir
-	for name := range strings.SplitSeq(marker, "/") {
-		entries, err := os.ReadDir(path)
-		if err != nil {
+	for i, name := range strings.Split(marker, "/") {
+		if i > 0 {
+			var err error
+			if entries, err = os.ReadDir(path); err != nil {
+				return ""
+			}
+		}
+		j := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return strings.EqualFold(e.Name(), name) })
+		if j < 0 {
 			return ""
 		}
-		i := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return strings.EqualFold(e.Name(), name) })
-		if i < 0 {
-			return ""
-		}
-		path = filepath.Join(path, entries[i].Name())
+		path = filepath.Join(path, entries[j].Name())
 	}
 	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 		return ""

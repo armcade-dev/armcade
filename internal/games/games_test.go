@@ -139,6 +139,24 @@ func TestWalkLeavesOutFilesNoSystemMayTakeByName(t *testing.T) {
 	}
 }
 
+func TestListGoesOnPastAnUnreadableFolder(t *testing.T) {
+	root := tree(t, map[string][]byte{"A/B.nsp": nil, "C.nsp": systemstest.SwitchGame(mk8)})
+	locked := tree(t, nil)
+	for _, dir := range []string{filepath.Join(root, "A"), locked} {
+		if err := os.Chmod(dir, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	}
+	if _, err := os.ReadDir(locked); err == nil {
+		t.Skip("permissions not enforced (root)")
+	}
+	l := collect(List([]string{root, locked}, Options{Recursive: true, Systems: systems.All()}))
+	if want := []Skipped{{locked, SkipReasonUnreadable}}; len(l.Games) != 1 || !slices.Equal(l.Skipped, want) {
+		t.Errorf("got %+v, want C, then %s unreadable", l, locked)
+	}
+}
+
 func TestListNotRecursive(t *testing.T) {
 	root := tree(t, map[string][]byte{
 		"A.nsp":     systemstest.SwitchGame("0100000000010000"),
