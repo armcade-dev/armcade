@@ -16,6 +16,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/switchfs"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -400,10 +401,65 @@ func TestGamesListIsByNameUnlessLong(t *testing.T) {
 		files[0] != filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp") || size <= 0 {
 		t.Errorf("--long: got %v", long[0])
 	}
-	for _, key := range []string{"emulator", "emulator_choice", "problems"} {
+	for _, key := range []string{"emulator", "emulator_choice", "own"} {
 		if long[0][key] != nil {
-			t.Errorf("--long gives %s: that is games show's", key)
+			t.Errorf("--long gives %s: that is games show's, or a game's own choices", key)
 		}
+	}
+	if string(long[0]["problems"]) != "[]" {
+		t.Errorf("--long: got problems %s, want []: the system's are doctor's", long[0]["problems"])
+	}
+}
+
+// --long gives a game's own problems, those of the file, not its system's.
+func TestGamesListGivesAGamesOwnProblems(t *testing.T) {
+	dir := t.TempDir()
+	iso := filepath.Join(dir, "Blur.iso")
+	disc := systemstest.PS3Disc("BLUS30187", "Blur")
+	copy(disc, []byte{0, 0, 0, 2}) // encrypted regions, as a Redump dump
+	write(t, iso, string(disc))
+	dump := filepath.Join(dir, "Mario Kart 7.3ds")
+	write(t, dump, string(systemstest.NCSD(0x0004000000030800, false)))
+	want := map[string]errs.Code{iso: errs.CodeDiscKeyMissing, dump: errs.CodeGameEncrypted}
+	items, _ := streamed(t, armcade(t, "--json", "games", "list", "--long", dir).stdout)
+	if len(items) != 2 {
+		t.Fatalf("got %v", items)
+	}
+	for _, item := range items {
+		var path string
+		var problems []*errs.Error
+		_ = json.Unmarshal(item["path"], &path)
+		_ = json.Unmarshal(item["problems"], &problems)
+		if len(problems) != 1 || problems[0].Code != want[path] || problems[0].Params["path"] != path {
+			t.Errorf("%s: got problems %+v, want %s", path, problems, want[path])
+		}
+	}
+}
+
+// own marks a game with its own emulator choice or its own settings in the emulator that runs it.
+func TestGamesListMarksAGameWithItsOwnChoices(t *testing.T) {
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	own := func(dirs paths.Dirs) string {
+		t.Helper()
+		items, _ := streamed(t, runIn(t, dirs, "--json", "games", "list", "--long", roms).stdout)
+		if len(items) != 1 {
+			t.Fatalf("got %v", items)
+		}
+		return string(items[0]["own"])
+	}
+	dirs := testDirs(t)
+	if got := own(dirs); got != "" {
+		t.Errorf("nothing chosen: got own %s", got)
+	}
+	runIn(t, dirs, "games", "use", mk8, "eden-nightly")
+	if got := own(dirs); got != "true" {
+		t.Errorf("its own emulator: got own %q", got)
+	}
+	runIn(t, dirs, "games", "use", mk8, "--default")
+	runIn(t, dirs, "config", "set", "--emulator", "eden", "--game", mk8, "render_scale", "3")
+	if got := own(dirs); got != "true" {
+		t.Errorf("its own settings: got own %q", got)
 	}
 }
 

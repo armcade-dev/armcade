@@ -10,7 +10,9 @@
   "files": [
     "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
   ],
-  "size": 113
+  "size": 113,
+  "problems": [],
+  "own": true
 }
 {
   "path": "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp",
@@ -26,7 +28,8 @@
   "files": [
     "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp"
   ],
-  "size": 113
+  "size": 113,
+  "problems": []
 }
 {
   "path": "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp",
@@ -42,7 +45,8 @@
   "files": [
     "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"
   ],
-  "size": 113
+  "size": 113,
+  "problems": []
 }
 {
   "path": "$ROMS/Mario Kart DS (Europe).zip",
@@ -56,7 +60,8 @@
   "files": [
     "$ROMS/Mario Kart DS (Europe).zip"
   ],
-  "size": 198
+  "size": 198,
+  "problems": []
 }
 {
   "ok": true,

@@ -12,7 +12,8 @@
   "files": [
     "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp"
   ],
-  "size": 113
+  "size": 113,
+  "problems": []
 }
 {
   "path": "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp",
@@ -28,7 +29,8 @@
   "files": [
     "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"
   ],
-  "size": 113
+  "size": 113,
+  "problems": []
 }
 {
   "ok": true,

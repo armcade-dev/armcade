@@ -59,8 +59,12 @@ func newGamesListCmd(env *Env) *cobra.Command {
 				return env.stream(cmd.Context(), []string{"TITLE", "SYSTEMS", "KIND", "PATH"},
 					candidateItems(games.Candidates(args, opts), systems.ID(system)), "no games found")
 			}
+			own, err := newOwnership(cmd.Context(), env)
+			if err != nil {
+				return err
+			}
 			return env.stream(cmd.Context(), []string{"TITLE", "SYSTEM", "KIND", "SIZE", "PATH"},
-				gameItems(games.List(args, opts), systems.ID(system)), "no games found")
+				gameItems(games.List(args, opts), systems.ID(system), own), "no games found")
 		},
 	}
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
@@ -97,32 +101,96 @@ func candidateItems(listed iter.Seq[games.Listed[games.Candidate]], system syste
 	}
 }
 
-// gameItem is an item of games list --long: a game, update or DLC.
+// gameItem is an item of games list --long: a game, update or DLC, what stops it from running whatever runs it
+// (its system's problems are doctor's), and whether a game has its own emulator or settings.
 type gameItem struct {
 	games.Game
+	Problems []*errs.Error `json:"problems"`
+	Own      bool          `json:"own,omitempty"`
 }
 
 // gameItems are the items of games list --long, of system alone when one is given; a file not recognised (--all)
-// or a path given that cannot be read comes all the same.
-func gameItems(listed iter.Seq[games.Listed[games.Game]], system systems.ID) iter.Seq2[any, []string] {
-	return func(yield func(any, []string) bool) {
+// or a path given that cannot be read comes all the same. Each game is checked on every core, in order, as it
+// reads the file again (a PS3 ISO's disc key) and its settings; an error ends the stream.
+func gameItems(listed iter.Seq[games.Listed[games.Game]], system systems.ID, own ownership) iter.Seq2[any, []string] {
+	type item struct {
+		v   any
+		row []string
+	}
+	filtered := func(yield func(games.Listed[games.Game]) bool) {
 		for l := range listed {
-			if sk := l.Skipped; sk != nil {
-				if !yield(sk, []string{"", string(sk.Reason), "", "", sk.Path}) {
-					return
-				}
-				continue
-			}
-			g := l.Found
-			if system != "" && g.System != system {
-				continue
-			}
-			row := []string{g.Title, string(g.System), string(g.Kind), strconv.FormatInt(g.Size, 10), g.Path}
-			if !yield(gameItem{g}, row) {
+			if (l.Skipped != nil || system == "" || l.Found.System == system) && !yield(l) {
 				return
 			}
 		}
 	}
+	items := games.Ordered(filtered, func(l games.Listed[games.Game]) item {
+		if sk := l.Skipped; sk != nil {
+			return item{sk, []string{"", string(sk.Reason), "", "", sk.Path}}
+		}
+		g := l.Found
+		owned, err := own.of(g)
+		if err != nil {
+			return item{v: err}
+		}
+		row := []string{g.Title, string(g.System), string(g.Kind), strconv.FormatInt(g.Size, 10), g.Path}
+		return item{gameItem{g, append([]*errs.Error{}, check.Game(g.System, g.Path)...), owned}, row}
+	})
+	return func(yield func(any, []string) bool) {
+		for it := range items {
+			if !yield(it.v, it.row) {
+				return
+			}
+		}
+	}
+}
+
+// ownership tells whether a game has its own emulator choice or settings, from what is read once per listing.
+type ownership struct {
+	home    emulators.Home
+	choice  func(path string, system systems.ID) (bool, error)
+	systems map[systems.ID]choices.Pick // what runs each system's games without a choice of their own
+}
+
+// newOwnership reads the choices once, for a listing.
+func newOwnership(ctx context.Context, env *Env) (ownership, error) {
+	builds, err := env.builds(ctx)
+	if err != nil {
+		return ownership{}, err
+	}
+	chosen := env.choices(builds)
+	o := ownership{home: env.home(), systems: map[systems.ID]choices.Pick{}}
+	if o.choice, err = chosen.OwnChoice(); err != nil {
+		return ownership{}, err
+	}
+	for _, s := range env.systems() {
+		p, ok, err := chosen.SystemPick(s.ID())
+		if err != nil {
+			return ownership{}, err
+		}
+		if ok {
+			o.systems[s.ID()] = p
+		}
+	}
+	return o, nil
+}
+
+// of reports whether g, a game (not an update or DLC), has its own emulator choice, or its own settings in the
+// emulator its system runs it with; a game without identity can have none.
+func (o ownership) of(g games.Game) (bool, error) {
+	if g.Kind != systems.KindGame {
+		return false, nil
+	}
+	if own, err := o.choice(g.Path, g.System); own || err != nil {
+		return own, err
+	}
+	p, ok := o.systems[g.System]
+	if !ok || g.Identity == "" {
+		return false, nil
+	}
+	t := config.GameTarget(p.Build.Emulator.ID(), g.Identity)
+	t.System = g.System
+	return settings.Own(o.home, t)
 }
 
 // parseKinds reads --kind: kinds separated by commas, each game, update or dlc; none for "".

@@ -18,6 +18,10 @@ func workers() int {
 	return runtime.NumCPU()
 }
 
+// Ordered yields f of each value of in, computed on every core (workers) and in in's order: for more work on each
+// item of a listing that reads files, such as checking a game.
+func Ordered[T, R any](in iter.Seq[T], f func(T) R) iter.Seq[R] { return ordered(in, workers(), f) }
+
 // ordered yields f of each value of in, computed by n goroutines at once but yielded in in's order, each as soon as
 // it and every one before it are done. At most 2n values are in flight, so a slow one holds back only a few. When
 // the caller stops early, in stops being read and every goroutine ends before ordered returns.

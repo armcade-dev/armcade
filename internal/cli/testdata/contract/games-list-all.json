@@ -10,7 +10,9 @@
   "files": [
     "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
   ],
-  "size": 113
+  "size": 113,
+  "problems": [],
+  "own": true
 }
 {
   "path": "$ROMS/Mario Kart DS (Europe).zip",
@@ -24,7 +26,8 @@
   "files": [
     "$ROMS/Mario Kart DS (Europe).zip"
   ],
-  "size": 198
+  "size": 198,
+  "problems": []
 }
 {
   "path": "$ROMS/gone",

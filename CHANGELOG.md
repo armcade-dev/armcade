@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format is b
   `base` and `version` (from their content metadata, else a `[v65536]` in their name).
 - `games list <path>...`: several paths, folders or files; a path that does not exist is an item `{path, reason:
   "missing"}` and the listing goes on.
+- `games list --long` items carry `problems`, the file's own (`disc_key_missing`, `game_encrypted`; its system's
+  are in `doctor`), and `own: true` for a game with its own emulator choice or settings.
 
 ### Changed
 

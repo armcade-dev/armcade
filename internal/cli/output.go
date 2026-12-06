@@ -44,8 +44,8 @@ const rowsPerFlush = 50
 
 // stream prints items as they come, each with its row: with --json one JSON line per item and the envelope with
 // their count last (docs/cli.md#output); otherwise a table under header, flushed every rowsPerFlush rows so it
-// shows as it grows, its columns aligned per block, or empty when there is none. When ctx is done, items stops being
-// read (the ones printed stay) and the stream ends cancelled.
+// shows as it grows, its columns aligned per block, or empty when there is none. An item that is an error ends the
+// stream with it. When ctx is done, items stops being read (the ones printed stay) and the stream ends cancelled.
 func (e *Env) stream(ctx context.Context, header []string, items iter.Seq2[any, []string], empty string) error {
 	cancelled := errs.New(errs.CodeCancelled, nil, "cancelled")
 	n := 0
@@ -54,6 +54,9 @@ func (e *Env) stream(ctx context.Context, header []string, items iter.Seq2[any, 
 		if ctx.Err() != nil {
 			_ = w.Flush() // the rows shown stay
 			return cancelled
+		}
+		if err, ok := item.(error); ok {
+			return err
 		}
 		if e.JSON {
 			if err := json.NewEncoder(e.Stdout).Encode(item); err != nil {

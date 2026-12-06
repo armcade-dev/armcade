@@ -34,7 +34,8 @@ armcade
 ├── games
 │   ├── list (ls) <path>... [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all]
 │   │                                         v1  streamed: games by name (nothing opened); --long recognises each
-│   │                                             one: system, kind, identity, base, files, size
+│   │                                             one: system, kind, identity, base, files, size, the
+│   │                                             file's own problems, own (its own emulator or settings)
 │   ├── use <path> <emulator> [--core <c>] | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing), and with a frontend's core (default: its system's);
@@ -160,6 +161,12 @@ their game, and `version`), its `files` (every existing file of the game, `path`
 PlayStation game's `.sbi`) and their `size` in bytes. A caller groups updates and DLC under their game by `base`
 (`games show` lists them as the game's `extras`).
 
+Each `--long` item also has `problems`, empty when none: those of the file itself, whatever runs it
+(`disc_key_missing`, `game_encrypted`); its system's (emulator, core, system files) are per system in `doctor`, so a
+library is read with a few listings and one `doctor`. A game with its own emulator choice (`games use`) or its own
+settings in the emulator its system runs it with (`config set --game`) has `"own": true`; it is left out otherwise.
+The choices are read once per listing; a game's settings file and the file itself again, on every core.
+
 A file of no system is left out; `--all` (which needs `--long`) lists it as `{"path", "reason": "unknown"}`. A file
 that a system takes but that cannot be read is listed as `unreadable` even without `--all`: it may be a game. Both
 come after the games, as a `.bin` comes before the `.cue` that names it: only once every game is known are its files
@@ -176,11 +183,13 @@ is the folder alone and its `size` that of its tree.
 ```json
 {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).cue", "system": "psx", "systems": ["psx"], "title": "CTR",
  "kind": "game", "identity": "psx:SCES-02105",
- "files": ["/…/psx/CTR (Europe).cue", "/…/psx/CTR (Europe).bin", "/…/psx/CTR (Europe).sbi"], "size": 734003200}
+ "files": ["/…/psx/CTR (Europe).cue", "/…/psx/CTR (Europe).bin", "/…/psx/CTR (Europe).sbi"], "size": 734003200,
+ "problems": [], "own": true}
 {"path": "/run/media/armada/USB/switch/MK8D [0100152000022800][v393216].nsp", "system": "switch",
  "systems": ["switch"], "title": "MK8D", "kind": "update", "identity": "switch:0100152000022800",
  "base": "switch:0100152000022000", "version": 393216,
- "files": ["/run/media/armada/USB/switch/MK8D [0100152000022800][v393216].nsp"], "size": 1073741824}
+ "files": ["/run/media/armada/USB/switch/MK8D [0100152000022800][v393216].nsp"], "size": 1073741824,
+ "problems": []}
 {"path": "/run/media/armada/USB/switch/notes.txt", "reason": "unknown"}
 {"ok": true, "data": {"count": 3}}
 ```
@@ -310,8 +319,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_missing` | `path` | The game file does not exist (moved, renamed, disk unplugged) |
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `already_exists` | `path` | The destination folder already has a file of that name (`games copy`, `games move`) |
-| `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games show`; fails `run`) |
-| `game_encrypted` | `path` | A 3DS dump still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games show`; fails `run`) |
+| `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_encrypted` | `path` | A 3DS dump still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games list --long` and `games show`; fails `run`) |
 | `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
 | `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |

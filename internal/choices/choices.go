@@ -132,6 +132,26 @@ func (s Store) read(file string, system systems.ID, source Source) (Pick, bool, 
 	return p, true, nil
 }
 
+// OwnChoice returns whether a game, by path and system, has a choice of its own that still fits (Pick's source is
+// game), as a function for a listing: the games folder is read once, and a game's choice only when it has one.
+func (s Store) OwnChoice() (func(path string, system systems.ID) (bool, error), error) {
+	entries, err := os.ReadDir(s.Games)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	names := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		names[e.Name()] = true
+	}
+	return func(path string, system systems.ID) (bool, error) {
+		if !names[filepath.Base(s.gameFile(path))] {
+			return false, nil
+		}
+		_, ok, err := s.read(s.gameFile(path), system, SourceGame)
+		return ok, err
+	}, nil
+}
+
 // UseForGame makes c run the game at path.
 func (s Store) UseForGame(path string, c Choice) error {
 	return state.Write(s.gameFile(path), c, 0o600)
