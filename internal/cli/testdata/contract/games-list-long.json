@@ -9,6 +9,7 @@
           "switch"
         ],
         "title": "Mario Kart 8 Deluxe",
+        "kind": "game",
         "identity": "switch:0100152000022000",
         "extras": [],
         "files": [
@@ -23,6 +24,7 @@
           "nds"
         ],
         "title": "Mario Kart DS",
+        "kind": "game",
         "identity": "nds:AMCP",
         "extras": [],
         "files": [

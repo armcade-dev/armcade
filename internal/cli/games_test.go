@@ -348,9 +348,9 @@ func listKeys(t *testing.T, r result) []map[string]json.RawMessage {
 func TestGamesListIsByNameUnlessLong(t *testing.T) {
 	dir := gameDir(t)
 	byName := listKeys(t, armcade(t, "--json", "games", "list", dir))
-	if len(byName) != 1 || len(byName[0]) != 3 || byName[0]["path"] == nil || byName[0]["title"] == nil ||
-		byName[0]["systems"] == nil {
-		t.Errorf("by name: got %v, want only path, title and systems", byName)
+	if len(byName) != 1 || len(byName[0]) != 4 || byName[0]["path"] == nil || byName[0]["title"] == nil ||
+		byName[0]["systems"] == nil || string(byName[0]["kind"]) != `"game"` {
+		t.Errorf("by name: got %v, want only path, title, systems and kind", byName)
 	}
 	long := listKeys(t, armcade(t, "--json", "games", "list", dir, "--long"))
 	if len(long) != 1 {

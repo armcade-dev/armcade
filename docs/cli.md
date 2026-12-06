@@ -34,7 +34,7 @@ armcade
 ├── games
 │   ├── list (ls) <dir> [--long] [--recursive] [--system <s>] [--all]
 │   │                                         v1  games by name (nothing opened); --long recognises each one:
-│   │                                             system, identity, files, size, extras
+│   │                                             system, kind, identity, base, files, size, extras
 │   ├── use <path> <emulator> [--core <c>] | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing), and with a frontend's core (default: its system's);
@@ -43,7 +43,8 @@ armcade
 │   │                                             missing to run;
 │   │                                             several paths: {games: […]}, one entry per path in order, a path
 │   │                                             that cannot be shown as {path, error} (one process for a library)
-│   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, files}
+│   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, kind,
+│   │                                             base, files}
 │   ├── move <path> <destdir>                 job: the same, then remove the source; its choice follows it
 │   └── remove <path>                         delete the game's files and forget its choice
 │
@@ -134,16 +135,19 @@ it only for files it does not know yet.
 
 Without `--long` only zips are opened, and only their directory: a zip holding one file is listed with the systems
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
-their extension, with those `systems` (what the name allows, not a verdict) and the `title` of the name.
-`--system <s>` keeps the ones `s` takes.
+their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
+`kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`,
+anything else is a `game`. `--system <s>` keeps the ones `s` takes.
 
 ```json
-{"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"]}
+{"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
+ "kind": "game"}
 ```
 
 With `--long` (`-l`) each one is recognised by content, not only by extension (an `.iso` can be PS2, GameCube, Wii
 or PSP): what is not a game drops out (`--all` lists it as `skipped`, and needs `--long`), updates and DLC go under
-their game's `extras`, and each game says its `files` (every existing file of the game, `path` first: a `.cue`'s
+their game's `extras`, and each game says its `kind` (`game`; `update` or `dlc` with `base`, the identity of their
+game), its `files` (every existing file of the game, `path` first: a `.cue`'s
 tracks, a PlayStation game's `.sbi`) and their `size` in bytes.
 
 A game can be a folder, for systems that dump games as their files (`systems.FolderSystem`). Such a system names
@@ -155,7 +159,7 @@ as `unknown`): its `files` is the folder alone and its `size` that of its tree.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).cue", "system": "psx", "systems": ["psx"], "title": "CTR",
- "identity": "psx:SCES-02105", "extras": [],
+ "kind": "game", "identity": "psx:SCES-02105", "extras": [],
  "files": ["/…/psx/CTR (Europe).cue", "/…/psx/CTR (Europe).bin", "/…/psx/CTR (Europe).sbi"], "size": 734003200}
 ```
 
@@ -175,7 +179,7 @@ updates and DLC as files (Switch); any other game is read alone.
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
 | Multi-disc | Each disc is its own game (no `.m3u` support yet) |
-| Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` |
+| Switch update / DLC | Listed under the base game's `extras` (title ID suffix `000` = base); an XCI needs keys for its ID; without its game in the folder, skipped as `no_base_game` with its `kind` and `base` |
 | Region or revision duplicates | Each file is its own game |
 | Unrecognised file | With `--long`, not listed; `--all` adds `skipped: [{path, reason}]` (`unknown`, `no_base_game`, `unreadable`) |
 | BIOS, keys, firmware | Skipped as `unknown` (they are installed with `emulators files add`) |
@@ -203,6 +207,8 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 - `remove` deletes the files, the game's path first (a folder game with its tree, only once recognised as a game: a
   folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
+- The result says the `kind` copied, moved or removed, and an update's or DLC's `base`; `remove` of a path already
+  gone has no `kind`.
 - `data.path` and `files` are real paths (`<destdir>` through a link is resolved), as `games list` gives them.
 - A folder game is handled only whole and alone: one holding another game folder or a file a system takes by name
   is `holds_games`, and a `<destdir>` inside the game is `usage`. A folder game reached through a symlink is not
@@ -212,7 +218,7 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 
 ```json
 {"type": "progress", "step": "copy", "item": "/run/media/armada/USB/psx/CTR (Europe).chd", "progress": 0.42}
-{"ok": true, "data": {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).chd",
+{"ok": true, "data": {"path": "/run/media/armada/SD/ROMs/psx/CTR (Europe).chd", "kind": "game",
                       "files": ["/run/media/armada/SD/ROMs/psx/CTR (Europe).chd",
                                 "/run/media/armada/SD/ROMs/psx/CTR (Europe).sbi"]}}
 ```

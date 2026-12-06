@@ -1,6 +1,7 @@
 {
   "ok": true,
   "data": {
-    "path": "$ROMS/copy/Mario Kart 8 Deluxe (Europe).nsp"
+    "path": "$ROMS/copy/Mario Kart 8 Deluxe (Europe).nsp",
+    "kind": "game"
   }
 }

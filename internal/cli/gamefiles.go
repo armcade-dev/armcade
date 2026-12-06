@@ -20,9 +20,11 @@ type copiedOutput struct {
 
 func (o copiedOutput) String() string { return o.verb + " to " + o.Path }
 
-// gameRemoveOutput is the game games remove deleted.
+// gameRemoveOutput is the game games remove deleted; its kind is unknown when it was already gone.
 type gameRemoveOutput struct {
-	Path string `json:"path"`
+	Path string       `json:"path"`
+	Kind systems.Kind `json:"kind,omitempty"`
+	Base string       `json:"base,omitempty"`
 }
 
 func (o gameRemoveOutput) String() string { return "removed " + o.Path }
@@ -101,7 +103,7 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			}
 			chosen := env.choices(emulators.Builds{})
 			if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
-				return printForgotten(env, chosen.ForgetGame(path), path)
+				return printForgotten(env, chosen.ForgetGame(path), gameRemoveOutput{Path: path})
 			}
 			game, err := gameToTransfer(env, path)
 			if err != nil {
@@ -114,16 +116,16 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err := games.Remove(g); err != nil {
 				return err
 			}
-			return printForgotten(env, chosen.ForgetGame(game.Path), game.Path)
+			return printForgotten(env, chosen.ForgetGame(game.Path), gameRemoveOutput{game.Path, game.Kind, game.Base})
 		},
 	}
 }
 
-func printForgotten(env *Env, err error, path string) error {
+func printForgotten(env *Env, err error, out gameRemoveOutput) error {
 	if err != nil {
 		return err
 	}
-	return env.Print(gameRemoveOutput{path})
+	return env.Print(out)
 }
 
 // gameToTransfer recognises the file at path: a game, an update or DLC, all of which can be copied and removed.

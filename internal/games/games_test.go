@@ -71,12 +71,14 @@ func TestListGroupsUpdatesAndDLCUnderTheirGame(t *testing.T) {
 		filepath.Join(root, "dlc/MK8D Booster Course Pass.nsp"),
 		filepath.Join(root, "updates/MK8D v3.0.nsp"),
 	}
-	if mk.Identity != "switch:"+mk8 || mk.System != "switch" || !slices.Equal(mk.Extras, wantExtras) {
+	if mk.Identity != "switch:"+mk8 || mk.System != "switch" || mk.Kind != systems.KindGame || mk.Base != "" ||
+		!slices.Equal(mk.Extras, wantExtras) {
 		t.Errorf("got %+v, want identity, system and extras %v", mk, wantExtras)
 	}
 	wantSkipped := []Skipped{
-		{filepath.Join(root, "readme.txt"), SkipReasonUnknown},
-		{filepath.Join(root, "Orphan DLC [0100AAAA00001001].nsp"), SkipReasonNoBaseGame},
+		{Path: filepath.Join(root, "readme.txt"), Reason: SkipReasonUnknown},
+		{Path: filepath.Join(root, "Orphan DLC [0100AAAA00001001].nsp"), Reason: SkipReasonNoBaseGame,
+			Kind: systems.KindDLC, Base: "switch:0100AAAA00000000"},
 	}
 	if !slices.Equal(l.Skipped, wantSkipped) {
 		t.Errorf("skipped %v, want %v", l.Skipped, wantSkipped)
@@ -196,8 +198,8 @@ func TestListGivesAGameFolderAsOneGameWithoutWalkingIntoIt(t *testing.T) {
 		if !recursive {
 			continue
 		}
-		for _, sk := range []Skipped{{filepath.Join(root, "PS3/Patch"), SkipReasonUnknown},
-			{filepath.Join(root, "PS3/Broken"), SkipReasonUnreadable}} {
+		for _, sk := range []Skipped{{Path: filepath.Join(root, "PS3/Patch"), Reason: SkipReasonUnknown},
+			{Path: filepath.Join(root, "PS3/Broken"), Reason: SkipReasonUnreadable}} {
 			if !slices.Contains(l.Skipped, sk) {
 				t.Errorf("want %+v skipped, not walked into: %+v", sk, l.Skipped)
 			}
@@ -211,7 +213,7 @@ func TestCandidatesListAGameFolderOnce(t *testing.T) {
 		"Blur (Europe)/PS3_GAME/USRDIR/game.nsp": nil,
 	})
 	got, err := Candidates(root, Options{Recursive: true, Systems: []systems.System{systems.Switch{}, folders{}}})
-	want := []Candidate{{filepath.Join(root, "Blur (Europe)"), "Blur", []systems.ID{"folders"}}}
+	want := []Candidate{{filepath.Join(root, "Blur (Europe)"), "Blur", []systems.ID{"folders"}, systems.KindGame, ""}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
 	}
@@ -261,12 +263,40 @@ func TestCandidatesListByNameWithoutReadingContent(t *testing.T) {
 	})
 	got, err := Candidates(dir, Options{Recursive: true, Systems: systems.All()})
 	want := []Candidate{
-		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}},
+		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}, systems.KindGame, ""},
 		{filepath.Join(dir, "b/Patapon (Europe).chd"), "Patapon",
-			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID}},
+			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID}, systems.KindGame, ""},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestCandidatesTellASwitchKindByName(t *testing.T) {
+	dir := tree(t, map[string][]byte{
+		"MK8D [0100152000022800][v65536].nsp": nil,
+		"Pass [0100152000023001][v0].nsp":     nil,
+		"MK8D [0100152000022000][v0].nsp":     nil,
+		"MK8D.nsp":                            nil,
+	})
+	got, err := Candidates(dir, Options{Systems: systems.All()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "switch:" + mk8
+	want := map[string][2]string{
+		"MK8D [0100152000022800][v65536].nsp": {string(systems.KindUpdate), base},
+		"Pass [0100152000023001][v0].nsp":     {string(systems.KindDLC), base},
+		"MK8D [0100152000022000][v0].nsp":     {string(systems.KindGame), ""},
+		"MK8D.nsp":                            {string(systems.KindGame), ""},
+	}
+	for _, c := range got {
+		if w := want[filepath.Base(c.Path)]; string(c.Kind) != w[0] || c.Base != w[1] {
+			t.Errorf("%s: got kind %q, base %q; want %q, %q", c.Path, c.Kind, c.Base, w[0], w[1])
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("got %d candidates, want %d", len(got), len(want))
 	}
 }
 
@@ -280,8 +310,8 @@ func TestCandidatesScreensZips(t *testing.T) {
 	})
 	opts := Options{Systems: systems.All()}
 	want := []Candidate{
-		{filepath.Join(dir, "Mario Kart DS.zip"), "Mario Kart DS", []systems.ID{systems.NDSID}},
-		{filepath.Join(dir, "Nintendogs.nds"), "Nintendogs", []systems.ID{systems.NDSID}},
+		{filepath.Join(dir, "Mario Kart DS.zip"), "Mario Kart DS", []systems.ID{systems.NDSID}, systems.KindGame, ""},
+		{filepath.Join(dir, "Nintendogs.nds"), "Nintendogs", []systems.ID{systems.NDSID}, systems.KindGame, ""},
 	}
 	for range 2 {
 		got, err := Candidates(dir, opts)
@@ -328,7 +358,7 @@ func TestListGivesAGamesFilesAndSize(t *testing.T) {
 		t.Errorf("got files %v, size %d, systems %v; want %v, %d, %v", g.Files, g.Size, g.Systems, want, size,
 			wantSystems)
 	}
-	if want := []Skipped{{filepath.Join(dir, "other.sbi"), SkipReasonUnknown}}; !slices.Equal(l.Skipped, want) {
+	if want := []Skipped{{Path: filepath.Join(dir, "other.sbi"), Reason: SkipReasonUnknown}}; !slices.Equal(l.Skipped, want) {
 		t.Errorf("skipped %+v, want only %+v: a game's own files are not skipped", l.Skipped, want)
 	}
 }

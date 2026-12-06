@@ -23,24 +23,31 @@ type Game struct {
 	System   systems.ID   `json:"system"`
 	Systems  []systems.ID `json:"systems"` // the systems its name allows, as Candidate's
 	Title    string       `json:"title"`
+	Kind     systems.Kind `json:"kind"`
 	Identity string       `json:"identity,omitempty"`
+	Base     string       `json:"base,omitempty"` // an update's or DLC's game identity
 	Extras   []string     `json:"extras"`
 	Files    []string     `json:"files"` // every existing file of the game, Path first: a .cue's tracks, its .sbi
 	Size     int64        `json:"size"`  // bytes of Files
 }
 
 // Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
-// directory alone).
+// directory alone). Its kind is what the name tells: a Switch title ID in brackets, else game.
 type Candidate struct {
 	Path    string       `json:"path"`
 	Title   string       `json:"title"`
 	Systems []systems.ID `json:"systems"`
+	Kind    systems.Kind `json:"kind"`
+	Base    string       `json:"base,omitempty"`
 }
 
-// Skipped is a file that is not listed as a game, and why.
+// Skipped is a file that is not listed as a game, and why; a recognised one says its kind (an update without its
+// game, with that game's identity).
 type Skipped struct {
-	Path   string     `json:"path"`
-	Reason SkipReason `json:"reason"`
+	Path   string       `json:"path"`
+	Reason SkipReason   `json:"reason"`
+	Kind   systems.Kind `json:"kind,omitempty"`
+	Base   string       `json:"base,omitempty"`
 }
 
 // SkipReason is why a file is not listed as a game.
@@ -78,7 +85,7 @@ func List(dir string, opts Options) (Listing, error) {
 		f, err := systems.Recognise(opts.Systems, path)
 		switch {
 		case err != nil:
-			listing.Skipped = append(listing.Skipped, Skipped{path, reason(err)})
+			listing.Skipped = append(listing.Skipped, Skipped{Path: path, Reason: reason(err)})
 		case f.Kind == systems.KindGame:
 			listing.Games = append(listing.Games, Of(f, opts.Systems))
 		default:
@@ -105,7 +112,11 @@ func Candidates(dir string, opts Options) ([]Candidate, error) {
 	found := []Candidate{} // [] rather than null in JSON
 	for i, path := range paths {
 		if len(ids[i]) > 0 {
-			found = append(found, Candidate{Path: path, Title: titles.Clean(path), Systems: ids[i]})
+			c := Candidate{Path: path, Title: titles.Clean(path), Systems: ids[i], Kind: systems.KindGame}
+			if slices.Contains(c.Systems, systems.SwitchID) {
+				c.Kind, c.Base = systems.SwitchNameKind(path)
+			}
+			found = append(found, c)
 		}
 	}
 	slices.SortFunc(found, func(a, b Candidate) int { return byTitle(a.Title, a.Path, b.Title, b.Path) })
@@ -147,8 +158,8 @@ func Of(f systems.File, among []systems.System) Game {
 	files, size := unit(f)
 	return Game{
 		Path: f.Path, System: f.System, Systems: nameSystems(among, f.Path),
-		Title:    cmp.Or(f.Title, titles.Clean(f.Path)),
-		Identity: f.Identity, Extras: []string{}, Files: files, Size: size,
+		Title: cmp.Or(f.Title, titles.Clean(f.Path)), Kind: f.Kind,
+		Identity: f.Identity, Base: f.Base, Extras: []string{}, Files: files, Size: size,
 	}
 }
 
@@ -188,7 +199,7 @@ func attach(games []Game, extras []systems.File) []Skipped {
 			}
 		}
 		if !found {
-			orphans = append(orphans, Skipped{x.Path, SkipReasonNoBaseGame})
+			orphans = append(orphans, Skipped{Path: x.Path, Reason: SkipReasonNoBaseGame, Kind: x.Kind, Base: x.Base})
 		}
 	}
 	return orphans

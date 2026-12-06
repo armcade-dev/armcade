@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `kind` (`game`, `update`, `dlc`) on `games list` items, `games show`, `games copy|move|remove` results and
+  `skipped` entries of a recognised file, with `base`, the game's identity, for an update or DLC. Without `--long`
+  it is what the name tells: a Switch title ID in brackets, else `game`.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

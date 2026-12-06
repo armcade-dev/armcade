@@ -211,3 +211,16 @@ func fileNameTitleID(path string) (uint64, bool) {
 	id, err := strconv.ParseUint(m[1], 16, 64)
 	return id, err == nil
 }
+
+// SwitchNameKind returns the kind, and an update's or DLC's base identity, that a Switch file's name tells by its
+// bracketed title ID, for listings that open nothing; KindGame when the name tells none.
+func SwitchNameKind(path string) (kind Kind, base string) {
+	id, ok := fileNameTitleID(path)
+	if !ok {
+		return KindGame, ""
+	}
+	if kind, baseID := titleKind(id); kind != KindGame {
+		return kind, switchIdentity(baseID)
+	}
+	return KindGame, ""
+}
