@@ -237,14 +237,14 @@ Copies keep working when the originals move or their card is out; the user's ori
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
    key, required, what it accepts) and the user says which path is which. A key the emulator does not read is
    `system_file_unknown`; a path that cannot be what its key says (a folder as `prod_keys`, a firmware without NCAs)
-   is `invalid_file`. NCA names carry no version: a firmware's stays "unknown" unless a known-hash table gives it,
-   and `firmware_outdated` is only raised with both versions known.
+   is `invalid_file`. NCA names carry no version, so armcade does not
+   compare the firmware's with the keys'.
 2. **Install** through the emulator (`SystemFilesUser`), replacing what it had under that key. Eden: the keys
    are copied as `keys/prod.keys` and `keys/title.keys`; the firmware's NCAs (from a folder, or extracted from a zip:
    flat, by base name, at most 4 GiB) replace `nand/system/Contents/registered/`, built aside and swapped in, so a
    failed install leaves the old firmware.
 3. **Check** what the emulator has in its own folders, which is what it reads (`emulators files list <e>`,
-   `emulators list`, `games list`, before each `run`) → `system_files_missing` / `firmware_outdated`. Requirements
+   `emulators list`, `games list`, before each `run`) → `system_files_missing`. Requirements
    can depend on the game (a DSi BIOS only for DSi games).
 
 Never logged, never uploaded.

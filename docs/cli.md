@@ -214,7 +214,7 @@ What runs a game is not in the listing, as it depends on the device and not on t
 `systems use`); for a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
 system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
 recommended core (`emulators list` gives them). Its `problems` list what `run` would have to solve or fail on today
-(`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`, `firmware_outdated`;
+(`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`;
 `emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
 `install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see
@@ -343,7 +343,6 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `version_invalid` | `version` | A version name that cannot name a file |
 | `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
-| `firmware_outdated` | `emulator`, `keys_version`, `firmware_version` | Only when both versions are known |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |
 | `setting_differs` | `key`, `values` (by system) | A setting the emulator's systems hold differently, read without `--system` |
 | `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
