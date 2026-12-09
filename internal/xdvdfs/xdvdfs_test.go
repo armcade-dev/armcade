@@ -1,0 +1,105 @@
+package xdvdfs
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"io"
+	"io/fs"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
+)
+
+// after is a disc whose first bytes, up to at, are not r's: the DVD-Video partition before a whole disc's game.
+type after struct {
+	r  io.ReaderAt
+	at int64
+}
+
+func (a after) ReadAt(p []byte, off int64) (int, error) {
+	if off < a.at {
+		clear(p)
+		return len(p), nil
+	}
+	return a.r.ReadAt(p, off-a.at)
+}
+
+func TestFile(t *testing.T) {
+	xiso := bytes.NewReader(systemstest.XISO("default.xbe", []byte("an executable")))
+	for name, disc := range map[string]io.ReaderAt{"an xiso": xiso, "a whole disc": after{xiso, 0x18300000}} {
+		im, err := Open(disc)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		f, err := im.File("DEFAULT.XBE")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got, err := io.ReadAll(f); err != nil || string(got) != "an executable" {
+			t.Errorf("%s: read %q, %v", name, got, err)
+		}
+		if _, err := im.File("Media"); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: a folder read as a file: %v", name, err)
+		}
+		if _, err := im.File("missing.txt"); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: a missing file: %v", name, err)
+		}
+	}
+}
+
+// An entry that does not fit in the directory, by where it is or by its name's length, hides no other.
+func TestFileIsFoundPastEntriesThatDoNotFit(t *testing.T) {
+	const last = 2048 - 16 // an entry at the directory's end, with room for a name of two bytes
+	for name, damage := range map[string]func(root []byte){
+		"a subtree past the directory's end": func(root []byte) {
+			binary.LittleEndian.PutUint16(root[2:], 0x4000) // Media's right subtree
+		},
+		"a name longer than the directory": func(root []byte) {
+			binary.LittleEndian.PutUint16(root[2:], last/4)
+			clear(root[last:])
+			root[last+12], root[last+13] = 0x20, 0xFF
+		},
+	} {
+		img := systemstest.XISO("default.xbe", []byte("an executable"))
+		damage(img[33*2048 : 34*2048])
+		im, err := Open(bytes.NewReader(img))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, err := im.File("default.xbe"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestOpenRefusesWhatIsNoImage(t *testing.T) {
+	looped := systemstest.XISO("default.xbe", nil)
+	root := looped[33*2048:]
+	root[0], root[1], root[2], root[3] = 5, 0, 5, 0 // both subtrees of Media are the boot file's entry
+	root[20], root[21], root[22], root[23] = 5, 0, 0, 0
+	for name, data := range map[string][]byte{
+		"empty":                     nil,
+		"another disc":              systemstest.PS2Disc("SLUS_200.62"),
+		"a cut descriptor":          systemstest.XISO("default.xbe", nil)[:32*2048+10],
+		"a root larger than any is": largeRoot(),
+	} {
+		if _, err := Open(bytes.NewReader(data)); !errors.Is(err, ErrFormat) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	im, err := Open(bytes.NewReader(looped))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := im.File("missing.txt"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a tree that loops: %v", err)
+	}
+}
+
+// largeRoot returns an image whose descriptor says its root directory is 16 MiB.
+func largeRoot() []byte {
+	img := systemstest.XISO("default.xbe", nil)
+	binary.LittleEndian.PutUint32(img[32*2048+24:], 16<<20)
+	return img
+}
