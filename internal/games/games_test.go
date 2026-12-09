@@ -429,7 +429,8 @@ func TestCandidatesListByNameWithoutReadingContent(t *testing.T) {
 	want := []Candidate{
 		{filepath.Join(dir, "a.nsp"), "a", []systems.ID{systems.SwitchID}, systems.KindGame, "", nil},
 		{filepath.Join(dir, "b/Patapon (Europe).chd"), "Patapon",
-			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID}, systems.KindGame, "", nil},
+			[]systems.ID{systems.PS2ID, systems.PSPID, systems.PSXID, systems.SegaCDID, systems.DreamcastID, systems.XboxID},
+			systems.KindGame, "", nil},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v; want %+v", got, want)

@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -33,6 +35,11 @@ type buildbot struct {
 	got   []string
 	index string            // the buildbot's .index-extended
 	cores map[string][]byte // its zips, by name
+	// releases are hakuX-lr's, newest first, as GitHub lists them; its files are in cores too. listed counts the
+	// times they were asked for, and down makes GitHub refuse.
+	releases []string
+	listed   int
+	down     bool
 }
 
 func newBuildbot(t *testing.T) *buildbot {
@@ -111,7 +118,7 @@ func (b *buildbot) downloads() []string {
 func (b *buildbot) env(t *testing.T) *Env {
 	t.Helper()
 	env := testEnv(testDirs(t))
-	env.HTTP, env.Buildbot = b.srv.Client(), b.srv.URL
+	env.HTTP, env.Buildbot, env.Releases = b.srv.Client(), b.srv.URL, b.srv.URL
 	appImage := catalog.Install{Type: catalog.InstallTypeAppImage, Origins: []catalog.Origin{{Type: "forgejo",
 		URL: b.srv.URL, Repo: "libretro/retroarch",
 		Files: map[platform.Arch]*regexp.Regexp{env.Arch: regexp.MustCompile(`^RetroArch\.AppImage$`)}}}}
@@ -250,6 +257,160 @@ func TestEmulatorsInstallRefusesACoreItCannotInstall(t *testing.T) {
 		if got := decode(t, lastLine(r.stdout)); got.Error == nil || got.Error.Code != tt.code {
 			t.Errorf("%s: got %q, want %s", name, r.stdout, tt.code)
 		}
+	}
+}
+
+// release publishes version of hakuX-lr in its own project's releases, newer than any there: its archive for the
+// device, holding the core and its .info, and the checksum sum gives of it, or none when sum gives "".
+func (b *buildbot) release(version string, sum func(archive []byte) string) {
+	arch := platform.Current()
+	name := "hakux-lr-" + version + "-" + string(arch) + ".tar.gz"
+	archive := emulatorstest.TarGz(
+		emulatorstest.TarFile{Name: "lib/libretro/hakux-lr_libretro.so", Data: emulatorstest.ELF(arch)},
+		emulatorstest.TarFile{Name: "lib/libretro/hakux-lr_libretro.info", Data: []byte("corename = hakuX-lr " + version)})
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.releases == nil {
+		b.mux.HandleFunc("GET /repos/portare-ch/hakuX-lr/releases", func(w http.ResponseWriter, _ *http.Request) {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			b.listed++
+			if b.down {
+				http.Error(w, "rate limited", http.StatusForbidden)
+				return
+			}
+			_, _ = io.WriteString(w, "["+strings.Join(b.releases, ",")+"]")
+		})
+		b.serve("/hakux/{file}", func(w http.ResponseWriter, r *http.Request) {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			file, ok := b.cores[r.PathValue("file")]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write(file)
+		})
+	}
+	asset := func(name string) string {
+		return fmt.Sprintf(`{"name": %q, "browser_download_url": %q}`, name, b.srv.URL+"/hakux/"+name)
+	}
+	assets := asset(name)
+	b.cores[name] = archive
+	if hex := sum(archive); hex != "" {
+		b.cores[name+".sha256"] = []byte(hex + "  " + name + "\n")
+		assets += "," + asset(name+".sha256")
+	}
+	b.releases = append([]string{fmt.Sprintf(`{"tag_name": "linux-v%s", "assets": [%s]}`, version, assets)},
+		append([]string{`{"tag_name": "nightly-2026-12-03", "prerelease": true, "assets": []}`}, b.releases...)...)
+}
+
+func sha256Of(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// update runs emulators update and returns RetroArch's cores, by ID.
+func (b *buildbot) update(t *testing.T, env *Env) map[string]coreUpdate {
+	t.Helper()
+	r := runEnv(t, env, nil, "--json", "emulators", "update")
+	var out updateOutput
+	if err := json.Unmarshal(decode(t, lastLine(r.stdout)).Data, &out); err != nil || len(out.Frontends) != 1 ||
+		out.Frontends[0].Error != nil {
+		t.Fatalf("update: %s", r.stdout)
+	}
+	cores := map[string]coreUpdate{}
+	for _, c := range out.Frontends[0].Cores {
+		cores[c.Core] = c
+	}
+	return cores
+}
+
+func TestACoreOfItsOwnProjectInstallsFromItsReleasesCheckedAndUpdates(t *testing.T) {
+	b := newBuildbot(t)
+	env := b.env(t)
+	b.release("0.39.1", sha256Of)
+	r := runEnv(t, env, nil, "--json", "emulators", "install", "retroarch", "--core", "hakux-lr")
+	if out := installed(t, r); len(out.Cores) != 1 || out.Cores[0].ID != "hakux-lr" || out.Cores[0].Version != "0.39.1" {
+		t.Fatalf("installed %+v: %s", out, r.stdout)
+	}
+	if slices.ContainsFunc(b.downloads(), func(path string) bool { return strings.Contains(path, "/nightly/") }) {
+		t.Errorf("downloads %v: nothing of the buildbot's cores is needed", b.downloads())
+	}
+	kept := func(when string) {
+		t.Helper()
+		if path, err := env.cores(emulators.RetroArch{}).Path("hakux-lr"); err != nil || !strings.Contains(path, "hakux-lr-0.39.1-") {
+			t.Errorf("%s: %s, %v; want 0.39.1 kept", when, path, err)
+		}
+	}
+
+	b.release("0.40.0", func([]byte) string { return sha256Of([]byte("another file")) })
+	if got := b.update(t, env)["hakux-lr"]; got.Updated || got.Latest != "0.40.0" || got.Error == nil ||
+		got.Error.Code != errs.CodeInvalidFile || got.Error.Params["file"] == nil {
+		t.Errorf("an archive that does not match its checksum: %+v, want %s of its file", got, errs.CodeInvalidFile)
+	}
+	kept("after an archive that does not match its checksum")
+
+	b.release("0.40.1", sha256Of)
+	b.mu.Lock()
+	delete(b.cores, "hakux-lr-0.40.1-"+string(env.Arch)+".tar.gz.sha256")
+	b.mu.Unlock()
+	if got := b.update(t, env)["hakux-lr"]; got.Updated || got.Error == nil || got.Error.Code != errs.CodeDownloadFailed {
+		t.Errorf("a checksum that cannot be read: %+v, want %s", got, errs.CodeDownloadFailed)
+	}
+	kept("after a checksum that cannot be read")
+
+	b.release("0.40.2", sha256Of)
+	b.mu.Lock()
+	b.listed = 0
+	b.mu.Unlock()
+	want := coreUpdate{Core: "hakux-lr", Current: "0.39.1", Latest: "0.40.2", Updated: true}
+	if got := b.update(t, env)["hakux-lr"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("update: %+v, want %+v", got, want)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.listed != 1 {
+		t.Errorf("its releases were listed %d times, want once", b.listed)
+	}
+}
+
+// A release still without its checksum, or without a build for the device, is not the core missing: armcade knows
+// it, its project has no build of it.
+func TestACoreItsProjectHasNoBuildOfIsBuildUnavailable(t *testing.T) {
+	b := newBuildbot(t)
+	env := b.env(t)
+	b.release("0.39.1", func([]byte) string { return "" })
+	r := runEnv(t, env, nil, "--json", "emulators", "install", "retroarch", "--core", "hakux-lr")
+	got := decode(t, lastLine(r.stdout))
+	if got.Error == nil || got.Error.Code != errs.CodeBuildUnavailable || got.Error.Params["emulator"] != "retroarch" ||
+		got.Error.Params["core"] != "hakux-lr" || got.Error.Params["version"] != "0.39.1" {
+		t.Errorf("got %s, want %s of retroarch's hakux-lr 0.39.1", r.stdout, errs.CodeBuildUnavailable)
+	}
+}
+
+// One core's upstream failing is that core's error: the others are checked and updated all the same.
+func TestUpdateGoesOnPastACoreWhoseOriginFails(t *testing.T) {
+	b := newBuildbot(t)
+	env := b.env(t)
+	b.release("0.39.1", sha256Of)
+	r := runEnv(t, env, nil, "--json", "emulators", "install", "retroarch", "--core", "2048", "--core", "hakux-lr",
+		"--core", "swanstation")
+	if out := installed(t, r); len(out.Cores) != 3 {
+		t.Fatalf("installed %s", r.stdout)
+	}
+	b.set("2026-12-05 00000000 swanstation_libretro.so.zip\n2026-12-05 00000000 2048_libretro.so.zip\n", "", nil)
+	b.mu.Lock()
+	b.down = true
+	b.mu.Unlock()
+	got := b.update(t, env)
+	for _, core := range []string{"2048", "swanstation"} {
+		if c := got[core]; !c.Updated || c.Latest != "2026-12-05" || c.Error != nil {
+			t.Errorf("%s: %+v, want updated", core, c)
+		}
+	}
+	if c := got["hakux-lr"]; c.Updated || c.Current != "0.39.1" || c.Error == nil || c.Error.Code != errs.CodeDownloadFailed {
+		t.Errorf("hakux-lr: %+v, want its own %s", c, errs.CodeDownloadFailed)
 	}
 }
 

@@ -142,18 +142,32 @@ func Resolve(ctx context.Context, client *http.Client, id string, entry catalog.
 	if !ok {
 		return Build{}, unavailable(version)
 	}
-	pattern := origin.Files[arch]
-	releases, err := For(origin, client)
+	r, asset, ok, err := find(ctx, client, origin, arch, version)
 	if err != nil {
 		return Build{}, err
 	}
-	r, err := releases.Release(ctx, version)
-	if err != nil {
-		return Build{}, err
-	}
-	asset, ok := r.Find(pattern)
 	if !ok {
 		return Build{}, unavailable(r.Version)
 	}
 	return Build{Version: r.Version, URL: asset.URL}, nil
+}
+
+// find returns origin's release at version (its latest when "") and the file it holds for arch; ok is false when it
+// holds none.
+func find(ctx context.Context, client *http.Client, origin catalog.Origin, arch platform.Arch, version string) (
+	Release, Asset, bool, error) {
+	releases, err := For(origin, client)
+	if err != nil {
+		return Release{}, Asset{}, false, err
+	}
+	r, err := releases.Release(ctx, version)
+	if err != nil {
+		return Release{}, Asset{}, false, err
+	}
+	pattern := origin.Files[arch]
+	if pattern == nil {
+		return r, Asset{}, false, nil
+	}
+	asset, ok := r.Find(pattern)
+	return r, asset, ok, nil
 }

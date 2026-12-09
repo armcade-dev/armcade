@@ -226,6 +226,7 @@
     "segacd": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "sega32x": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "dreamcast": {"aarch64": "retroarch", "x86_64": "retroarch"},
+    "xbox": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "pcengine": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "atari2600": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "atari7800": {"aarch64": "retroarch", "x86_64": "retroarch"},

@@ -2,6 +2,8 @@ package systems
 
 import (
 	"encoding/binary"
+	"errors"
+	"os"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
@@ -56,9 +58,27 @@ func TestXboxAmongTheOtherDiscs(t *testing.T) {
 		if file == "halo.chd" {
 			data = systemstest.CHD(data, "")
 		}
-		f, err := Recognise(append(All(), Xbox{}), write(t, file, data))
+		f, err := Recognise(All(), write(t, file, data))
 		if err != nil || f.System != XboxID {
 			t.Errorf("%s: got %+v, %v", file, f, err)
 		}
+	}
+}
+
+// A whole disc starts with the DVD-Video partition a player sees, an ISO 9660 volume the systems tried first read:
+// none takes it, and the game partition after it is the Xbox's.
+func TestAWholeXboxDiscIsNoOtherConsoles(t *testing.T) {
+	path := write(t, "halo.iso", systemstest.ISO("", map[string]string{"VIDEO_TS/VIDEO_TS.IFO": "DVDVIDEO-VMG"}))
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteAt(systemstest.XboxDisc(0x4D530004, "Halo"), 0x18300000) // sparse: the gap takes no room
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Recognise(All(), path)
+	if err != nil || got.System != XboxID || got.Identity != "xbox:4D530004" {
+		t.Errorf("got %+v, %v", got, err)
 	}
 }

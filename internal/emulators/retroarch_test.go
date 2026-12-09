@@ -1,6 +1,7 @@
 package emulators
 
 import (
+	"bytes"
 	"maps"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/platform"
 )
 
 func retroarchHome(t *testing.T) Home {
@@ -78,6 +80,44 @@ video_shader_dir = "/data/retroarch/shaders"
 	for _, dir := range []string{"system", "saves", "states", "config"} {
 		if info, err := os.Stat(filepath.Join(root, dir)); err != nil || !info.IsDir() {
 			t.Errorf("%s folder: %v", dir, err)
+		}
+	}
+}
+
+// The buildbot's info.zip knows no core of another origin: Prepare gives RetroArch the .info such a core brings,
+// again after info/ is unpacked anew, and never creates info/, which would pass for the resource.
+func TestRetroArchPrepareCopiesTheInfoACoreBrings(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	s := CoresOf(RetroArch{}, home, platform.Current())
+	if _, err := s.Install("hakux-lr", bytes.NewReader(coreTar(s.Arch)), "0.39.1"); err != nil {
+		t.Fatal(err)
+	}
+	info := filepath.Join(home.Data, "retroarch", "info")
+	prepare := func() {
+		t.Helper()
+		if err := (RetroArch{}).Prepare(home); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prepare()
+	if exists(info) {
+		t.Fatal("info/ created before its resource is installed")
+	}
+	for _, held := range []string{"", "an older one"} { // unpacked anew, then a copy of another version
+		if err := os.MkdirAll(info, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if held != "" {
+			if err := os.WriteFile(filepath.Join(info, "hakux-lr_libretro.info"), []byte(held), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		prepare()
+		if got := readFile(t, filepath.Join(info, "hakux-lr_libretro.info")); got != "corename" {
+			t.Errorf("info/ holding %q: its .info is %q", held, got)
+		}
+		if err := os.RemoveAll(info); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

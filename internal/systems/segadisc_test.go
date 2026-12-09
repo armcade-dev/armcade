@@ -164,7 +164,7 @@ func TestDiscsOfTheOtherSystemsAreStillTheirs(t *testing.T) {
 
 func TestCandidatesOfTheClassicSystems(t *testing.T) {
 	for path, want := range map[string][]ID{
-		"/roms/g.chd": {PS2ID, PSPID, PSXID, SegaCDID, DreamcastID},
+		"/roms/g.chd": {PS2ID, PSPID, PSXID, SegaCDID, DreamcastID, XboxID},
 		"/roms/g.cue": {PSXID, SegaCDID, DreamcastID},
 		"/roms/g.bin": {MegaDriveID, Sega32XID},
 		"/roms/g.gb":  {GBID, GBCID},
