@@ -18,7 +18,8 @@ up in each emulator and why; [`docs/roadmap.md`](docs/roadmap.md) what is left.
 - The CLI never produces UI or translated text and never calls Steam. The plugin never decides what a file is, how
   a game starts or what a setting means: it asks the CLI.
 - Armcade keeps no game list: a game is its path. Steam's shortcuts are the plugin's source of truth.
-- Every shortcut runs `~/.local/share/armcade/bin/armcade run <path>`, so games launch without the plugin.
+- Every shortcut runs `~/.local/share/armcade/bin/armcade`: `run <path>` for a game, so games launch without the
+  plugin; `run --bios <system>` or `emulators open <name>` for the ones the plugin makes for the occasion.
 - When the plugin lacks a command or a field, add it here, with its contract golden, rather than working around it
   there.
 

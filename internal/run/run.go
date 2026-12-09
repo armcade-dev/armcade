@@ -50,6 +50,8 @@ type Runner struct {
 	Supervise func(argv0 string, argv, envv []string) error
 	Now       func() time.Time
 	Logs      string // directory of last-run.json
+	// UIScale is the scale an emulator opened on its own interface draws it at (device.Info.UIScale); 0 for none.
+	UIScale float64
 }
 
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
@@ -164,13 +166,7 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	if len(blocking) > 0 {
 		return Plan{}, blocking[0]
 	}
-	exe, err := r.executable(build)
-	if errs.CodeOf(err) == errs.CodeEmulatorMissing && r.Install != nil {
-		if err := r.Install(build); err != nil {
-			return Plan{}, err
-		}
-		exe, err = r.executable(build)
-	}
+	exe, err := r.installed(build)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -182,6 +178,30 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 		Marker: game.Marker, Home: r.Home})
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil
+}
+
+// PlanEmulator builds the command of b's own interface, installing b when it is missing. No game runs, so nothing a
+// game needs (system files, a core) stops it: the emulator's interface is where some of that is put right.
+func (r Runner) PlanEmulator(b emulators.Build) (Plan, error) {
+	exe, err := r.installed(b)
+	if err != nil {
+		return Plan{}, err
+	}
+	cmd := b.Emulator.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.Home,
+		UIScale: r.UIScale})
+	return Plan{Build: b, Emulator: b.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
+}
+
+// installed returns what runs b, installing b first when it is missing and the runner installs.
+func (r Runner) installed(b emulators.Build) (string, error) {
+	exe, err := r.executable(b)
+	if errs.CodeOf(err) != errs.CodeEmulatorMissing || r.Install == nil {
+		return exe, err
+	}
+	if err := r.Install(b); err != nil {
+		return "", err
+	}
+	return r.executable(b)
 }
 
 // core returns the file of the core b's frontend loads, installing what it lacks; "" for no core.
@@ -226,6 +246,17 @@ func (r Runner) RunBIOS(system systems.ID) error {
 	plan, err := r.PlanBIOS(system)
 	if err != nil {
 		return r.fail(Result{Path: path}, err)
+	}
+	return r.start(plan, path)
+}
+
+// RunEmulator plans opening b's own interface and execs it, as Run does a game; the result's path is
+// "emulator:<build>".
+func (r Runner) RunEmulator(b emulators.Build) error {
+	path := "emulator:" + b.ID
+	plan, err := r.PlanEmulator(b)
+	if err != nil {
+		return r.fail(Result{Path: path, Emulator: b.ID}, err)
 	}
 	return r.start(plan, path)
 }

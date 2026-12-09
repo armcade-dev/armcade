@@ -71,3 +71,21 @@ func TestDetectsNothingOnAnEmptyMachine(t *testing.T) {
 		t.Errorf("want empty lists, not null in JSON: %+v", info)
 	}
 }
+
+func TestUIScaleMakesADesktopInterfaceReadableOnTheScreen(t *testing.T) {
+	for mode, want := range map[string]float64{
+		"1080x1920": 1.5, "1920x1080": 1.5, "1280x800": 1, "1280x720": 1, "2560x1440": 2, "1920x1200": 1.5,
+		"640x480": 1, "": 1, "preferred": 1,
+	} {
+		if got := (Info{Screens: []Screen{{Name: "DSI-1", Mode: mode}}}).UIScale(); got != want {
+			t.Errorf("%q: scale %v, want %v", mode, got, want)
+		}
+	}
+	if got := (Info{}).UIScale(); got != 1 {
+		t.Errorf("no screen: scale %v, want 1", got)
+	}
+	two := Info{Screens: []Screen{{Name: "DSI-1"}, {Name: "HDMI-A-1", Mode: "2560x1440"}}}
+	if got := two.UIScale(); got != 2 {
+		t.Errorf("a screen with no mode first: scale %v, want the next one's 2", got)
+	}
+}

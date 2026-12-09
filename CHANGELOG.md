@@ -22,6 +22,10 @@ All notable changes to this project are documented in this file. The format is b
   extracted folders (`default.xex`), identified by their title ID. aarch64 runs armcade's own build of each upstream
   release, for ARMv8.2-A CPUs. Before the first game armcade makes a profile signed in on player 1, so saves work and
   no dialog asks for one. Settings: `render_scale`, `language`, `aspect_ratio` and `upscaler`, for Xenia or a game.
+- `emulators open <name>`: opens an emulator with no game, on its own interface, for what armcade offers no setting
+  for (a Wii Remote without its Nunchuk, per-game profiles). It runs in the environment its games run in, so it
+  reads the same config, and is installed when missing; `run --last` gives it as `emulator:<name>`. A Qt interface is
+  scaled for the screen (1.5 at 1080 lines), as Steam's session gives it no scale.
 
 ### Fixed
 
