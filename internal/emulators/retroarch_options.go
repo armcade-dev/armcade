@@ -55,6 +55,11 @@ var retroarchOptions = map[string]retroarchCoreOptions{
 			"off": {"reicast_widescreen_hack": "disabled"},
 		}, nil},
 	}},
+	// hakuX-lr draws at twice the Xbox's resolution unless told. A game in 720p has a scale of its own
+	// (hakux_render_scale_720p), left to the core's menu.
+	"hakux-lr": {"hakuX-lr", []retroarchOption{
+		{config.RenderScale, "2", scaleOptions("hakux_render_scale", 4), nil},
+	}},
 }
 
 // scaleOptions maps render scales 1 to n onto key's values, the multiple itself.
