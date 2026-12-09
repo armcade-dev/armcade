@@ -33,6 +33,11 @@ func (RPCS3) Command(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable, "--no-gui", "--fullscreen", r.Game}}
 }
 
+// OpenCommand opens RPCS3's window.
+func (RPCS3) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable}}
+}
+
 // rpcs3Unattended are the keys of CurrentSettings.ini that keep RPCS3's dialogs, which a pad cannot answer, from
 // popping up over a game: its welcome, its firmware install notice, its boot and exit confirmations and its update
 // check.

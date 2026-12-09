@@ -187,6 +187,11 @@ bring defaults of armcade's choosing (`InstallDefaulter`): Azahar gets `render_s
 Retroid Pocket Duo. They are set unless the user chose a value: a key the emulator's config holds at its default
 (Azahar writes every key, `\default=true`, on start) is not a choice.
 
+`emulators open <name>` opens a build with no game, for what has no setting here: its executable alone
+(`OpenCommand`; RetroArch on armcade's config files, Dolphin told its usage statistics were asked about), in its games' environment, after the same `Prepare`. What
+the user changes there stays, but for the keys armcade writes: a setting's when it is set, a `Preparer`'s before
+each run, `controller`'s on a first install.
+
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
 every emulator that supports them.
 

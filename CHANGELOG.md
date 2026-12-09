@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `emulators open <name>`: opens an emulator with no game, on its own interface, for what armcade offers no setting
+  for (a Wii Remote without its Nunchuk, per-game profiles). It runs in the environment its games run in, so it
+  reads the same config, and is installed when missing; `run --last` gives it as `emulator:<name>`.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

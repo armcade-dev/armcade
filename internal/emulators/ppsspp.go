@@ -34,6 +34,11 @@ func (PPSSPP) Command(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable, "--fullscreen", "--pause-menu-exit", r.Game}}
 }
 
+// OpenCommand opens PPSSPP's menu.
+func (PPSSPP) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable}}
+}
+
 // ppssppSetting is a setting PPSSPP keeps under the same section and key in ppsspp.ini and in a game's file.
 type ppssppSetting struct {
 	setting, section, key string

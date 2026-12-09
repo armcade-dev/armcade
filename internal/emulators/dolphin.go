@@ -43,6 +43,12 @@ func (Dolphin) Command(r LaunchRequest) Command {
 	return Command{Args: append(args, "-e", r.Game)}
 }
 
+// OpenCommand opens Dolphin's window. Of a game's overrides it keeps the one that keeps Dolphin from asking, on
+// each start until answered, whether to report usage statistics: armcade never writes that answer to its config.
+func (Dolphin) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable, "-C", "Dolphin.Analytics.PermissionAsked=True"}}
+}
+
 var dolphinOverrides = []string{
 	"Dolphin.Display.Fullscreen=True",
 	"Dolphin.Analytics.PermissionAsked=True",

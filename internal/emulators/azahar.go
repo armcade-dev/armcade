@@ -35,6 +35,11 @@ func (Azahar) Command(r LaunchRequest) Command {
 	}
 }
 
+// OpenCommand opens Azahar's window, in the environment its games run in.
+func (Azahar) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable}, Env: Azahar{}.Command(r).Env}
+}
+
 // InstallDefaults renders at 3x, sharp and smooth on the Retroid Pocket Duo, unless the user chose a resolution:
 // Azahar rewrites its whole config on start, so a key at \default=true is its default, not a choice.
 func (Azahar) InstallDefaults(home Home) (map[string]string, error) {

@@ -30,6 +30,11 @@ func (MelonDS) Command(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable, "-f", r.Game}}
 }
 
+// OpenCommand opens melonDS's window.
+func (MelonDS) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable}}
+}
+
 func melondsTOML(home Home) string { return filepath.Join(home.Config, "melonDS", "melonDS.toml") }
 
 // Prepare pins what a game launched from Steam needs: UseGL, because the DRM lease and the GL scaling need it, and

@@ -322,6 +322,56 @@ func TestRunBIOSRefusesAnEmulatorThatCannotBootOne(t *testing.T) {
 	}
 }
 
+// An emulator opens on its own interface: no game, none of a game's flags, and nothing a game needs in the way.
+func TestRunEmulatorOpensItsInterfaceWhateverAGameLacks(t *testing.T) {
+	f := newFixture(t, true, nil)
+	missing := errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files")
+	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	var prepared []string
+	f.runner.Prepare = func(b emulators.Build) error { prepared = append(prepared, b.ID); return nil }
+
+	if err := f.runner.RunEmulator(eden); err != nil {
+		t.Fatal(err)
+	}
+	exe := f.runner.Emulators.Store.Executable("eden", "v1")
+	if len(*f.calls) != 1 || !slices.Equal((*f.calls)[0].argv, []string{exe}) {
+		t.Fatalf("exec %+v, want %s alone", *f.calls, exe)
+	}
+	wantEnv := []string{"HOME=/home/armada", "VK_LOADER_DRIVERS_DISABLE=*lvp*", "DISABLE_AUTO_UPDATES=1"}
+	if got := (*f.calls)[0].envv; !slices.Equal(got, wantEnv) {
+		t.Errorf("env %q, want %q", got, wantEnv)
+	}
+	if !slices.Equal(prepared, []string{"eden"}) {
+		t.Errorf("prepared %v, want eden", prepared)
+	}
+	if last, _, _ := f.runner.Last(); last.Path != "emulator:eden" || last.Emulator != "eden" || last.Status != StatusStarted {
+		t.Errorf("last run %+v", last)
+	}
+}
+
+func TestRunEmulatorInstallsAMissingOne(t *testing.T) {
+	f := newFixture(t, false, nil)
+	f.runner.Install = func(b emulators.Build) error {
+		self, _ := os.Executable()
+		_, err := f.runner.Emulators.Store.InstallFile(b, self, "v1")
+		return err
+	}
+	if err := f.runner.RunEmulator(eden); err != nil || len(*f.calls) != 1 {
+		t.Errorf("got %v and %d exec calls; want Eden installed and opened", err, len(*f.calls))
+	}
+}
+
+func TestRunEmulatorRecordsWhyItDidNotOpen(t *testing.T) {
+	f := newFixture(t, false, nil)
+	err := f.runner.RunEmulator(eden)
+	if errs.CodeOf(err) != errs.CodeEmulatorMissing || len(*f.calls) != 0 {
+		t.Fatalf("got %v and %d execs, want emulator_missing", err, len(*f.calls))
+	}
+	if last, _, _ := f.runner.Last(); last.Path != "emulator:eden" || last.Status != StatusFailed {
+		t.Errorf("last run %+v", last)
+	}
+}
+
 func TestRunExtractsAVersionInstalledAsAnAppImage(t *testing.T) {
 	f := newFixture(t, false, nil)
 	exe, err := os.Executable()
