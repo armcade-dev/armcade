@@ -549,7 +549,8 @@ remote catalog stays readable.
   retroarch`. A core's own settings, its options, are set with `--core` too (`config set --emulator retroarch
   --core swanstation render_scale 4`): RetroArch keeps them in `config/<core's name>/<core's name>.opt`, one file per
   core (`global_core_options` pinned off), and only cores in `retroarch_options.go` have them (SwanStation,
-  Mupen64Plus-Next, Flycast: `render_scale`, `widescreen`), with the keys and values of each core's source; the
+  Mupen64Plus-Next, Flycast: `render_scale`, `widescreen`; hakuX-lr: `render_scale`, 1 to 4, its default 2, while
+  its widescreen and 60 fps patches are RetroArch cheats), with the keys and values of each core's source; the
   rest are set in the game, in RetroArch's menu (Start+Select → Quick Menu → Options). RetroArch rewrites the file
   when the core unloads, so one set while a game runs is lost. The
   core is not a `config` setting: game settings go by the game's identity, which SNES or NES games lack, and a core

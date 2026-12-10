@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file. The format is b
   (`emulators install retroarch --core hakux-lr`, `emulators update`). Not yet validated on a device.
 - `emulators update`: each of a frontend's `cores` carries its own `error` when it could not be checked or
   updated, and the others go on.
+- `render_scale` for hakuX-lr (`config set --emulator retroarch --core hakux-lr render_scale 3`): 1 to 4, the
+  core's default 2.
 
 ## [0.3.0] - 2026-12-06
 

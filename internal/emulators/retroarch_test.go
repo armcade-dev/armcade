@@ -342,6 +342,7 @@ func TestRetroArchMapsRenderScalesToEachCoresOwnValues(t *testing.T) {
 	for core, want := range map[string]string{
 		"flycast":          "Flycast/Flycast.opt:reicast_internal_resolution = \"1280x960\"\n",
 		"mupen64plus_next": "Mupen64Plus-Next/Mupen64Plus-Next.opt:mupen64plus-EnableNativeResFactor = \"2\"\n",
+		"hakux-lr":         "hakuX-lr/hakuX-lr.opt:hakux_render_scale = \"2\"\n",
 	} {
 		if err := (RetroArch{}).ApplySettings(home, Place{Core: core}, map[string]string{"render_scale": "2"}); err != nil {
 			t.Fatal(err)
