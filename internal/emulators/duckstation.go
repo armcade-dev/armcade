@@ -41,6 +41,11 @@ func (DuckStation) Command(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable, "-batch", "-nogui", "-fullscreen", "--", r.Game}, Env: duckstationEnv}
 }
 
+// OpenCommand opens DuckStation's window, on the data folder its games use.
+func (DuckStation) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable}, Env: duckstationEnv}
+}
+
 // BIOSCommand boots the BIOS with no disc (-bios): the PlayStation's own menu, its memory cards and CD player.
 func (DuckStation) BIOSCommand(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable, "-batch", "-nogui", "-fullscreen", "-bios"}, Env: duckstationEnv}

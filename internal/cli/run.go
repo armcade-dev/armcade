@@ -28,25 +28,10 @@ func newRunCmd(env *Env) *cobra.Command {
 			return cobra.ExactArgs(1)(cmd, args)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			install := func(b emulators.Build) error { // on first use
-				_, err := installRelease(cmd.Context(), env, b, "")
-				return err
-			}
-			installCore := func(b emulators.Build, core string) error {
-				return fetchCore(cmd.Context(), env, b, core)
-			}
-			prepare := func(b emulators.Build) error {
-				if err := adopt(env, b); err != nil {
-					return err
-				}
-				return env.prepare(b)
-			}
-			builds, err := env.builds(cmd.Context())
+			runner, err := newRunner(cmd, env)
 			if err != nil {
 				return err
 			}
-			runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.home(), env.choices(builds),
-				env.checker().Pick, install, installCore, prepare, env.Dirs.Logs())
 			if bios != "" {
 				system, err := findSystem(bios)
 				if err != nil {
@@ -71,6 +56,30 @@ func newRunCmd(env *Env) *cobra.Command {
 	cmd.Flags().StringVar(&bios, "bios", "", "boot the BIOS of a system (ps2), with the emulator its games run with: "+
 		"the console's menu, where its language is set")
 	return cmd
+}
+
+// newRunner returns the runner of cmd: it installs a missing emulator or core on first use and prepares the
+// emulator's config before it starts.
+func newRunner(cmd *cobra.Command, env *Env) (run.Runner, error) {
+	install := func(b emulators.Build) error { // on first use
+		_, err := installRelease(cmd.Context(), env, b, "")
+		return err
+	}
+	installCore := func(b emulators.Build, core string) error {
+		return fetchCore(cmd.Context(), env, b, core)
+	}
+	prepare := func(b emulators.Build) error {
+		if err := adopt(env, b); err != nil {
+			return err
+		}
+		return env.prepare(b)
+	}
+	builds, err := env.builds(cmd.Context())
+	if err != nil {
+		return run.Runner{}, err
+	}
+	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.home(), env.choices(builds),
+		env.checker().Pick, install, installCore, prepare, env.Dirs.Logs()), nil
 }
 
 type lastRunOutput run.Result

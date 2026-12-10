@@ -22,6 +22,9 @@ type Emulator interface {
 	Systems() []systems.ID
 	// Command returns how to start a game. Pure: no I/O.
 	Command(r LaunchRequest) Command
+	// OpenCommand returns how to start the emulator's own interface, with no game (the request's Game and Core are
+	// empty): where the user sets what armcade offers no setting for. Pure: no I/O.
+	OpenCommand(r LaunchRequest) Command
 }
 
 // Preparer is an emulator whose config needs keys before it runs a game Steam launched: the ones that keep its

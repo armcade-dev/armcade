@@ -228,6 +228,8 @@ parent until it exits, to unmount it after (see [sources and versions](emulators
 
 ### Emulators
 
+- `armcade emulators open <name>`: the emulator with no game, started as `run` starts one (installed when missing,
+  recorded, `exec`), from a shortcut the plugin makes for the occasion.
 - `armcade emulators install|update`: download the emulator's latest (or a given) upstream release for the device's
   architecture and replace the installed version: a build has one, which all its games run. Going back is
   installing an older one with `--version`. See [sources and versions](emulators.md#sources-and-versions).

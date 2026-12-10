@@ -375,3 +375,22 @@ func TestEmulatorsUpdateCheckGivesUpOnAForgeThatDoesNotAnswer(t *testing.T) {
 		t.Errorf("the forge that does not answer: %+v, want download_failed", r)
 	}
 }
+
+func TestEmulatorsOpenRefusesAnUnknownOne(t *testing.T) {
+	r := armcade(t, "--json", "emulators", "open", "nintendont")
+	if d := decode(t, r.stdout); r.code != ExitError || d.Error == nil || d.Error.Code != errs.CodeNotFound {
+		t.Errorf("got code %d, envelope %+v", r.code, d)
+	}
+	if r := armcade(t, "emulators", "open"); r.code != ExitUsage {
+		t.Errorf("no name: got code %d, want %d", r.code, ExitUsage)
+	}
+}
+
+func TestEmulatorsOpenRefusesABuildOfAnotherArchitecture(t *testing.T) {
+	env := testEnv(testDirs(t))
+	env.Arch = "riscv64" // no Dolphin build
+	d := decode(t, runEnv(t, env, nil, "--json", "emulators", "open", "dolphin").stdout)
+	if d.Error == nil || d.Error.Code != errs.CodeEmulatorUnsupported || d.Error.Params["arch"] != "riscv64" {
+		t.Errorf("got %+v, want emulator_unsupported for riscv64", d)
+	}
+}

@@ -36,6 +36,11 @@ func (Eden) Command(r LaunchRequest) Command {
 	}
 }
 
+// OpenCommand opens Eden's window, in the environment its games run in.
+func (Eden) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable}, Env: Eden{}.Command(r).Env}
+}
+
 // edenUnattended are the [UI] keys of qt-config.ini that keep Eden's dialogs from popping up over a game: no
 // confirmation to quit (Steam's exit closes the window; 2 is never ask) and no update check.
 var edenUnattended = map[string]string{"confirmStop": "2", "check_for_updates": "false"}

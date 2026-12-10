@@ -44,6 +44,11 @@ func (RetroArch) Command(r LaunchRequest) Command {
 	return retroarchCommand(r.Executable, r.Home, "-L", r.Core, r.Game)
 }
 
+// OpenCommand opens RetroArch's menu on armcade's config files, as a game does.
+func (RetroArch) OpenCommand(r LaunchRequest) Command {
+	return retroarchCommand(r.Executable, r.Home)
+}
+
 // retroarchCommand starts the RetroArch at exe on armcade's two config files, followed by args.
 // DISABLE_AUTO_UPDATES keeps the AppImage's self-updater hook from asking to update.
 func retroarchCommand(exe string, home Home, args ...string) Command {

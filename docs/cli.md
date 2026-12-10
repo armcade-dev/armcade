@@ -79,8 +79,11 @@ armcade
 │   ├── files list <name> [--core <c>]        v1  system files it reads (key, required, accepts) and where it has them;
 │                                                 --core: those a frontend's core reads, required when it needs them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
-│   └── remove <name>                         v1  delete the emulator; its config and saves stay, and a frontend's
+│   ├── remove <name>                         v1  delete the emulator; its config and saves stay, and a frontend's
 │                                                 cores and resources, its other builds' too
+│   └── open <name>                           v1  starts the emulator with no game, as `run` starts one (installed
+│                                                 when missing, recorded for `run --last` as emulator:<name>): its
+│                                                 own interface, where what armcade offers no setting for is set
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
