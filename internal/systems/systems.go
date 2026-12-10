@@ -78,7 +78,8 @@ func With(keys Keys) []System { return slices.Concat(modern(keys), classic()) }
 
 // modern returns the consoles of standalone emulators.
 func modern(keys Keys) []System {
-	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}, N3DS{}}
+	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}, N3DS{},
+		Xbox360{}}
 }
 
 // classic returns the cartridge and CD consoles libretro cores run. They come last: their discs share extensions

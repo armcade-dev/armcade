@@ -64,6 +64,10 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Own build (current Azahar plus the lease patch) if the fork stalls; it also fixes `GHSA-h74v-5mw8-qg8r`.
   - [ ] RetroAchievements.
   - [ ] Validate on the Odin.
+- **Xenia Edge** (Xbox 360)
+  - [ ] Validate on a device: boot, the profile armcade writes, Turnip.
+  - [ ] Games on Demand and XBLA packages (STFS), title updates and DLC into `content/`.
+  - [ ] Titles from a title database (an XEX holds none).
 - **RetroArch**
   - [ ] Per game, in RetroArch's game options files; more cores and settings (`aspect_ratio`), their tables checked
     against each core's options dumped offline.

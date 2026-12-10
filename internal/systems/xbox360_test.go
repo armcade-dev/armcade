@@ -64,7 +64,7 @@ func TestXbox360Folder(t *testing.T) {
 
 // TestXbox360AmongTheOtherDiscs checks an Xbox 360 disc is no other console's, tried first as they are.
 func TestXbox360AmongTheOtherDiscs(t *testing.T) {
-	f, err := Recognise(append(All(), Xbox360{}), write(t, "halo3.iso", systemstest.Xbox360Disc(0x4D5307E6)))
+	f, err := Recognise(All(), write(t, "halo3.iso", systemstest.Xbox360Disc(0x4D5307E6)))
 	if err != nil || f.System != Xbox360ID {
 		t.Errorf("got %+v, %v", f, err)
 	}

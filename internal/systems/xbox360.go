@@ -19,8 +19,7 @@ const Xbox360ID ID = "xbox360"
 // executable the console starts (a whole Redump disc, XGD2 or XGD3, or an XISO); a ZArchive of one (.zar, Cemu's
 // format, which Xenia mounts as a disc); or a folder of a disc's files. The identity is the title ID of the
 // executable's execution info, in hexadecimal ("xbox360:4D5307E6"), none for homebrew without one; a ZArchive has
-// none, as its files are compressed. An XEX holds no title: the file name gives it. Not among All's yet: no emulator
-// runs it.
+// none, as its files are compressed. An XEX holds no title: the file name gives it.
 type Xbox360 struct{}
 
 func (Xbox360) ID() ID               { return Xbox360ID }

@@ -178,6 +178,20 @@
       "name": "Azahar (system)",
       "install": {"type": "system", "commands": ["azahar"]}
     },
+    "xenia-edge": {
+      "adapter": "xenia-edge",
+      "name": "Xenia Edge",
+      "install": {"type": "appimage", "origins": [
+        {"type": "github", "repo": "armcade-dev/xenia-edge-aarch64",
+         "files": {"aarch64": "^xenia_edge_[0-9.]+_linux_aarch64\\.AppImage$"}},
+        {"type": "github", "repo": "has207/xenia-edge", "files": {"x86_64": "^xenia_edge_[0-9.]+_linux\\.AppImage$"}}
+      ]}
+    },
+    "xenia-edge-system": {
+      "adapter": "xenia-edge",
+      "name": "Xenia Edge (system)",
+      "install": {"type": "system", "commands": ["xenia_edge", "xenia-edge"]}
+    },
     "retroarch": {
       "adapter": "retroarch",
       "name": "RetroArch",
@@ -212,6 +226,7 @@
     "ps3": {"aarch64": "rpcs3", "x86_64": "rpcs3"},
     "nds": {"aarch64": "melonds"},
     "n3ds": {"aarch64": "azahar"},
+    "xbox360": {"aarch64": "xenia-edge", "x86_64": "xenia-edge"},
     "nes": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "snes": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "gb": {"aarch64": "retroarch", "x86_64": "retroarch"},

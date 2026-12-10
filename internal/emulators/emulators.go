@@ -71,6 +71,7 @@ type LaunchRequest struct {
 	Game       string // absolute path of the game file
 	Arch       platform.Arch
 	Core       string // a frontend's: the file of the libretro core it loads
+	Marker     string // a folder game's: the file in it that says what it is, as named on disk (systems.File)
 	Home       Home   // where the emulator keeps its files
 }
 
@@ -112,12 +113,14 @@ var (
 	_ CoreFilesUser    = RetroArch{}
 	_ Frontend         = RetroArch{}
 	_ Preparer         = RetroArch{}
+	_ Configurable     = XeniaEdge{}
+	_ Preparer         = XeniaEdge{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
 	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
-		RetroArch{}}
+		XeniaEdge{}, RetroArch{}}
 }
 
 // Find returns the adapter with id.

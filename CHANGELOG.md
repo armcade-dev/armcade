@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Xbox 360 games with Xenia Edge: disc images (`.iso`, Redump XGD2 and XGD3 or XISO), ZArchives (`.zar`) and
+  extracted folders (`default.xex`), identified by their title ID. aarch64 runs armcade's own build of each upstream
+  release, for ARMv8.2-A CPUs. Before the first game armcade makes a profile signed in on player 1, so saves work and
+  no dialog asks for one. Settings: `render_scale`, `language`, `aspect_ratio` and `upscaler`, for Xenia or a game.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
