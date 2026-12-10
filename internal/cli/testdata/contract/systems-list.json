@@ -45,6 +45,11 @@
         "choice": "default"
       },
       {
+        "system": "xbox360",
+        "emulator": "xenia-edge",
+        "choice": "default"
+      },
+      {
         "system": "nes",
         "emulator": "retroarch",
         "choice": "default",

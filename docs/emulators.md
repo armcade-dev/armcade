@@ -177,7 +177,7 @@ one has, `not_found`.
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler` | Emulator, game |
 | `widescreen` | Emulator, game (Dolphin: a GameCube game only; ARMSX2: emulator only) |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
@@ -197,20 +197,21 @@ Rules:
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
   resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
   1–10 whole, DuckStation, melonDS and Azahar 1–16 whole, ARMSX2
-  quarter steps to 3, 3.5, then whole to 8) and maps each to what it stores. `aspect_ratio` is `auto` (the game's
-  own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2 and DuckStation; not Eden nor PPSSPP, whose
-  consoles are 16:9 already. `widescreen` (`on`, `off`) draws a 4:3 game in 16:9 through each emulator's own hack
-  or patches: Dolphin, ARMSX2, DuckStation. With `aspect_ratio` `16:9` (or ARMSX2's `auto`), the picture fills the
-  screen; some games glitch at the edges.
+  quarter steps to 3, 3.5, then whole to 8, Xenia Edge 1–3 whole) and maps each to what it stores. `aspect_ratio` is
+  `auto` (the game's own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2 and DuckStation; Xenia Edge
+  `4:3` and `16:9` only, the console's own switch; not Eden nor PPSSPP, whose consoles are 16:9 already.
+  `widescreen` (`on`, `off`) draws a 4:3 game in 16:9 through each emulator's own hack or patches: Dolphin, ARMSX2,
+  DuckStation. With `aspect_ratio` `16:9` (or ARMSX2's `auto`), the picture fills the screen; some games glitch at
+  the edges.
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
   its config.
 - Per-game overrides go into the emulator's own per-game files, named after the game's identity, read from its
   content (ARMSX2 `gamesettings/`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini` and Azahar
-  `custom/<program ID>.ini` with `key\use_global=false`): the emulator's config stays as it is and starting the
-  emulator by hand respects them. A game armcade cannot identify has none (`game_unidentified`). A setting the
-  emulator cannot store per game is passed as a launch argument when the emulator allows it (Dolphin `-C`);
-  otherwise it is not offered per game.
+  `custom/<program ID>.ini` with `key\use_global=false`, Xenia Edge `config/<title ID>.config.toml`): the emulator's
+  config stays as it is and starting the emulator by hand respects them. A game armcade cannot identify has none
+  (`game_unidentified`). A setting the emulator cannot store per game is passed as a launch argument when the
+  emulator allows it (Dolphin `-C`); otherwise it is not offered per game.
 - A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
   `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
   file stays, as Eden writes it too).
@@ -693,3 +694,40 @@ remote catalog stays readable.
   llvmpipe) and `DISABLE_AUTO_UPDATES=1` (its AppImage otherwise updates itself in place through zsync, turning the
   installed version into the latest one).
 - No RetroAchievements (no Switch sets).
+
+### Xenia Edge (Xbox 360)
+
+- Source: [Xenia Edge](https://github.com/has207/xenia-edge), a Xenia Canary fork with an ARM64 JIT. Upstream
+  publishes an x86_64 AppImage only (its maintainer does not support aarch64 builds, which do build and run), so
+  aarch64 takes [`armcade-dev/xenia-edge-aarch64`](https://github.com/armcade-dev/xenia-edge-aarch64)'s: each upstream
+  release built on an arm64 runner, under the same tag (`20261209.2`), for ARMv8.2-A (inline LSE atomics; every
+  handheld able to run Xbox 360 games has it), its one patch saying in Xenia's About dialog that the build is
+  unofficial and where to report problems. Two origins, as RPCS3's.
+- Games, by content (`xbox360`): a disc image whose XDVDFS root holds `default.xex` (`.iso`: a whole Redump disc,
+  XGD2 or XGD3, or an XISO); a ZArchive (`.zar`, Cemu's format, which Xenia mounts as a disc) holding one in its root,
+  so a Wii U ZArchive is none; a folder of a disc's files, marked by its `default.xex` in any case (Xenia runs that
+  file, as named on disk: it takes a bare folder for an XNA game). The identity is the title ID of the XEX's
+  execution info (`xbox360:4D5307E6`); a ZArchive has none, its files being compressed, so it has no per-game
+  settings. An XEX carries no title: the file name gives it. Not yet: Games on Demand and XBLA packages (STFS, files
+  without an extension); Xenia reads no CHD.
+- Files: one storage root, `~/.local/share/Xenia`, given on the command line (Xenia reads it before its config):
+  `xenia-edge.config.toml`, a game's own `config/<TITLE ID>.config.toml` (only what the game sets, read over it), and
+  `content/` (profiles, saves, installed updates and DLC). Xenia rewrites its config whole on every start, from the
+  settings it knows, its descriptions as comments after each value: armcade edits it while Xenia is closed.
+- Profile: Xenia opens a dialog no pad answers on every start while it loads none ("No Profiles Found", then a
+  gamertag to type), and games cannot save without one signed in. Before each run (`Preparer`), when no Account in
+  the content folder (`[Storage] content_root`, else `content/`) decrypts, armcade writes a profile named `Armcade`
+  where Xenia reads one (`<XUID>/FFFE07D1/00010000/<XUID>/Account`, encrypted with XeKey 0x19 as Xenia's source
+  ships it, written whole or not at all). Xenia makes its own Live-enabled; armcade's is offline, which playing and
+  saving do not need. When player 1 has none of the profiles signed in (`[Profiles] logged_profile_slot_0_xuid`),
+  armcade signs in the first: a content folder copied from elsewhere plays at once. A profile the user signed in is
+  left alone. It also sets `[General] discord = false`.
+- Settings, for Xenia or a game: `render_scale` → `[GPU] draw_resolution_scale_x` and `_y` alike, 1–3 (Xenia takes
+  up to 7; past 3 no handheld GPU keeps a game playable); `language` → `[Console] user_language` (13 languages:
+  `pt-PT` is its one Portuguese, `zh-TW` and `zh-CN` its two Chinese); `aspect_ratio` (`4:3`, `16:9`) →
+  `[Console] widescreen`, the console's own switch, which games follow. Own: `upscaler` (`bilinear`, `cas`, `fsr`)
+  → `[Display] postprocess_scaling_and_sharpening`, empty being its default, bilinear.
+- Controller: none to set. Xenia gives player 1 the first SDL pad, which in a game Steam launched is its virtual
+  one; its in-game menu opens on Guide, which Steam keeps.
+- Launch: `--storage_root=<root> --fullscreen=true <game>`. When the game exits, Xenia goes back to its game list
+  (with `--unattended` it would exit, but that also dismisses every in-game dialog): Steam's "Exit game" closes it.

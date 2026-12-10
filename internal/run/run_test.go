@@ -460,3 +460,30 @@ func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 		t.Errorf("without an installer: got %v, want core_missing", err)
 	}
 }
+
+// A folder game starts from the file it was recognised by, as named on disk: Xenia opens an Xbox 360 disc's files
+// by their default.xex, whatever its case.
+func TestRunGivesTheEmulatorAFolderGamesMarker(t *testing.T) {
+	f := newFixture(t, false, nil)
+	xenia := emulators.Build{ID: "xenia-edge", Name: "Xenia Edge", Emulator: emulators.XeniaEdge{}, Entry: catalog.Entry{
+		Adapter: "xenia-edge", Install: eden.Entry.Install}}
+	if _, err := f.runner.Emulators.Store.InstallFile(xenia, os.Args[0], "v1"); err != nil {
+		t.Fatal(err)
+	}
+	builds := emulators.NewBuilds(catalog.Catalog{
+		Emulators: map[string]catalog.Entry{"xenia-edge": xenia.Entry},
+		Defaults:  map[string]map[platform.Arch]string{"xbox360": {platform.Current(): "xenia-edge"}},
+	}, nil)
+	f.chosen.Builds = builds
+	f.runner.Pick = f.chosen.PickFor()
+	f.runner.PickSystem = f.chosen.SystemPick
+	dir := filepath.Join(t.TempDir(), "Halo 3")
+	xex := filepath.Join(dir, "DEFAULT.XEX")
+	write(t, xex, systemstest.XEX(0x4D5307E6))
+	if err := f.runner.Run(dir); err != nil {
+		t.Fatal(err)
+	}
+	if len(*f.calls) != 1 || !slices.Contains((*f.calls)[0].argv, xex) {
+		t.Errorf("exec %+v, want %s among its arguments", *f.calls, xex)
+	}
+}

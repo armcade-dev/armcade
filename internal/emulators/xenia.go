@@ -1,0 +1,227 @@
+package emulators
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/toml"
+)
+
+// XeniaEdge is the Xbox 360 emulator Xenia Edge (https://github.com/has207/xenia-edge), a fork of Xenia Canary. Its
+// files live under one storage root, ~/.local/share/Xenia: its config, xenia-edge.config.toml, which it rewrites
+// whole on every start, from the settings it knows; a game's own config/<TITLE ID>.config.toml, holding only what the
+// game sets; and content/, its profiles, saves and installed content.
+type XeniaEdge struct{}
+
+func (XeniaEdge) ID() string { return "xenia-edge" }
+
+func (XeniaEdge) Name() string { return "Xenia Edge" }
+
+func (XeniaEdge) Systems() []systems.ID { return []systems.ID{systems.Xbox360ID} }
+
+func xeniaRoot(home Home) string { return filepath.Join(home.Data, "Xenia") }
+
+func xeniaTOML(home Home) string { return filepath.Join(xeniaRoot(home), "xenia-edge.config.toml") }
+
+// Command starts the game fullscreen, with the storage root given, as Xenia reads it before its config. A disc image
+// or ZArchive is opened as it is; a folder by its default.xex as named on disk (its marker), as Xenia takes a folder
+// for an XNA game. When the game exits, Xenia goes back to its game list: Steam's "Exit game" closes it.
+func (XeniaEdge) Command(r LaunchRequest) Command {
+	target := r.Game
+	if r.Marker != "" {
+		target = r.Marker
+	}
+	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true", target}}
+}
+
+// Prepare gives Xenia a profile signed in on player 1, so it neither asks for one with a dialog no pad answers nor runs
+// games that cannot save: when it has none, armcade makes one; when player 1 has none signed in (a content folder
+// copied from elsewhere, a profile gone), it signs in the first. A profile the user made and signed in is left alone.
+// It also turns Discord's rich presence off: no Discord runs on a handheld.
+func (XeniaEdge) Prepare(home Home) error {
+	path := xeniaTOML(home)
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	content := xeniaContent(home, toml.Parse(data))
+	profiles, err := xeniaProfiles(content)
+	if err != nil {
+		return err
+	}
+	if len(profiles) == 0 {
+		xuid, err := xeniaCreateProfile(content, xeniaGamertag)
+		if err != nil {
+			return err
+		}
+		profiles = []string{xuid}
+	}
+	return editTOML(path, func(f *toml.File) {
+		f.Set("General", "discord", "false")
+		signed, _ := f.Get("Profiles", "logged_profile_slot_0_xuid")
+		if !slices.Contains(profiles, strings.ToUpper(toml.Unquote(signed))) {
+			f.Set("Profiles", "logged_profile_slot_0_xuid", toml.Quote(profiles[0]))
+		}
+	})
+}
+
+// xeniaContent returns Xenia's content folder: [Storage] content_root, relative to the storage root unless absolute,
+// or content in it.
+func xeniaContent(home Home, f *toml.File) string {
+	root := xeniaRoot(home)
+	raw, _ := f.Get("Storage", "content_root")
+	dir := toml.Unquote(raw)
+	if dir == "" {
+		return filepath.Join(root, "content")
+	}
+	if !filepath.IsAbs(dir) {
+		return filepath.Join(root, dir)
+	}
+	return dir
+}
+
+// xeniaEnum is a setting Xenia stores as one value of its config, as a raw TOML literal.
+type xeniaEnum struct {
+	key, table, name string
+	values           map[string]string // option -> stored
+}
+
+var xeniaLanguages = map[string]string{ // [Console] user_language: XLanguage (xbox.h)
+	"en-US": "1", "ja": "2", "de-DE": "3", "fr-FR": "4", "es-ES": "5", "it-IT": "6", "ko-KR": "7", "zh-TW": "8",
+	"pt-PT": "9", "pl-PL": "11", "ru-RU": "12", "nl-NL": "16", "zh-CN": "17",
+}
+
+var xeniaAspectRatios = map[string]string{"4:3": "false", "16:9": "true"} // [Console] widescreen
+
+var xeniaEnums = []xeniaEnum{
+	{config.Language, "Console", "user_language", xeniaLanguages},
+	{config.AspectRatio, "Console", "widescreen", xeniaAspectRatios},
+	{xeniaUpscaler, "Display", "postprocess_scaling_and_sharpening",
+		map[string]string{"bilinear": `"bilinear"`, "cas": `"cas"`, "fsr": `"fsr"`}},
+}
+
+const xeniaUpscaler = "upscaler"
+
+// xeniaScales are the render scales offered, both axes alike: Xenia goes to 7, but past 3 no handheld's GPU keeps a
+// game playable.
+var xeniaScales = []string{"1", "2", "3"}
+
+// Settings: the resolution, the console's language and picture shape, and the upscaler, for Xenia or a game. No
+// controller: Xenia gives player 1 the first SDL pad, Steam's virtual one in the games Steam launches.
+func (XeniaEdge) Settings() []config.Setting {
+	scale := vocabulary(config.RenderScale)
+	scale.Options = xeniaScales
+	scale.Default = "1"
+	only := func(key, def string, values map[string]string) config.Spec {
+		spec := vocabulary(key)
+		spec.Default = def
+		spec.Options = keepOptions(spec.Options, values)
+		return spec
+	}
+	upscaler := config.Spec{Key: xeniaUpscaler, Kind: config.KindEnum,
+		Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}, Options: []string{"bilinear", "cas", "fsr"},
+		Default: "bilinear",
+		Help:    "how the picture is scaled to the screen: bilinear, or sharpened by AMD's CAS or upscaled by its FSR"}
+	return []config.Setting{
+		{Spec: scale, Native: "xenia-edge.config.toml [GPU] draw_resolution_scale_x, draw_resolution_scale_y"},
+		{Spec: only(config.Language, "en-US", xeniaLanguages), Native: "xenia-edge.config.toml [Console] user_language"},
+		{Spec: only(config.AspectRatio, "16:9", xeniaAspectRatios),
+			Native: "xenia-edge.config.toml [Console] widescreen"},
+		{Spec: upscaler, Native: "xenia-edge.config.toml [Display] postprocess_scaling_and_sharpening"},
+	}
+}
+
+// keepOptions returns the options values has, in their order.
+func keepOptions(options []string, values map[string]string) []string {
+	kept := make([]string, 0, len(values))
+	for _, o := range options {
+		if values[o] != "" {
+			kept = append(kept, o)
+		}
+	}
+	return kept
+}
+
+// xeniaTitleID is a title ID as Xenia names a game's config ({:08X}).
+var xeniaTitleID = regexp.MustCompile(`^[0-9A-F]{8}$`)
+
+// xeniaFile returns Xenia's config, or the config of game ("xbox360:4D5307E6"), read over it.
+func xeniaFile(home Home, game string) (string, error) {
+	if game == "" {
+		return xeniaTOML(home), nil
+	}
+	id, ok := strings.CutPrefix(game, string(systems.Xbox360ID)+":")
+	if !ok || !xeniaTitleID.MatchString(id) {
+		return "", fmt.Errorf("xenia-edge: %q is not an Xbox 360 game", game)
+	}
+	return filepath.Join(xeniaRoot(home), "config", id+".config.toml"), nil
+}
+
+// ReadSettings reads Xenia's config, or a game's. Xenia writes every setting into its own, its defaults included:
+// an empty upscaler is its default, bilinear.
+func (XeniaEdge) ReadSettings(home Home, at Place) (map[string]string, error) {
+	path, err := xeniaFile(home, at.Game)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	f := toml.Parse(data)
+	values := map[string]string{}
+	if x, ok := f.Get("GPU", "draw_resolution_scale_x"); ok {
+		y, _ := f.Get("GPU", "draw_resolution_scale_y")
+		if x == y && slices.Contains(xeniaScales, x) {
+			values[config.RenderScale] = x
+		} else {
+			values[config.StoredKey(config.RenderScale)] = x
+		}
+	}
+	for _, e := range xeniaEnums {
+		if raw, ok := f.Get(e.table, e.name); ok {
+			if e.key == xeniaUpscaler && raw == `""` {
+				raw = e.values["bilinear"]
+			}
+			readOption(values, e.key, raw, e.values)
+		}
+	}
+	return values, nil
+}
+
+// ApplySettings writes Xenia's config, or a game's; an empty value removes the key, so Xenia's default, or for a game
+// Xenia's own value, applies.
+func (XeniaEdge) ApplySettings(home Home, at Place, values map[string]string) error {
+	path, err := xeniaFile(home, at.Game)
+	if err != nil {
+		return err
+	}
+	return editTOML(path, func(f *toml.File) {
+		if scale, ok := values[config.RenderScale]; ok {
+			for _, axis := range []string{"draw_resolution_scale_x", "draw_resolution_scale_y"} {
+				if scale == "" {
+					f.Delete("GPU", axis)
+				} else {
+					f.Set("GPU", axis, scale)
+				}
+			}
+		}
+		for _, e := range xeniaEnums {
+			if option, ok := values[e.key]; ok {
+				if option == "" {
+					f.Delete(e.table, e.name)
+				} else {
+					f.Set(e.table, e.name, e.values[option])
+				}
+			}
+		}
+	})
+}

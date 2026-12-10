@@ -1,7 +1,8 @@
-// Package toml edits melonDS's TOML config in place: it changes only the keys it is asked to and keeps every other
-// line (unmanaged keys, comments, blank lines) where it was. It reads melonDS's output only: one-line `key = value`,
-// `[a.b]` headers, `#` comments and blank lines. Multi-line values, inline tables and `[[arrays of tables]]` are
-// kept as opaque lines and never edited. Values are raw TOML literals: quoting them is the caller's (see Quote).
+// Package toml edits the TOML configs of melonDS and Xenia in place: it changes only the keys it is asked to and keeps
+// every other line (unmanaged keys, comments, blank lines) where it was. It reads what they write only: one-line
+// `key = value`, with a comment after it (Xenia's descriptions), `[a.b]` headers, `#` comments and blank lines. Setting
+// a key rewrites its line, its comment dropped. Multi-line values, inline tables and `[[arrays of tables]]` are kept as
+// opaque lines and never edited. Values are raw TOML literals: quoting them is the caller's (see Quote).
 package toml
 
 import "strings"
@@ -84,6 +85,18 @@ func Quote(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
+// Unquote returns the string a raw value holds: a basic string's text, its escapes of a backslash and a quote
+// undone (what Quote writes, and Xenia's paths), or a literal string's; any other value as it is.
+func Unquote(v string) string {
+	if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
+		return v[1 : len(v)-1]
+	}
+	if len(v) < 2 || v[0] != '"' || v[len(v)-1] != '"' {
+		return v
+	}
+	return strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(v[1 : len(v)-1])
+}
+
 // keys returns the index of every key line in table.
 func (f *File) keys(table string) []int {
 	var idx []int
@@ -138,5 +151,24 @@ func keyValue(line string) (key, value string, ok bool) {
 		return "", "", false
 	}
 	key, value, ok = strings.Cut(l, "=")
-	return strings.TrimSpace(key), strings.TrimSpace(value), ok
+	return strings.TrimSpace(key), strings.TrimSpace(withoutComment(value)), ok
+}
+
+// withoutComment returns value up to a `#` that starts a comment: one outside a basic ("…", with escapes) or literal
+// ('…') string.
+func withoutComment(value string) string {
+	var quote byte
+	for i := 0; i < len(value); i++ {
+		switch c := value[i]; {
+		case quote == '"' && c == '\\':
+			i++
+		case quote != 0 && c == quote:
+			quote = 0
+		case quote == 0 && (c == '"' || c == '\''):
+			quote = c
+		case quote == 0 && c == '#':
+			return value[:i]
+		}
+	}
+	return value
 }

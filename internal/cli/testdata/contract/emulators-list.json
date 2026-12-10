@@ -823,6 +823,25 @@
             "message": "RPCS3 needs system files: firmware"
           }
         ]
+      },
+      {
+        "id": "xenia-edge",
+        "name": "Xenia Edge",
+        "adapter": "xenia-edge",
+        "install": "appimage",
+        "systems": [
+          "xbox360"
+        ],
+        "installed": false,
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "xenia-edge"
+            },
+            "message": "Xenia Edge is not installed"
+          }
+        ]
       }
     ]
   }

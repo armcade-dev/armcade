@@ -178,7 +178,8 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch, Core: core, Home: r.Home})
+	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch, Core: core,
+		Marker: game.Marker, Home: r.Home})
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil
 }

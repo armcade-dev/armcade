@@ -39,7 +39,10 @@ type File struct {
 	// Parts are the unit's other paths, besides Path: a .cue's tracks, a sidecar next to the game. Some may be
 	// missing.
 	Parts []string
-	Title string // the title the game itself gives, when it gives one; "" otherwise
+	// Marker is a folder game's file that says what it is (a FolderSystem's marker), as named on disk: for some
+	// systems the one an emulator opens (an Xbox 360's default.xex). "" for a file.
+	Marker string
+	Title  string // the title the game itself gives, when it gives one; "" otherwise
 }
 
 // identity is how a game is named across armcade: its system and the ID its content carries ("gc:GALE01").
@@ -75,7 +78,8 @@ func With(keys Keys) []System { return slices.Concat(modern(keys), classic()) }
 
 // modern returns the consoles of standalone emulators.
 func modern(keys Keys) []System {
-	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}, N3DS{}}
+	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}, N3DS{},
+		Xbox360{}}
 }
 
 // classic returns the cartridge and CD consoles libretro cores run. They come last: their discs share extensions
@@ -189,7 +193,8 @@ func recogniseDir(among []System, path string) (File, error) {
 	return File{}, unknown(path)
 }
 
-// matchMarker passes the marker file to s's Match, with the folder dir as the game's path.
+// matchMarker passes the marker file to s's Match, with the folder dir as the game's path, and keeps where the marker
+// is.
 func matchMarker(s System, marker, dir string) (File, bool, error) {
 	f, err := os.Open(marker)
 	if err != nil {
@@ -200,7 +205,11 @@ func matchMarker(s System, marker, dir string) (File, bool, error) {
 	if err != nil {
 		return File{}, false, err
 	}
-	return s.Match(f, info.Size(), dir)
+	file, ok, err := s.Match(f, info.Size(), dir)
+	if ok {
+		file.Marker = marker
+	}
+	return file, ok, err
 }
 
 // FolderCandidates returns the systems among whose markers dir holds, without opening any: what the folder may be,
