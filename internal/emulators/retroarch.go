@@ -1,6 +1,7 @@
 package emulators
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -146,7 +147,8 @@ func retroarchPinned(home Home) map[string]string {
 	return pinned
 }
 
-// Prepare creates RetroArch's folders and base.cfg when missing, and pins armcade.cfg's keys.
+// Prepare creates RetroArch's folders and base.cfg when missing, gives it the .info of the cores that bring their
+// own, and pins armcade.cfg's keys.
 func (RetroArch) Prepare(home Home) error {
 	for _, dir := range retroarchFolders {
 		if err := os.MkdirAll(filepath.Join(retroarchRoot(home), dir), 0o755); err != nil {
@@ -159,12 +161,43 @@ func (RetroArch) Prepare(home Home) error {
 			return err
 		}
 	}
+	if err := retroarchCoreInfos(home); err != nil {
+		return err
+	}
 	pinned := retroarchPinned(home)
 	return editRetroarchCfg(retroarchArmcadeCfg(home), func(f *retroarchCfg) {
 		for _, key := range slices.Sorted(maps.Keys(pinned)) {
 			f.set(key, pinned[key])
 		}
 	})
+}
+
+// retroarchCoreInfos copies into info/ the .info a core of its own origin brings next to its file, when info/ lacks
+// it or holds another: the buildbot's info.zip knows no such core, and unpacking it again drops the copy. Only
+// with info/ there, as a resource whose folder exists is never downloaded.
+func retroarchCoreInfos(home Home) error {
+	dir := filepath.Join(retroarchData(home), "info")
+	if !exists(dir) {
+		return nil
+	}
+	infos, err := filepath.Glob(filepath.Join(RetroArch{}.CoresDir(home), "*", "*"+coreInfoSuffix))
+	if err != nil {
+		return err
+	}
+	for _, src := range infos {
+		want, err := os.ReadFile(src)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(dir, filepath.Base(src))
+		if got, err := os.ReadFile(dst); err == nil && bytes.Equal(got, want) {
+			continue
+		}
+		if err := copyFile(src, dst); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // retroarchSteamPad binds player 1 to Steam's virtual gamepad: the sdl2 joypad driver, which gives it SDL's

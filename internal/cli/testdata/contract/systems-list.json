@@ -197,6 +197,13 @@
         "choice": "default",
         "core": "flycast",
         "core_choice": "default"
+      },
+      {
+        "system": "xbox",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "hakux-lr",
+        "core_choice": "default"
       }
     ]
   }

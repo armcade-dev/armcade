@@ -26,10 +26,9 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **hakuX-lr** (original Xbox): a RetroArch core from [`portare-ch/hakuX-lr`](https://github.com/portare-ch/hakuX-lr)'s
   releases (aarch64 with FEX, x86_64 with KVM, `.sha256` per asset), not the buildbot: the first core with an origin
   of its own. No BIOS nor hard disk image.
-  - [ ] XISO, Redump ISO and CHD recognised, the title ID from the default XBE's certificate.
-  - [ ] Installed and updated like a buildbot core (`emulators list`, `--core`, `emulators update`).
   - [ ] `render_scale` through its options; widescreen and 60 fps patches are RetroArch cheats, not settings.
-  - [ ] Validate on the Odin (aarch64 needs glibc 2.38) and, with `/dev/kvm`, on x86_64.
+  - [ ] Validate on the Odin (aarch64 needs glibc 2.38) and, with `/dev/kvm`, on x86_64. The core needs Vulkan
+    and `base.cfg` starts on `glcore`: check RetroArch switches drivers for it, else set it for the core.
 - **Vita3K** (PS Vita): continuous AppImages (aarch64, x86_64).
   - [ ] Firmware (`PSVUPDAT.PUP`, `PSP2UPDAT.PUP`) through `emulators files add`, installed by Vita3K itself.
   - [ ] Games by `sce_sys/param.sfo`'s `TITLE_ID`: decrypted folders and `.vpk`. Vita3K runs games installed into

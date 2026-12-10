@@ -21,8 +21,7 @@ const XboxID ID = "xbox"
 // as an XISO (the game partition alone), a whole disc (Redump) or a DVD CHD of either (package chd). An Xbox 360
 // disc is an XDVDFS image too, but starts default.xex. The identity is the title ID of the executable's
 // certificate, in hexadecimal ("xbox:4D530004"), and the title the certificate's. Homebrew built without a title ID
-// of its own carries 00000000 or FFFFFFFF, which names no game: it has no identity. It is not among All's yet: no
-// emulator runs it.
+// of its own carries 00000000 or FFFFFFFF, which names no game: it has no identity.
 type Xbox struct{}
 
 func (Xbox) ID() ID               { return XboxID }

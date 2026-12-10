@@ -76,7 +76,8 @@ type Origin struct {
 	URL   string     `json:"url,omitempty"`   // base URL: required for forgejo; github and dolphin default to their own
 	Repo  string     `json:"repo,omitempty"`  // forgejo, github: "owner/name"
 	Track string     `json:"track,omitempty"` // dolphin: "beta" (releases) or "dev"
-	// Tags picks the github releases followed among a repository's (none: the one GitHub marks latest).
+	// Tags picks the github releases followed among a repository's (none: the one GitHub marks latest). A group
+	// named version versions a build by what it captures of the tag, and the newest alone is offered.
 	Tags *regexp.Regexp `json:"tags,omitempty"`
 	// VersionFrom is what names a github build's version: its "tag" (the default); its release's "name", for a tag
 	// that names none (RPCS3's "build-<commit>"); or when it was "published", for a tag moved to each new build

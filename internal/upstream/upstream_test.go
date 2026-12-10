@@ -325,12 +325,84 @@ func TestCoresReadsTheBuildbotsIndex(t *testing.T) {
 	t.Cleanup(srv.Close)
 	got, err := Cores(t.Context(), srv.Client(), srv.URL, platform.ARM64)
 	dir := srv.URL + "/nightly/linux/aarch64/latest/"
-	want := []Core{{"mgba", "2026-12-01", dir + "mgba_libretro.so.zip"},
-		{"mesen-s", "2026-12-04", dir + "mesen-s_libretro.so.zip"}}
+	want := []Core{{ID: "mgba", Version: "2026-12-01", URL: dir + "mgba_libretro.so.zip"},
+		{ID: "mesen-s", Version: "2026-12-04", URL: dir + "mesen-s_libretro.so.zip"}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
 	}
 	if _, err := Cores(t.Context(), srv.Client(), srv.URL, platform.AMD64); errs.CodeOf(err) != errs.CodeDownloadFailed {
 		t.Errorf("an arch with no index: got %v, want download_failed", err)
+	}
+}
+
+// hakux is a project publishing a core in its own releases, a nightly newer than its stable one: each an archive per
+// arch with its checksum, but 0.38.0's aarch64 one.
+func hakux(t *testing.T) (*httptest.Server, catalog.Origin) {
+	t.Helper()
+	mux := http.NewServeMux()
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	asset := func(name string) string {
+		return fmt.Sprintf(`{"name": %q, "browser_download_url": %q}`, name, srv.URL+"/dl/"+name)
+	}
+	mux.HandleFunc("GET /repos/portare-ch/hakuX-lr/releases", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[
+		  {"tag_name": "nightly-2026-12-03", "prerelease": true, "assets": [`+
+			asset("hakux-lr-nightly-2026-12-03-aarch64.tar.gz")+`]},
+		  {"tag_name": "linux-v0.39.1", "assets": [`+
+			asset("hakux-lr-0.39.1-aarch64.tar.gz")+`,`+asset("hakux-lr-0.39.1-aarch64.tar.gz.sha256")+`,`+
+			asset("hakux-lr-0.39.1-android-arm64.zip")+`,`+asset("hakux-lr-0.39.1-x86_64.tar.gz")+`]}]`)
+	})
+	mux.HandleFunc("GET /dl/{name}", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, map[string]string{
+			"sum":   "9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08  hakux-lr-0.39.1-aarch64.tar.gz\n",
+			"nosum": "see the release notes\n",
+		}[r.PathValue("name")])
+	})
+	return srv, catalog.Origin{Type: "github", URL: srv.URL, Repo: "portare-ch/hakuX-lr",
+		Tags: regexp.MustCompile(`^linux-v(?P<version>\d.*)$`), Files: map[platform.Arch]*regexp.Regexp{
+			platform.ARM64: regexp.MustCompile(`^hakux-lr-.+-aarch64\.tar\.gz$`),
+			platform.AMD64: regexp.MustCompile(`^hakux-lr-.+-x86_64\.tar\.gz$`),
+		}}
+}
+
+func TestCoreFromItsOwnOriginIsTheNewestReleaseVersionedByWhatItsTagCaptures(t *testing.T) {
+	srv, origin := hakux(t)
+	got, err := CoreFrom(t.Context(), srv.Client(), "retroarch", "hakux-lr", origin, platform.ARM64)
+	want := Core{ID: "hakux-lr", Version: "0.39.1", URL: srv.URL + "/dl/hakux-lr-0.39.1-aarch64.tar.gz",
+		SumURL: srv.URL + "/dl/hakux-lr-0.39.1-aarch64.tar.gz.sha256"}
+	if err != nil || got != want {
+		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	}
+	for name, arch := range map[string]platform.Arch{"published without its checksum": platform.AMD64,
+		"an arch it names no file for": "riscv64"} {
+		if _, err := CoreFrom(t.Context(), srv.Client(), "retroarch", "hakux-lr", origin, arch); errs.CodeOf(err) != errs.CodeBuildUnavailable {
+			t.Errorf("%s: got %v, want %s", name, err, errs.CodeBuildUnavailable)
+		}
+	}
+	r, _ := For(origin, srv.Client())
+	if _, err := r.Release(t.Context(), "0.38.0"); errs.CodeOf(err) != errs.CodeNotFound {
+		t.Errorf("an older version, which no tag is: got %v, want %s", err, errs.CodeNotFound)
+	}
+}
+
+func TestSHA256ReadsAChecksumFile(t *testing.T) {
+	srv, _ := hakux(t)
+	sum, err := SHA256(t.Context(), srv.Client(), srv.URL+"/dl/sum")
+	if want := "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"; err != nil || sum != want {
+		t.Errorf("got %q, %v; want %q", sum, err, want)
+	}
+	if _, err := SHA256(t.Context(), srv.Client(), srv.URL+"/dl/nosum"); errs.CodeOf(err) != errs.CodeInvalidFile {
+		t.Errorf("a file that is no checksum: got %v, want %s", err, errs.CodeInvalidFile)
+	}
+}
+
+func TestCheckedFailsAtTheEndOfWhatDoesNotMatchItsSum(t *testing.T) {
+	const sum = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" // of "test"
+	if got, err := io.ReadAll(Checked(strings.NewReader("test"), sum, "u")); err != nil || string(got) != "test" {
+		t.Errorf("the file itself: got %q, %v", got, err)
+	}
+	if _, err := io.ReadAll(Checked(strings.NewReader("tost"), sum, "u")); errs.CodeOf(err) != errs.CodeInvalidFile {
+		t.Errorf("another file: got %v, want %s", err, errs.CodeInvalidFile)
 	}
 }

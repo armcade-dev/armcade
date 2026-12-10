@@ -68,14 +68,18 @@ armcade
 │                                             v1  latest upstream release of that emulator, the one tagged <v>,
 │                                                 or a local AppImage, replacing the installed one; a build's
 │                                                 first install sets controller steam; --core: its frontend's
-│                                                 cores too, at their newest build
+│                                                 cores too, at their newest build, the buildbot's or, for a
+│                                                 core with an origin of its own (hakux-lr), its project's
 │   ├── update [<name>] [--check]             v1  job: latest release of each emulator's own source, so a nightly
 │                                                 stays a nightly; --check only reports (no name: every installed
 │                                                 emulator, all at once, each upstream given 5 s: one that does
 │                                                 not answer is that emulator's error); the old version is
 │                                                 deleted. frontends: each frontend's installed cores, once per
-│                                                 program, {emulator, cores: [{core, current, latest, updated}],
-│                                                 error}
+│                                                 program, {emulator, cores: [{core, current, latest, updated,
+│                                                 error}], error}: a core's error is its own (its upstream not
+│                                                 answering) and the others go on, a frontend's upstreams sharing
+│                                                 the 5 s of --check; the frontend's, that its cores could not be
+│                                                 read
 │   ├── files list <name> [--core <c>]        v1  system files it reads (key, required, accepts) and where it has them;
 │                                                 --core: those a frontend's core reads, required when it needs them
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
@@ -339,7 +343,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `emulator_unmanaged` | `emulator` | `install`, `update` or `remove` of an emulator the system installed: its package manager does that |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
-| `invalid_file` | `emulator`, or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), or not what its system file key says; `file`: a file of armcade's own release that does not match its `SHA256SUMS`, or that is missing from it |
+| `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |
 | `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
@@ -351,7 +355,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
 | `vulkan_missing` | — | No Vulkan driver installed (doctor) |
 | `disk_low` | `path`, `free`, `needed` | Less free space than armcade needs for its data (doctor) |
-| `build_unavailable` | `emulator`, `version`, `arch` | The release has no build for the device's architecture (`emulator` is `armcade` for `self update`) |
+| `build_unavailable` | `emulator`, `version`, `arch`; `core` for a core | The release has no build for the device's architecture (`emulator` is `armcade` for `self update`); with `core`, the newest release of a core's own project has none, or not yet its checksum (`emulator` is the frontend) |
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |

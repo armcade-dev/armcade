@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Original Xbox games (`xbox`): an XISO, a whole disc (Redump) or a DVD CHD, recognised by the title ID and title
+  of its `default.xbe`, run with RetroArch's hakuX-lr core. The core comes from its own project's releases, not the
+  libretro buildbot, checked against the SHA-256 published with it; it installs and updates as any other
+  (`emulators install retroarch --core hakux-lr`, `emulators update`). Not yet validated on a device.
+- `emulators update`: each of a frontend's `cores` carries its own `error` when it could not be checked or
+  updated, and the others go on.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
