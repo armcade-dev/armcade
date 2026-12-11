@@ -34,6 +34,7 @@ All notable changes to this project are documented in this file. The format is b
   plugin showed on every RetroArch game's settings.
 - melonDS keeps the saves and savestates folders set in its config: `run` sets armcade's only while they are empty.
 - DuckStation's BIOS is installed and looked for in its `[BIOS] SearchDirectory`, not always in its `bios` folder.
+- Eden's firmware is installed and looked for in the NAND its config sets (`nand_directory`), not always the default.
 
 ## [0.3.0] - 2026-12-06
 
