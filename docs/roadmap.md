@@ -16,6 +16,12 @@ repository ([armcade-decky](https://github.com/armcade-dev/armcade-decky)).
 
 - [ ] VSync off in every emulator, set by armcade rather than a setting: gamescope shows whole frames, so the
   emulator's VSync only adds latency. Check frame pacing on the Odin (one game per emulator, on and off) first.
+- [ ] Folders set in an emulator's config are its own: armcade reads them and never pins its own over them.
+  RetroArch's `armcade.cfg` still pins `system_directory`, `savefile_directory` and `savestate_directory` on
+  every run; check PPSSPP, Azahar and Dolphin's folders too. (melonDS, DuckStation and Eden: done.)
+- [ ] Raw emulator keys from the UI (`eden:Section/key`), for settings the vocabulary does not cover.
+- [ ] Device classes (SoC, screen) with tuned presets per emulator in armcade's vocabulary (`render_scale`,
+  `vsync`), loaded as data: a shared format with Armada Emulation, each project mapping it to native keys.
 - Not settings: speed limit (Steam caps the frame rate; fast-forward belongs to hotkeys) and shader cache (on in
   every emulator, nothing gained turning it off).
 
@@ -62,6 +68,9 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Identity of compressed dumps without `titleinfo` (inside the zstd content).
   - [ ] x86_64 (upstream's AppImage as a second origin).
   - [ ] Own build (current Azahar plus the lease patch) if the fork stalls; it also fixes `GHSA-h74v-5mw8-qg8r`.
+  - [ ] Azahar RF ([`FeralAI/azahar-rf-drm-lease-appimage`](https://github.com/FeralAI/azahar-rf-drm-lease-appimage),
+    tuned for Adreno, with the lease) as a build of the adapter: what Armada Emulation installs; coordinate ports
+    with Armada rather than build the same fork twice.
   - [ ] RetroAchievements.
   - [ ] Validate on the Odin.
 - **RetroArch**
@@ -102,7 +111,37 @@ running tells the player whether a game has achievements and which dump to look 
 - [ ] Hotkeys: a common combination to quit or open the emulator menu.
 - [ ] More than one player.
 
+## 7. Emulators installed by other tools
+
+Armada Emulation (ArmadaOS' Decky plugin) installs emulators too: Flatpaks and AppImages in `~/Applications`. Armcade
+runs them without managing them, as it does system builds.
+
+- [ ] Flatpak builds (`<name>-flatpak`, by ref: `org.libretro.RetroArch`), run with `flatpak run`; install, update
+  and remove are the other tool's (`emulator_unmanaged`).
+- [ ] AppImages in `~/Applications` as external builds, by the names Armada Emulation installs them under
+  (`Cemu.AppImage`, `melonDS.AppImage`); version unknown, as for system builds.
+- [ ] A marker both tools read saying who manages an emulator, so each shows the other's as such.
+- [ ] A tool resetting an emulator's config (Armada Emulation's Reset Configuration replaces the whole file) loses
+  armcade's keys: `run` writes the pad and the RetroAchievements account back when they are gone.
+
+## 8. Closing games
+
+Steam closes a game with SIGINT, then SIGTERM a second later. Some emulators do not exit cleanly on it (DuckStation
+from its AppImage: handled; RetroArch's melonDS DS core hangs unloading itself).
+
+- [ ] Each adapter says how its emulator quits cleanly (a signal, a hotkey, its own command) and `run` translates
+  Steam's signals into it. That needs `run` to stay the emulator's parent, as for mounted builds, without losing
+  what `exec` gives Steam (focus, playtime, Exit game).
+- [ ] Check with ArmadaOS whether `armada-game-launch` forwards the signals as they are or kills on its own timeout.
+
+## 9. Saves
+
+Built on the parent `run` of 8: it knows when the game ends.
+
+- [ ] Saves' folders per emulator, read from its config (see 2), listed by a command.
+- [ ] Backup after each run: the game's saves, a few versions kept.
+- [ ] Sync between devices (a folder the user picks; later a service).
+
 ## Not now
 
 - Remote catalog: the embedded one is enough.
-- Flatpak builds of an emulator: they fit the build model when needed, as system builds (`<name>-system`) did.
