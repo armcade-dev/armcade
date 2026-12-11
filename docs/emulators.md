@@ -229,7 +229,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | ARMSX2 | `bios`: PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder + `[Filenames] BIOS` | Yes |
 | Azahar | — (decrypted games need no keys) | — | No |
 | Dolphin | — (GameCube IPL optional) | — | No |
-| Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
+| Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`; its NAND's `system/Contents/registered/` (`[Data%20Storage] nand_directory`, `~/.local/share/eden/nand/` by default) | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
 | melonDS | — (FreeBIOS and generated firmware; DS BIOS and firmware dumps not taken yet) | — | No |
 | DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | Its `[BIOS] SearchDirectory` (`~/.local/share/duckstation/bios/` by default), next to the others: DuckStation picks one per game's region | Yes |

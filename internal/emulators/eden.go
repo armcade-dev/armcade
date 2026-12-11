@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/ini"
@@ -64,12 +65,34 @@ func (Eden) SystemFiles() []SystemFile {
 	}
 }
 
-// Where Eden reads system files, under ~/.local/share/eden.
+// Where Eden reads its keys, under ~/.local/share/eden.
 func edenKeys(userData string) string { return filepath.Join(userData, "eden", "keys") }
 
-func edenFirmware(userData string) string {
-	return filepath.Join(userData, "eden", "nand", "system", "Contents", "registered")
+// edenDefaultNAND is Eden's NAND when its config sets none.
+func edenDefaultNAND(userData string) string { return filepath.Join(userData, "eden", "nand") }
+
+// edenNAND is the NAND Eden uses: [Data Storage] nand_directory of qt-config.ini, read as Eden does (quotes and
+// doubled slashes dropped, src/frontend_common/config.cpp), when it is a folder; Eden ignores one that is not.
+// Another tool may have pointed it at a shared folder.
+func edenNAND(home Home) (string, error) {
+	path, err := edenFile(home.Config, "")
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	dir, _ := ini.Parse(data).Get("Data%20Storage", "nand_directory")
+	dir = strings.ReplaceAll(strings.ReplaceAll(dir, `"`, ""), "//", "/")
+	if info, err := os.Stat(dir); dir != "" && err == nil && info.IsDir() {
+		return filepath.Clean(dir), nil
+	}
+	return edenDefaultNAND(home.Data), nil
 }
+
+// edenFirmware is where a NAND keeps the system's NCAs.
+func edenFirmware(nand string) string { return filepath.Join(nand, "system", "Contents", "registered") }
 
 // edenKeyFiles are the names Eden reads each key file under.
 var edenKeyFiles = map[string]string{SwitchProdKeys: "prod.keys", "title_keys": "title.keys"}
@@ -88,12 +111,16 @@ func (Eden) InstalledSystemFiles(home Home) (map[string]string, error) {
 			return nil, err
 		}
 	}
-	entries, err := os.ReadDir(edenFirmware(userData))
+	nand, err := edenNAND(home)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(edenFirmware(nand))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return isNCA(e.Name()) }) {
-		installed["firmware"] = edenFirmware(userData)
+		installed["firmware"] = edenFirmware(nand)
 	}
 	return installed, nil
 }
@@ -109,7 +136,11 @@ func (Eden) InstallSystemFile(home Home, key, path string) error {
 		return copyFile(path, filepath.Join(edenKeys(userData), name))
 	}
 	if key == "firmware" {
-		return replaceDir(edenFirmware(userData), func(dir string) error { return copyNCAs(path, dir) })
+		nand, err := edenNAND(home)
+		if err != nil {
+			return err
+		}
+		return replaceDir(edenFirmware(nand), func(dir string) error { return copyNCAs(path, dir) })
 	}
 	return fmt.Errorf("eden reads no %s", key)
 }
