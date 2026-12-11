@@ -232,7 +232,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
 | melonDS | — (FreeBIOS and generated firmware; DS BIOS and firmware dumps not taken yet) | — | No |
-| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | `~/.local/share/duckstation/bios/`, next to the others: DuckStation picks one per game's region | Yes |
+| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | Its `[BIOS] SearchDirectory` (`~/.local/share/duckstation/bios/` by default), next to the others: DuckStation picks one per game's region | Yes |
 
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
    key, required, what it accepts) and the user says which path is which. A key the emulator does not read is

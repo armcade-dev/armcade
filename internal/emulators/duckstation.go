@@ -76,7 +76,7 @@ func (DuckStation) Prepare(home Home) error {
 	})
 }
 
-// SystemFiles: the console's BIOS. DuckStation picks one of its bios/ folder for each game's region by itself.
+// SystemFiles: the console's BIOS. DuckStation picks one of its BIOS folder for each game's region by itself.
 func (DuckStation) SystemFiles() []SystemFile {
 	return []SystemFile{{Key: "bios", Required: true,
 		Help: "a PlayStation BIOS dumped from a console (SCPH-*.bin, 512 KB); one per region the games need"}}
@@ -85,9 +85,29 @@ func (DuckStation) SystemFiles() []SystemFile {
 // psxBIOSSize is a PlayStation BIOS's size.
 const psxBIOSSize = 512 << 10
 
-// InstalledSystemFiles returns a BIOS of DuckStation's bios/ folder: any file a PlayStation BIOS's size.
+// duckstationBIOSDir is where DuckStation looks for BIOS files: its [BIOS] SearchDirectory, relative to its data
+// folder, "bios" when empty (EmuFolders::LoadConfig). Another tool may have pointed it at a shared folder.
+func duckstationBIOSDir(home Home) (string, error) {
+	data, err := os.ReadFile(duckstationINI(home))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	dir, _ := ini.Parse(data).Get("BIOS", "SearchDirectory")
+	if dir == "" {
+		dir = "bios"
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(duckstationRoot(home), dir)
+	}
+	return dir, nil
+}
+
+// InstalledSystemFiles returns a BIOS of DuckStation's BIOS folder: any file a PlayStation BIOS's size.
 func (DuckStation) InstalledSystemFiles(home Home) (map[string]string, error) {
-	dir := filepath.Join(duckstationRoot(home), "bios")
+	dir, err := duckstationBIOSDir(home)
+	if err != nil {
+		return nil, err
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
@@ -102,7 +122,7 @@ func (DuckStation) InstalledSystemFiles(home Home) (map[string]string, error) {
 	return installed, nil
 }
 
-// InstallSystemFile copies a BIOS into DuckStation's bios/ folder, next to the ones there (one per region).
+// InstallSystemFile copies a BIOS into DuckStation's BIOS folder, next to the ones there (one per region).
 func (DuckStation) InstallSystemFile(home Home, key, path string) error {
 	if key != "bios" {
 		return fmt.Errorf("duckstation reads no %s", key)
@@ -114,7 +134,11 @@ func (DuckStation) InstallSystemFile(home Home, key, path string) error {
 	if !info.Mode().IsRegular() || info.Size() != psxBIOSSize {
 		return errs.New(errs.CodeInvalidFile, errs.Params{"key": "bios", "path": path}, "not a PlayStation BIOS: "+path)
 	}
-	return copyFile(path, filepath.Join(duckstationRoot(home), "bios", filepath.Base(path)))
+	dir, err := duckstationBIOSDir(home)
+	if err != nil {
+		return err
+	}
+	return copyFile(path, filepath.Join(dir, filepath.Base(path)))
 }
 
 // duckstationScales are the internal resolutions DuckStation offers, 1x to 16x; its 0 (auto, the window's size) is
