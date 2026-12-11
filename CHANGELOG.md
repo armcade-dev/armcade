@@ -32,6 +32,7 @@ All notable changes to this project are documented in this file. The format is b
 - `config specs|get|set --game` with a game RetroArch runs through a core: RetroArch's settings for it (none per
   game yet; `setting_scope` for one), not `emulator_unsupported` ("RetroArch does not run xbox games"), which the
   plugin showed on every RetroArch game's settings.
+- melonDS keeps the saves and savestates folders set in its config: `run` sets armcade's only while they are empty.
 
 ## [0.3.0] - 2026-12-06
 
