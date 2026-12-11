@@ -52,6 +52,27 @@ func TestDuckStationInstallsBIOSesOfThePlayStationsSize(t *testing.T) {
 	}
 }
 
+func TestDuckStationBIOSGoesToItsSearchDirectory(t *testing.T) {
+	bios := filepath.Join(t.TempDir(), "scph5502.bin")
+	writeFile(t, bios, strings.Repeat("\x00", 512<<10))
+	shared := filepath.Join(t.TempDir(), "Emulation", "bios")
+	for setting, want := range map[string]func(Home) string{
+		shared:     func(Home) string { return shared },
+		"firmware": func(h Home) string { return filepath.Join(h.Data, "duckstation", "firmware") },
+		"":         func(h Home) string { return filepath.Join(h.Data, "duckstation", "bios") },
+	} {
+		home := Home{Data: t.TempDir()}
+		writeFile(t, filepath.Join(home.Data, "duckstation", "settings.ini"), "[BIOS]\nSearchDirectory = "+setting+"\n")
+		if err := (DuckStation{}).InstallSystemFile(home, "bios", bios); err != nil {
+			t.Fatal(err)
+		}
+		dir := want(home)
+		if got, _ := (DuckStation{}).InstalledSystemFiles(home); got["bios"] != filepath.Join(dir, "scph5502.bin") {
+			t.Errorf("SearchDirectory %q: installed %v, want it in %s", setting, got, dir)
+		}
+	}
+}
+
 func TestDuckStationSettingsForItselfAndAGame(t *testing.T) {
 	home := Home{Data: t.TempDir()}
 	const crash = "psx:SCUS-94426"
