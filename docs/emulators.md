@@ -229,10 +229,10 @@ Copies keep working when the originals move or their card is out; the user's ori
 | ARMSX2 | `bios`: PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder + `[Filenames] BIOS` | Yes |
 | Azahar | — (decrypted games need no keys) | — | No |
 | Dolphin | — (GameCube IPL optional) | — | No |
-| Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`, `nand/system/Contents/registered/` | All but `title_keys`; keys must match or be newer than firmware |
+| Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`; its NAND's `system/Contents/registered/` (`[Data%20Storage] nand_directory`, `~/.local/share/eden/nand/` by default) | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
 | melonDS | — (FreeBIOS and generated firmware; DS BIOS and firmware dumps not taken yet) | — | No |
-| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | `~/.local/share/duckstation/bios/`, next to the others: DuckStation picks one per game's region | Yes |
+| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | Its `[BIOS] SearchDirectory` (`~/.local/share/duckstation/bios/` by default), next to the others: DuckStation picks one per game's region | Yes |
 
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
    key, required, what it accepts) and the user says which path is which. A key the emulator does not read is
@@ -504,8 +504,9 @@ remote catalog stays readable.
 - Launch: `-f <game>` (fullscreen). Steam's "Exit game" (SIGTERM) exits cleanly in this build.
 - Saves: `$XDG_DATA_HOME/melonDS/saves/<ROM name>.sav` (inside a zip, the name of the `.nds` it holds), and
   savestates in `$XDG_DATA_HOME/melonDS/savestates/`. melonDS's default is next to the ROM, which `games move`
-  would leave behind on the old card; armcade points both at these folders before each run and creates them.
-  Saves already next to a ROM are not moved: copy them into `saves/` by hand.
+  would leave behind on the old card; before each run armcade points either at its folder, and creates it, only
+  while melonDS's key is empty: a folder the user or another tool chose stays. Saves already next to a ROM are not
+  moved: copy them into `saves/` by hand.
 - No system files: its FreeBIOS and generated firmware run commercial games. No RetroAchievements.
 - Bottom screen: when Steam's gamescope offers a DRM lease (`wp_drm_lease_device_v1`; ArmadaOS starts it with
   `--lease-connector DSI-2` on dual-screen devices), melonDS leases that panel, draws the bottom screen there by

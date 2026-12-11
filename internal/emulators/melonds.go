@@ -35,12 +35,21 @@ func melondsTOML(home Home) string { return filepath.Join(home.Config, "melonDS"
 // Prepare pins what a game launched from Steam needs: UseGL, because the DRM lease and the GL scaling need it, and
 // PauseLostFocus off, because Steam's overlay takes the focus and a paused game would wait for it. melonDS loads a
 // file with only these keys as is, taking its defaults for the rest. It also points saves and savestates at
-// melonDS's own data folder: by default melonDS writes them next to the ROM, so moving a game (games move) would
-// leave them behind.
+// melonDS's own data folder when they are not set: by default melonDS writes them next to the ROM, so moving a game
+// (games move) would leave them behind. A folder set by the user or another tool stays.
 func (MelonDS) Prepare(home Home) error {
-	saves := filepath.Join(home.Data, "melonDS", "saves")
-	states := filepath.Join(home.Data, "melonDS", "savestates")
-	for _, dir := range []string{saves, states} {
+	data, err := os.ReadFile(melondsTOML(home))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	current := toml.Parse(data)
+	folders := map[string]string{} // key -> folder armcade sets
+	for key, dir := range map[string]string{"SaveFilePath": "saves", "SavestatePath": "savestates"} {
+		if raw, _ := current.Get("Instance0", key); raw == "" || raw == `""` {
+			folders[key] = filepath.Join(home.Data, "melonDS", dir)
+		}
+	}
+	for _, dir := range folders {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
@@ -48,8 +57,9 @@ func (MelonDS) Prepare(home Home) error {
 	return editTOML(melondsTOML(home), func(f *toml.File) {
 		f.Set("Screen", "UseGL", "true")
 		f.Set("", "PauseLostFocus", "false")
-		f.Set("Instance0", "SaveFilePath", toml.Quote(saves))
-		f.Set("Instance0", "SavestatePath", toml.Quote(states))
+		for _, key := range slices.Sorted(maps.Keys(folders)) {
+			f.Set("Instance0", key, toml.Quote(folders[key]))
+		}
 	})
 }
 

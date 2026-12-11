@@ -71,6 +71,24 @@ func TestMelonDSPrepareKeepsWhatMelonDSWrote(t *testing.T) {
 	}
 }
 
+func TestMelonDSPrepareKeepsSaveFoldersSetElsewhere(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	before := "[Instance0]\nSaveFilePath = \"/home/u/Emulation/saves/melonds\"\nSavestatePath = \"\"\n"
+	writeFile(t, melondsFile(home), before)
+	if err := (MelonDS{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(melondsFile(home))
+	states := "SavestatePath = " + toml.Quote(filepath.Join(home.Data, "melonDS", "savestates"))
+	if !strings.Contains(string(data), "SaveFilePath = \"/home/u/Emulation/saves/melonds\"\n") ||
+		!strings.Contains(string(data), states+"\n") {
+		t.Errorf("config %q: want the user's saves folder kept and the empty savestates one set", data)
+	}
+	if _, err := os.Stat(filepath.Join(home.Data, "melonDS", "saves")); err == nil {
+		t.Error("created armcade's saves folder, which melonDS does not use")
+	}
+}
+
 func TestMelonDSSettings(t *testing.T) {
 	cases := []struct{ key, option, line string }{
 		{config.Controller, "steam", "JoystickID = 0"},

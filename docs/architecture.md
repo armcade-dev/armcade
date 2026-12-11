@@ -308,7 +308,7 @@ RetroAchievements checks: see [RetroAchievements](retroachievements.md#validated
 - Mounting external disks (`run` only reports the file missing).
 - Shortcut icons (`SetShortcutIcon` reliability unclear).
 - zsync / delta updates (full AppImage download).
-- Post-run hooks (save backups): would need spawn + wait instead of `exec`.
+- Post-run hooks (save backups): would need spawn + wait instead of `exec` ([roadmap](roadmap.md), 8 and 9).
 - Decky plugin store: submission requires third-party testing on SteamOS (x86 Steam Deck) and a statement that
   generative AI did not write most of the code.
 - Applying shortcuts without Decky (e.g. Steam Frame, where Decky is experimental). Driving Steam's CEF remote
