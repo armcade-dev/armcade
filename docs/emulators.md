@@ -504,8 +504,9 @@ remote catalog stays readable.
 - Launch: `-f <game>` (fullscreen). Steam's "Exit game" (SIGTERM) exits cleanly in this build.
 - Saves: `$XDG_DATA_HOME/melonDS/saves/<ROM name>.sav` (inside a zip, the name of the `.nds` it holds), and
   savestates in `$XDG_DATA_HOME/melonDS/savestates/`. melonDS's default is next to the ROM, which `games move`
-  would leave behind on the old card; armcade points both at these folders before each run and creates them.
-  Saves already next to a ROM are not moved: copy them into `saves/` by hand.
+  would leave behind on the old card; before each run armcade points either at its folder, and creates it, only
+  while melonDS's key is empty: a folder the user or another tool chose stays. Saves already next to a ROM are not
+  moved: copy them into `saves/` by hand.
 - No system files: its FreeBIOS and generated firmware run commercial games. No RetroAchievements.
 - Bottom screen: when Steam's gamescope offers a DRM lease (`wp_drm_lease_device_v1`; ArmadaOS starts it with
   `--lease-connector DSI-2` on dual-screen devices), melonDS leases that panel, draws the bottom screen there by
