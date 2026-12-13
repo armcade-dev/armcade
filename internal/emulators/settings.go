@@ -1,12 +1,8 @@
 package emulators
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -15,9 +11,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/ini"
-	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
-	"github.com/armcade-dev/armcade/internal/toml"
 )
 
 // Configurable is an emulator whose settings armcade reads and writes in the emulator's own config: that file is
@@ -309,24 +303,6 @@ func setQt(f *ini.File, e qtEnum, value string, perGame bool) {
 	}
 	f.Set(e.section, e.key+`\default`, "false")
 	f.Set(e.section, e.key, stored)
-}
-
-// editTOML applies edit to the TOML file at path (created when missing) and writes it only when it changed.
-func editTOML(path string, edit func(*toml.File)) error {
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	perm := fs.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		perm = info.Mode().Perm()
-	}
-	f := toml.Parse(data)
-	edit(f)
-	if out := f.Bytes(); !bytes.Equal(out, data) {
-		return state.WriteFile(path, out, perm)
-	}
-	return nil
 }
 
 // qtString encodes s as a QSettings INI string value: quoted, so commas (a list otherwise), semicolons and
