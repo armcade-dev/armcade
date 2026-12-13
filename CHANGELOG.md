@@ -23,6 +23,12 @@ All notable changes to this project are documented in this file. The format is b
   release, for ARMv8.2-A CPUs. Before the first game armcade makes a profile signed in on player 1, so saves work and
   no dialog asks for one. Settings: `render_scale`, `language`, `aspect_ratio` and `upscaler`, for Xenia or a game.
 
+### Fixed
+
+- `config specs|get|set --game` with a game RetroArch runs through a core: RetroArch's settings for it (none per
+  game yet; `setting_scope` for one), not `emulator_unsupported` ("RetroArch does not run xbox games"), which the
+  plugin showed on every RetroArch game's settings.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
