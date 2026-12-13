@@ -53,12 +53,15 @@ func (Eden) Prepare(home Home) error {
 	if err != nil {
 		return err
 	}
-	return editINI(path, func(f *ini.File) {
-		for _, key := range slices.Sorted(maps.Keys(edenUnattended)) {
-			f.Set("UI", key+`\default`, "false")
-			f.Set("UI", key, edenUnattended[key])
-		}
-	})
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	for _, key := range slices.Sorted(maps.Keys(edenUnattended)) {
+		f.Set("UI", key+`\default`, "false")
+		f.Set("UI", key, edenUnattended[key])
+	}
+	return f.Save()
 }
 
 // SystemFiles: the console's keys and firmware; title keys only for games dumped without their ticket.
@@ -84,11 +87,11 @@ func edenNAND(home Home) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(path)
+	if err != nil {
 		return "", err
 	}
-	dir, _ := ini.Parse(data).Get("Data%20Storage", "nand_directory")
+	dir, _ := f.Get("Data%20Storage", "nand_directory")
 	dir = strings.ReplaceAll(strings.ReplaceAll(dir, `"`, ""), "//", "/")
 	if info, err := os.Stat(dir); dir != "" && err == nil && info.IsDir() {
 		return filepath.Clean(dir), nil

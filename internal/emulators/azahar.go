@@ -78,15 +78,18 @@ func (Azahar) Prepare(home Home) error {
 	if err != nil {
 		return err
 	}
-	return editINI(path, func(f *ini.File) {
-		for _, k := range azaharUnattended {
-			f.Set(k.section, k.key+`\default`, "false")
-			f.Set(k.section, k.key, k.value)
-		}
-		if _, ok := f.Get("Renderer", "graphics_api"); !ok {
-			setQt(f, azaharGraphicsAPI, "vulkan", false)
-		}
-	})
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	for _, k := range azaharUnattended {
+		f.Set(k.section, k.key+`\default`, "false")
+		f.Set(k.section, k.key, k.value)
+	}
+	if _, ok := f.Get("Renderer", "graphics_api"); !ok {
+		setQt(f, azaharGraphicsAPI, "vulkan", false)
+	}
+	return f.Save()
 }
 
 // azaharGraphicsAPI is Azahar's renderer (Settings::GraphicsAPI). This build defaults to Vulkan.
@@ -164,11 +167,10 @@ func (Azahar) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(path)
+	if err != nil {
 		return nil, err
 	}
-	f := ini.Parse(data)
 	values := map[string]string{}
 	if at.Game == "" {
 		prefix := azaharProfile(f)
@@ -188,16 +190,19 @@ func (Azahar) ApplySettings(home Home, at Place, values map[string]string) error
 	if err != nil {
 		return err
 	}
-	return editINI(path, func(f *ini.File) {
-		if pad, ok := values[config.Controller]; ok && at.Game == "" {
-			setAzaharPad(f, pad)
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	if pad, ok := values[config.Controller]; ok && at.Game == "" {
+		setAzaharPad(f, pad)
+	}
+	for _, e := range azaharEnums {
+		if value, ok := values[e.setting]; ok {
+			setQt(f, e, value, at.Game != "")
 		}
-		for _, e := range azaharEnums {
-			if value, ok := values[e.setting]; ok {
-				setQt(f, e, value, at.Game != "")
-			}
-		}
-	})
+	}
+	return f.Save()
 }
 
 // azaharSteamPad maps Azahar's inputs to Steam's virtual pad through SDL's GameController API, which names a pad's
@@ -249,7 +254,7 @@ func setAzaharPad(f *ini.File, pad string) {
 	for _, input := range slices.Sorted(maps.Keys(binds)) {
 		key := prefix + input
 		if pad == "" {
-			f.DeleteFunc("Controls", func(k string) bool { return k == key || k == key+`\default` })
+			f.Delete("Controls", key, key+`\default`)
 			continue
 		}
 		f.Set("Controls", key+`\default`, "false")

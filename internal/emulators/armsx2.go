@@ -50,15 +50,6 @@ func armsx2Root(home Home) string { return filepath.Join(home.Config, "ARMSX2") 
 
 func armsx2INI(home Home) string { return filepath.Join(armsx2Root(home), "inis", "PCSX2.ini") }
 
-// armsx2Config reads PCSX2.ini; a missing one reads empty.
-func armsx2Config(home Home) (*ini.File, error) {
-	data, err := os.ReadFile(armsx2INI(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	return ini.Parse(data), nil
-}
-
 // armsx2SettingsVersion is the version of PCSX2.ini ARMSX2 reads (VMManager's SETTINGS_VERSION): a file without it
 // is one ARMSX2 asks to reset to its defaults, losing what armcade wrote.
 const armsx2SettingsVersion = "1"
@@ -68,22 +59,30 @@ const armsx2SettingsVersion = "1"
 // own left it unfinished, and the confirmation of a shutdown asked by closing its window.
 var armsx2Unattended = map[string]string{"SetupWizardIncomplete": "false", "ConfirmShutdown": "false"}
 
-// editARMSX2 edits PCSX2.ini, marking it as ARMSX2's version, so a file armcade creates is one ARMSX2 loads as is,
-// taking its defaults for what armcade did not write, and with armsx2Unattended.
-func editARMSX2(home Home, edit func(*ini.File)) error {
-	return editINI(armsx2INI(home), func(f *ini.File) {
-		if _, ok := f.Get("UI", "SettingsVersion"); !ok {
-			f.Set("UI", "SettingsVersion", armsx2SettingsVersion)
-		}
-		for _, key := range slices.Sorted(maps.Keys(armsx2Unattended)) {
-			f.Set("UI", key, armsx2Unattended[key])
-		}
-		edit(f)
-	})
+// loadARMSX2 loads PCSX2.ini to edit it, marked as ARMSX2's version, so a file armcade creates is one ARMSX2 loads
+// as is, taking its defaults for what armcade did not write, and with armsx2Unattended.
+func loadARMSX2(home Home) (*ini.File, error) {
+	f, err := ini.Load(armsx2INI(home))
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := f.Get("UI", "SettingsVersion"); !ok {
+		f.Set("UI", "SettingsVersion", armsx2SettingsVersion)
+	}
+	for _, key := range slices.Sorted(maps.Keys(armsx2Unattended)) {
+		f.Set("UI", key, armsx2Unattended[key])
+	}
+	return f, nil
 }
 
 // Prepare writes the [UI] keys of PCSX2.ini that keep ARMSX2's dialogs from popping up over a game.
-func (ARMSX2) Prepare(home Home) error { return editARMSX2(home, func(*ini.File) {}) }
+func (ARMSX2) Prepare(home Home) error {
+	f, err := loadARMSX2(home)
+	if err != nil {
+		return err
+	}
+	return f.Save()
+}
 
 // armsx2BIOSDir is where ARMSX2 looks for BIOS files: its [Folders] Bios, relative to its root, "bios" by default.
 func armsx2BIOSDir(home Home, f *ini.File) string {
@@ -104,7 +103,7 @@ func (ARMSX2) SystemFiles() []SystemFile {
 
 // InstalledSystemFiles returns the BIOS ARMSX2 is set to boot, when it is there.
 func (ARMSX2) InstalledSystemFiles(home Home) (map[string]string, error) {
-	f, err := armsx2Config(home)
+	f, err := ini.Load(armsx2INI(home))
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +129,7 @@ func (ARMSX2) InstallSystemFile(home Home, key, path string) error {
 	if err := checkPS2BIOS(path); err != nil {
 		return err
 	}
-	f, err := armsx2Config(home)
+	f, err := loadARMSX2(home)
 	if err != nil {
 		return err
 	}
@@ -142,7 +141,8 @@ func (ARMSX2) InstallSystemFile(home Home, key, path string) error {
 	if err := copyCompanions(path, dir); err != nil {
 		return err
 	}
-	return editARMSX2(home, func(f *ini.File) { f.Set("Filenames", "BIOS", name) })
+	f.Set("Filenames", "BIOS", name)
+	return f.Save()
 }
 
 // copyCompanions copies the files dumped next to a BIOS under its name: its .nvm and .mec, whatever their case.
@@ -240,7 +240,7 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if at.Game != "" {
 		return values, nil
 	}
-	f, err := armsx2Config(home)
+	f, err := ini.Load(armsx2INI(home))
 	if err != nil {
 		return nil, err
 	}
@@ -270,29 +270,28 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 // ApplySettings writes PCSX2.ini; an empty value removes the key, so ARMSX2's default applies (for the pad, no
 // binding: ARMSX2 writes none of its own, so pad 1 is unbound until mapped in ARMSX2).
 func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error {
-	return editARMSX2(home, func(f *ini.File) {
-		if pad, ok := values[config.Controller]; ok {
-			f.DeleteFunc("Pad1", func(string) bool { return true }) // player 1 is armcade's: no stale binding
-			if pad != "" {
-				for _, key := range slices.Sorted(maps.Keys(armsx2Pad)) {
-					f.Set("Pad1", key, armsx2Pad[key])
-				}
+	f, err := loadARMSX2(home)
+	if err != nil {
+		return err
+	}
+	if pad, ok := values[config.Controller]; ok {
+		f.Clear("Pad1") // player 1 is armcade's: no stale binding
+		if pad != "" {
+			for _, key := range slices.Sorted(maps.Keys(armsx2Pad)) {
+				f.Set("Pad1", key, armsx2Pad[key])
 			}
 		}
-		if scale, ok := values[config.RenderScale]; ok {
-			if scale == "" {
-				f.DeleteFunc("EmuCore/GS", func(k string) bool { return k == "upscale_multiplier" })
-			} else {
-				f.Set("EmuCore/GS", "upscale_multiplier", scale)
-			}
-		}
-		if ratio, ok := values[config.AspectRatio]; ok {
-			setOrDelete(f, "EmuCore/GS", "AspectRatio", armsx2AspectRatios[ratio])
-		}
-		if wide, ok := values[config.Widescreen]; ok {
-			setOrDelete(f, "EmuCore", "EnableWideScreenPatches", onOff[wide])
-		}
-	})
+	}
+	if scale, ok := values[config.RenderScale]; ok {
+		setOrDelete(f, "EmuCore/GS", "upscale_multiplier", scale)
+	}
+	if ratio, ok := values[config.AspectRatio]; ok {
+		setOrDelete(f, "EmuCore/GS", "AspectRatio", armsx2AspectRatios[ratio])
+	}
+	if wide, ok := values[config.Widescreen]; ok {
+		setOrDelete(f, "EmuCore", "EnableWideScreenPatches", onOff[wide])
+	}
+	return f.Save()
 }
 
 // armsx2Secrets is where ARMSX2 keeps its RetroAchievements token, out of PCSX2.ini (a token found in PCSX2.ini is
@@ -307,41 +306,37 @@ func (ARMSX2) SetAchievements(home Home, a Achievements) error {
 			return err
 		}
 	}
-	err := editINI(armsx2Secrets(home), func(f *ini.File) {
-		if a.Token == "" {
-			f.DeleteFunc("Achievements", func(k string) bool { return k == "Token" })
-			return
-		}
-		f.Set("Achievements", "Token", a.Token)
-	})
+	secrets, err := ini.Load(armsx2Secrets(home))
 	if err != nil {
 		return err
 	}
-	return editARMSX2(home, func(f *ini.File) {
-		f.DeleteFunc("Achievements", func(k string) bool { return k == "Token" || k == "LoginTimestamp" })
-		if a.User == "" {
-			f.DeleteFunc("Achievements", func(k string) bool { return k == "Username" })
-			f.Set("Achievements", "Enabled", "false")
-			return
-		}
-		f.Set("Achievements", "Username", a.User)
-		f.Set("Achievements", "Enabled", "true")
-	})
+	setOrDelete(secrets, "Achievements", "Token", a.Token)
+	if err := secrets.Save(); err != nil {
+		return err
+	}
+	f, err := loadARMSX2(home)
+	if err != nil {
+		return err
+	}
+	f.Delete("Achievements", "Token", "LoginTimestamp")
+	setOrDelete(f, "Achievements", "Username", a.User)
+	f.Set("Achievements", "Enabled", strconv.FormatBool(a.User != ""))
+	return f.Save()
 }
 
 // ReadAchievements reads the account from PCSX2.ini and secrets.ini; a token still in PCSX2.ini counts.
 func (ARMSX2) ReadAchievements(home Home) (AchievementsState, error) {
-	f, err := armsx2Config(home)
+	f, err := ini.Load(armsx2INI(home))
 	if err != nil {
 		return AchievementsState{}, err
 	}
-	data, err := os.ReadFile(armsx2Secrets(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	secrets, err := ini.Load(armsx2Secrets(home))
+	if err != nil {
 		return AchievementsState{}, err
 	}
 	var s AchievementsState
 	s.Account.User, _ = f.Get("Achievements", "Username")
-	if s.Account.Token, _ = ini.Parse(data).Get("Achievements", "Token"); s.Account.Token == "" {
+	if s.Account.Token, _ = secrets.Get("Achievements", "Token"); s.Account.Token == "" {
 		s.Account.Token, _ = f.Get("Achievements", "Token")
 	}
 	enabled, _ := f.Get("Achievements", "Enabled")

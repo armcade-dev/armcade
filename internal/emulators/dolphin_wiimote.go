@@ -161,11 +161,11 @@ func readDolphinWii(home Home, at Place, values map[string]string) error {
 		if err != nil {
 			return err
 		}
-		data, err := os.ReadFile(path)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		f, err := ini.Load(path)
+		if err != nil {
 			return err
 		}
-		if name, ok := ini.Parse(data).Get("Controls", "WiimoteProfile1"); ok {
+		if name, ok := f.Get("Controls", "WiimoteProfile1"); ok {
 			profiles := make(map[string]string, len(dolphinWiiLayouts))
 			for option, l := range dolphinWiiLayouts {
 				profiles[option] = l.profile
@@ -174,7 +174,7 @@ func readDolphinWii(home Home, at Place, values map[string]string) error {
 		}
 		return nil
 	}
-	f, err := readDolphinWiimote(home)
+	f, err := ini.Load(dolphinWiimoteFile(home))
 	if err != nil {
 		return err
 	}
@@ -203,23 +203,29 @@ func applyDolphinWii(home Home, at Place, layout string) error {
 		return err
 	}
 	if layout == "" {
-		return editINI(path, func(f *ini.File) {
-			// The port is plugged back only when armcade unplugged it: with one of its profiles.
-			name, _ := f.Get("Controls", "WiimoteProfile1")
-			pad, _ := f.Get("Controls", "PadType0")
-			ours := pad == "0" && slices.ContainsFunc(slices.Collect(maps.Values(dolphinWiiLayouts)),
-				func(l dolphinWiiLayout) bool { return l.profile == name })
-			f.DeleteFunc("Controls", func(k string) bool { return k == "WiimoteProfile1" || (ours && k == "PadType0") })
-		})
+		f, err := ini.Load(path)
+		if err != nil {
+			return err
+		}
+		// The port is plugged back only when armcade unplugged it: with one of its profiles.
+		name, _ := f.Get("Controls", "WiimoteProfile1")
+		pad, _ := f.Get("Controls", "PadType0")
+		ours := pad == "0" && slices.ContainsFunc(slices.Collect(maps.Values(dolphinWiiLayouts)),
+			func(l dolphinWiiLayout) bool { return l.profile == name })
+		f.DeleteFunc("Controls", func(k string) bool { return k == "WiimoteProfile1" || (ours && k == "PadType0") })
+		return f.Save()
 	}
 	l := dolphinWiiLayouts[layout]
 	if err := writeDolphinWiiProfile(home, l.profile, l.binds); err != nil {
 		return err
 	}
-	return editINI(path, func(f *ini.File) {
-		f.Set("Controls", "WiimoteProfile1", l.profile)
-		f.Set("Controls", "PadType0", "0")
-	})
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	f.Set("Controls", "WiimoteProfile1", l.profile)
+	f.Set("Controls", "PadType0", "0")
+	return f.Save()
 }
 
 // writeDolphinWiiProfile writes a layout as a profile of Dolphin's when there is none by that name.
@@ -242,23 +248,18 @@ func dolphinWiimoteFile(home Home) string {
 	return filepath.Join(home.Config, "dolphin-emu", "WiimoteNew.ini")
 }
 
-func readDolphinWiimote(home Home) (*ini.File, error) {
-	data, err := os.ReadFile(dolphinWiimoteFile(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	return ini.Parse(data), nil
-}
-
 // setDolphinWiimote binds Wii Remote 1, emulated, to Steam's pad in layout, replacing its bindings.
 func setDolphinWiimote(home Home, layout string) error {
-	return editINI(dolphinWiimoteFile(home), func(f *ini.File) {
-		f.DeleteFunc(dolphinWiimoteSection, func(string) bool { return true })
-		f.Set(dolphinWiimoteSection, "Device", dolphinSteamPad)
-		f.Set(dolphinWiimoteSection, "Source", "1")
-		binds := dolphinWiiLayouts[layout].binds
-		for _, key := range slices.Sorted(maps.Keys(binds)) {
-			f.Set(dolphinWiimoteSection, key, binds[key])
-		}
-	})
+	f, err := ini.Load(dolphinWiimoteFile(home))
+	if err != nil {
+		return err
+	}
+	f.Clear(dolphinWiimoteSection)
+	f.Set(dolphinWiimoteSection, "Device", dolphinSteamPad)
+	f.Set(dolphinWiimoteSection, "Source", "1")
+	binds := dolphinWiiLayouts[layout].binds
+	for _, key := range slices.Sorted(maps.Keys(binds)) {
+		f.Set(dolphinWiimoteSection, key, binds[key])
+	}
+	return f.Save()
 }

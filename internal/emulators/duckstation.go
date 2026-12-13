@@ -72,13 +72,16 @@ var duckstationUnattended = map[[2]string]string{
 // Prepare writes duckstationUnattended into settings.ini, creating it when DuckStation never ran: it loads a file
 // with only these keys as is, taking its defaults for the rest.
 func (DuckStation) Prepare(home Home) error {
-	return editINI(duckstationINI(home), func(f *ini.File) {
-		for _, k := range slices.SortedFunc(maps.Keys(duckstationUnattended), func(a, b [2]string) int {
-			return strings.Compare(a[0]+a[1], b[0]+b[1])
-		}) {
-			f.Set(k[0], k[1], duckstationUnattended[k])
-		}
-	})
+	f, err := ini.Load(duckstationINI(home))
+	if err != nil {
+		return err
+	}
+	for _, k := range slices.SortedFunc(maps.Keys(duckstationUnattended), func(a, b [2]string) int {
+		return strings.Compare(a[0]+a[1], b[0]+b[1])
+	}) {
+		f.Set(k[0], k[1], duckstationUnattended[k])
+	}
+	return f.Save()
 }
 
 // SystemFiles: the console's BIOS. DuckStation picks one of its BIOS folder for each game's region by itself.
@@ -93,11 +96,11 @@ const psxBIOSSize = 512 << 10
 // duckstationBIOSDir is where DuckStation looks for BIOS files: its [BIOS] SearchDirectory, relative to its data
 // folder, "bios" when empty (EmuFolders::LoadConfig). Another tool may have pointed it at a shared folder.
 func duckstationBIOSDir(home Home) (string, error) {
-	data, err := os.ReadFile(duckstationINI(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(duckstationINI(home))
+	if err != nil {
 		return "", err
 	}
-	dir, _ := ini.Parse(data).Get("BIOS", "SearchDirectory")
+	dir, _ := f.Get("BIOS", "SearchDirectory")
 	if dir == "" {
 		dir = "bios"
 	}
@@ -218,11 +221,10 @@ func (DuckStation) ReadSettings(home Home, at Place) (map[string]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(path)
+	if err != nil {
 		return nil, err
 	}
-	f := ini.Parse(data)
 	values := map[string]string{}
 	if at.Game == "" {
 		if cross, _ := f.Get("Pad1", "Cross"); cross == duckstationPad["Cross"] {
@@ -251,29 +253,28 @@ func (DuckStation) ApplySettings(home Home, at Place, values map[string]string) 
 	if err != nil {
 		return err
 	}
-	return editINI(path, func(f *ini.File) {
-		if pad, ok := values[config.Controller]; ok && at.Game == "" {
-			f.DeleteFunc("Pad1", func(string) bool { return true }) // player 1 is armcade's: no stale binding
-			if pad != "" {
-				for _, key := range slices.Sorted(maps.Keys(duckstationPad)) {
-					f.Set("Pad1", key, duckstationPad[key])
-				}
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	if pad, ok := values[config.Controller]; ok && at.Game == "" {
+		f.Clear("Pad1") // player 1 is armcade's: no stale binding
+		if pad != "" {
+			for _, key := range slices.Sorted(maps.Keys(duckstationPad)) {
+				f.Set("Pad1", key, duckstationPad[key])
 			}
 		}
-		if scale, ok := values[config.RenderScale]; ok {
-			if scale == "" {
-				f.DeleteFunc("GPU", func(k string) bool { return k == "ResolutionScale" })
-			} else {
-				f.Set("GPU", "ResolutionScale", scale)
-			}
-		}
-		if ratio, ok := values[config.AspectRatio]; ok {
-			setOrDelete(f, "Display", "AspectRatio", duckstationAspectRatios[ratio])
-		}
-		if wide, ok := values[config.Widescreen]; ok {
-			setOrDelete(f, "GPU", "WidescreenHack", onOff[wide])
-		}
-	})
+	}
+	if scale, ok := values[config.RenderScale]; ok {
+		setOrDelete(f, "GPU", "ResolutionScale", scale)
+	}
+	if ratio, ok := values[config.AspectRatio]; ok {
+		setOrDelete(f, "Display", "AspectRatio", duckstationAspectRatios[ratio])
+	}
+	if wide, ok := values[config.Widescreen]; ok {
+		setOrDelete(f, "GPU", "WidescreenHack", onOff[wide])
+	}
+	return f.Save()
 }
 
 // duckstationTokenKey returns the key DuckStation encrypts user's RetroAchievements token with: the SHA-256 of the
@@ -332,27 +333,27 @@ func (DuckStation) SetAchievements(home Home, a Achievements) error {
 		}
 		token = encryptDuckStationToken(key, a.Token)
 	}
-	return editINI(duckstationINI(home), func(f *ini.File) {
-		if a.User == "" {
-			f.DeleteFunc("Cheevos", func(k string) bool {
-				return slices.Contains([]string{"Username", "Token", "AvatarURL", "LoginTimestamp"}, k)
-			})
-			f.Set("Cheevos", "Enabled", "false")
-			return
-		}
+	f, err := ini.Load(duckstationINI(home))
+	if err != nil {
+		return err
+	}
+	if a.User == "" {
+		f.Delete("Cheevos", "Username", "Token", "AvatarURL", "LoginTimestamp")
+		f.Set("Cheevos", "Enabled", "false")
+	} else {
 		f.Set("Cheevos", "Username", a.User)
 		f.Set("Cheevos", "Token", token)
 		f.Set("Cheevos", "Enabled", "true")
-	})
+	}
+	return f.Save()
 }
 
 // ReadAchievements reads the account from settings.ini, decrypting its token.
 func (DuckStation) ReadAchievements(home Home) (AchievementsState, error) {
-	data, err := os.ReadFile(duckstationINI(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(duckstationINI(home))
+	if err != nil {
 		return AchievementsState{}, err
 	}
-	f := ini.Parse(data)
 	var s AchievementsState
 	s.Account.User, _ = f.Get("Cheevos", "Username")
 	if stored, _ := f.Get("Cheevos", "Token"); s.Account.User != "" && stored != "" {

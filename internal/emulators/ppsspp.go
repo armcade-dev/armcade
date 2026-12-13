@@ -99,11 +99,10 @@ func (PPSSPP) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(path)
+	if err != nil {
 		return nil, err
 	}
-	f := ini.Parse(data)
 	values := map[string]string{}
 	for _, s := range ppssppSettings {
 		raw, ok := f.Get(s.section, s.key)
@@ -125,18 +124,21 @@ func (PPSSPP) ApplySettings(home Home, at Place, values map[string]string) error
 	if err != nil {
 		return err
 	}
-	return editINI(path, func(f *ini.File) {
-		for _, s := range ppssppSettings {
-			value, ok := values[s.setting]
-			switch {
-			case !ok:
-			case value == "":
-				f.DeleteFunc(s.section, func(k string) bool { return k == s.key })
-			default:
-				f.Set(s.section, s.key, s.values[value])
-			}
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	for _, s := range ppssppSettings {
+		value, ok := values[s.setting]
+		switch {
+		case !ok:
+		case value == "":
+			f.Delete(s.section, s.key)
+		default:
+			f.Set(s.section, s.key, s.values[value])
 		}
-	})
+	}
+	return f.Save()
 }
 
 // ppssppToken is where PPSSPP keeps its RetroAchievements token: the token alone, next to ppsspp.ini.
@@ -156,29 +158,31 @@ func (PPSSPP) SetAchievements(home Home, a Achievements) error {
 		return err
 	}
 	path, _ := ppssppFile(home.Config, "")
-	return editINI(path, func(f *ini.File) {
-		if a.User == "" {
-			f.DeleteFunc("Achievements", func(k string) bool { return k == "AchievementsUserName" })
-			f.Set("Achievements", "AchievementsEnable", "False")
-			return
-		}
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	if a.User == "" {
+		f.Delete("Achievements", "AchievementsUserName")
+		f.Set("Achievements", "AchievementsEnable", "False")
+	} else {
 		f.Set("Achievements", "AchievementsUserName", a.User)
 		f.Set("Achievements", "AchievementsEnable", "True")
-	})
+	}
+	return f.Save()
 }
 
 // ReadAchievements reads the account from ppsspp.ini and the token file.
 func (PPSSPP) ReadAchievements(home Home) (AchievementsState, error) {
 	path, _ := ppssppFile(home.Config, "")
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(path)
+	if err != nil {
 		return AchievementsState{}, err
 	}
 	token, err := os.ReadFile(ppssppToken(home.Config))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return AchievementsState{}, err
 	}
-	f := ini.Parse(data)
 	var s AchievementsState
 	s.Account.User, _ = f.Get("Achievements", "AchievementsUserName")
 	s.Account.Token = strings.TrimSpace(string(token))
