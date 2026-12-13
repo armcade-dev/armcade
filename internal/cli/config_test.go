@@ -312,6 +312,33 @@ func TestConfigOfRetroArch(t *testing.T) {
 	}
 }
 
+// A game RetroArch runs through a core is RetroArch's: it has no settings of its own yet, not "RetroArch does not run
+// it" (emulator_unsupported, which the plugin showed for every RetroArch game's settings).
+func TestConfigOfARetroArchGame(t *testing.T) {
+	dirs := testDirs(t)
+	halo := filepath.Join(t.TempDir(), "Halo (USA).iso")
+	write(t, halo, string(systemstest.XboxDisc(0x4D530004, "Halo")))
+	var out specsOutput
+	r := runIn(t, dirs, "--json", "config", "specs", "--emulator", "retroarch", "--game", halo)
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
+		t.Fatalf("specs: %v: %s", err, r.stdout)
+	}
+	if len(out.Settings) != 0 {
+		t.Errorf("specs: %+v, want none", out.Settings)
+	}
+	r = runIn(t, dirs, "--json", "config", "get", "--emulator", "retroarch", "--game", halo, "controller")
+	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeSettingScope {
+		t.Errorf("controller for the game: %+v, want %s", d.Error, errs.CodeSettingScope)
+	}
+	// A game of a system no core runs is still none of RetroArch's.
+	mk8 := filepath.Join(t.TempDir(), "Mario Kart 8 Deluxe.nsp")
+	write(t, mk8, string(systemstest.SwitchGame("0100152000022000")))
+	r = runIn(t, dirs, "--json", "config", "specs", "--emulator", "retroarch", "--game", mk8)
+	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeEmulatorUnsupported {
+		t.Errorf("a Switch game: %+v, want %s", d.Error, errs.CodeEmulatorUnsupported)
+	}
+}
+
 // A core is a third dimension of where a setting is, after the emulator and the system: a frontend's core has
 // settings of its own, which only it takes.
 func TestConfigOfARetroArchCore(t *testing.T) {

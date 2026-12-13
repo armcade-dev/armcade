@@ -59,7 +59,7 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 		switch {
 		case err != nil:
 			return config.Target{}, err
-		case !slices.Contains(e.Systems(), f.System):
+		case !runsSystem(e, f.System):
 			return config.Target{}, unsupported(e, f.System)
 		case t.System != "" && t.System != f.System:
 			return config.Target{}, errs.UsageOf(fmt.Sprintf("--system %s, but the game is a %s game", t.System, f.System))
@@ -71,6 +71,19 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, error) {
 		t.System = f.System
 		return t, nil
 	}
+}
+
+// runsSystem reports whether e runs system's games: one of its own, or for a frontend (RetroArch), which runs none
+// itself, one of its cores'.
+func runsSystem(e emulators.Emulator, system systems.ID) bool {
+	if slices.Contains(e.Systems(), system) {
+		return true
+	}
+	f, ok := e.(emulators.Frontend)
+	if !ok {
+		return false
+	}
+	return slices.ContainsFunc(f.Cores(), func(c emulators.Core) bool { return slices.Contains(c.Systems, system) })
 }
 
 // coreSystems returns the systems core, one of frontend e's, is recommended for.
