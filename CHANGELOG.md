@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file. The format is b
   updated, and the others go on.
 - `render_scale` for hakuX-lr (`config set --emulator retroarch --core hakux-lr render_scale 3`): 1 to 4, the
   core's default 2.
+- `language`, `region` (the video standard: NTSC-M, NTSC-J, PAL) and `aspect_ratio` (`auto`, `4:3`, `16:9`) for
+  hakuX-lr.
 
 ## [0.3.0] - 2026-12-06
 

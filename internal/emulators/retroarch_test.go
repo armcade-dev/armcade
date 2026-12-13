@@ -374,3 +374,34 @@ func TestRetroArchReadsACoresOwnValueAsStoredAndItsDefaultsAsUnset(t *testing.T)
 		t.Errorf("read %v, %v; want %v", got, err, want)
 	}
 }
+
+// hakuX-lr's language, video region and screen format: each value its own option's, and its "auto", what the core
+// writes by default, unset.
+func TestRetroArchWritesHakuXsConsoleSettings(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	at := Place{Core: "hakux-lr"}
+	file := filepath.Join(home.Config, "retroarch", "config", "hakuX-lr", "hakuX-lr.opt")
+	set := map[string]string{"language": "es-ES", "region": "europe", "aspect_ratio": "16:9"}
+	if err := (RetroArch{}).ApplySettings(home, at, set); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(file)
+	for _, line := range []string{"hakux_language = \"spanish\"\n", "hakux_video_region = \"pal\"\n",
+		"hakux_screen_format = \"widescreen\"\n"} {
+		if !strings.Contains(string(data), line) {
+			t.Errorf("%s lacks %q:\n%s", file, line, data)
+		}
+	}
+	if got, err := (RetroArch{}).ReadSettings(home, at); err != nil || !maps.Equal(got, set) {
+		t.Errorf("read back %v, %v; want %v", got, err, set)
+	}
+	// As RetroArch saves it when the core unloads: every option at its default.
+	opt := "hakux_language = \"auto\"\nhakux_video_region = \"auto\"\nhakux_screen_format = \"auto\"\n"
+	if err := os.WriteFile(file, []byte(opt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := RetroArch{}.ReadSettings(home, at)
+	if want := map[string]string{"aspect_ratio": "auto"}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("defaults read %v, %v; want %v", got, err, want)
+	}
+}

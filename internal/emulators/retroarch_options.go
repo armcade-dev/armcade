@@ -56,10 +56,31 @@ var retroarchOptions = map[string]retroarchCoreOptions{
 		}, nil},
 	}},
 	// hakuX-lr draws at twice the Xbox's resolution unless told. A game in 720p has a scale of its own
-	// (hakux_render_scale_720p), left to the core's menu.
+	// (hakux_render_scale_720p), left to the core's menu. Its language and video region default to "auto" (RetroArch's
+	// language; PAL for European games, NTSC-M otherwise), which armcade has no value for; its screen format's auto is
+	// widescreen for games known to have it, normal otherwise. Letterbox is left to the core's menu.
 	"hakux-lr": {"hakuX-lr", []retroarchOption{
 		{config.RenderScale, "2", scaleOptions("hakux_render_scale", 4), nil},
+		{config.Language, "", oneOption("hakux_language", map[string]string{
+			"en-US": "english", "ja": "japanese", "de-DE": "german", "fr-FR": "french", "es-ES": "spanish",
+			"it-IT": "italian", "ko-KR": "korean", "zh-TW": "chinese", "pt-PT": "portuguese",
+		}), map[string]string{"hakux_language": "auto"}},
+		{config.Region, "", oneOption("hakux_video_region", map[string]string{
+			"usa": "ntsc-m", "japan": "ntsc-j", "europe": "pal",
+		}), map[string]string{"hakux_video_region": "auto"}},
+		{config.AspectRatio, "auto", oneOption("hakux_screen_format", map[string]string{
+			"auto": "auto", "4:3": "normal", "16:9": "widescreen",
+		}), nil},
 	}},
+}
+
+// oneOption maps each of armcade's values onto one core option, key, set to the core's value for it.
+func oneOption(key string, values map[string]string) map[string]map[string]string {
+	out := make(map[string]map[string]string, len(values))
+	for value, core := range values {
+		out[value] = map[string]string{key: core}
+	}
+	return out
 }
 
 // scaleOptions maps render scales 1 to n onto key's values, the multiple itself.
