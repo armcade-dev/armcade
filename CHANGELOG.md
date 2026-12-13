@@ -8,6 +8,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `wii_controller` for Dolphin, per emulator or per game: Wii Remote 1 on Steam's pad with a Nunchuk (`nunchuk`),
+  alone (`remote`), with a relative pointer for aiming (`nunchuk_relative`, `remote_relative`), held sideways
+  (`sideways`) or as a Classic Controller (`classic`). A game's layout is a Dolphin profile (`Armcade <Layout>`),
+  written once, so adjusting it in Dolphin's Controllers window sticks. A game with its own layout sees no
+  GameCube controller, which Mario Kart Wii took over the Classic one.
 - Original Xbox games (`xbox`): an XISO, a whole disc (Redump) or a DVD CHD, recognised by the title ID and title
   of its `default.xbe`, run with RetroArch's hakuX-lr core. The core comes from its own project's releases, not the
   libretro buildbot, checked against the SHA-256 published with it; it installs and updates as any other

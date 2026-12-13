@@ -119,11 +119,14 @@ var dolphinSettings = []dolphinSetting{
 	}, "en-US", dolphinPlace{dolphinSysconf, "", "IPL.LNG"}, dolphinPlace{"", "Wii", "Language"}, nil},
 }
 
-// Settings: player 1's pad, the internal resolution, how and when shaders are built, and each system's language.
+// Settings: player 1's pad and the Wii Remote's layout on it, the internal resolution, how and when shaders are
+// built, and each system's language.
 func (Dolphin) Settings() []config.Setting {
-	out := make([]config.Setting, 0, 1+len(dolphinSettings))
+	out := make([]config.Setting, 0, 2+len(dolphinSettings))
 	out = append(out, config.Setting{Spec: vocabulary(config.Controller),
-		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)"})
+		Native: "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1]"})
+	out = append(out, config.Setting{Spec: dolphinWiiSpec(), Systems: []systems.ID{systems.WiiID},
+		Native: "WiimoteNew.ini [Wiimote1]; for a game, GameSettings [Controls] WiimoteProfile1"})
 	for _, s := range dolphinSettings {
 		spec := s.spec()
 		spec.Default = s.def
@@ -169,11 +172,17 @@ func (s dolphinSetting) where(home Home, at Place) (string, dolphinPlace, error)
 		}
 		return filepath.Join(home.Config, "dolphin-emu", s.emulator.file), s.emulator, nil
 	}
-	_, id, ok := strings.Cut(at.Game, ":")
+	path, err := dolphinGameSettings(home, at.Game)
+	return path, s.game, err
+}
+
+// dolphinGameSettings is the GameSettings file of game (its identity, "wii:RMCP01"), named after its game ID.
+func dolphinGameSettings(home Home, game string) (string, error) {
+	_, id, ok := strings.Cut(game, ":")
 	if !ok || len(id) != 6 {
-		return "", dolphinPlace{}, fmt.Errorf("dolphin: %q is not a GameCube or Wii game", at.Game)
+		return "", fmt.Errorf("dolphin: %q is not a GameCube or Wii game", game)
 	}
-	return filepath.Join(home.Data, "dolphin-emu", "GameSettings", id+".ini"), s.game, nil
+	return filepath.Join(home.Data, "dolphin-emu", "GameSettings", id+".ini"), nil
 }
 
 // dolphinSettingsOf yields the settings of system.
@@ -198,6 +207,11 @@ func (Dolphin) ReadSettings(home Home, at Place) (map[string]string, error) {
 		}
 		if pad != "" {
 			values[config.Controller] = pad
+		}
+	}
+	if at.System == systems.WiiID {
+		if err := readDolphinWii(home, at, values); err != nil {
+			return nil, err
 		}
 	}
 	for s := range dolphinSettingsOf(at.System) {
@@ -246,6 +260,11 @@ func readDolphin(path string, place dolphinPlace) (string, bool, error) {
 func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) error {
 	if pad, ok := values[config.Controller]; ok && at.Game == "" {
 		if err := setDolphinPad(home, pad); err != nil {
+			return err
+		}
+	}
+	if layout, ok := values[dolphinWiiController]; ok && at.System == systems.WiiID {
+		if err := applyDolphinWii(home, at, layout); err != nil {
 			return err
 		}
 	}
@@ -330,8 +349,10 @@ const (
 	padSouth, padEast, padX, padY = "`SOUTH`", "`EAST`", "`NORTH`", "`WEST`"
 	padLB, padRB                  = "`TL`", "`TR`"
 	padBack, padStart, padGuide   = "`SELECT`", "`START`", "`MODE`"
-	padL3                         = "`THUMBL`"
+	padL3, padR3                  = "`THUMBL`", "`THUMBR`"
 	padLT, padRT                  = "`Axis 2+`", "`Axis 5+`"
+	padDpadUp, padDpadDown        = "`Axis 7-`", "`Axis 7+`"
+	padDpadLeft, padDpadRight     = "`Axis 6-`", "`Axis 6+`"
 )
 
 // dolphinGCPad is GameCube pad 1 on the gamepad, laid out as Dolphin's own SDL Gamepad profile
@@ -344,64 +365,56 @@ var dolphinGCPad = map[string]string{
 	"C-Stick/Up": "`Axis 4-`", "C-Stick/Down": "`Axis 4+`", "C-Stick/Left": "`Axis 3-`",
 	"C-Stick/Right": "`Axis 3+`", "C-Stick/Calibration": "100.00",
 	"Triggers/L": padLT, "Triggers/R": padRT, "Triggers/L-Analog": padLT, "Triggers/R-Analog": padRT,
-	"D-Pad/Up": "`Axis 7-`", "D-Pad/Down": "`Axis 7+`", "D-Pad/Left": "`Axis 6-`", "D-Pad/Right": "`Axis 6+`",
+	"D-Pad/Up": padDpadUp, "D-Pad/Down": padDpadDown, "D-Pad/Left": padDpadLeft, "D-Pad/Right": padDpadRight,
 }
 
-// dolphinWiimote is Wii Remote 1, emulated, with a Nunchuk, on the gamepad: Dolphin ships no gamepad default for it,
-// so the layout most games want (pointer on the right stick, the Nunchuk's stick on the left), as frontends set it.
-var dolphinWiimote = map[string]string{
-	"Source": "1", "Extension": "Nunchuk",
-	"Buttons/A": padSouth, "Buttons/B": padRT, "Buttons/1": padX, "Buttons/2": padY,
-	"Buttons/-": padBack, "Buttons/+": padStart, "Buttons/Home": padGuide,
-	"D-Pad/Up": "`Axis 7-`", "D-Pad/Down": "`Axis 7+`", "D-Pad/Left": "`Axis 6-`", "D-Pad/Right": "`Axis 6+`",
-	"IR/Up": "`Axis 4-`", "IR/Down": "`Axis 4+`", "IR/Left": "`Axis 3-`", "IR/Right": "`Axis 3+`",
-	"Shake/X": padRB, "Shake/Y": padRB, "Shake/Z": padRB,
-	"Nunchuk/Stick/Up": "`Axis 1-`", "Nunchuk/Stick/Down": "`Axis 1+`", "Nunchuk/Stick/Left": "`Axis 0-`",
-	"Nunchuk/Stick/Right": "`Axis 0+`",
-	"Nunchuk/Buttons/C":   padLB, "Nunchuk/Buttons/Z": padLT,
-	"Nunchuk/Shake/X": padL3, "Nunchuk/Shake/Y": padL3, "Nunchuk/Shake/Z": padL3,
-}
-
-// dolphinPads are the files and sections player 1 is bound in.
-var dolphinPads = []struct {
-	file, section string
-	binds         map[string]string
-}{
-	{"GCPadNew.ini", "GCPad1", dolphinGCPad},
-	{"WiimoteNew.ini", "Wiimote1", dolphinWiimote},
-}
+const dolphinGCPadFile, dolphinGCPadSection = "GCPadNew.ini", "GCPad1"
 
 // readDolphinPad tells whether player 1 is on Steam's virtual gamepad.
 func readDolphinPad(home Home) (string, error) {
-	data, err := os.ReadFile(filepath.Join(home.Config, "dolphin-emu", dolphinPads[0].file))
+	data, err := os.ReadFile(filepath.Join(home.Config, "dolphin-emu", dolphinGCPadFile))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	if device, _ := ini.Parse(data).Get(dolphinPads[0].section, "Device"); device == dolphinSteamPad {
+	if device, _ := ini.Parse(data).Get(dolphinGCPadSection, "Device"); device == dolphinSteamPad {
 		return "steam", nil
 	}
 	return "", nil
 }
 
 // setDolphinPad binds GameCube pad 1 and Wii Remote 1 to pad ("steam"), replacing their bindings, or with "" gives
-// them back to Dolphin's defaults (the keyboard).
+// them back to Dolphin's defaults (the keyboard). Wii Remote 1 keeps its layout when it has one of armcade's, or gets
+// the first one.
 func setDolphinPad(home Home, pad string) error {
-	for _, p := range dolphinPads {
-		err := editINI(filepath.Join(home.Config, "dolphin-emu", p.file), func(f *ini.File) {
-			f.DeleteFunc(p.section, func(string) bool { return true }) // player 1 is armcade's: no stale binding
-			if pad == "" {
-				return
-			}
-			f.Set(p.section, "Device", dolphinSteamPad)
-			for _, key := range slices.Sorted(maps.Keys(p.binds)) {
-				f.Set(p.section, key, p.binds[key])
-			}
+	err := editINI(filepath.Join(home.Config, "dolphin-emu", dolphinGCPadFile), func(f *ini.File) {
+		f.DeleteFunc(dolphinGCPadSection, func(string) bool { return true }) // player 1 is armcade's: no stale binding
+		if pad == "" {
+			return
+		}
+		f.Set(dolphinGCPadSection, "Device", dolphinSteamPad)
+		for _, key := range slices.Sorted(maps.Keys(dolphinGCPad)) {
+			f.Set(dolphinGCPadSection, key, dolphinGCPad[key])
+		}
+	})
+	if err != nil {
+		return err
+	}
+	if pad == "" {
+		return editINI(dolphinWiimoteFile(home), func(f *ini.File) {
+			f.DeleteFunc(dolphinWiimoteSection, func(string) bool { return true })
 		})
-		if err != nil {
-			return err
+	}
+	f, err := readDolphinWiimote(home)
+	if err != nil {
+		return err
+	}
+	layout := dolphinWiiFirst
+	if device, _ := f.Get(dolphinWiimoteSection, "Device"); device == dolphinSteamPad {
+		if l, ok := wiiLayoutOf(f, dolphinWiimoteSection); ok {
+			layout = l
 		}
 	}
-	return nil
+	return setDolphinWiimote(home, layout)
 }
 
 // dolphinAchievements is where Dolphin keeps its RetroAchievements account, token included.
