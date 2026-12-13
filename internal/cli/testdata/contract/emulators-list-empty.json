@@ -259,6 +259,7 @@
           "segacd",
           "sega32x",
           "dreamcast",
+          "xbox",
           "psx",
           "pcengine",
           "atari2600",
@@ -645,6 +646,13 @@
             "name": "Flycast",
             "systems": [
               "dreamcast"
+            ]
+          },
+          {
+            "id": "hakux-lr",
+            "name": "hakuX-lr",
+            "systems": [
+              "xbox"
             ]
           },
           {

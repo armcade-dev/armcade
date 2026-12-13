@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/state"
@@ -25,10 +27,18 @@ type Core struct {
 	Systems []systems.ID `json:"systems"`
 	// Arches are the only ones the buildbot builds it for, when it skips some (bsnes-hd: x86_64); empty for all.
 	Arches []platform.Arch `json:"arches,omitempty"`
+	// Origin is where its builds come from when not the buildbot: the releases of its own project (hakuX-lr), read
+	// as an emulator's. Its files name the arches it is built for.
+	Origin *catalog.Origin `json:"origin,omitempty"`
 }
 
-// BuiltFor says whether the buildbot builds c for arch.
-func (c Core) BuiltFor(arch platform.Arch) bool { return len(c.Arches) == 0 || slices.Contains(c.Arches, arch) }
+// BuiltFor says whether c is built for arch: by its own origin, else by the buildbot.
+func (c Core) BuiltFor(arch platform.Arch) bool {
+	if c.Origin != nil {
+		return c.Origin.Files[arch] != nil
+	}
+	return len(c.Arches) == 0 || slices.Contains(c.Arches, arch)
+}
 
 // RecommendedCores returns the cores f recommends for system, best first: the first is the system's default.
 func RecommendedCores(f Frontend, system systems.ID) []Core {
@@ -43,17 +53,19 @@ func RecommendedCores(f Frontend, system systems.ID) []Core {
 
 // A frontend's cores are kept in its CoresDir, in <core>-<version>-<arch>/<core>_libretro.so: one version of each,
 // its folder named so a process list tells which, the file keeping its buildbot name, by which RetroArch finds the
-// core's .info. Their version is the date the buildbot built them.
+// core's .info. Their version is the date the buildbot built them, or the one its own project releases it as
+// ("0.39.1"), which has no hyphen: a core's name may.
 const (
-	coreSuffix    = "_libretro.so"
-	coreDateShape = `\d{4}-\d\d-\d\d`
+	coreSuffix       = "_libretro.so"
+	coreInfoSuffix   = "_libretro.info"
+	coreVersionShape = `\d{4}-\d\d-\d\d|\d+(?:\.\d+)+`
 )
 
 var (
 	// A core's ID names a file: "snes9x", "mesen-s", "mupen64plus_next".
 	validCore    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_+-]{0,63}$`)
-	validCoreVer = regexp.MustCompile(`^` + coreDateShape + `$`)
-	coreFolder   = regexp.MustCompile(`^(.+)-(` + coreDateShape + `)-([a-z0-9_]+)$`)
+	validCoreVer = regexp.MustCompile(`^(?:` + coreVersionShape + `)$`)
+	coreFolder   = regexp.MustCompile(`^(.+)-(` + coreVersionShape + `)-([a-z0-9_]+)$`)
 )
 
 // CoreFile is the file a core is: "snes9x_libretro.so".
@@ -154,7 +166,7 @@ func (s CoreStore) List() ([]InstalledCore, error) {
 		if err != nil || !info.Mode().IsRegular() {
 			continue // half there: what an install left
 		}
-		if had, ok := byID[core]; !ok || version > had.Version {
+		if had, ok := byID[core]; !ok || newerCore(version, had.Version) {
 			byID[core] = InstalledCore{ID: core, Version: version, InstalledAt: info.ModTime().UTC()}
 		}
 	}
@@ -164,6 +176,22 @@ func (s CoreStore) List() ([]InstalledCore, error) {
 	}
 	slices.SortFunc(cores, func(x, y InstalledCore) int { return cmp.Compare(x.ID, y.ID) })
 	return cores, nil
+}
+
+var digits = regexp.MustCompile(`\d+`)
+
+// newerCore says whether a core's version a is newer than b: their numbers compared in turn, as a date's and a
+// release's are ("0.10.0" is newer than "0.9.0").
+func newerCore(a, b string) bool {
+	x, y := digits.FindAllString(a, -1), digits.FindAllString(b, -1)
+	for i := range min(len(x), len(y)) {
+		m, _ := strconv.Atoi(x[i])
+		n, _ := strconv.Atoi(y[i])
+		if m != n {
+			return m > n
+		}
+	}
+	return len(x) > len(y)
 }
 
 // Find returns the installed version of core (found=false when none).
@@ -191,8 +219,9 @@ func (s CoreStore) Path(core string) (string, error) {
 	return filepath.Join(s.dir(core, c.Version), CoreFile(core)), nil
 }
 
-// Install unpacks the zip read from r, the buildbot's of core, as its version, replacing the one installed: the zip
-// must hold the core's file, built for the store's arch.
+// Install unpacks the archive read from r as core's version, replacing the one installed: the buildbot's zip, or a
+// gzipped tar of its own project, of which only the core's file and its .info are taken, wherever they lie. It must
+// hold the core's file, built for the store's arch.
 func (s CoreStore) Install(core string, r io.Reader, version string) (InstalledCore, error) {
 	if err := CheckCore(core); err != nil {
 		return InstalledCore{}, err
@@ -211,14 +240,18 @@ func (s CoreStore) Install(core string, r io.Reader, version string) (InstalledC
 	defer func() { _ = os.Remove(staged) }()
 	params := errs.Params{"emulator": s.Frontend.ID(), "core": core}
 	err = replaceDir(s.dir(core, version), func(dir string) error {
-		if err := unzip(staged, dir); errors.Is(err, errZip) {
+		unpack := unzip
+		if gzipped(staged) {
+			unpack = func(src, dst string) error { return untarNamed(src, dst, CoreFile(core), core+coreInfoSuffix) }
+		}
+		if err := unpack(staged, dir); errors.Is(err, errZip) || errors.Is(err, errTar) {
 			return errs.New(errs.CodeInvalidFile, params, err.Error())
 		} else if err != nil {
 			return err
 		}
 		file := filepath.Join(dir, CoreFile(core))
 		if !exists(file) {
-			return errs.New(errs.CodeInvalidFile, params, "the zip holds no "+CoreFile(core))
+			return errs.New(errs.CodeInvalidFile, params, "the archive holds no "+CoreFile(core))
 		}
 		if err := checkArch(s.Arch, file, "a libretro core", params); err != nil {
 			return err

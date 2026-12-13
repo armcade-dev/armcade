@@ -42,9 +42,11 @@ only with a Mega Drive header, so a CD's track or another console's ROM named so
 | `wonderswan`, `wonderswancolor` | `.ws`, `.wsc` | Extension: the header is the ROM's last bytes, not read from a zip | — |
 | `segacd` | `.chd` `.cue` `.iso` | `SEGADISCSYSTEM` at the start of the data track. Parts: a `.cue`'s tracks | — |
 | `dreamcast` | `.gdi` `.cue` `.chd` `.cdi` | `.gdi`: a sheet (a count, then a line a track), its track files the parts. `.cue`: its third file, the GD-ROM's data track, starts with `SEGA SEGAKATANA `. `.chd`: GD-ROM metadata (`CHGD`), which a CD's CHD lacks. `.cdi`: extension | Product number of the boot sector, from a `.gdi` or `.cue`: `dreamcast:MK-51058`; none from a `.chd` or `.cdi` |
+| `xbox` | `.iso` `.chd` | An XDVDFS image (`MICROSOFT*XBOX*MEDIA`) whose root holds `default.xbe`: an XISO, the game partition alone; a whole disc (Redump), where it starts at `0x18300000`; a DVD CHD of either. An Xbox 360 disc starts `default.xex` | Title ID of the XBE's certificate, in hexadecimal: `xbox:4D530004`, none for homebrew without one (`00000000`, `FFFFFFFF`); the title is the certificate's |
 
 The discs share `.chd`, `.cue` and `.iso` with the PlayStations, which are tried first and take only a disc whose
 file system says `PLAYSTATION` or `PSP GAME`; a GD-ROM CHD is not one `chd.Open` reads, so only `dreamcast` takes it.
+An Xbox disc is read as XDVDFS, which no other console's is.
 
 ## Emulators are builds
 
@@ -297,7 +299,7 @@ remote catalog stays readable.
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | Mounted, for a build that demands it | An entry whose `install` has `"run": "mounted"` keeps its AppImage (`emulators/<name>/<name>-<version>-<arch>.AppImage`) and runs that file, for a build that only starts from its AppImage: DuckStation's official ones check `APPIMAGE` and a FUSE mount, and show an empty "Process Startup Failed" otherwise. It is the exception, and `run` handles the exit above for it: it starts the AppImage with SIGINT and SIGTERM ignored (Steam sends one, then the other a second later) and stays as its parent instead of `exec`ing it. The FUSE process inherits that and outlives Steam's signals; the emulator sets its own handlers and exits as asked; `run` then sends SIGHUP to what still runs the AppImage's file, which unmounts, and exits with the emulator's status (validated with DuckStation on the Odin: no core dump, nothing left mounted). Such a build shows no icon (`current.icon`), which is read from extracted files. One installed extracted before reads as not installed, and `run` installs it again |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar, RetroArch): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install. RetroArch's cores come from the libretro buildbot: its `nightly/linux/<arch>/latest/.index-extended` lists every core's zip with its date, the core's version; it keeps only the newest |
+| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar, RetroArch): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`). Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install, and one per `emulators update` for each installed core of its own origin, `--check` included. A `tags` pattern with a group named `version` versions a build by what it captures of the tag (hakuX-lr's `linux-v0.39.1` is `0.39.1`) and offers the newest only. RetroArch's cores come from the libretro buildbot: its `nightly/linux/<arch>/latest/.index-extended` lists every core's zip with its date, the core's version; it keeps only the newest. A core with an `origin` of its own comes from that instead, read as a build's |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -566,6 +568,14 @@ remote catalog stays readable.
   them with any build. `emulators list` gives the recommended ones and the installed ones; any other core the buildbot
   builds installs by its ID (`--core <c>`) and runs as any other, unchecked. Nightly cores load in the stable RetroArch
   too, as its own Online Updater gives them: the libretro API is stable.
+- A core the buildbot does not build names its own `origin` in `retroarch_cores.json`, as a build's in the catalog:
+  hakuX-lr's is the stable releases of `portare-ch/hakuX-lr` (tags `linux-v<version>`, not its nightlies), a
+  `.tar.gz` per architecture. It installs and updates as any core, at its release's version
+  (`cores/hakux-lr-0.39.1-aarch64/`). The archive is checked against the `.sha256` published next to it
+  (`invalid_file` with `file` when it differs), and only its `<core>_libretro.so` and `<core>_libretro.info` are
+  taken, wherever they lie in it. A release without the device's archive or its checksum is `build_unavailable`.
+  In `emulators update` a core whose origin fails carries its own `error`; the others are updated. The buildbot's `info.zip` knows no such core, so its `.info` is kept next to the core and copied
+  into `info/` before each run, when missing or another.
 - Which cores armcade recommends: `internal/emulators/retroarch_cores.json`, the adapter's: every core known to
   run each system (after blip's list) that the buildbot builds for Linux, best first; `arches` names the only
   architectures of one it skips some on, and `emulators list` offers it only there (marked below):
@@ -584,6 +594,7 @@ remote catalog stays readable.
   | `segacd` | Genesis Plus GX, PicoDrive, ClownMDEmu, Genesis Plus GX Wide |
   | `sega32x` | PicoDrive |
   | `dreamcast` | Flycast |
+  | `xbox` | hakuX-lr (its own releases) |
   | `psx` | SwanStation, PCSX-ReARMed, Beetle PSX HW, Beetle PSX |
   | `pcengine` | Beetle PCE Fast, Beetle PCE, Geargrafx, Beetle SuperGrafx |
   | `atari2600` | Stella, Stella 2014, Stella 2023, Tia |

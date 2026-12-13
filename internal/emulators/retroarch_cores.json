@@ -49,6 +49,20 @@
   {"id": "smsplus", "name": "SMS Plus GX", "systems": ["mastersystem", "gamegear"]},
   {"id": "genesis_plus_gx_wide", "name": "Genesis Plus GX Wide", "systems": ["megadrive", "mastersystem", "gamegear", "sg-1000", "segacd"]},
   {"id": "flycast", "name": "Flycast", "systems": ["dreamcast"]},
+  {
+    "id": "hakux-lr",
+    "name": "hakuX-lr",
+    "systems": ["xbox"],
+    "origin": {
+      "type": "github",
+      "repo": "portare-ch/hakuX-lr",
+      "tags": "^linux-v(?P<version>\\d+(\\.\\d+)+)$",
+      "files": {
+        "aarch64": "^hakux-lr-.+-aarch64\\.tar\\.gz$",
+        "x86_64": "^hakux-lr-.+-x86_64\\.tar\\.gz$"
+      }
+    }
+  },
   {"id": "swanstation", "name": "SwanStation", "systems": ["psx"]},
   {"id": "pcsx_rearmed", "name": "PCSX-ReARMed", "systems": ["psx"]},
   {"id": "mednafen_psx_hw", "name": "Beetle PSX HW", "systems": ["psx"]},

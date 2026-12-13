@@ -304,7 +304,7 @@ func (o updateOutput) String() string {
 			line(f.Emulator+"'s cores", f.Error, false, "", "")
 		}
 		for _, c := range f.Cores {
-			line(f.Emulator+"/"+c.Core, nil, c.Updated, c.Current, c.Latest)
+			line(f.Emulator+"/"+c.Core, c.Error, c.Updated, c.Current, c.Latest)
 		}
 	}
 	return strings.Join(lines, "\n")

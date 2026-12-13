@@ -21,7 +21,9 @@ type GitHub struct {
 	Client *http.Client
 	URL    string // API base: https://api.github.com
 	Repo   string // "owner/name"
-	Tags   *regexp.Regexp
+	// Tags picks the releases followed. One with a group named version versions a build by what it captures of the
+	// tag ("^linux-v(?P<version>.+)$": "0.39.1"), and offers the newest build only, as the tag is not the version.
+	Tags *regexp.Regexp
 	// VersionFrom names a build's version: "tag"; "name", the release's, when the tag names none (RPCS3's
 	// "build-<commit>" is "0.0.44-20683"); or "published", when the tag is moved to each new build (DuckStation's
 	// "latest"), the time it was published ("20261126.0140", UTC). Only a tag can be looked up by its version: the
@@ -50,7 +52,7 @@ type githubRelease struct {
 // not versioned by its tag offers its newest only: another version is not_found (installed ones stay usable
 // through emulators use).
 func (g GitHub) Release(ctx context.Context, version string) (Release, error) {
-	if version != "" && g.VersionFrom == catalog.VersionSourceTag {
+	if version != "" && g.VersionFrom == catalog.VersionSourceTag && !g.capturesVersion() {
 		endpoint := fmt.Sprintf("%s/repos/%s/releases/tags/%s", g.URL, g.Repo, url.PathEscape(version))
 		var r githubRelease
 		if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" "+version), &r); err != nil {
@@ -106,11 +108,22 @@ func (g GitHub) get(ctx context.Context, endpoint string, notFound *errs.Error, 
 	return nil
 }
 
+// versionGroup is the group of Tags that names a build's version.
+const versionGroup = "version"
+
+// capturesVersion says whether Tags has the group naming the version.
+func (g GitHub) capturesVersion() bool { return g.Tags != nil && g.Tags.SubexpIndex(versionGroup) >= 0 }
+
 // release returns r versioned as VersionFrom says.
 func (g GitHub) release(r githubRelease) Release {
 	out := Release{Version: r.TagName, Assets: make([]Asset, len(r.Assets))}
 	switch g.VersionFrom {
-	case catalog.VersionSourceTag: // out.Version already
+	case catalog.VersionSourceTag:
+		if g.capturesVersion() {
+			if m := g.Tags.FindStringSubmatch(r.TagName); m != nil {
+				out.Version = m[g.Tags.SubexpIndex(versionGroup)]
+			}
+		}
 	case catalog.VersionSourceName:
 		out.Version = r.Name
 	case catalog.VersionSourcePublished:

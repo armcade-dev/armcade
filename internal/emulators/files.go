@@ -1,12 +1,15 @@
 package emulators
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -73,6 +76,75 @@ func unzipFile(f *zip.File, path string) error {
 	}
 	_, err = io.Copy(out, in)
 	return errors.Join(zipError(err), out.Close())
+}
+
+// errTar is a gzipped tar armcade does not unpack: damaged, or holding twice a file it is asked for.
+var errTar = errors.New("invalid archive")
+
+// tarError marks err as errTar unless it is the disk's.
+func tarError(err error) error {
+	var disk *fs.PathError
+	if err == nil || errors.As(err, &disk) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", errTar, err)
+}
+
+// gzipped says whether the file at path starts as gzip does.
+func gzipped(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }() // read only
+	magic := make([]byte, 2)
+	_, err = io.ReadFull(f, magic)
+	return err == nil && magic[0] == 0x1f && magic[1] == 0x8b
+}
+
+// untarNamed extracts into dst, a folder, the regular files of the gzipped tar at src named as names, wherever they
+// lie in it: nothing else it holds is written, so no name leaves dst. One found twice refuses the archive.
+func untarNamed(src, dst string, names ...string) error {
+	f, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }() // read only
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return tarError(err)
+	}
+	tr := tar.NewReader(gz)
+	found := make(map[string]bool, len(names))
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return tarError(err)
+		}
+		name := path.Base(h.Name)
+		if h.Typeflag != tar.TypeReg || !slices.Contains(names, name) {
+			continue
+		}
+		if found[name] {
+			return fmt.Errorf("%w: it holds %s twice", errTar, name)
+		}
+		found[name] = true
+		if h.Size > maxUnpacked {
+			return fmt.Errorf("%w: %s is larger than 4 GiB", errTar, name)
+		}
+		out, err := os.OpenFile(filepath.Join(dst, name), os.O_CREATE|os.O_WRONLY|os.O_EXCL,
+			0o644|h.FileInfo().Mode().Perm()&0o111)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(out, tr)
+		if err := errors.Join(tarError(err), out.Close()); err != nil {
+			return err
+		}
+	}
 }
 
 // stageFile copies r into a new hidden file in dir and returns its path, for the caller to remove.

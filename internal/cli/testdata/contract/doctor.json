@@ -684,6 +684,30 @@
             "message": "RetroArch's core flycast is not installed"
           }
         ]
+      },
+      {
+        "system": "xbox",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "hakux-lr",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "hakux-lr",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core hakux-lr is not installed"
+          }
+        ]
       }
     ],
     "device": []
