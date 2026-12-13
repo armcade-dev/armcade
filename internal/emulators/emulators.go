@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -22,6 +23,9 @@ type Emulator interface {
 	Systems() []systems.ID
 	// Command returns how to start a game. Pure: no I/O.
 	Command(r LaunchRequest) Command
+	// OpenCommand returns how to start the emulator's own interface, with no game (the request's Game and Core are
+	// empty): where the user sets what armcade offers no setting for. Pure: no I/O.
+	OpenCommand(r LaunchRequest) Command
 }
 
 // Preparer is an emulator whose config needs keys before it runs a game Steam launched: the ones that keep its
@@ -73,6 +77,18 @@ type LaunchRequest struct {
 	Core       string // a frontend's: the file of the libretro core it loads
 	Marker     string // a folder game's: the file in it that says what it is, as named on disk (systems.File)
 	Home       Home   // where the emulator keeps its files
+	// UIScale is how many of the screen's pixels a pixel of the emulator's own interface should take (device.Info);
+	// 0 or 1 for none. Only for OpenCommand: a game draws to the screen's size.
+	UIScale float64
+}
+
+// qtScale returns the environment that makes a Qt interface draw at r's scale. Steam's session gives it no scale:
+// on a handheld's dense screen it is too small to read or touch.
+func qtScale(r LaunchRequest) []string {
+	if r.UIScale <= 1 {
+		return nil
+	}
+	return []string{"QT_SCALE_FACTOR=" + strconv.FormatFloat(r.UIScale, 'g', -1, 64)}
 }
 
 // Command is a process to exec.

@@ -42,6 +42,11 @@ func (XeniaEdge) Command(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true", target}}
 }
 
+// OpenCommand opens Xenia's window on the storage root its games use: its config is read from there.
+func (XeniaEdge) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home)}}
+}
+
 // Prepare gives Xenia a profile signed in on player 1, so it neither asks for one with a dialog no pad answers nor runs
 // games that cannot save: when it has none, armcade makes one; when player 1 has none signed in (a content folder
 // copied from elsewhere, a profile gone), it signs in the first. A profile the user made and signed in is left alone.

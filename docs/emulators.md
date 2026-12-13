@@ -189,6 +189,13 @@ bring defaults of armcade's choosing (`InstallDefaulter`): Azahar gets `render_s
 Retroid Pocket Duo. They are set unless the user chose a value: a key the emulator's config holds at its default
 (Azahar writes every key, `\default=true`, on start) is not a choice.
 
+`emulators open <name>` opens a build with no game, for what has no setting here: its executable alone
+(`OpenCommand`; RetroArch on armcade's config files, Xenia on its storage root, Dolphin told its usage statistics
+were asked about), in its games' environment, after the same `Prepare`. A Qt interface gets `QT_SCALE_FACTOR`
+from the screen (its short side over 720 lines, in quarters: 1.5 at 1080): Steam's session gives it no scale, and
+on a handheld it is too small to read or touch. What the user changes there stays, but for the keys armcade
+writes: a setting's when it is set, a `Preparer`'s before each run, `controller`'s on a first install.
+
 The RetroAchievements account and `hardcore` (later) are the user's, not an emulator's: `ra login` writes them into
 every emulator that supports them.
 

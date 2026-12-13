@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/device"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/settings"
@@ -20,7 +21,8 @@ import (
 func newEmulatorsCmd(env *Env) *cobra.Command {
 	return newGroupCmd("emulators", "Install and inspect emulators",
 		newEmulatorsListCmd(env), newEmulatorsShowCmd(env), logged(newEmulatorsInstallCmd(env)),
-		logged(newEmulatorsUpdateCmd(env)), newEmulatorsFilesCmd(env), logged(newEmulatorsRemoveCmd(env)))
+		logged(newEmulatorsUpdateCmd(env)), newEmulatorsFilesCmd(env), logged(newEmulatorsRemoveCmd(env)),
+		logged(newEmulatorsOpenCmd(env)))
 }
 
 type emulatorsListOutput struct {
@@ -228,6 +230,28 @@ func availableBuild(ctx context.Context, env *Env, id string) (emulators.Build, 
 			fmt.Sprintf("%s is not built for %s", b.Name, env.Arch))
 	}
 	return b, nil
+}
+
+// newEmulatorsOpenCmd starts an emulator as `run` starts a game: installed when missing, prepared, recorded as the
+// last run, then exec'ed.
+func newEmulatorsOpenCmd(env *Env) *cobra.Command {
+	return &cobra.Command{
+		Use:   "open <name>",
+		Short: "Open an emulator with no game: its own interface, where what armcade offers no setting for is set",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			b, err := availableBuild(cmd.Context(), env, args[0])
+			if err != nil {
+				return err
+			}
+			runner, err := newRunner(cmd, env)
+			if err != nil {
+				return err
+			}
+			runner.UIScale = device.Detect(env.Device).UIScale()
+			return runner.RunEmulator(b)
+		},
+	}
 }
 
 type removeOutput struct {

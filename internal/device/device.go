@@ -5,6 +5,7 @@ package device
 import (
 	"bufio"
 	"bytes"
+	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -34,6 +35,23 @@ type Controller struct {
 type Screen struct {
 	Name string `json:"name"`           // the DRM connector ("eDP-1", "HDMI-A-1")
 	Mode string `json:"mode,omitempty"` // its preferred mode ("1920x1080")
+}
+
+// uiLines is the height an interface is laid out for: Steam's own, on a handheld.
+const uiLines = 720
+
+// UIScale returns how many of the screen's pixels a pixel of a desktop interface should take to be read on it: 1.5
+// on a 1080-line handheld, in quarters, never under 1. Such interfaces assume a monitor, where pixels are over
+// twice as large. It goes by the first screen with a mode, the device's own; 1 when there is none.
+func (i Info) UIScale() float64 {
+	for _, s := range i.Screens {
+		var w, h int
+		if n, _ := fmt.Sscanf(s.Mode, "%dx%d", &w, &h); n != 2 {
+			continue
+		}
+		return max(1, float64(min(w, h)*4/uiLines)/4) // a portrait panel (1080x1920) is shown rotated
+	}
+	return 1
 }
 
 // Source is where detection reads from: the root file system, the environment and the page size, injected so tests
