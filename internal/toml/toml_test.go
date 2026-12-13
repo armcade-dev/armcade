@@ -68,6 +68,13 @@ func TestQuote(t *testing.T) {
 	if got := Quote(`a"b\c`); got != `"a\"b\\c"` {
 		t.Errorf("got %s", got)
 	}
+	for raw, want := range map[string]string{
+		Quote(`a"b\c`): `a"b\c`, `'C:\x'`: `C:\x`, `""`: "", "12": "12", `"`: `"`,
+	} {
+		if got := Unquote(raw); got != want {
+			t.Errorf("Unquote(%s): got %q, want %q", raw, got, want)
+		}
+	}
 }
 
 func TestSetAddsAfterAMultiLineValue(t *testing.T) {
@@ -80,5 +87,23 @@ func TestSetAddsAfterAMultiLineValue(t *testing.T) {
 		"[Instance0.DLDI]\nRecentROM = [\n    \"/r/b.nds\",\n]\nEnable = false\n\n[Screen]\nUseGL = true\n"
 	if got := string(f.Bytes()); got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// Xenia writes each key's description after its value, as a comment on the same line.
+func TestGetLeavesOutATrailingComment(t *testing.T) {
+	f := Parse([]byte("[GPU]\n" +
+		"gpu = \"vulkan\"                                      \t# Graphics system. Use: [any, vulkan, null]\n" +
+		"draw_resolution_scale_x = 2 # wider\n" +
+		"path = \"a # b\" # a hash in a string is no comment\n" +
+		"raw = 'c # d'\n" +
+		"escaped = \"e \\\" # f\" # after an escaped quote\n"))
+	for key, want := range map[string]string{
+		"gpu": `"vulkan"`, "draw_resolution_scale_x": "2", "path": `"a # b"`, "raw": `'c # d'`,
+		"escaped": `"e \" # f"`,
+	} {
+		if got, ok := f.Get("GPU", key); !ok || got != want {
+			t.Errorf("%s: got %q, %v; want %q", key, got, ok, want)
+		}
 	}
 }

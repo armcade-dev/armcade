@@ -1,5 +1,5 @@
-// Package xdvdfs finds files in the root of an XDVDFS image, the file system of Xbox game discs: enough to reach a
-// disc's own metadata (default.xbe), never the game. It knows nothing of armcade.
+// Package xdvdfs finds files in the root of an XDVDFS image, the file system of Xbox and Xbox 360 game discs: enough
+// to reach a disc's own metadata (default.xbe, default.xex), never the game. It knows nothing of armcade.
 package xdvdfs
 
 import (
@@ -30,8 +30,9 @@ const (
 )
 
 // partitions are where the game partition may start: at the image's start in an XISO, which holds it alone, and
-// after the DVD-Video partition a player sees in a whole disc (Redump).
-var partitions = []int64{0, 0x18300000}
+// after the DVD-Video partition a player sees in a whole disc (Redump). An Xbox 360's are tried as Xenia tries them
+// (vfs/gdfx_util.h: the two odd ones from dumps by older tools, then XGD3 and XGD2), then an Xbox's (XGD1).
+var partitions = []int64{0, 0xFB20, 0x20600, 0x2080000, 0xFD90000, 0x18300000}
 
 // Image is an XDVDFS file system.
 type Image struct {

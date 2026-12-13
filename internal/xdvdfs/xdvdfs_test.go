@@ -27,7 +27,14 @@ func (a after) ReadAt(p []byte, off int64) (int, error) {
 
 func TestFile(t *testing.T) {
 	xiso := bytes.NewReader(systemstest.XISO("default.xbe", []byte("an executable")))
-	for name, disc := range map[string]io.ReaderAt{"an xiso": xiso, "a whole disc": after{xiso, 0x18300000}} {
+	for name, disc := range map[string]io.ReaderAt{
+		"an xiso":                   xiso,
+		"a whole disc":              after{xiso, 0x18300000},
+		"a whole xbox 360 disc":     after{xiso, 0xFD90000},
+		"a whole xbox 360 xgd3":     after{xiso, 0x2080000},
+		"a disc by an older dumper": after{xiso, 0xFB20},
+		"another by an older one":   after{xiso, 0x20600},
+	} {
 		im, err := Open(disc)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

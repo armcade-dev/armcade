@@ -158,6 +158,20 @@
         ]
       },
       {
+        "system": "xbox360",
+        "emulator": "xenia-edge",
+        "choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "xenia-edge"
+            },
+            "message": "Xenia Edge is not installed"
+          }
+        ]
+      },
+      {
         "system": "nes",
         "emulator": "retroarch",
         "choice": "default",

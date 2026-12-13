@@ -66,6 +66,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | Nintendo DS | [melonDS](https://melonds.kuribo64.net/) |
 | Nintendo 3DS | [Azahar](https://azahar-emu.org/) |
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
+| Xbox 360 | [Xenia Edge](https://github.com/has207/xenia-edge) |
 | NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
 
 Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, with touch.
