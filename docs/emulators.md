@@ -444,11 +444,34 @@ remote catalog stays readable.
   kernel names it (`evdev/0/Microsoft X-Box 360 pad 0`): the bundled SDL3 names it after Steam's
   `virtualgamepadinfo.txt`, which changes with the handheld. GameCube pad 1 (`GCPadNew.ini [GCPad1]`) laid out as
   Dolphin's own `SDL Gamepad` profile (`Data/Sys/Profiles/GCPad`); Wii Remote 1 (`WiimoteNew.ini [Wiimote1]`)
-  emulated with a Nunchuk, as Dolphin ships no gamepad default for it: A south, B right trigger, 1/2 west/north,
-  −/+/Home Back/Start/Guide, pointer on the right stick, shake on the right shoulder, Nunchuk stick on the left stick,
-  C/Z left shoulder/trigger. Evdev axes go by index (sticks 0/1 and 3/4, triggers 2 and 5, d-pad 6/7; `-` is up).
+  emulated in its `wii_controller` layout, the Nunchuk's the first time, as Dolphin ships no gamepad default for it.
+  Binding the pad again keeps the layout. Evdev axes go by index (sticks 0/1 and 3/4, triggers 2 and 5, d-pad 6/7;
+  `-` is up).
   GameCube port 1 stays a standard controller on Wii too (Dolphin's default), so Wii games that take a GameCube pad
-  (Mario Kart Wii, Smash Bros. Brawl) see both and follow the one pressed. Checked on the Odin with Mario Kart Wii.
+  (Mario Kart Wii, Smash Bros. Brawl) see both: with the Nunchuk's layout Mario Kart Wii follows the one pressed, but
+  it takes the GameCube controller over a Classic one. A game's own `wii_controller` unplugs the port (below).
+- `wii_controller` (own, Wii only): how Wii Remote 1 is held on the pad and what is plugged into it, as Wii games
+  want different ones and Dolphin has no gamepad default. `nunchuk`: A south, B right trigger, 1/2 west/north,
+  −/+/Home Back/Start/Guide, pointer on the right stick, shake on the right shoulder, Nunchuk stick on the left stick,
+  C/Z left shoulder/trigger, Nunchuk shake L3. `remote`: the same without the Nunchuk, the left stick tilting the
+  remote. `_relative` (both): the pointer moves while the stick is held and stays where it is left (`IR/Relative
+  Input`), R3 recentres it: for aiming. `sideways`: held as a NES pad (`Options/Sideways Wiimote`, which also turns
+  the D-pad to the screen), 2/1 south/west, A east, B north, D-pad on the d-pad and the left stick, tilt (steering)
+  on the right stick, no pointer. `classic`: a Classic Controller by position (A east, B south), its analog L/R on
+  the triggers and ZL/ZR on the shoulders. Checked on the Odin: `sideways` (NSMB Wii), `nunchuk_relative` (Super
+  Mario Galaxy), `classic` (Mario Kart Wii). Read back from what Dolphin makes of the section (extension, sideways,
+  relative pointer), not each binding, so a layout adjusted in Dolphin still reads as its layout. Setting it binds
+  Wii Remote 1 to Steam's pad even when `controller` is unset (a layout is one on that pad); resetting it gives the
+  first layout, `nunchuk`, as Dolphin has none for a pad. For a game, the
+  layout is a profile of Dolphin's, `Profiles/Wiimote/Armcade <Layout>.ini`, named in `GameSettings/<game ID>.ini
+  [Controls] WiimoteProfile1`, which Dolphin loads over `[Wiimote1]` when the game starts
+  (`InputCommon/InputConfig.cpp`; checked on the Odin), and GameCube port 1 unplugged for it (`[Controls] PadType0 =
+  0`): it is on the same pad, and Mario Kart Wii took the GameCube controller over the Classic one. Armcade writes a
+  profile only when it is missing: one adjusted and saved in Dolphin's Controllers window stays, for every game
+  using it, and a later armcade's change to a layout reaches Dolphin's own config but not a profile already written
+  (deleting the profile has the next `config set` write it anew). Resetting a game plugs the port back only when it
+  named one of armcade's profiles. A profile of the user's reads as stored. No motion
+  sensors: Steam's pad has none (Steam Input's gyro can drive a stick, and so a `_relative` pointer or the tilt).
 - Gecko codes enabled by name without the `[author]` suffix; in hardcore only
   `[Gecko_RetroAchievements_Verified]` codes are allowed.
 

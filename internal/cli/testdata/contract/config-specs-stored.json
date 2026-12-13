@@ -13,7 +13,30 @@
           "steam"
         ],
         "help": "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches",
-        "native": "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1] (with a Nunchuk)",
+        "native": "GCPadNew.ini [GCPad1], WiimoteNew.ini [Wiimote1]",
+        "value": ""
+      },
+      {
+        "key": "wii_controller",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "options": [
+          "nunchuk",
+          "nunchuk_relative",
+          "remote",
+          "remote_relative",
+          "sideways",
+          "classic"
+        ],
+        "default": "nunchuk",
+        "help": "the Wii Remote on Steam's pad: pointed at the screen with a Nunchuk (nunchuk) or alone (remote), held sideways, or a Classic Controller; _relative pointers stay where the right stick leaves them (R3 recentres). Set for a game, the game sees no GameCube controller, which games such as Mario Kart Wii take over the Wii Remote",
+        "systems": [
+          "wii"
+        ],
+        "native": "WiimoteNew.ini [Wiimote1]; for a game, GameSettings [Controls] WiimoteProfile1",
         "value": ""
       },
       {

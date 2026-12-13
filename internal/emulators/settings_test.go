@@ -342,6 +342,142 @@ func TestDolphinBindsPlayerOneToSteamsPad(t *testing.T) {
 	}
 }
 
+func TestDolphinLaysOutWiiRemoteOne(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	wii := Place{System: systems.WiiID}
+	wiimote := filepath.Join(home.Config, "dolphin-emu", "WiimoteNew.ini")
+	if err := (Dolphin{}).ApplySettings(home, wii, map[string]string{config.Controller: "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, wii); got[dolphinWiiController] != "nunchuk" {
+		t.Errorf("the first layout is the Nunchuk's: %v", got)
+	}
+	if err := (Dolphin{}).ApplySettings(home, wii, map[string]string{dolphinWiiController: "sideways"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(wiimote)
+	for _, want := range []string{"Device=evdev/0/Microsoft X-Box 360 pad 0", "Source=1", "Extension=None",
+		"Options/Sideways Wiimote=True", "Buttons/2=`SOUTH`", "Tilt/Left=`Axis 3-`"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("sideways lacks %q:\n%s", want, data)
+		}
+	}
+	if strings.Contains(string(data), "Nunchuk/") || strings.Contains(string(data), "IR/") {
+		t.Errorf("the Nunchuk's layout stayed:\n%s", data)
+	}
+	if err := (Dolphin{}).ApplySettings(home, wii, map[string]string{config.Controller: "steam"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, wii); got[dolphinWiiController] != "sideways" ||
+		got[config.Controller] != "steam" {
+		t.Errorf("binding the pad again keeps the layout: %v", got)
+	}
+	if err := (Dolphin{}).ApplySettings(home, wii, map[string]string{dolphinWiiController: "remote_relative"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(wiimote)
+	for _, want := range []string{"IR/Relative Input=True", "IR/Recenter=`THUMBR`", "IR/Up=`Axis 4-`"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("remote_relative lacks %q:\n%s", want, data)
+		}
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, wii); got[dolphinWiiController] != "remote_relative" {
+		t.Errorf("read back %v", got)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, Place{System: systems.GameCubeID}); got[dolphinWiiController] != "" {
+		t.Errorf("a GameCube game has no Wii Remote: %v", got)
+	}
+}
+
+func TestDolphinGivesAWiiGameItsOwnProfile(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	game := Place{Game: "wii:RMCP01", System: systems.WiiID}
+	gameFile := filepath.Join(home.Data, "dolphin-emu", "GameSettings", "RMCP01.ini")
+	profile := filepath.Join(home.Config, "dolphin-emu", "Profiles", "Wiimote", "Armcade Classic.ini")
+	if err := (Dolphin{}).ApplySettings(home, game, map[string]string{dolphinWiiController: "classic"}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(gameFile); string(data) != "[Controls]\nWiimoteProfile1=Armcade Classic\nPadType0=0\n" {
+		t.Errorf("the game gets its profile and no GameCube pad, which games such as Mario Kart Wii take over it:\n%s",
+			data)
+	}
+	data, _ := os.ReadFile(profile)
+	for _, want := range []string{"[Profile]", "Device=evdev/0/Microsoft X-Box 360 pad 0", "Extension=Classic",
+		"Classic/Buttons/A=`EAST`", "Classic/Right Stick/Up=`Axis 4-`"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("profile lacks %q:\n%s", want, data)
+		}
+	}
+	if strings.Contains(string(data), "Source") {
+		t.Errorf("a profile holds bindings, not the remote's source:\n%s", data)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, game); got[dolphinWiiController] != "classic" {
+		t.Errorf("read back %v", got)
+	}
+
+	writeFile(t, profile, "[Profile]\nExtension=Classic\nClassic/Buttons/A=`SOUTH`\n") // adjusted in Dolphin
+	if err := (Dolphin{}).ApplySettings(home, game, map[string]string{dolphinWiiController: "classic"}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(profile); !strings.Contains(string(data), "Classic/Buttons/A=`SOUTH`") {
+		t.Errorf("a profile the user adjusted was replaced:\n%s", data)
+	}
+
+	writeFile(t, gameFile, "[Controls]\nWiimoteProfile1=Mine\n")
+	if got, _ := (Dolphin{}).ReadSettings(home, game); got[config.StoredKey(dolphinWiiController)] != "Mine" {
+		t.Errorf("a profile of the user's reads as stored: %v", got)
+	}
+	if err := (Dolphin{}).ApplySettings(home, game, map[string]string{dolphinWiiController: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, game); len(got) != 0 {
+		t.Errorf("after reset, the game follows Dolphin: %v", got)
+	}
+}
+
+func TestDolphinWiiLayoutBindsTheRemoteToSteamsPad(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	wii := Place{System: systems.WiiID}
+	wiimote := filepath.Join(home.Config, "dolphin-emu", "WiimoteNew.ini")
+	writeFile(t, wiimote, "[Wiimote1]\nSource = 2\n") // a real Wii Remote
+	if got, _ := (Dolphin{}).ReadSettings(home, wii); got[dolphinWiiController] != "" {
+		t.Errorf("a remote not on Steam's pad has no layout: %v", got)
+	}
+	if err := (Dolphin{}).ApplySettings(home, wii, map[string]string{dolphinWiiController: "classic"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, wii); got[dolphinWiiController] != "classic" {
+		t.Errorf("choosing a layout binds the remote to Steam's pad: %v", got)
+	}
+	if err := (Dolphin{}).ApplySettings(home, wii, map[string]string{dolphinWiiController: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (Dolphin{}).ReadSettings(home, wii); got[dolphinWiiController] != dolphinWiiFirst {
+		t.Errorf("reset is the first layout, the setting's default: %v", got)
+	}
+}
+
+func TestDolphinPlugsBackOnlyTheGameCubePortItUnplugged(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	game := Place{Game: "wii:RMCP01", System: systems.WiiID}
+	gameFile := filepath.Join(home.Data, "dolphin-emu", "GameSettings", "RMCP01.ini")
+	for _, layout := range []string{"classic", ""} {
+		if err := (Dolphin{}).ApplySettings(home, game, map[string]string{dolphinWiiController: layout}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if data, _ := os.ReadFile(gameFile); strings.Contains(string(data), "PadType0") {
+		t.Errorf("after reset, the game has the GameCube port armcade unplugged back:\n%s", data)
+	}
+	writeFile(t, gameFile, "[Controls]\nWiimoteProfile1=Mine\nPadType0=0\n")
+	if err := (Dolphin{}).ApplySettings(home, game, map[string]string{dolphinWiiController: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(gameFile); !strings.Contains(string(data), "PadType0=0") {
+		t.Errorf("a port the user unplugged for their own profile was plugged back:\n%s", data)
+	}
+}
+
 func TestARMSX2BindsPadOneToSteamsPad(t *testing.T) {
 	home := Home{Config: t.TempDir()}
 	pcsx2 := filepath.Join(home.Config, "ARMSX2", "inis", "PCSX2.ini")
