@@ -32,6 +32,9 @@ All notable changes to this project are documented in this file. The format is b
 - `config specs|get|set --game` with a game RetroArch runs through a core: RetroArch's settings for it (none per
   game yet; `setting_scope` for one), not `emulator_unsupported` ("RetroArch does not run xbox games"), which the
   plugin showed on every RetroArch game's settings.
+- melonDS keeps the saves and savestates folders set in its config: `run` sets armcade's only while they are empty.
+- DuckStation's BIOS is installed and looked for in its `[BIOS] SearchDirectory`, not always in its `bios` folder.
+- Eden's firmware is installed and looked for in the NAND its config sets (`nand_directory`), not always the default.
 
 ## [0.3.0] - 2026-12-06
 

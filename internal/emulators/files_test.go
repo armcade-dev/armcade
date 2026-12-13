@@ -67,7 +67,7 @@ func TestEdenInstallsCopiesOfSystemFiles(t *testing.T) {
 
 func TestEdenReplacesTheFirmwareFromAZip(t *testing.T) {
 	userData := t.TempDir()
-	old := filepath.Join(edenFirmware(userData), "old.nca")
+	old := filepath.Join(edenFirmware(edenDefaultNAND(userData)), "old.nca")
 	writeFile(t, old, "old")
 	fw := systemstest.Firmware("Firmware 21.2.0/", 25)
 	fw["../escaped.nca"] = "x"
@@ -78,15 +78,40 @@ func TestEdenReplacesTheFirmwareFromAZip(t *testing.T) {
 	if err := (Eden{}).InstallSystemFile(Home{Data: userData}, "firmware", zipPath); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := os.ReadDir(edenFirmware(userData))
+	entries, _ := os.ReadDir(edenFirmware(edenDefaultNAND(userData)))
 	if len(entries) != 26 { // 25 NCAs and escaped.nca, flat; not old.nca nor readme.txt
 		t.Errorf("%d files in the firmware folder: %v", len(entries), entries)
 	}
 	if _, err := os.Stat(old); err == nil {
 		t.Error("the old firmware is still there")
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(edenFirmware(userData)), "escaped.nca")); err == nil {
+	if _, err := os.Stat(filepath.Join(filepath.Dir(edenFirmware(edenDefaultNAND(userData))), "escaped.nca")); err == nil {
 		t.Error("a zip entry escaped the firmware folder")
+	}
+}
+
+func TestEdenFirmwareGoesToItsConfiguredNAND(t *testing.T) {
+	folder := t.TempDir()
+	writeFile(t, filepath.Join(folder, "0100.nca"), "nca")
+	shared := t.TempDir()
+	for setting, want := range map[string]func(Home) string{
+		`"` + shared + `/"`:         func(Home) string { return shared }, // as Eden writes it
+		filepath.Join(shared, "no"): func(h Home) string { return filepath.Join(h.Data, "eden", "nand") },
+		"":                          func(h Home) string { return filepath.Join(h.Data, "eden", "nand") },
+	} {
+		home := Home{Config: t.TempDir(), Data: t.TempDir()}
+		writeFile(t, filepath.Join(home.Config, "eden", "qt-config.ini"),
+			"[Data%20Storage]\nnand_directory\\default=false\nnand_directory="+setting+"\n")
+		if err := (Eden{}).InstallSystemFile(home, "firmware", folder); err != nil {
+			t.Fatal(err)
+		}
+		registered := filepath.Join(want(home), "system", "Contents", "registered")
+		if _, err := os.Stat(filepath.Join(registered, "0100.nca")); err != nil {
+			t.Errorf("nand_directory %q: firmware not in %s: %v", setting, registered, err)
+		}
+		if got, _ := (Eden{}).InstalledSystemFiles(home); got["firmware"] != registered {
+			t.Errorf("nand_directory %q: installed %v, want firmware %s", setting, got, registered)
+		}
 	}
 }
 
@@ -94,7 +119,7 @@ func TestEdenRefusesFilesThatAreNotWhatTheKeySays(t *testing.T) {
 	userData, dumps := t.TempDir(), t.TempDir()
 	notes := filepath.Join(dumps, "notes.txt")
 	writeFile(t, notes, "hi")
-	old := filepath.Join(edenFirmware(userData), "old.nca")
+	old := filepath.Join(edenFirmware(edenDefaultNAND(userData)), "old.nca")
 	writeFile(t, old, "old")
 	for key, path := range map[string]string{"firmware": notes, "prod_keys": dumps} {
 		err := Eden{}.InstallSystemFile(Home{Data: userData}, key, path)
