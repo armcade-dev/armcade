@@ -1,10 +1,7 @@
 package emulators
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -52,12 +49,11 @@ func (XeniaEdge) OpenCommand(r LaunchRequest) Command {
 // copied from elsewhere, a profile gone), it signs in the first. A profile the user made and signed in is left alone.
 // It also turns Discord's rich presence off: no Discord runs on a handheld.
 func (XeniaEdge) Prepare(home Home) error {
-	path := xeniaTOML(home)
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := toml.Load(xeniaTOML(home))
+	if err != nil {
 		return err
 	}
-	content := xeniaContent(home, toml.Parse(data))
+	content := xeniaContent(home, f)
 	profiles, err := xeniaProfiles(content)
 	if err != nil {
 		return err
@@ -69,13 +65,12 @@ func (XeniaEdge) Prepare(home Home) error {
 		}
 		profiles = []string{xuid}
 	}
-	return editTOML(path, func(f *toml.File) {
-		f.Set("General", "discord", "false")
-		signed, _ := f.Get("Profiles", "logged_profile_slot_0_xuid")
-		if !slices.Contains(profiles, strings.ToUpper(toml.Unquote(signed))) {
-			f.Set("Profiles", "logged_profile_slot_0_xuid", toml.Quote(profiles[0]))
-		}
-	})
+	f.Set("General", "discord", "false")
+	signed, _ := f.Get("Profiles", "logged_profile_slot_0_xuid")
+	if !slices.Contains(profiles, strings.ToUpper(toml.Unquote(signed))) {
+		f.Set("Profiles", "logged_profile_slot_0_xuid", toml.Quote(profiles[0]))
+	}
+	return f.Save()
 }
 
 // xeniaContent returns Xenia's content folder: [Storage] content_root, relative to the storage root unless absolute,
@@ -177,11 +172,10 @@ func (XeniaEdge) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := toml.Load(path)
+	if err != nil {
 		return nil, err
 	}
-	f := toml.Parse(data)
 	values := map[string]string{}
 	if x, ok := f.Get("GPU", "draw_resolution_scale_x"); ok {
 		y, _ := f.Get("GPU", "draw_resolution_scale_y")
@@ -209,24 +203,27 @@ func (XeniaEdge) ApplySettings(home Home, at Place, values map[string]string) er
 	if err != nil {
 		return err
 	}
-	return editTOML(path, func(f *toml.File) {
-		if scale, ok := values[config.RenderScale]; ok {
-			for _, axis := range []string{"draw_resolution_scale_x", "draw_resolution_scale_y"} {
-				if scale == "" {
-					f.Delete("GPU", axis)
-				} else {
-					f.Set("GPU", axis, scale)
-				}
+	f, err := toml.Load(path)
+	if err != nil {
+		return err
+	}
+	if scale, ok := values[config.RenderScale]; ok {
+		for _, axis := range []string{"draw_resolution_scale_x", "draw_resolution_scale_y"} {
+			if scale == "" {
+				f.Delete("GPU", axis)
+			} else {
+				f.Set("GPU", axis, scale)
 			}
 		}
-		for _, e := range xeniaEnums {
-			if option, ok := values[e.key]; ok {
-				if option == "" {
-					f.Delete(e.table, e.name)
-				} else {
-					f.Set(e.table, e.name, e.values[option])
-				}
+	}
+	for _, e := range xeniaEnums {
+		if option, ok := values[e.key]; ok {
+			if option == "" {
+				f.Delete(e.table, e.name)
+			} else {
+				f.Set(e.table, e.name, e.values[option])
 			}
 		}
-	})
+	}
+	return f.Save()
 }

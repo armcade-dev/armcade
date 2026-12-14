@@ -1,9 +1,7 @@
 package emulators
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -43,14 +41,13 @@ func melondsTOML(home Home) string { return filepath.Join(home.Config, "melonDS"
 // melonDS's own data folder when they are not set: by default melonDS writes them next to the ROM, so moving a game
 // (games move) would leave them behind. A folder set by the user or another tool stays.
 func (MelonDS) Prepare(home Home) error {
-	data, err := os.ReadFile(melondsTOML(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := toml.Load(melondsTOML(home))
+	if err != nil {
 		return err
 	}
-	current := toml.Parse(data)
 	folders := map[string]string{} // key -> folder armcade sets
 	for key, dir := range map[string]string{"SaveFilePath": "saves", "SavestatePath": "savestates"} {
-		if raw, _ := current.Get("Instance0", key); raw == "" || raw == `""` {
+		if raw, _ := f.Get("Instance0", key); raw == "" || raw == `""` {
 			folders[key] = filepath.Join(home.Data, "melonDS", dir)
 		}
 	}
@@ -59,13 +56,12 @@ func (MelonDS) Prepare(home Home) error {
 			return err
 		}
 	}
-	return editTOML(melondsTOML(home), func(f *toml.File) {
-		f.Set("Screen", "UseGL", "true")
-		f.Set("", "PauseLostFocus", "false")
-		for _, key := range slices.Sorted(maps.Keys(folders)) {
-			f.Set("Instance0", key, toml.Quote(folders[key]))
-		}
-	})
+	f.Set("Screen", "UseGL", "true")
+	f.Set("", "PauseLostFocus", "false")
+	for _, key := range slices.Sorted(maps.Keys(folders)) {
+		f.Set("Instance0", key, toml.Quote(folders[key]))
+	}
+	return f.Save()
 }
 
 // melondsPadButtons are the buttons of [Instance0.Joystick] on Steam's virtual Xbox 360 pad, by SDL joystick
@@ -151,11 +147,10 @@ func (MelonDS) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if err := melondsNoGame(at); err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(melondsTOML(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := toml.Load(melondsTOML(home))
+	if err != nil {
 		return nil, err
 	}
-	f := toml.Parse(data)
 	values := map[string]string{}
 	if id, _ := f.Get("Instance0", "JoystickID"); id == "0" && melondsPadIsSteam(f) {
 		values[config.Controller] = "steam"
@@ -183,28 +178,29 @@ func (MelonDS) ApplySettings(home Home, at Place, values map[string]string) erro
 	if err := melondsNoGame(at); err != nil {
 		return err
 	}
-	return editTOML(melondsTOML(home), func(f *toml.File) {
-		if pad, ok := values[config.Controller]; ok {
-			if pad == "" {
-				f.Delete("Instance0", "JoystickID")
-				for button := range melondsPadButtons {
-					f.Delete(melondsJoystick, button)
-				}
+	f, err := toml.Load(melondsTOML(home))
+	if err != nil {
+		return err
+	}
+	if pad, ok := values[config.Controller]; ok {
+		if pad == "" {
+			f.Delete("Instance0", "JoystickID")
+			f.Delete(melondsJoystick, slices.Collect(maps.Keys(melondsPadButtons))...)
+		} else {
+			f.Set("Instance0", "JoystickID", "0")
+			for _, button := range slices.Sorted(maps.Keys(melondsPadButtons)) {
+				f.Set(melondsJoystick, button, melondsPadButtons[button])
+			}
+		}
+	}
+	for _, e := range melondsEnums {
+		if option, ok := values[e.key]; ok {
+			if option == "" {
+				f.Delete(e.table, e.name)
 			} else {
-				f.Set("Instance0", "JoystickID", "0")
-				for _, button := range slices.Sorted(maps.Keys(melondsPadButtons)) {
-					f.Set(melondsJoystick, button, melondsPadButtons[button])
-				}
+				f.Set(e.table, e.name, e.values[option])
 			}
 		}
-		for _, e := range melondsEnums {
-			if option, ok := values[e.key]; ok {
-				if option == "" {
-					f.Delete(e.table, e.name)
-				} else {
-					f.Set(e.table, e.name, e.values[option])
-				}
-			}
-		}
-	})
+	}
+	return f.Save()
 }
