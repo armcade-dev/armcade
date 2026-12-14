@@ -55,6 +55,70 @@ func TestEmulatorsListShowsWhatTheSystemInstalled(t *testing.T) {
 	}
 }
 
+// withFlatpak adds the build id of adapter to env's catalog, a Flatpak of appID deployed in a Flatpak root of its
+// own, gives env a home folder and returns where the build keeps its config and data: ~/.var/app/<appID>.
+func withFlatpak(t *testing.T, env *Env, id, adapter, appID string) emulators.Home {
+	t.Helper()
+	c, err := env.Catalog.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Emulators[id] = catalog.Entry{Adapter: adapter, Name: id, Install: catalog.Install{
+		Type: catalog.InstallTypeFlatpak, AppID: appID}}
+	env.Catalog = fixedCatalog(c)
+	arch := string(env.Arch)
+	root := t.TempDir()
+	app := filepath.Join(root, "app", appID)
+	if err := os.MkdirAll(filepath.Join(app, arch, "stable", "abc123", "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		filepath.Join(app, "current"):                filepath.Join(arch, "stable"),
+		filepath.Join(app, arch, "stable", "active"): "abc123",
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env.Flatpaks = append(env.Flatpaks, emulators.FlatpakRoot{Dir: root})
+	lookPath := env.LookPath
+	env.LookPath = func(name string) (string, error) {
+		if name == "flatpak" {
+			return "/usr/bin/flatpak", nil
+		}
+		if lookPath == nil {
+			return "", errors.New(name + ": not found")
+		}
+		return lookPath(name)
+	}
+	if env.Dirs.Home == "" {
+		env.Dirs.Home = t.TempDir()
+	}
+	home := filepath.Join(env.Dirs.Home, ".var", "app", appID)
+	return emulators.Home{Config: filepath.Join(home, "config"), Data: filepath.Join(home, "data"),
+		Install: catalog.InstallTypeFlatpak}
+}
+
+// Without a home folder there is no ~/.var/app for a Flatpak to keep its files in: none is found.
+func TestNoFlatpakWithoutAHomeFolder(t *testing.T) {
+	env := testEnv(testDirs(t))
+	withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
+	env.Dirs.Home = ""
+	if _, ok := mustBuilds(t, env).Find("dolphin-flatpak"); ok {
+		t.Error("found a Flatpak with no home folder")
+	}
+}
+
+// mustBuilds returns env's builds.
+func mustBuilds(t *testing.T, env *Env) emulators.Builds {
+	t.Helper()
+	builds, err := env.builds(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return builds
+}
+
 // The system's package manager installs, updates and removes what it installed.
 func TestASystemEmulatorIsNotArmcadesToChange(t *testing.T) {
 	env := systemDolphinEnv(t)
@@ -120,26 +184,7 @@ func TestASystemEmulatorGetsItsFirstInstallSettingsOnce(t *testing.T) {
 // A Flatpak is another tool's to install, update and remove, and says which in the error.
 func TestAFlatpakEmulatorIsNotArmcadesToChange(t *testing.T) {
 	env := testEnv(testDirs(t))
-	arch := string(env.Arch)
-	root := t.TempDir()
-	app := filepath.Join(root, "app", "org.DolphinEmu.dolphin-emu")
-	if err := os.MkdirAll(filepath.Join(app, arch, "stable", "abc123", "files"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for link, target := range map[string]string{
-		filepath.Join(app, "current"):                filepath.Join(arch, "stable"),
-		filepath.Join(app, arch, "stable", "active"): "abc123",
-	} {
-		if err := os.Symlink(target, link); err != nil {
-			t.Fatal(err)
-		}
-	}
-	env.Catalog = fixedCatalog{SchemaVersion: 1, Emulators: map[string]catalog.Entry{
-		"dolphin-flatpak": {Adapter: "dolphin", Name: "Dolphin (Flatpak)", Install: catalog.Install{
-			Type: catalog.InstallTypeFlatpak, AppID: "org.DolphinEmu.dolphin-emu"}},
-	}}
-	env.LookPath = func(string) (string, error) { return "/usr/bin/flatpak", nil }
-	env.Flatpaks = []emulators.FlatpakRoot{{Dir: root}}
+	withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
 
 	for _, args := range [][]string{
 		{"emulators", "install", "dolphin-flatpak"},

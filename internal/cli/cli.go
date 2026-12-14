@@ -4,6 +4,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -69,19 +70,27 @@ func (e *Env) clock() func() time.Time {
 	return e.Now
 }
 
-// builds returns the emulators the catalog lists.
+// builds returns the emulators the catalog lists. Without a home folder no Flatpak is found: it would have none to
+// keep its files in (emulators.Build.Home).
 func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 	c, err := e.Catalog.Load(ctx)
 	if err != nil {
 		return emulators.Builds{}, err
 	}
-	return emulators.NewBuilds(c, emulators.Finder{LookPath: e.LookPath, Flatpaks: e.Flatpaks, Arch: e.Arch}), nil
+	find := emulators.Finder{LookPath: e.LookPath, Flatpaks: e.Flatpaks, Arch: e.Arch}
+	if e.Dirs.Home == "" {
+		find.Flatpaks = nil
+	}
+	return emulators.NewBuilds(c, find), nil
 }
 
-// home returns where emulators keep their own config and data.
+// home returns where armcade's own builds keep their config and data, and the system's.
 func (e *Env) home() emulators.Home {
 	return emulators.Home{Config: e.Dirs.UserConfig, Data: e.Dirs.UserData}
 }
+
+// homeOf returns where b keeps its config and data: its own for a Flatpak, else armcade's.
+func (e *Env) homeOf(b emulators.Build) emulators.Home { return b.Home(e.home(), e.Dirs.Home) }
 
 // systems returns every system, reading files with the console keys installed for the emulators.
 func (e *Env) systems() []systems.System {
@@ -109,25 +118,44 @@ func (e *Env) choices(builds emulators.Builds) (choices.Store, error) {
 		Installed: installed}, nil
 }
 
-// adapter returns the adapter named id, or the one running the emulator named id: settings and system files belong
-// to the program, shared by all its builds.
-func (e *Env) adapter(ctx context.Context, id string) (emulators.Emulator, error) {
-	if a, ok := emulators.Find(id); ok {
-		return a, nil
-	}
+// target returns the build whose config and system files emulator names (docs/cli.md): a build's ID names that
+// build; an adapter's name, always the adapter, names its active build, or with none installed the adapter alone
+// (no ID), in armcade's Home. With game, the build that runs it, which emulator must name or be the adapter of.
+func (e *Env) target(ctx context.Context, emulator string, game systems.File) (emulators.Build, error) {
 	builds, err := e.builds(ctx)
 	if err != nil {
-		return nil, err
+		return emulators.Build{}, err
 	}
-	if b, ok := builds.Find(id); ok {
-		return b.Emulator, nil
+	chosen, err := e.choices(builds)
+	if err != nil {
+		return emulators.Build{}, err
 	}
-	return nil, errs.NotFoundOf("emulator", id)
+	var named emulators.Build
+	if a, ok := emulators.Find(emulator); ok {
+		if named, ok = builds.Active(a.ID(), chosen.Installed); !ok {
+			named = emulators.Build{Emulator: a}
+		}
+	} else if named, ok = builds.Find(emulator); !ok {
+		return emulators.Build{}, errs.NotFoundOf("emulator", emulator)
+	}
+	if game.Path == "" {
+		return named, nil
+	}
+	pick, ok, err := chosen.Pick(game.Path, game.System)
+	switch {
+	case err != nil:
+		return emulators.Build{}, err
+	case !ok || !runsSystem(named.Emulator, game.System): // nothing runs it, or not this one: the caller says so
+		return named, nil
+	case pick.Build.ID == emulator || pick.Build.Emulator.ID() == emulator:
+		return pick.Build, nil
+	}
+	return emulators.Build{}, errs.UsageOf(fmt.Sprintf("--emulator %s, but %s runs the game", emulator, pick.Build.ID))
 }
 
 // checker returns a checker of what stops emulators and games from running, for one command.
 func (e *Env) checker() *check.Checker {
-	return check.New(e.installations(), e.home())
+	return check.New(e.installations(), e.homeOf)
 }
 
 // installations returns what is on the device of each build.

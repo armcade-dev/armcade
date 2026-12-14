@@ -54,7 +54,7 @@ What the user picks is one name, an emulator: a **build** of a program (`eden`, 
 `eden-nightly-gcc`, later `dolphin` and `dolphin-dev`). One decision, never a program plus a channel. Each build is
 a catalog entry naming the **adapter** that runs it, the Go code of its program:
 
-| Belongs to the build (what is picked) | Belongs to the adapter (what its builds share) |
+| Belongs to the build (what is picked) | Belongs to the adapter (what its builds share; a Flatpak build has its own config and data, below) |
 |---|---|
 | Install, update, remove; its one version on disk | Config files, per-game files, saves |
 | Where releases come from, per arch; `update` follows only that source, so it never moves to another channel | System files and where they go |
@@ -62,7 +62,8 @@ a catalog entry naming the **adapter** that runs it, the Go code of its program:
 
 So a new build (a nightly, another compiler) is catalog data; only a new program needs an adapter. `config` and
 `emulators files` take a build or an adapter name and answer for the adapter (`"emulator": "eden"`): setting the
-language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`.
+language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`. A Flatpak build is the
+exception: it has its own config (below), and `--emulator <build ID>` answers for that installation.
 
 ### System emulators
 
@@ -105,6 +106,14 @@ What runs a game, the first that applies (`games show` says which in `emulator_c
 A program's active build: one armcade installed (a catalog default first, then by ID), else its system build, else
 its Flatpak. Installing armcade's build makes it the active one from then on; what was installed outside armcade
 runs only until then, nothing downloaded.
+
+Each build keeps its config and data where it reads them, its `Home`: the builds armcade or the system installed
+share `~/.config` and `~/.local/share`; a Flatpak has its own, `~/.var/app/<app ID>/config` and `data`, where its
+sandbox points `XDG_CONFIG_HOME` and `XDG_DATA_HOME` (off `$HOME`: without a home folder no Flatpak is found). As on
+the desktop, two installations are two emulators and armcade does not sync them: settings, system files and the
+first-run setup go to the build in use (the one that runs; `--emulator <build>` names one, the program's name its
+active build), the RetroAchievements account to every one. A Flatpak's first-run marker is `.armcade-adopted` in its
+own config, so one removed with its data and installed again is set up again.
 
 ## Interfaces
 

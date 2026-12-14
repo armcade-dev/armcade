@@ -64,7 +64,9 @@ on `ra logout`.
 
 The cost, accepted to have achievements in Dolphin at all: the token, which does not rotate, travels unencrypted
 on every network the handheld joins, and plain HTTP lets anyone on the path alter responses. It applies to every
-Dolphin build, `dolphin-system` included, whose own curl would reach HTTPS: they share `RetroAchievements.ini`.
+Dolphin build sharing armcade's config, `dolphin-system` included, whose own curl would reach HTTPS: they share
+`RetroAchievements.ini`. A Flatpak keeps its own config and its runtime has CA certificates: armcade removes its
+`HostUrl`, so it signs in to Dolphin's default HTTPS host.
 
 Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the system CA bundle at runtime in
 `Common/HttpRequest.cpp`.

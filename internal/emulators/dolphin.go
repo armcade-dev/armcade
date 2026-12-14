@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/state"
@@ -422,13 +423,14 @@ func dolphinAchievements(home Home) string {
 	return filepath.Join(home.Config, "dolphin-emu", "RetroAchievements.ini")
 }
 
-// dolphinAchievementsHost is the server Dolphin signs in to, over plain HTTP: its AppImage ships no CA
+// dolphinAchievementsHost is the server armcade's Dolphin signs in to, over plain HTTP: its AppImage ships no CA
 // certificates, so it reaches no HTTPS host and clears the token after failing to sign in. The token travels
-// unencrypted (docs/retroachievements.md).
+// unencrypted (docs/retroachievements.md). A Flatpak's runtime has them: it keeps Dolphin's own HTTPS host.
 const dolphinAchievementsHost = "http://retroachievements.org"
 
 // SetAchievements writes the account into RetroAchievements.ini ([Achievements] Username, ApiToken, Enabled) and
-// points Dolphin at dolphinAchievementsHost. Hardcore (HardcoreEnabled, on by default in Dolphin) is left as it is.
+// points Dolphin at dolphinAchievementsHost, or a Flatpak at its default host. Hardcore (HardcoreEnabled, on by
+// default in Dolphin) is left as it is.
 func (Dolphin) SetAchievements(home Home, a Achievements) error {
 	path := dolphinAchievements(home)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
@@ -446,7 +448,11 @@ func (Dolphin) SetAchievements(home Home, a Achievements) error {
 	} else {
 		f.Set("Achievements", "Username", a.User)
 		f.Set("Achievements", "ApiToken", a.Token)
-		f.Set("Achievements", "HostUrl", dolphinAchievementsHost)
+		if home.Install == catalog.InstallTypeFlatpak {
+			f.Delete("Achievements", "HostUrl")
+		} else {
+			f.Set("Achievements", "HostUrl", dolphinAchievementsHost)
+		}
 		f.Set("Achievements", "Enabled", "True")
 	}
 	return f.Save()

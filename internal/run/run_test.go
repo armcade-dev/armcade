@@ -73,7 +73,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 		runner: Runner{
 			Systems: systems.All(), Pick: chosen.PickFor(), PickSystem: chosen.SystemPick,
 			Check: noProblems, Emulators: emulators.NewInstallations(store), Arch: store.Arch,
-			Now: clock, Logs: dirs.Logs(),
+			Now: clock, Logs: dirs.Logs(), HomeOf: func(emulators.Build) emulators.Home { return emulators.Home{} },
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
 				"VK_LOADER_DRIVERS_DISABLE=old"},
 			Exec: func(argv0 string, argv, envv []string) error {
@@ -490,8 +490,14 @@ func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.runner.Pick = f.chosen.PickFor()
-	f.runner.Home = emulators.Home{Config: "/cfg", Data: t.TempDir()}
-	cores := emulators.CoresOf(emulators.RetroArch{}, f.runner.Home, store.Arch)
+	home := emulators.Home{Config: "/cfg", Data: t.TempDir()}
+	f.runner.HomeOf = func(b emulators.Build) emulators.Home { // the core is where the build that runs keeps it
+		if b.ID == "retroarch" {
+			return home
+		}
+		return emulators.Home{}
+	}
+	cores := emulators.CoresOf(emulators.RetroArch{}, home, store.Arch)
 	var installed []string
 	f.runner.InstallCore = func(b emulators.Build, core string) error {
 		installed = append(installed, b.ID+"/"+core)

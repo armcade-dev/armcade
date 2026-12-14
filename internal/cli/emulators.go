@@ -155,14 +155,14 @@ func installFile(ctx context.Context, env *Env, b emulators.Build, from, version
 	return v, firstInstalled(env, b, had)
 }
 
-// firstInstalled sets what a build's first install brings, when it had no version before: player 1 on Steam's pad,
-// unless a controller is set already (by another build of the same program, or the user), then the adapter's
-// install defaults that are still unset.
+// firstInstalled sets, in b's config, what a build's first install brings, when it had no version before: player 1
+// on Steam's pad, unless a controller is set already (by another build sharing its config, or the user), then the
+// adapter's install defaults that are still unset.
 func firstInstalled(env *Env, b emulators.Build, had bool) error {
 	if had {
 		return nil
 	}
-	home := env.home()
+	home := env.homeOf(b)
 	if err := settings.SetDefaultController(home, b.Emulator.ID()); err != nil {
 		return err
 	}
@@ -520,7 +520,7 @@ func newEmulatorsShowCmd(env *Env) *cobra.Command {
 			if out.Problems, err = env.checker().Emulator(b); err != nil {
 				return err
 			}
-			f, err := files(env, b.Emulator, "")
+			f, err := files(env, b, "")
 			if err != nil {
 				return err
 			}

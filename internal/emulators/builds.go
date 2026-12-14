@@ -2,6 +2,7 @@ package emulators
 
 import (
 	"cmp"
+	"path/filepath"
 	"slices"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
@@ -10,7 +11,8 @@ import (
 )
 
 // Build is an emulator as the user installs and picks it: one build of a program (eden, eden-nightly-gcc), run by
-// that program's adapter. Builds of one program share everything the adapter handles: config, system files, saves.
+// that program's adapter. Builds of one program share everything the adapter handles: config, system files, saves;
+// a Flatpak build keeps its own config and data.
 type Build struct {
 	ID       string
 	Name     string
@@ -81,6 +83,17 @@ func (b Builds) Find(id string) (Build, bool) {
 // Available returns the builds that run on arch.
 func (b Builds) Available(arch platform.Arch) []Build {
 	return slices.DeleteFunc(slices.Clone(b.list), func(x Build) bool { return !x.RunsOn(arch) })
+}
+
+// Home returns where x keeps its config and data: base, armcade's, for any build but a Flatpak, whose sandbox points
+// XDG_CONFIG_HOME and XDG_DATA_HOME at ~/.var/app/<app ID>/config and data, off userHome (the user's home, not XDG).
+func (x Build) Home(base Home, userHome string) Home {
+	if x.Entry.Install.Type != catalog.InstallTypeFlatpak {
+		return base
+	}
+	app := filepath.Join(userHome, ".var", "app", x.Entry.Install.AppID)
+	return Home{Config: filepath.Join(app, "config"), Data: filepath.Join(app, "data"), MachineID: base.MachineID,
+		Install: catalog.InstallTypeFlatpak}
 }
 
 // Managed tells whether armcade installs, updates and removes the build itself: only its AppImages.

@@ -156,7 +156,7 @@ func gameItems(listed iter.Seq[games.Listed[games.Game]], system systems.ID, own
 
 // ownership tells whether a game has its own emulator choice or settings, from what is read once per listing.
 type ownership struct {
-	home    emulators.Home
+	homeOf  func(emulators.Build) emulators.Home
 	choice  func(path string, system systems.ID) (bool, error)
 	systems map[systems.ID]choices.Pick // what runs each system's games without a choice of their own
 }
@@ -171,7 +171,7 @@ func newOwnership(ctx context.Context, env *Env) (ownership, error) {
 	if err != nil {
 		return ownership{}, err
 	}
-	o := ownership{home: env.home(), systems: map[systems.ID]choices.Pick{}}
+	o := ownership{homeOf: env.homeOf, systems: map[systems.ID]choices.Pick{}}
 	if o.choice, err = chosen.OwnChoice(); err != nil {
 		return ownership{}, err
 	}
@@ -188,7 +188,7 @@ func newOwnership(ctx context.Context, env *Env) (ownership, error) {
 }
 
 // of reports whether g, a game (not an update or DLC), has its own emulator choice, or its own settings in the
-// emulator its system runs it with; a game without identity can have none.
+// config of the build its system runs it with; a game without identity can have none.
 func (o ownership) of(g games.Game) (bool, error) {
 	if g.Kind != systems.KindGame {
 		return false, nil
@@ -202,7 +202,7 @@ func (o ownership) of(g games.Game) (bool, error) {
 	}
 	t := config.GameTarget(p.Build.Emulator.ID(), g.Identity)
 	t.System = g.System
-	return settings.Own(o.home, t)
+	return settings.Own(o.homeOf(p.Build), t)
 }
 
 // parseKinds reads --kind: kinds separated by commas, each game, update or dlc; none for "".
@@ -433,7 +433,7 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			}
 			out.Extras = extras(env, g)
 			if b, ok := builds.Find(out.Emulator); ok {
-				if out.Settings, err = gameSettings(env, b.Emulator, out.Identity, out.System); err != nil {
+				if out.Settings, err = gameSettings(env, b, out.Identity, out.System); err != nil {
 					return err
 				}
 			}
@@ -458,9 +458,10 @@ func extras(env *Env, g games.Game) []string {
 	return found
 }
 
-// gameSettings returns the settings a game runs with in e: its own over e's, or e's alone for a game without
-// identity, which cannot have its own.
-func gameSettings(env *Env, e emulators.Emulator, identity string, system systems.ID) ([]config.Value, error) {
+// gameSettings returns the settings a game runs with in b, in b's config: its own over b's, or b's alone for a game
+// without identity, which cannot have its own.
+func gameSettings(env *Env, b emulators.Build, identity string, system systems.ID) ([]config.Value, error) {
+	e := b.Emulator
 	if _, ok := e.(emulators.Configurable); !ok {
 		return []config.Value{}, nil
 	}
@@ -469,7 +470,7 @@ func gameSettings(env *Env, e emulators.Emulator, identity string, system system
 		t = config.GameTarget(e.ID(), identity)
 	}
 	t.System = system
-	values, err := settings.All(env.home(), t)
+	values, err := settings.All(env.homeOf(b), t)
 	if identity != "" {
 		return values, err
 	}

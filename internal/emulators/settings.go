@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -39,14 +40,17 @@ type Place struct {
 	Core   string
 }
 
-// Home is where emulators keep their own files: their config (~/.config) and their data (~/.local/share), where
-// some keep per-game settings.
+// Home is where an emulator keeps its own files: its config (~/.config) and its data (~/.local/share), where
+// some keep per-game settings. Each build has its own (Build.Home).
 type Home struct {
 	Config string
 	Data   string
 	// MachineID is the file holding the machine's ID, which DuckStation keys its RetroAchievements token with;
 	// empty, it is /etc/machine-id.
 	MachineID string
+	// Install is how the build reading this Home was installed, when an adapter works around what armcade's
+	// AppImages lack (Dolphin's RetroAchievements over HTTP): InstallTypeFlatpak; empty for armcade's own.
+	Install catalog.InstallType
 }
 
 // edenContentDirs is the Qt array of folders Eden loads updates and DLC from ([UI] in qt-config.ini). Armcade owns

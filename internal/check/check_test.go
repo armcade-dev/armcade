@@ -52,6 +52,9 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
+// home is where every build keeps its files in the fixtures: f.userData.
+func (f fixture) home(emulators.Build) emulators.Home { return emulators.Home{Data: f.userData} }
+
 // eden is the Eden build the fixtures install.
 var eden = emulators.Build{ID: "eden", Name: "Eden", Emulator: emulators.Eden{}}
 
@@ -79,7 +82,7 @@ func (f fixture) installFiles(t *testing.T) {
 
 func codes(t *testing.T, f fixture) []errs.Code {
 	t.Helper()
-	problems, err := New(emulators.NewInstallations(f.store), emulators.Home{Data: f.userData}).Emulator(eden)
+	problems, err := New(emulators.NewInstallations(f.store), f.home).Emulator(eden)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +119,26 @@ func TestEmulatorProblems(t *testing.T) {
 	}
 }
 
+// Each build reads its system files from its own Home: a Flatpak's are not armcade's.
+func TestSystemFilesAreReadFromTheBuildsHome(t *testing.T) {
+	f := newFixture(t)
+	f.installFiles(t)
+	flatpak := emulators.Build{ID: "eden-flatpak", Name: "Eden", Emulator: emulators.Eden{}}
+	other := emulators.Home{Data: t.TempDir()}
+	c := New(emulators.NewInstallations(f.store), func(b emulators.Build) emulators.Home {
+		if b.ID == flatpak.ID {
+			return other
+		}
+		return f.home(b)
+	})
+	if got, err := c.SystemFiles(eden); err != nil || got["prod_keys"] == "" {
+		t.Errorf("armcade's build: %v, %v; want its keys", got, err)
+	}
+	if got, err := c.SystemFiles(flatpak); err != nil || len(got) != 0 {
+		t.Errorf("a build of another Home: %v, %v; want none", got, err)
+	}
+}
+
 func TestGameReportsAnEncryptedN3DSDump(t *testing.T) {
 	dir := t.TempDir()
 	encrypted := filepath.Join(dir, "Encrypted.3ds")
@@ -138,7 +161,8 @@ func TestCoreProblems(t *testing.T) {
 	retroarch := emulators.Build{ID: "retroarch", Name: "RetroArch", Emulator: emulators.RetroArch{}}
 	core := func() []errs.Code {
 		t.Helper()
-		problems, err := New(emulators.NewInstallations(f.store), home).Core(retroarch, "swanstation")
+		problems, err := New(emulators.NewInstallations(f.store), func(emulators.Build) emulators.Home { return home }).
+			Core(retroarch, "swanstation")
 		if err != nil {
 			t.Fatal(err)
 		}

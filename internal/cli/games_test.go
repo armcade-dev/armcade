@@ -719,3 +719,47 @@ func TestGamesListStopsWhenCancelled(t *testing.T) {
 		}
 	}
 }
+
+// A game's settings are in the config of the build that runs it: its pick, which --emulator must name.
+func TestGameConfigGoesToTheBuildRunningIt(t *testing.T) {
+	env := systemDolphinEnv(t) // the system's Dolphin, armcade's base config, runs GameCube games by default
+	flatpak := withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
+	game := gameCubeGame(t)
+	gameFile := func(home emulators.Home) string {
+		return filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GLMP01.ini")
+	}
+	set := func(emulator, scale string) result {
+		return runEnv(t, env, nil, "--json", "config", "set", "--emulator", emulator, "--game", game, "render_scale", scale)
+	}
+	if r := set("dolphin", "2"); r.code != ExitOK || !exists(gameFile(env.home())) || exists(gameFile(flatpak)) {
+		t.Fatalf("by default: code %d, stdout %q; want the system Dolphin's file only", r.code, r.stdout)
+	}
+	if r := runEnv(t, env, nil, "games", "use", game, "dolphin-flatpak"); r.code != ExitOK {
+		t.Fatalf("games use: %q", r.stderr)
+	}
+	for _, emulator := range []string{"dolphin", "dolphin-flatpak"} {
+		if err := os.RemoveAll(flatpak.Data); err != nil {
+			t.Fatal(err)
+		}
+		if r := set(emulator, "3"); r.code != ExitOK || !exists(gameFile(flatpak)) {
+			t.Errorf("--emulator %s: code %d, stdout %q; want the Flatpak's file", emulator, r.code, r.stdout)
+		}
+	}
+	if d := decode(t, set("dolphin-dev", "3").stdout); d.Error == nil || d.Error.Code != errs.CodeUsage {
+		t.Errorf("--emulator dolphin-dev for a game the Flatpak runs: %+v, want %s", d.Error, errs.CodeUsage)
+	}
+	var show gameShowOutput
+	if err := jsonData(t, runEnv(t, env, nil, "--json", "games", "show", game), &show); err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(show.Settings, func(v config.Value) bool { return v.Key == config.RenderScale }); i < 0 ||
+		show.Settings[i].Value != "3" || show.Settings[i].From != config.SourceGame {
+		t.Errorf("games show: %+v, want the Flatpak's render_scale 3", show.Settings)
+	}
+}
+
+// exists tells whether path is there.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}

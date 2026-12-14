@@ -129,3 +129,40 @@ func TestChoiceOfAGoneBuildIsSkipped(t *testing.T) {
 		t.Errorf("got %q (%s), want dolphin (default)", got, source)
 	}
 }
+
+// A build installed outside armcade is set up before its first run in its own config, where it reads it: a Flatpak
+// removed with its data and installed again is set up again.
+func TestRunPreparesTheBuildThatRuns(t *testing.T) {
+	env := systemDolphinEnv(t)
+	flatpak := withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
+	game := gameCubeGame(t)
+	if r := runEnv(t, env, nil, "games", "use", game, "dolphin-flatpak"); r.code != ExitOK {
+		t.Fatalf("games use: %q", r.stderr)
+	}
+	controller := func(emulator string) string {
+		t.Helper()
+		return configValue(t, runEnv(t, env, nil, "--json", "config", "get", "--emulator", emulator, "controller")).Value
+	}
+	for i := range 2 {
+		cmd := &cobra.Command{}
+		cmd.SetContext(t.Context())
+		runner, err := newRunner(cmd, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var started []string
+		runner.Exec = func(_ string, argv, _ []string) error { started = argv; return nil }
+		if err := runner.Run(game); err != nil || len(started) == 0 {
+			t.Fatalf("run %d: %v, started %v", i, err, started)
+		}
+		if got := controller("dolphin-flatpak"); got != "steam" || !exists(filepath.Join(flatpak.Config, ".armcade-adopted")) {
+			t.Errorf("run %d: the Flatpak's controller %q, want steam and its config marked adopted", i, got)
+		}
+		if got := controller("dolphin"); got != "" { // the system's Dolphin, armcade's config: it did not run
+			t.Errorf("run %d: the system Dolphin's controller %q, want it untouched", i, got)
+		}
+		if err := os.RemoveAll(filepath.Dir(flatpak.Config)); err != nil { // the Flatpak removed with its data
+			t.Fatal(err)
+		}
+	}
+}

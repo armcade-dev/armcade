@@ -241,3 +241,29 @@ func TestInstallationsOfAFlatpakThatWasRemoved(t *testing.T) {
 		t.Error("an executable for a removed Flatpak")
 	}
 }
+
+// A Flatpak keeps its config and data where its sandbox points XDG_CONFIG_HOME and XDG_DATA_HOME: ~/.var/app/<app
+// ID>, off the user's home; any other build keeps them in armcade's.
+func TestFlatpakBuildHasItsOwnHome(t *testing.T) {
+	c := catalog.Catalog{Emulators: map[string]catalog.Entry{
+		"dolphin":         {Adapter: "dolphin", Install: catalog.Install{Type: catalog.InstallTypeAppImage}},
+		"dolphin-flatpak": withFlatpakDolphin.Emulators["dolphin-flatpak"],
+	}}
+	root := t.TempDir()
+	deploy(t, root, "aarch64", "stable", "abc123")
+	builds := NewBuilds(c, Finder{LookPath: flatpakCommandFound, Flatpaks: []FlatpakRoot{{Dir: root}},
+		Arch: platform.ARM64})
+	base := Home{Config: "/home/u/.config", Data: "/home/u/.local/share", MachineID: "/etc/machine-id"}
+
+	flatpak, _ := builds.Find("dolphin-flatpak")
+	app := "/home/u/.var/app/" + dolphinApp
+	want := Home{Config: app + "/config", Data: app + "/data", MachineID: base.MachineID,
+		Install: catalog.InstallTypeFlatpak}
+	if got := flatpak.Home(base, "/home/u"); got != want {
+		t.Errorf("dolphin-flatpak: %+v, want %+v", got, want)
+	}
+	dolphin, _ := builds.Find("dolphin")
+	if got := dolphin.Home(base, "/home/u"); got != base {
+		t.Errorf("dolphin: %+v, want armcade's %+v", got, base)
+	}
+}

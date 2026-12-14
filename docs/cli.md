@@ -16,16 +16,21 @@ armcade
 │                                                 screens (connected outputs), Vulkan drivers
 ├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--system <s>] [--core <c>] [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
-│                                                 (armcade stores none), shared by every build of its program
-│                                                 (eden-nightly's are eden's); specs: what it takes, the values each
-│                                                 accepts and the one it has (one call for a settings screen); one
-│                                                 set in the emulator's menu to a value armcade has none for gives
-│                                                 value "" and stored: the emulator's own text, as it holds it.
-│                                                 --game: the game's own, over the emulator's; each value says
-│                                                 where it comes from (from: game|emulator). --system: one of the
-│                                                 emulator's systems, for a setting each holds on its own (Dolphin's
-│                                                 GameCube and Wii languages); without it, set writes every system
-│                                                 that takes the value and get fails when they differ.
+│                                                 (armcade stores none): --emulator <build> (dolphin-flatpak) is
+│                                                 that installation's, --emulator <emulator> (dolphin) its active
+│                                                 build's (emulators.md), armcade's when none is installed. Builds
+│                                                 armcade or the system installed share one (eden-nightly's is
+│                                                 eden's); a Flatpak keeps its own. specs: what it takes, the values
+│                                                 each accepts and the one it has (one call for a settings screen);
+│                                                 one set in the emulator's menu to a value armcade has none for
+│                                                 gives value "" and stored: the emulator's own text, as it holds it.
+│                                                 --game: the game's own, over the emulator's, in the config of the
+│                                                 build that runs it, which --emulator names or is the emulator of
+│                                                 (else a usage error); each value says where it comes from (from:
+│                                                 game|emulator). --system: one of the emulator's systems, for a
+│                                                 setting each holds on its own (Dolphin's GameCube and Wii
+│                                                 languages); without it, set writes every system that takes the
+│                                                 value and get fails when they differ.
 │                                                 --core: a frontend's core (RetroArch's), whose settings are its
 │                                                 own (cores: [<c>]); without it, the frontend's. A setting is found
 │                                                 by emulator, system and core. A value set while the emulator
@@ -81,7 +86,9 @@ armcade
 │                                                 the 5 s of --check; the frontend's, that its cores could not be
 │                                                 read
 │   ├── files list <name> [--core <c>]        v1  system files it reads (key, required, accepts) and where it has them;
-│                                                 --core: those a frontend's core reads, required when it needs them
+│                                                 --core: those a frontend's core reads, required when it needs them.
+│                                                 <name>: a build, in its own folders, or an emulator, its active
+│                                                 build's, as config --emulator
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
 │   ├── remove <name>                         v1  delete the emulator; its config and saves stay, and a frontend's
 │                                                 cores and resources, its other builds' too
@@ -92,10 +99,11 @@ armcade
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
 │   │                                             into every emulator that supports it (ARMSX2, Dolphin,
-│   │                                             DuckStation, PPSSPP), installed or not: {user, score,
-│   │                                             softcore_score, emulators}
+│   │                                             DuckStation, PPSSPP), installed or not, and each Flatpak's own
+│   │                                             config: {user, score, softcore_score, emulators}
 │   ├── status                                v1  signed_in, user, score and softcore_score (omitted offline), and
-│   │                                             per emulator signed_in (with this account), achievements, hardcore
+│   │                                             per emulator signed_in (with this account), achievements, hardcore,
+│   │                                             as its active build has them
 │   └── logout                                v1  signs every emulator out (achievements off), forgets the account
 │
 ├── run <path>                                v1  checks, installs a missing emulator, builds the emulator

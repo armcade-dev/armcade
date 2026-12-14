@@ -42,10 +42,11 @@ type Runner struct {
 	// Prepare writes the config the emulator needs to run the game unattended (emulators.Preparer); nil skips it.
 	Prepare   func(emulators.Build) error
 	Emulators emulators.Installations
-	Home      emulators.Home // where emulators keep their files, for their commands
-	Arch      platform.Arch  // the device's
-	Environ   []string
-	Exec      func(argv0 string, argv, envv []string) error // syscall.Exec in production
+	// HomeOf is where a build keeps its files, for its commands.
+	HomeOf  func(emulators.Build) emulators.Home
+	Arch    platform.Arch // the device's
+	Environ []string
+	Exec    func(argv0 string, argv, envv []string) error // syscall.Exec in production
 	// Supervise starts a mounted build instead of Exec, staying until it is done (Supervise in production).
 	Supervise func(argv0 string, argv, envv []string) error
 	Now       func() time.Time
@@ -56,8 +57,8 @@ type Runner struct {
 
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
 // emulators chosen for them, the real environment and exec.
-func New(among []systems.System, store emulators.Store, home emulators.Home, chosen choices.Store,
-	check func(emulators.Build, string) ([]*errs.Error, error), install func(emulators.Build) error,
+func New(among []systems.System, store emulators.Store, homeOf func(emulators.Build) emulators.Home,
+	chosen choices.Store, check func(emulators.Build, string) ([]*errs.Error, error), install func(emulators.Build) error,
 	installCore func(emulators.Build, string) error, prepare func(emulators.Build) error, logs string) Runner {
 	return Runner{
 		Prepare:     prepare,
@@ -68,7 +69,7 @@ func New(among []systems.System, store emulators.Store, home emulators.Home, cho
 		Install:     install,
 		InstallCore: installCore,
 		Emulators:   emulators.NewInstallations(store),
-		Home:        home,
+		HomeOf:      homeOf,
 		Arch:        store.Arch,
 		Environ:     os.Environ(),
 		Exec:        syscall.Exec,
@@ -175,7 +176,7 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 		return Plan{}, err
 	}
 	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch, Core: core,
-		Marker: game.Marker, Home: r.Home})
+		Marker: game.Marker, Home: r.HomeOf(build)})
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil
 }
@@ -187,7 +188,7 @@ func (r Runner) PlanEmulator(b emulators.Build) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := b.Emulator.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.Home,
+	cmd := b.Emulator.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.HomeOf(b),
 		UIScale: r.UIScale})
 	return Plan{Build: b, Emulator: b.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
@@ -215,7 +216,7 @@ func (r Runner) core(b emulators.Build, core string) (string, error) {
 			return "", err
 		}
 	}
-	return emulators.CoresOf(f, r.Home, r.Arch).Path(core)
+	return emulators.CoresOf(f, r.HomeOf(b), r.Arch).Path(core)
 }
 
 // executable returns what runs b's installed version, tidying up first what an older armcade installed (Ready).
