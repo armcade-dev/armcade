@@ -25,3 +25,7 @@ linters:
       rules:
         - name: exported
           disabled: true # internal packages only; doc comments where they help, not on every symbol
+
+formatters:
+  enable:
+    - gofmt # the code as gofmt prints it
