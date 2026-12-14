@@ -1,7 +1,10 @@
 package catalog
 
 import (
+	"maps"
+	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -186,5 +189,36 @@ func TestEmbeddedBuildsInstallAsTheirTypeSays(t *testing.T) {
 		default:
 			t.Errorf("%s: install type %q", id, i.Type)
 		}
+	}
+}
+
+func TestParseReadsAFlatpakBuild(t *testing.T) {
+	c, err := Parse([]byte(`{"schema_version": 1, "emulators": {"dolphin-flatpak": {"adapter": "dolphin",
+		"install": {"type": "flatpak", "app_id": "org.DolphinEmu.dolphin-emu"}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := c.Emulators["dolphin-flatpak"]
+	if e.Install.Type != InstallTypeFlatpak || e.Install.AppID != "org.DolphinEmu.dolphin-emu" {
+		t.Errorf("install = %+v", e.Install)
+	}
+	if _, ok := e.Origin(platform.ARM64); ok {
+		t.Error("a flatpak build has an origin")
+	}
+}
+
+// The build IDs are what users' configs and games name: dropping or renaming one breaks them.
+func TestBuildIDsAreStable(t *testing.T) {
+	want, err := os.ReadFile("testdata/build-ids.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := slices.Sorted(maps.Keys(c.Emulators))
+	if strings.Join(got, "\n")+"\n" != string(want) {
+		t.Errorf("build IDs = %v, want those of testdata/build-ids.txt", got)
 	}
 }
