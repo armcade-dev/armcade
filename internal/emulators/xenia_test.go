@@ -209,12 +209,15 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 		t.Errorf("read %v, %v; want %v", got, err, set)
 	}
 	data, _ := os.ReadFile(xeniaTOML(home))
-	for _, line := range []string{"user_language = 5\n", "widescreen = false\n",
-		"postprocess_scaling_and_sharpening = \"fsr\"\n", "draw_resolution_scale_x = 2\n",
-		"draw_resolution_scale_y = 2\n", "\t#   1=en  2=ja  3=de\n"} {
-		if !strings.Contains(string(data), line) {
-			t.Errorf("config lacks %q:\n%s", line, data)
-		}
+	want := strings.NewReplacer( // each value changed in place: its description stays
+		"user_language = 1 ", "user_language = 5 ",
+		"widescreen = true ", "widescreen = false ",
+		`postprocess_scaling_and_sharpening = "" `, `postprocess_scaling_and_sharpening = "fsr" `,
+		"draw_resolution_scale_x = 1 ", "draw_resolution_scale_x = 2 ",
+		"draw_resolution_scale_y = 1 ", "draw_resolution_scale_y = 2 ",
+	).Replace(xeniaConfig)
+	if string(data) != want {
+		t.Errorf("config:\n%s\nwant\n%s", data, want)
 	}
 
 	reset := map[string]string{config.RenderScale: "", config.Language: "", config.AspectRatio: "", xeniaUpscaler: ""}
