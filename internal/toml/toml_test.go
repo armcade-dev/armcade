@@ -267,11 +267,10 @@ func TestTableNamesReadWithoutWhitespace(t *testing.T) {
 
 func FuzzParseKeepsTheFile(f *testing.F) {
 	f.Add("# c\nA = 1\n[ a . b ]\nB = [\n 1,\n]\n\n[[t]]\nC = 'x' # y\n")
+	f.Add("\n")
 	f.Fuzz(func(t *testing.T, data string) {
 		want := data
-		if want == "\n" {
-			want = ""
-		} else if want != "" && !strings.HasSuffix(want, "\n") {
+		if want != "" && !strings.HasSuffix(want, "\n") {
 			want += "\n"
 		}
 		if got := string(Parse([]byte(data)).Bytes()); got != want {
@@ -317,4 +316,24 @@ func FuzzEditsKeepTheIndex(f *testing.F) {
 			t.Fatalf("a new key lands elsewhere:\nedited %q\nparsed %q", a, b)
 		}
 	})
+}
+
+func TestSetKeepsTheLineAroundTheValue(t *testing.T) {
+	tests := map[string]struct{ in, want string }{
+		"spacing":    {"[GPU]\n  scale  =  1\n", "[GPU]\n  scale  =  2\n"},
+		"no spacing": {"[GPU]\nscale=1\n", "[GPU]\nscale=2\n"},
+		"comment": {
+			"[GPU]\nscale = 1                     \t# Resolution scale.\n",
+			"[GPU]\nscale = 2                     \t# Resolution scale.\n",
+		},
+		"hash in a string": {"[GPU]\nscale = \"a # b\" # c\n", "[GPU]\nscale = 2 # c\n"},
+		"crlf":             {"[GPU]\r\nscale = 1\r\n", "[GPU]\r\nscale = 2\r\n"},
+	}
+	for name, tt := range tests {
+		f := Parse([]byte(tt.in))
+		f.Set("GPU", "scale", "2")
+		if got := string(f.Bytes()); got != tt.want {
+			t.Errorf("%s: got %q, want %q", name, got, tt.want)
+		}
+	}
 }

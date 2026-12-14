@@ -1,8 +1,9 @@
 // Package toml edits the TOML configs of melonDS and Xenia in place: it changes only the keys it is asked to and keeps
 // every other line (unmanaged keys, comments, blank lines) where it was. It reads what they write only: one-line
-// `key = value`, with a comment after it (Xenia's descriptions), `[a.b]` headers, `#` comments and blank lines. Setting
-// a key rewrites its line, its comment dropped. Multi-line values, inline tables and `[[arrays of tables]]` are kept as
-// opaque lines and never edited. Values are raw TOML literals: quoting them is the caller's (see Quote).
+// `key = value`, with a comment after it (Xenia's descriptions), `[a.b]` headers, `#` comments and blank lines.
+// Setting a key changes its value only: its spacing and comment stay. Multi-line values, inline tables and
+// `[[arrays of tables]]` are kept as opaque lines and never edited. Values are raw TOML literals: quoting them is the
+// caller's (see Quote).
 package toml
 
 import (
@@ -14,6 +15,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/armcade-dev/armcade/internal/state"
 )
@@ -64,8 +66,8 @@ func Load(path string) (*File, error) {
 func Parse(data []byte) *File {
 	f := &File{}
 	b := f.root()
-	if text := strings.TrimSuffix(string(data), "\n"); text != "" {
-		for line := range strings.SplitSeq(text, "\n") {
+	if len(data) > 0 {
+		for line := range strings.SplitSeq(strings.TrimSuffix(string(data), "\n"), "\n") {
 			if isTableLine(line) {
 				b = f.addBlock(line)
 				continue
@@ -122,14 +124,14 @@ func (f *File) Get(table, key string) (string, bool) {
 // Set gives key in table the raw value: in place when the key exists, else after the table's last non-blank line,
 // which also lands it after a multi-line value ending the table. A missing table is added at the end of the file.
 func (f *File) Set(table, key, value string) {
-	line := key + " = " + value
 	f.root()
 	for _, b := range f.index[table] {
 		if i, ok := b.keys[key]; ok {
-			b.lines[i] = line
+			b.lines[i] = withValue(b.lines[i], value)
 			return
 		}
 	}
+	line := key + " = " + value
 	b := f.keyed(table)
 	at := b.end // past every key: no indexed line moves
 	b.lines = slices.Insert(b.lines, at, line)
@@ -263,6 +265,16 @@ func tableName(line string) (string, bool) {
 		return "", false
 	}
 	return strings.Join(strings.Fields(l[1:end]), ""), true
+}
+
+// withValue returns key line l with value in place of its own, keeping the rest: indentation, the key as written,
+// the spacing around "=", its comment and the line's ending.
+func withValue(l, value string) string {
+	eq := strings.IndexByte(l, '=')
+	rest := strings.TrimLeftFunc(l[eq+1:], unicode.IsSpace)
+	start := len(l) - len(rest)
+	_, old, _ := keyValue(l)
+	return l[:start] + value + l[start+len(old):]
 }
 
 func keyValue(line string) (key, value string, ok bool) {

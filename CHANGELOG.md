@@ -32,8 +32,15 @@ All notable changes to this project are documented in this file. The format is b
   reads the same config, and is installed when missing; `run --last` gives it as `emulator:<name>`. A Qt interface is
   scaled for the screen (1.5 at 1080 lines), as Steam's session gives it no scale.
 
+### Changed
+
+- Setting a key an emulator's INI or TOML config already has changes its value only: the line keeps its spacing
+  (`key = value`), its line ending and, in Xenia's config, the comment describing it.
+
 ### Fixed
 
+- An emulator's INI or TOML config holding only a line break is no longer rewritten empty when armcade saves it
+  unchanged.
 - `config specs|get|set --game` with a game RetroArch runs through a core: RetroArch's settings for it (none per
   game yet; `setting_scope` for one), not `emulator_unsupported` ("RetroArch does not run xbox games"), which the
   plugin showed on every RetroArch game's settings.

@@ -1,6 +1,6 @@
 // Package ini edits emulators' INI files in place: it changes only the keys it is asked to and keeps every other
-// line (unmanaged keys, comments, blank lines) where it was. Keys and values are raw text: encoding them is the
-// caller's (Qt, for one, writes "Paths\gamedirs\1\path" and quotes some values).
+// line (unmanaged keys, comments, blank lines) where it was; setting a key changes its value only. Keys and values are
+// raw text: encoding them is the caller's (Qt, for one, writes "Paths\gamedirs\1\path" and quotes some values).
 package ini
 
 import (
@@ -12,6 +12,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/armcade-dev/armcade/internal/state"
 )
@@ -60,12 +61,11 @@ func Load(path string) (*File, error) {
 // Parse reads data. Any text parses: lines that are neither sections nor keys are kept as they are.
 func Parse(data []byte) *File {
 	f := &File{}
-	text := strings.TrimSuffix(string(data), "\n")
-	if text == "" {
+	if len(data) == 0 {
 		return f
 	}
 	var b *block
-	for line := range strings.SplitSeq(text, "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(string(data), "\n"), "\n") {
 		if _, ok := sectionName(line); ok {
 			b = f.addBlock(line)
 			continue
@@ -125,13 +125,13 @@ func (f *File) Get(section, key string) (string, bool) {
 // Set gives key in section value: in place when the key exists, else after the section's last key, adding the
 // section at the end of the file when it is missing.
 func (f *File) Set(section, key, value string) {
-	line := key + "=" + value
 	for _, b := range f.index[section] {
 		if i, ok := b.keys[key]; ok {
-			b.lines[i] = line
+			b.lines[i] = withValue(b.lines[i], value)
 			return
 		}
 	}
+	line := key + "=" + value
 	b := f.keyed(section)
 	at := b.last + 1 // past every key: no indexed line moves
 	b.lines = slices.Insert(b.lines, at, line)
@@ -263,6 +263,16 @@ func (b *block) note(i int) {
 		b.keys[k] = i
 	}
 	b.last = i
+}
+
+// withValue returns key line l with value in place of its own, keeping the rest: indentation, the key as written,
+// the spacing around "=" and the line's ending.
+func withValue(l, value string) string {
+	eq := strings.IndexByte(l, '=')
+	rest := strings.TrimLeftFunc(l[eq+1:], unicode.IsSpace)
+	start := len(l) - len(rest)
+	_, old, _ := keyValue(l)
+	return l[:start] + value + l[start+len(old):]
 }
 
 func sectionName(line string) (string, bool) {

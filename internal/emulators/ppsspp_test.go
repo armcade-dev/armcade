@@ -33,7 +33,7 @@ func TestPPSSPPSettingsForItselfAndAGame(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		own: "[Graphics]\nInternalResolution=3\nFrameSkip = 0\n\n[SystemParam]\nGameLanguage=3\n",
+		own: "[Graphics]\nInternalResolution = 3\nFrameSkip = 0\n\n[SystemParam]\nGameLanguage=3\n",
 		filepath.Join(home.Config, "ppsspp", "PSP", "SYSTEM", "ULUS10041_ppsspp.ini"): "[Graphics]\nInternalResolution=2\n",
 	}
 	for path, want := range files {

@@ -240,11 +240,10 @@ func TestClearKeepsHeaderAndComments(t *testing.T) {
 
 func FuzzParseKeepsTheFile(f *testing.F) {
 	f.Add("; c\n[UI]\r\nkey = v\n\n[UI]\nx\n")
+	f.Add("\n")
 	f.Fuzz(func(t *testing.T, data string) {
 		want := data
-		if want == "\n" {
-			want = ""
-		} else if want != "" && !strings.HasSuffix(want, "\n") {
+		if want != "" && !strings.HasSuffix(want, "\n") {
 			want += "\n"
 		}
 		if got := string(Parse([]byte(data)).Bytes()); got != want {
@@ -293,4 +292,21 @@ func FuzzEditsKeepTheIndex(f *testing.F) {
 			t.Fatalf("a new key lands elsewhere:\nedited %q\nparsed %q", a, b)
 		}
 	})
+}
+
+func TestSetKeepsTheLineAroundTheValue(t *testing.T) {
+	tests := map[string]struct{ in, want string }{
+		"spacing":     {"[UI]\n  key  =  old  \n", "[UI]\n  key  =  new  \n"},
+		"no spacing":  {"[UI]\nkey=old\n", "[UI]\nkey=new\n"},
+		"crlf":        {"[UI]\r\nkey = old\r\n", "[UI]\r\nkey = new\r\n"},
+		"empty value": {"[UI]\nkey =\n", "[UI]\nkey =new\n"},
+		"= in value":  {"[UI]\nkey = a=b\n", "[UI]\nkey = new\n"},
+	}
+	for name, tt := range tests {
+		f := Parse([]byte(tt.in))
+		f.Set("UI", "key", "new")
+		if got := string(f.Bytes()); got != tt.want {
+			t.Errorf("%s: got %q, want %q", name, got, tt.want)
+		}
+	}
 }
