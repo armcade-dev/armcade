@@ -115,6 +115,10 @@ first-run setup go to the build in use (the one that runs; `--emulator <build>` 
 active build), the RetroAchievements account to every one. A Flatpak's first-run marker is `.armcade-adopted` in its
 own config, so one removed with its data and installed again is set up again.
 
+A Flatpak runs as `flatpak run --system|--user --arch=<arch> --branch=<branch> <app ID>`, the deploy found. A game
+run gives it the game's folder, read-only, as armcade treats the collection (`--filesystem=<folder>:ro`); opening
+its interface or a BIOS gives it nothing. The caller's environment reaches the sandbox as it is.
+
 ## Interfaces
 
 Sketch; each interface is created with the first adapter that needs it.

@@ -154,3 +154,28 @@ func releaseVersion(path string) string {
 	}
 	return c.Releases[0].Version
 }
+
+// filesystemPath escapes dir for --filesystem, which reads `\` as its escape character and `:` as the mode separator.
+func filesystemPath(dir string) string {
+	return strings.NewReplacer(`\`, `\\`, ":", `\:`).Replace(dir)
+}
+
+// Wrap runs cmd through flatpak run when x is a Flatpak, replacing cmd.Args[0], the executable the adapter was given,
+// and exposing the folders of expose readable but not writable to the sandbox; any other build's cmd is returned unchanged. The
+// environment is not wrapped: flatpak run passes the caller's on, so cmd.Env stays for the caller to merge.
+func (x Build) Wrap(cmd Command, expose ...string) Command {
+	d := x.Flatpak
+	if d == nil {
+		return cmd
+	}
+	installation := "--user"
+	if d.Root.System {
+		installation = "--system"
+	}
+	args := []string{x.Path, "run", installation, "--arch=" + string(d.Arch), "--branch=" + d.Branch}
+	for _, dir := range expose {
+		args = append(args, "--filesystem="+filesystemPath(dir)+":ro")
+	}
+	args = append(args, x.Entry.Install.AppID)
+	return Command{Args: append(args, cmd.Args[1:]...), Env: cmd.Env}
+}

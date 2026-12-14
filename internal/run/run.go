@@ -177,8 +177,21 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	}
 	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch, Core: core,
 		Marker: game.Marker, Home: r.HomeOf(build)})
+	cmd = build.Wrap(cmd, gameFolder(game)...)
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil
+}
+
+// gameFolder is what a Flatpak's sandbox is given to read: a folder game's own folder, else the file's; nothing for a
+// BIOS, which has no game.
+func gameFolder(game systems.File) []string {
+	switch {
+	case game.Path == "":
+		return nil
+	case game.Marker != "":
+		return []string{game.Path}
+	}
+	return []string{filepath.Dir(game.Path)}
 }
 
 // PlanEmulator builds the command of b's own interface, installing b when it is missing. No game runs, so nothing a
@@ -188,8 +201,8 @@ func (r Runner) PlanEmulator(b emulators.Build) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := b.Emulator.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.HomeOf(b),
-		UIScale: r.UIScale})
+	cmd := b.Wrap(b.Emulator.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.HomeOf(b),
+		UIScale: r.UIScale}))
 	return Plan{Build: b, Emulator: b.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
 

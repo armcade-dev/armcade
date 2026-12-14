@@ -555,3 +555,59 @@ func TestRunGivesTheEmulatorAFolderGamesMarker(t *testing.T) {
 		t.Errorf("exec %+v, want %s among its arguments", *f.calls, xex)
 	}
 }
+
+// A Flatpak runs through flatpak run, with the game's folder (a folder game's own) read-only; its interface and BIOS
+// menu expose nothing.
+func TestRunWrapsAFlatpakBuild(t *testing.T) {
+	f := newFixture(t, false, nil)
+	const appID = "org.DolphinEmu.dolphin-emu"
+	arch := string(platform.Current())
+	root := t.TempDir()
+	app := filepath.Join(root, "app", appID)
+	if err := os.MkdirAll(filepath.Join(app, arch, "stable", "abc123", "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		filepath.Join(app, "current"):                filepath.Join(arch, "stable"),
+		filepath.Join(app, arch, "stable", "active"): "abc123",
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	builds := emulators.NewBuilds(catalog.Catalog{Emulators: map[string]catalog.Entry{"dolphin-flatpak": {
+		Adapter: "dolphin", Name: "Dolphin (Flatpak)", Install: catalog.Install{Type: catalog.InstallTypeFlatpak, AppID: appID}}}},
+		emulators.Finder{LookPath: func(string) (string, error) { return "/usr/bin/flatpak", nil },
+			Flatpaks: []emulators.FlatpakRoot{{Dir: root}}, Arch: platform.Current()})
+	dolphin, ok := builds.Find("dolphin-flatpak")
+	if !ok {
+		t.Fatal("Flatpak not found")
+	}
+	gameDir, err := filepath.EvalSymlinks(t.TempDir()) // the game is recorded by its real path
+	if err != nil {
+		t.Fatal(err)
+	}
+	game := filepath.Join(gameDir, "Luigi's Mansion (Europe).iso")
+	write(t, game, systemstest.Disc("GLMP01", false))
+	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) { return choices.Pick{Build: dolphin}, true, nil }
+	f.runner.PickSystem = func(systems.ID) (choices.Pick, bool, error) { return choices.Pick{Build: dolphin}, true, nil }
+
+	if err := f.runner.Run(game); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/usr/bin/flatpak", "run", "--user", "--arch=" + arch, "--branch=stable",
+		"--filesystem=" + gameDir + ":ro", appID, "-b"}
+	if len(*f.calls) != 1 || (*f.calls)[0].argv0 != "/usr/bin/flatpak" ||
+		!slices.Equal((*f.calls)[0].argv[:len(want)], want) || !slices.Contains((*f.calls)[0].argv, game) {
+		t.Fatalf("exec %+v, want %q ... %s", *f.calls, want, game)
+	}
+
+	plan, err := f.runner.PlanEmulator(dolphin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := []string{"/usr/bin/flatpak", "run", "--user", "--arch=" + arch, "--branch=stable", appID}
+	if !slices.Equal(plan.Args[:len(open)], open) {
+		t.Errorf("open: %q, want it to start %q, nothing exposed", plan.Args, open)
+	}
+}

@@ -3,6 +3,8 @@ package emulators
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -265,5 +267,44 @@ func TestFlatpakBuildHasItsOwnHome(t *testing.T) {
 	dolphin, _ := builds.Find("dolphin")
 	if got := dolphin.Home(base, "/home/u"); got != base {
 		t.Errorf("dolphin: %+v, want armcade's %+v", got, base)
+	}
+}
+
+func TestFlatpakWrapsTheAdapterCommand(t *testing.T) {
+	root := t.TempDir()
+	deploy(t, root, "aarch64", "stable", "abc123")
+	b, ok := NewBuilds(withFlatpakDolphin, Finder{LookPath: flatpakCommandFound,
+		Flatpaks: []FlatpakRoot{{Dir: root, System: true}}, Arch: platform.ARM64}).Find("dolphin-flatpak")
+	if !ok {
+		t.Fatal("Flatpak not found")
+	}
+	cmd := Command{Args: []string{"", "-b", "-e", "/run/media/sd/Games/Mario.rvz"}, Env: []string{"A=1"}}
+	got := b.Wrap(cmd, "/run/media/sd/Games")
+	want := []string{"/usr/bin/flatpak", "run", "--system", "--arch=aarch64", "--branch=stable",
+		"--filesystem=/run/media/sd/Games:ro", dolphinApp, "-b", "-e", "/run/media/sd/Games/Mario.rvz"}
+	if !slices.Equal(got.Args, want) || !slices.Equal(got.Env, []string{"A=1"}) {
+		t.Errorf("got %+v, want args %q and A=1 kept", got, want)
+	}
+	if got := b.Wrap(cmd); slices.ContainsFunc(got.Args, func(a string) bool { return strings.HasPrefix(a, "--filesystem") }) {
+		t.Errorf("nothing exposed, yet %q", got.Args)
+	}
+	if got := b.Wrap(cmd, "/tmp/armcade test:dir"); !slices.Contains(got.Args, `--filesystem=/tmp/armcade test\:dir:ro`) {
+		t.Errorf("a colon is escaped: %q", got.Args)
+	}
+	for dir, want := range map[string]string{
+		`/tmp/a\b`:   `--filesystem=/tmp/a\\b:ro`,
+		`/tmp/a\b:c`: `--filesystem=/tmp/a\\b\:c:ro`,
+	} {
+		if got := b.Wrap(cmd, dir); !slices.Contains(got.Args, want) {
+			t.Errorf("a backslash is escaped before a colon: %q, want %q", got.Args, want)
+		}
+	}
+	b.Flatpak.Root.System = false
+	if got := b.Wrap(cmd); got.Args[2] != "--user" {
+		t.Errorf("a user installation: %q", got.Args)
+	}
+	other := Build{Path: "/usr/bin/dolphin-emu"}
+	if got := other.Wrap(cmd, "/x"); !slices.Equal(got.Args, cmd.Args) {
+		t.Errorf("a build that is not a Flatpak changed: %q", got.Args)
 	}
 }

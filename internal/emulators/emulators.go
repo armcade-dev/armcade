@@ -71,7 +71,7 @@ type BIOSBooter interface {
 // LaunchRequest is everything an adapter may need to build its command; new needs (settings, device info) are
 // new fields, not new parameters.
 type LaunchRequest struct {
-	Executable string // the emulator's AppImage
+	Executable string // the emulator's AppImage; for a Flatpak build the flatpak command, which Build.Wrap replaces
 	Game       string // absolute path of the game file
 	Arch       platform.Arch
 	Core       string // a frontend's: the file of the libretro core it loads
@@ -93,7 +93,7 @@ func qtScale(r LaunchRequest) []string {
 
 // Command is a process to exec.
 type Command struct {
-	Args []string // Args[0] is the executable
+	Args []string // Args[0] is the executable; for a Flatpak build Build.Wrap replaces it
 	Env  []string // "KEY=value" added to the caller's environment
 }
 
