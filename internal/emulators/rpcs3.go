@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -127,10 +126,7 @@ func changed(path string) (time.Time, bool) {
 	if err != nil {
 		return time.Time{}, false
 	}
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		return time.Unix(st.Ctim.Sec, st.Ctim.Nsec), true
-	}
-	return info.ModTime(), true
+	return ctime(info), true
 }
 
 // readMagic returns the first n bytes of the file at path.
