@@ -1,6 +1,9 @@
 package ini
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -66,4 +69,228 @@ func TestGet(t *testing.T) {
 	if _, ok := f.Get("UI", "other"); ok {
 		t.Error("found a key of another section")
 	}
+}
+
+func TestIndexFollowsEdits(t *testing.T) {
+	f := Parse([]byte("[UI]\na=1\nb=2\nc=3\n"))
+	f.Delete("UI", "a")
+	f.Set("UI", "b", "20")
+	f.Set("UI", "d", "4")
+	if got, want := string(f.Bytes()), "[UI]\nb=20\nc=3\nd=4\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if _, ok := f.Get("UI", "a"); ok {
+		t.Error("deleted key still found")
+	}
+	if v, _ := f.Get("UI", "d"); v != "4" {
+		t.Errorf("d = %q, want 4", v)
+	}
+}
+
+func TestRepeatedSectionReadsAsOne(t *testing.T) {
+	f := Parse([]byte("[UI]\na=1\n[Audio]\nv=1\n[UI]\nb=2\n"))
+	if v, _ := f.Get("UI", "b"); v != "2" {
+		t.Errorf("b = %q, want 2", v)
+	}
+	f.Set("UI", "c", "3")
+	f.Delete("UI", "a")
+	if got, want := string(f.Bytes()), "[UI]\n[Audio]\nv=1\n[UI]\nb=2\nc=3\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestLoadSave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sub", "emu.ini")
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Set("UI", "key", "v")
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if f, err = Load(path); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := f.Get("UI", "key"); v != "v" {
+		t.Errorf("key = %q, want v", v)
+	}
+	f.Set("UI", "key", "w")
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v, want 0600 kept", info.Mode().Perm())
+	}
+}
+
+func TestSaveSkipsUnchangedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "emu.ini")
+	if err := os.WriteFile(path, []byte("[UI]\nkey=v\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Set("UI", "key", "v")
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) { // a write replaces the file
+		t.Error("wrote an unchanged file")
+	}
+}
+
+func TestSaveTwice(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "emu.ini")
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Set("UI", "a", "1")
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	f.Set("UI", "b", "2")
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "[UI]\na=1\nb=2\n"; string(got) != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestSaveNeedsALoadedFile(t *testing.T) {
+	for name, f := range map[string]*File{"parsed": Parse(nil), "zero": {}} {
+		if err := f.Save(); err == nil {
+			t.Errorf("%s: saved a file with no path", name)
+		}
+	}
+}
+
+func TestLoadFailsOnADirectory(t *testing.T) {
+	if _, err := Load(t.TempDir()); err == nil {
+		t.Error("loaded a directory")
+	}
+}
+
+func TestZeroFileEdits(t *testing.T) {
+	var f File
+	f.Set("UI", "key", "v")
+	if got, want := string(f.Bytes()), "[UI]\nkey=v\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestSetAfterLinesBeforeAnySection(t *testing.T) {
+	f := Parse([]byte("; written by hand\nstray=1\n"))
+	f.Set("UI", "key", "v")
+	if got, want := string(f.Bytes()), "; written by hand\nstray=1\n\n[UI]\nkey=v\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if _, ok := f.Get("", "stray"); ok {
+		t.Error("a key before any section was found")
+	}
+}
+
+func TestRepeatedKeys(t *testing.T) {
+	f := Parse([]byte("[UI]\nkey=1\nkey=2\n"))
+	if v, _ := f.Get("UI", "key"); v != "1" {
+		t.Errorf("key = %q, want the first, 1", v)
+	}
+	f.Set("UI", "key", "3")
+	if got, want := string(f.Bytes()), "[UI]\nkey=3\nkey=2\n"; got != want {
+		t.Errorf("set: got %q, want %q", got, want)
+	}
+	f.Delete("UI", "key")
+	if got, want := string(f.Bytes()), "[UI]\n"; got != want {
+		t.Errorf("delete: got %q, want %q", got, want)
+	}
+}
+
+func TestClearKeepsHeaderAndComments(t *testing.T) {
+	f := Parse([]byte("[Pad1]\n; bindings\nA=1\nB=2\n[UI]\nx=1\n"))
+	f.Clear("Pad1")
+	f.Set("Pad1", "C", "3")
+	if got, want := string(f.Bytes()), "[Pad1]\nC=3\n; bindings\n[UI]\nx=1\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func FuzzParseKeepsTheFile(f *testing.F) {
+	f.Add("; c\n[UI]\r\nkey = v\n\n[UI]\nx\n")
+	f.Fuzz(func(t *testing.T, data string) {
+		want := data
+		if want == "\n" {
+			want = ""
+		} else if want != "" && !strings.HasSuffix(want, "\n") {
+			want += "\n"
+		}
+		if got := string(Parse([]byte(data)).Bytes()); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	})
+}
+
+// FuzzEditsKeepTheIndex checks that after an edit the index is the one parsing the result gives: the same values
+// read, and a new key goes to the same place.
+func FuzzEditsKeepTheIndex(f *testing.F) {
+	f.Add("[s]\nx=1\n", "s", "a=b", "c", uint8(0))
+	f.Add("[s]\nx=1\n", "s", "#k", "c", uint8(0))
+	f.Add("h=1\n[s]\n;c\nx=1\n\n[s]\ny=2\n", "s", "x", "", uint8(1))
+	f.Add("[s]\nx=1\n[t]\n", "s", "", "", uint8(2))
+	f.Fuzz(func(t *testing.T, data, section, key, value string, op uint8) {
+		if strings.ContainsRune(section+key+value, '\n') {
+			t.Skip("a line break makes another line")
+		}
+		edited := Parse([]byte(data))
+		switch op % 3 {
+		case 0:
+			edited.Set(section, key, value)
+		case 1:
+			edited.Delete(section, key)
+		case 2:
+			edited.Clear(section)
+		}
+		fresh := Parse(edited.Bytes())
+		for _, g := range []*File{edited, fresh} {
+			for name, blocks := range g.index {
+				for _, b := range blocks {
+					for k := range b.keys {
+						v1, ok1 := edited.Get(name, k)
+						v2, ok2 := fresh.Get(name, k)
+						if v1 != v2 || ok1 != ok2 {
+							t.Fatalf("[%s] %s: edited reads %q, %v; parsed %q, %v", name, k, v1, ok1, v2, ok2)
+						}
+					}
+				}
+			}
+		}
+		edited.Set(section, "probe", "1")
+		fresh.Set(section, "probe", "1")
+		if a, b := edited.Bytes(), fresh.Bytes(); !bytes.Equal(a, b) {
+			t.Fatalf("a new key lands elsewhere:\nedited %q\nparsed %q", a, b)
+		}
+	})
 }
