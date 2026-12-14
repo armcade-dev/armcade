@@ -59,7 +59,11 @@ func newDoctorCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			chosen, checker := env.choices(builds), env.checker()
+			chosen, err := env.choices(builds)
+			if err != nil {
+				return err
+			}
+			checker := env.checker()
 			out := doctorOutput{OK: true, Systems: []systemCheck{}, Device: deviceProblems(env)}
 			for _, s := range systems.All() {
 				c := systemCheck{System: s.ID(), Problems: []*errs.Error{}}

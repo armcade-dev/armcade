@@ -135,17 +135,25 @@ func (x Build) DefaultCore(system systems.ID) string {
 	return ""
 }
 
-// Default returns the build that runs games of system on arch when nothing else is chosen: one the system
-// installed, as it is there already; else the catalog's, downloaded when missing; else the first available one that
-// runs them.
-func (b Builds) Default(system systems.ID, arch platform.Arch) (Build, bool) {
-	for _, x := range b.list {
-		if x.Path != "" && x.Runs(system) {
+// Default returns the build that runs games of system on arch when nothing is chosen (docs/emulators.md). With a
+// catalog default, the active build of its adapter, else the default itself, downloaded: a frontend never takes a
+// system that has a default of another adapter. With none, one armcade installed that runs them, else one installed
+// outside armcade (the system's, then a Flatpak), else the first available that does, downloaded. installed holds
+// the IDs of the managed builds installed.
+func (b Builds) Default(system systems.ID, arch platform.Arch, installed map[string]bool) (Build, bool) {
+	if d, ok := b.Find(b.defaults[string(system)][arch]); ok && d.RunsOn(arch) && d.Runs(system) {
+		if x, ok := b.Active(d.Emulator.ID(), installed); ok {
 			return x, true
 		}
+		return d, true
 	}
-	if x, ok := b.Find(b.defaults[string(system)][arch]); ok && x.RunsOn(arch) && x.Runs(system) {
-		return x, true
+	for _, t := range []catalog.InstallType{catalog.InstallTypeAppImage, catalog.InstallTypeSystem,
+		catalog.InstallTypeFlatpak} {
+		for _, x := range b.list {
+			if x.Entry.Install.Type == t && (!x.Managed() || installed[x.ID]) && x.RunsOn(arch) && x.Runs(system) {
+				return x, true
+			}
+		}
 	}
 	for _, x := range b.Available(arch) {
 		if x.Runs(system) {
@@ -153,4 +161,46 @@ func (b Builds) Default(system systems.ID, arch platform.Arch) (Build, bool) {
 		}
 	}
 	return Build{}, false
+}
+
+// Active returns the build of adapter that runs its games when none is chosen: one armcade installed (a catalog
+// default first, then by ID), else the system's, else a Flatpak; none when none is installed or found. installed
+// holds the IDs of the managed builds installed.
+func (b Builds) Active(adapter string, installed map[string]bool) (Build, bool) {
+	rank := func(x Build) int {
+		switch {
+		case x.Managed() && b.isDefault(x.ID):
+			return 0
+		case x.Managed():
+			return 1
+		case x.Entry.Install.Type == catalog.InstallTypeSystem:
+			return 2
+		}
+		return 3 // a Flatpak
+	}
+	var (
+		active Build
+		ok     bool
+	)
+	for _, x := range b.list { // by ID: the first of a rank wins
+		if x.Emulator.ID() != adapter || (x.Managed() && !installed[x.ID]) {
+			continue
+		}
+		if !ok || rank(x) < rank(active) {
+			active, ok = x, true
+		}
+	}
+	return active, ok
+}
+
+// isDefault tells whether the catalog makes build id the default of a system, on any arch.
+func (b Builds) isDefault(id string) bool {
+	for _, byArch := range b.defaults {
+		for _, d := range byArch {
+			if d == id {
+				return true
+			}
+		}
+	}
+	return false
 }

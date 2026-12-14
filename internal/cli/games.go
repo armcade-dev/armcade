@@ -167,7 +167,10 @@ func newOwnership(ctx context.Context, env *Env) (ownership, error) {
 	if err != nil {
 		return ownership{}, err
 	}
-	chosen := env.choices(builds)
+	chosen, err := env.choices(builds)
+	if err != nil {
+		return ownership{}, err
+	}
 	o := ownership{home: env.home(), systems: map[systems.ID]choices.Pick{}}
 	if o.choice, err = chosen.OwnChoice(); err != nil {
 		return ownership{}, err
@@ -288,7 +291,10 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			chosen := env.choices(builds)
+			chosen, err := env.choices(builds)
+			if err != nil {
+				return err
+			}
 			if reset {
 				err = chosen.ForgetGame(game.Path)
 			} else {
@@ -417,7 +423,11 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out, err := annotate(g, env.checker(), env.choices(builds))
+			chosen, err := env.choices(builds)
+			if err != nil {
+				return err
+			}
+			out, err := annotate(g, env.checker(), chosen)
 			if err != nil {
 				return err
 			}

@@ -49,9 +49,9 @@ armcade
 │   └── remove <path>                         delete the game's files and forget its choice
 │
 ├── systems
-│   ├── list                                  v1  each system and the emulator its games run with (system's choice
-│   │                                             or the catalog's default for the device), and a frontend's core
-│   │                                             (core, core_choice)
+│   ├── list                                  v1  each system and the emulator its games run with (system's choice,
+│   │                                             then the default program's active build, ...), and a frontend's
+│   │                                             core (core, core_choice)
 │   └── use <system> <emulator> [--core <c>] | use <system> --default
 │                                             v1  run the system's games with an emulator unless a game has its own
 │                                                 choice, and with a frontend's core (default: the first one it

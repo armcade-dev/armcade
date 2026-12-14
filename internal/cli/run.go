@@ -78,7 +78,11 @@ func newRunner(cmd *cobra.Command, env *Env) (run.Runner, error) {
 	if err != nil {
 		return run.Runner{}, err
 	}
-	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.home(), env.choices(builds),
+	chosen, err := env.choices(builds)
+	if err != nil {
+		return run.Runner{}, err
+	}
+	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.home(), chosen,
 		env.checker().Pick, install, installCore, prepare, env.Dirs.Logs()), nil
 }
 

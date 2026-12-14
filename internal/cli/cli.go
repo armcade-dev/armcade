@@ -88,9 +88,25 @@ func (e *Env) systems() []systems.System {
 	return systems.With(emulators.SystemKeys(e.home()))
 }
 
-// choices returns the store of what the user chose to run each game and system.
-func (e *Env) choices(builds emulators.Builds) choices.Store {
-	return choices.Store{Games: e.Dirs.Games(), Systems: e.Dirs.Systems(), Builds: builds, Arch: e.Arch}
+// choices returns the store of what the user chose to run each game and system, knowing which of builds armcade
+// installed: what runs a game without a choice depends on it.
+func (e *Env) choices(builds emulators.Builds) (choices.Store, error) {
+	installations := e.installations()
+	installed := map[string]bool{}
+	for _, b := range builds.All() {
+		if !b.Managed() {
+			continue
+		}
+		_, found, err := installations.Installed(b)
+		if err != nil {
+			return choices.Store{}, err
+		}
+		if found {
+			installed[b.ID] = true
+		}
+	}
+	return choices.Store{Games: e.Dirs.Games(), Systems: e.Dirs.Systems(), Builds: builds, Arch: e.Arch,
+		Installed: installed}, nil
 }
 
 // adapter returns the adapter named id, or the one running the emulator named id: settings and system files belong

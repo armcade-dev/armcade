@@ -82,7 +82,7 @@ commands a package may install it as:
 |---|---|
 | Exists | Only while one of its `commands` is in `PATH` (the first found is what runs). Otherwise it is not a build at all: not listed, and a choice naming it is skipped like any choice of a gone emulator |
 | Listed | `emulators list` gives it `"install": "system"`, `installed: true` and the version `system`, dated as its program: the package manager knows the real one, armcade does not ask |
-| Default | It runs its systems' games when nothing is chosen, before the catalog's default: it is there already, nothing is downloaded. Another build runs them once chosen (`systems use gc dolphin`); installing one does not choose it |
+| Default | It runs its systems' games when nothing is chosen and armcade installed no build of its program: it is there already, nothing is downloaded. Installing armcade's build (`emulators install dolphin`) makes that one run them from then on |
 | Install, update, remove | The package manager's: these fail with `emulator_unmanaged`, and `emulators update` with no name leaves it out. The builds armcade installs stay installable beside it |
 | First run | A build armcade installs gets `controller steam` and its adapter's defaults on its first install. This one is never installed, so `run` sets them before its first run and leaves a marker, `emulators/<name>/adopted`: a controller unset afterwards stays unset |
 | Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage |
@@ -91,10 +91,20 @@ commands a package may install it as:
 A distribution's version may be older or newer than the config keys the adapter writes: the same risk as an
 upstream changing its config format, more likely here.
 
-What runs a game: its own choice (`games use <path> <emulator>`), else its system's
-(`systems use <system> <emulator>`), else an emulator the system installed, else the catalog's default for the
-system on the device's arch (`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice
-whose emulator is gone or not built for the device is skipped.
+What runs a game, the first that applies (`games show` says which in `emulator_choice`: `game`, `system` or
+`default`):
+
+1. Its own choice (`games use <path> <emulator>`), else its system's (`systems use <system> <emulator>`). A choice
+   whose emulator is gone or not built for the device is skipped.
+2. With a catalog default for the system on the device's arch: the active build of the default's program, else the
+   default itself, downloaded. A frontend never takes a system whose default is another program's: RetroArch,
+   whoever installed it, does not take PlayStation games from DuckStation.
+3. Without one (`ps2`, `nds`, `n3ds` on x86_64): a build armcade installed that runs it, by ID; else one installed
+   outside armcade, the system's before a Flatpak, by ID; else the first available build that runs it, downloaded.
+
+A program's active build: one armcade installed (a catalog default first, then by ID), else its system build, else
+its Flatpak. Installing armcade's build makes it the active one from then on; what was installed outside armcade
+runs only until then, nothing downloaded.
 
 ## Interfaces
 

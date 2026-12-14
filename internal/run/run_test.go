@@ -65,7 +65,8 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 		Emulators: map[string]catalog.Entry{"eden": eden.Entry},
 		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
 	}, emulators.Finder{})
-	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch}
+	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch,
+		Installed: map[string]bool{"eden": installEden}}
 	calls := &[]execCall{}
 	return fixture{
 		chosen: chosen,

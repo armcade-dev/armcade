@@ -34,6 +34,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- A system build no longer runs games before the build armcade installed of the same emulator, nor takes a system
+  whose default is another emulator (a system RetroArch, PlayStation games from DuckStation).
+- Another build armcade installed of a system's default program (`eden-nightly` alone, say) now runs its games,
+  instead of the default being downloaded.
 - `emulator_unmanaged` carries the build's `install` type, and its message no longer says the system installed it.
 - Setting a key an emulator's INI or TOML config already has changes its value only: the line keeps its spacing
   (`key = value`), its line ending and, in Xenia's config, the comment describing it.

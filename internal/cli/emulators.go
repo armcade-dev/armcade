@@ -432,7 +432,7 @@ type updateTarget struct {
 }
 
 // updateTargets returns the emulator named in args, which must be installed, or every installed one armcade
-// installed: the system updates its own.
+// installed: any other build is updated where it was installed.
 func updateTargets(ctx context.Context, env *Env, args []string) ([]updateTarget, error) {
 	builds, err := env.builds(ctx)
 	if err != nil {

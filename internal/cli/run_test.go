@@ -4,11 +4,17 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/choices"
+	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/run"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
+	"github.com/spf13/cobra"
 )
 
 func TestRunMissingGameThenLast(t *testing.T) {
@@ -55,5 +61,71 @@ func TestRunLastToleratesAFailureWithoutError(t *testing.T) {
 	}
 	if r := runIn(t, dirs, "run", "--last"); r.code != ExitOK || !strings.Contains(r.stdout, "unknown error") {
 		t.Errorf("got code %d, stdout %q", r.code, r.stdout)
+	}
+}
+
+// gameCubeGame writes a GameCube disc, which Dolphin runs.
+func gameCubeGame(t *testing.T) string {
+	t.Helper()
+	game := filepath.Join(t.TempDir(), "Luigi's Mansion (Europe).iso")
+	write(t, game, string(systemstest.Disc("GLMP01", false)))
+	return game
+}
+
+// shownEmulator is the emulator games show says runs game, and why.
+func shownEmulator(t *testing.T, env *Env, game string) (string, choices.Source) {
+	t.Helper()
+	var g gameShowOutput
+	if err := json.Unmarshal(decode(t, runEnv(t, env, nil, "--json", "games", "show", game).stdout).Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	return g.Emulator, g.EmulatorChoice
+}
+
+func TestRunWithAnExternalBuildDownloadsNothing(t *testing.T) {
+	env := systemDolphinEnv(t) // offline: a download fails
+	cmd := &cobra.Command{}
+	cmd.SetContext(t.Context())
+	runner, err := newRunner(cmd, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := runner.Plan(gameCubeGame(t))
+	if err != nil || plan.Emulator != "dolphin-system" {
+		t.Fatalf("got %+v, %v; want dolphin-system", plan, err)
+	}
+	statuses := emulatorsList(t, runEnv(t, env, nil, "--json", "emulators", "list"))
+	downloaded := func(s emulators.Status) bool { return s.Installed && s.Install != catalog.InstallTypeSystem }
+	if i := slices.IndexFunc(statuses, downloaded); i >= 0 {
+		t.Errorf("installed %s", statuses[i].ID)
+	}
+}
+
+func TestInstallingArmcadesBuildTakesOver(t *testing.T) {
+	env := systemDolphinEnv(t)
+	game := gameCubeGame(t)
+	if got, _ := shownEmulator(t, env, game); got != "dolphin-system" {
+		t.Fatalf("before: %q, want dolphin-system", got)
+	}
+	self, err := os.Executable() // an ELF for this machine's architecture
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := runEnv(t, env, nil, "emulators", "install", "dolphin", "--from", self, "--version", "2512"); r.code != ExitOK {
+		t.Fatalf("install: code %d, stderr %q", r.code, r.stderr)
+	}
+	if got, source := shownEmulator(t, env, game); got != "dolphin" || source != choices.SourceDefault {
+		t.Errorf("after: %q (%s), want dolphin (default)", got, source)
+	}
+}
+
+func TestChoiceOfAGoneBuildIsSkipped(t *testing.T) {
+	env := systemDolphinEnv(t)
+	if r := runEnv(t, env, nil, "systems", "use", "gc", "dolphin-system"); r.code != ExitOK {
+		t.Fatalf("systems use: code %d, stderr %q", r.code, r.stderr)
+	}
+	env.LookPath = nil // uninstalled
+	if got, source := shownEmulator(t, env, gameCubeGame(t)); got != "dolphin" || source != choices.SourceDefault {
+		t.Errorf("got %q (%s), want dolphin (default)", got, source)
 	}
 }

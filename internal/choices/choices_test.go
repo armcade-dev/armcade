@@ -67,6 +67,15 @@ func TestPick(t *testing.T) {
 	}
 }
 
+// Without a choice, the build of the default's emulator armcade installed runs a system's games.
+func TestSystemPickTakesTheInstalledBuild(t *testing.T) {
+	s := testStore(t)
+	s.Installed = map[string]bool{"eden-nightly": true}
+	if p, ok, err := s.SystemPick(systems.SwitchID); err != nil || !ok || p.Build.ID != "eden-nightly" || p.Source != SourceDefault {
+		t.Errorf("got %+v, %v, %v; want eden-nightly (default)", p, ok, err)
+	}
+}
+
 func TestOneFilePerGameNamedAfterItsPath(t *testing.T) {
 	s := testStore(t)
 	if err := s.UseForGame(celeste, Choice{Emulator: "eden"}); err != nil {

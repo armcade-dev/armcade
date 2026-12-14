@@ -42,7 +42,7 @@ func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	for _, arch := range platform.Supported() {
 		for _, s := range systems.All() {
 			pending := arch == platform.AMD64 && x86Pending[string(s.ID())]
-			if _, ok := builds.Default(s.ID(), arch); !ok && !pending {
+			if _, ok := builds.Default(s.ID(), arch, nil); !ok && !pending {
 				t.Errorf("no emulator for system %q on %s", s.ID(), arch)
 			}
 		}
@@ -85,10 +85,10 @@ func TestDefaults(t *testing.T) {
 	if _, ok := builds.Find("cemu"); ok {
 		t.Error("a build of an unknown adapter was kept")
 	}
-	if b, ok := builds.Default(systems.SwitchID, platform.ARM64); !ok || b.ID != "eden-gcc" {
+	if b, ok := builds.Default(systems.SwitchID, platform.ARM64, nil); !ok || b.ID != "eden-gcc" {
 		t.Errorf("aarch64: got %+v", b)
 	}
-	if b, ok := builds.Default(systems.SwitchID, platform.AMD64); ok { // eden-gcc has no x86_64 build
+	if b, ok := builds.Default(systems.SwitchID, platform.AMD64, nil); ok { // eden-gcc has no x86_64 build
 		t.Errorf("x86_64: got %+v, want none", b)
 	}
 }

@@ -1,7 +1,7 @@
 // Package choices stores which emulator runs a game, and for a frontend (RetroArch) with which core, when the user
 // chose one: for the game itself, or for its whole system. One small file per choice under ~/.config/armcade:
 // games/<path>.json, named after the game's path (dashes doubled, slashes made dashes), and systems/<system>.json.
-// Without either, the catalog's default for the system runs the game.
+// Without either, the system's default build runs the game (emulators.Builds.Default).
 package choices
 
 import (
@@ -33,7 +33,7 @@ type Source string
 const (
 	SourceGame    Source = "game"    // the game's own choice
 	SourceSystem  Source = "system"  // its system's choice
-	SourceDefault Source = "default" // nothing chosen: the catalog's default for the system
+	SourceDefault Source = "default" // nothing chosen: the system's default build
 )
 
 // Pick is what runs a game.
@@ -47,10 +47,11 @@ type Pick struct {
 
 // Store reads and writes the choices, for builds that run on Arch.
 type Store struct {
-	Games   string // ~/.config/armcade/games
-	Systems string // ~/.config/armcade/systems
-	Builds  emulators.Builds
-	Arch    platform.Arch
+	Games     string // ~/.config/armcade/games
+	Systems   string // ~/.config/armcade/systems
+	Builds    emulators.Builds
+	Arch      platform.Arch
+	Installed map[string]bool // the IDs of the managed builds installed, which the defaults prefer
 }
 
 // gameFile returns where the choice of the game at path (absolute) is kept: dashes doubled, then slashes made
@@ -98,7 +99,7 @@ func (s Store) SystemPick(system systems.ID) (Pick, bool, error) {
 		return Pick{}, false, err
 	}
 	if !ok {
-		p.Build, ok = s.Builds.Default(system, s.Arch)
+		p.Build, ok = s.Builds.Default(system, s.Arch, s.Installed)
 		p.Source = SourceDefault
 	}
 	if ok && p.Core == "" {
