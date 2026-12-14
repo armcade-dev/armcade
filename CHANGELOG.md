@@ -34,6 +34,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- `emulator_unmanaged` carries the build's `install` type, and its message no longer says the system installed it.
 - Setting a key an emulator's INI or TOML config already has changes its value only: the line keeps its spacing
   (`key = value`), its line ending and, in Xenia's config, the comment describing it.
 

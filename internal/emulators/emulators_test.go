@@ -38,7 +38,7 @@ func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builds := NewBuilds(c, nil)
+	builds := NewBuilds(c, Finder{})
 	for _, arch := range platform.Supported() {
 		for _, s := range systems.All() {
 			pending := arch == platform.AMD64 && x86Pending[string(s.ID())]
@@ -55,7 +55,7 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 		t.Fatal(err)
 	}
 	everything := func(name string) (string, error) { return "/usr/bin/" + name, nil } // the system has them all
-	builds := NewBuilds(c, everything)
+	builds := NewBuilds(c, Finder{LookPath: everything})
 	if len(builds.All()) != len(c.Emulators) {
 		t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
 	}
@@ -81,7 +81,7 @@ func TestDefaults(t *testing.T) {
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.ARM64: "eden-gcc", platform.AMD64: "eden-gcc"}},
 	}
-	builds := NewBuilds(c, nil)
+	builds := NewBuilds(c, Finder{})
 	if _, ok := builds.Find("cemu"); ok {
 		t.Error("a build of an unknown adapter was kept")
 	}
@@ -137,5 +137,23 @@ func TestDolphinCommandRunsTheGameAloneFullscreen(t *testing.T) {
 		"-C", "Dolphin.Interface.UsePanicHandlers=False", "-C", "Dolphin.Interface.SkipNKitWarning=True", "-e", game}
 	if !slices.Equal(cmd.Args, want) {
 		t.Errorf("got %v", cmd.Args)
+	}
+}
+
+// A build of an install type this armcade does not know, or of none, is not a build: it cannot be installed or run.
+func TestBuildsLeaveOutUnknownInstallTypes(t *testing.T) {
+	c := catalog.Catalog{Emulators: map[string]catalog.Entry{
+		"dolphin-snap":  {Adapter: "dolphin", Install: catalog.Install{Type: "snap"}},
+		"dolphin-empty": {Adapter: "dolphin"},
+	}}
+	finder := Finder{LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil }, Arch: platform.ARM64}
+	builds := NewBuilds(c, finder)
+	if all := builds.All(); len(all) != 0 {
+		t.Errorf("got %+v, want no builds", all)
+	}
+	for _, arch := range platform.Supported() {
+		if got := builds.Available(arch); len(got) != 0 {
+			t.Errorf("%s: available %+v", arch, got)
+		}
 	}
 }

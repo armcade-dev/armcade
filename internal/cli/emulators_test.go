@@ -52,7 +52,7 @@ func TestEmulatorsInstallFromFileThenList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	available := len(emulators.NewBuilds(c, nil).Available(platform.Current()))
+	available := len(emulators.NewBuilds(c, emulators.Finder{}).Available(platform.Current()))
 	before := emulatorsList(t, runIn(t, dirs, "--json", "emulators", "list"))
 	if len(before) != available || eden(before).Adapter != "eden" || eden(before).Installed {
 		t.Fatalf("before install, want the catalog's %d builds, eden not installed: %+v", available, before)

@@ -60,9 +60,9 @@ armcade
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
 │                                                 its adapter: installed version, its icon (the file its AppImage
-│                                                 carries, if any), problems; a frontend's cores, offline: those
-│                                                 it recommends, a system's best first, then the other installed
-│                                                 ones, {id, name, systems, installed}
+│                                                 carries or its Flatpak exports, if any), problems; a frontend's
+│                                                 cores, offline: those it recommends, a system's best first, then
+│                                                 the other installed ones, {id, name, systems, installed}
 │   ├── show <name>                           v1  version, required system files (present, version, region)
 │   ├── install <name> [--version <v>] [--from <file>] [--core <c>]…
 │                                             v1  latest upstream release of that emulator, the one tagged <v>,
@@ -343,7 +343,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
 | `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
-| `emulator_unmanaged` | `emulator` | `install`, `update` or `remove` of an emulator the system installed: its package manager does that |
+| `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |

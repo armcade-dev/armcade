@@ -64,7 +64,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	builds := emulators.NewBuilds(catalog.Catalog{
 		Emulators: map[string]catalog.Entry{"eden": eden.Entry},
 		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
-	}, nil)
+	}, emulators.Finder{})
 	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch}
 	calls := &[]execCall{}
 	return fixture{
@@ -484,7 +484,7 @@ func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 	game := filepath.Join(filepath.Dir(f.game), "Crash.iso")
 	write(t, game, systemstest.PSXDisc("SCUS_944.26"))
 	f.chosen.Builds = emulators.NewBuilds(catalog.Catalog{Emulators: map[string]catalog.Entry{"retroarch": retroarch.Entry},
-		Defaults: map[string]map[platform.Arch]string{"psx": {platform.Current(): "retroarch"}}}, nil)
+		Defaults: map[string]map[platform.Arch]string{"psx": {platform.Current(): "retroarch"}}}, emulators.Finder{})
 	if err := f.chosen.UseForSystem("psx", choices.Choice{Emulator: "retroarch", Core: "pcsx_rearmed"}); err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +534,7 @@ func TestRunGivesTheEmulatorAFolderGamesMarker(t *testing.T) {
 	builds := emulators.NewBuilds(catalog.Catalog{
 		Emulators: map[string]catalog.Entry{"xenia-edge": xenia.Entry},
 		Defaults:  map[string]map[platform.Arch]string{"xbox360": {platform.Current(): "xenia-edge"}},
-	}, nil)
+	}, emulators.Finder{})
 	f.chosen.Builds = builds
 	f.runner.Pick = f.chosen.PickFor()
 	f.runner.PickSystem = f.chosen.SystemPick

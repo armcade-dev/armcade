@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -44,8 +45,11 @@ type Env struct {
 	Catalog catalog.Source
 	HTTP    *http.Client
 	Device  device.Source // what device show reads; a fake one in tests
-	// LookPath finds the programs the system installed (exec.LookPath); nil, as in tests, finds none.
+	// LookPath finds the programs the system installed, and the flatpak command that gates Flatpaks (exec.LookPath);
+	// nil, as in tests, finds none.
 	LookPath func(name string) (string, error)
+	// Flatpaks are the Flatpak installations to look in, the user's first; none, as in tests, finds no Flatpak.
+	Flatpaks []emulators.FlatpakRoot
 	// FreeSpace returns the bytes free for a user on the file system holding path; injected so tests fake it.
 	FreeSpace func(path string) (uint64, error)
 	Stdin     io.Reader // secrets (a password) are read from it, never from arguments
@@ -71,7 +75,7 @@ func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 	if err != nil {
 		return emulators.Builds{}, err
 	}
-	return emulators.NewBuilds(c, e.LookPath), nil
+	return emulators.NewBuilds(c, emulators.Finder{LookPath: e.LookPath, Flatpaks: e.Flatpaks, Arch: e.Arch}), nil
 }
 
 // home returns where emulators keep their own config and data.
@@ -146,6 +150,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return ExitError
 	}
 	env.Dirs = dirs
+	env.Flatpaks = []emulators.FlatpakRoot{{Dir: filepath.Join(dirs.UserData, "flatpak")}, {Dir: "/var/lib/flatpak", System: true}}
 	// Commands stop on Ctrl-C or SIGTERM: a download in progress is cancelled and its partial file removed.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

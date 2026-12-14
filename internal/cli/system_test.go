@@ -116,3 +116,47 @@ func TestASystemEmulatorGetsItsFirstInstallSettingsOnce(t *testing.T) {
 		t.Errorf("eden: controller %q, want untouched", v.Value)
 	}
 }
+
+// A Flatpak is another tool's to install, update and remove, and says which in the error.
+func TestAFlatpakEmulatorIsNotArmcadesToChange(t *testing.T) {
+	env := testEnv(testDirs(t))
+	arch := string(env.Arch)
+	root := t.TempDir()
+	app := filepath.Join(root, "app", "org.DolphinEmu.dolphin-emu")
+	if err := os.MkdirAll(filepath.Join(app, arch, "stable", "abc123", "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		filepath.Join(app, "current"):                filepath.Join(arch, "stable"),
+		filepath.Join(app, arch, "stable", "active"): "abc123",
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env.Catalog = fixedCatalog{SchemaVersion: 1, Emulators: map[string]catalog.Entry{
+		"dolphin-flatpak": {Adapter: "dolphin", Name: "Dolphin (Flatpak)", Install: catalog.Install{
+			Type: catalog.InstallTypeFlatpak, AppID: "org.DolphinEmu.dolphin-emu"}},
+	}}
+	env.LookPath = func(string) (string, error) { return "/usr/bin/flatpak", nil }
+	env.Flatpaks = []emulators.FlatpakRoot{{Dir: root}}
+
+	for _, args := range [][]string{
+		{"emulators", "install", "dolphin-flatpak"},
+		{"emulators", "update", "dolphin-flatpak"},
+		{"emulators", "remove", "dolphin-flatpak"},
+	} {
+		d := decode(t, runEnv(t, env, nil, append([]string{"--json"}, args...)...).stdout)
+		if d.Error == nil || d.Error.Code != errs.CodeEmulatorUnmanaged || d.Error.Params["install"] != "flatpak" ||
+			d.Error.Params["emulator"] != "dolphin-flatpak" {
+			t.Errorf("%v: got %+v, want %s for a flatpak", args, d.Error, errs.CodeEmulatorUnmanaged)
+		}
+	}
+	var all updateOutput
+	if err := json.Unmarshal(decode(t, runEnv(t, env, nil, "--json", "emulators", "update", "--check").stdout).Data, &all); err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Emulators) != 0 {
+		t.Errorf("update of everything installed: %+v, want the Flatpak left out", all.Emulators)
+	}
+}

@@ -473,7 +473,7 @@ func TestGamesListSystemFiltersCandidates(t *testing.T) {
 
 func TestAnnotateReportsASystemWithoutAnEmulator(t *testing.T) {
 	dir := t.TempDir()
-	chosen := choices.Store{Games: dir, Systems: dir, Builds: emulators.NewBuilds(catalog.Catalog{}, nil),
+	chosen := choices.Store{Games: dir, Systems: dir, Builds: emulators.NewBuilds(catalog.Catalog{}, emulators.Finder{}),
 		Arch: platform.Current()}
 	out, err := annotate(games.Game{Path: "/roms/Patapon.iso", System: systems.PSPID}, testEnv(testDirs(t)).checker(),
 		chosen)

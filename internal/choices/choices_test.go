@@ -21,14 +21,14 @@ func testStore(t *testing.T) Store {
 		Emulators: map[string]catalog.Entry{
 			"eden":         {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
 			"eden-nightly": {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
-			"eden-x86":     {Adapter: "eden"}, // built for no architecture this test runs on
+			"eden-x86":     {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage}}, // built for no architecture this test runs on
 			// RetroArch's builds: snes9x, then bsnes, for snes games.
 			"frontend":         {Adapter: "retroarch", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
 			"frontend-nightly": {Adapter: "retroarch", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"},
 			"snes": {platform.Current(): "frontend"}},
-	}, nil)
+	}, emulators.Finder{})
 	root := t.TempDir()
 	return Store{Games: filepath.Join(root, "games"), Systems: filepath.Join(root, "systems"), Builds: builds,
 		Arch: platform.Current()}

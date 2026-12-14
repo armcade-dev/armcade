@@ -16,8 +16,12 @@ type Build struct {
 	Name     string
 	Emulator Emulator // the adapter
 	Entry    catalog.Entry
-	// Path is where the system installed the program, for a system build (catalog.InstallTypeSystem).
+	// Path is where the system installed the program, for a system build (catalog.InstallTypeSystem); the flatpak
+	// command for a Flatpak build.
 	Path string
+	// Flatpak is where the current commit of a Flatpak build is deployed (catalog.InstallTypeFlatpak); Path is then
+	// the flatpak command.
+	Flatpak *FlatpakDeploy
 }
 
 // Builds are the catalog's builds this armcade can run, and each system's default one.
@@ -27,9 +31,10 @@ type Builds struct {
 }
 
 // NewBuilds reads the builds of c. One whose adapter this armcade lacks is left out: a newer catalog may list
-// emulators a newer armcade runs. So is a system build none of whose commands lookPath (exec.LookPath; nil finds
-// nothing) finds: it exists only while the system has it installed.
-func NewBuilds(c catalog.Catalog, lookPath func(string) (string, error)) Builds {
+// emulators a newer armcade runs. So is a system build none of whose commands find.LookPath finds, and a Flatpak
+// build with no deploy in find.Flatpaks or no flatpak command: they exist only while installed. A zero Finder finds
+// none. A build of an install type armcade does not know is left out too.
+func NewBuilds(c catalog.Catalog, find Finder) Builds {
 	b := Builds{defaults: c.Defaults}
 	for id, entry := range c.Emulators {
 		e, ok := Find(entry.Adapter)
@@ -37,10 +42,23 @@ func NewBuilds(c catalog.Catalog, lookPath func(string) (string, error)) Builds 
 			continue
 		}
 		x := Build{ID: id, Name: cmp.Or(entry.Name, id), Emulator: e, Entry: entry}
-		if entry.Install.Type == catalog.InstallTypeSystem {
-			if x.Path, ok = systemPath(entry.Install.Commands, lookPath); !ok {
+		switch entry.Install.Type {
+		case catalog.InstallTypeAppImage: // armcade's own: always listed
+		case catalog.InstallTypeSystem:
+			if x.Path, ok = systemPath(entry.Install.Commands, find.LookPath); !ok {
 				continue
 			}
+		case catalog.InstallTypeFlatpak:
+			if x.Path, ok = systemPath([]string{flatpakCommand}, find.LookPath); !ok {
+				continue
+			}
+			d, found := find.findFlatpak(entry.Install.AppID)
+			if !found {
+				continue
+			}
+			x.Flatpak = &d
+		default: // a type this armcade does not know: unavailable
+			continue
 		}
 		b.list = append(b.list, x)
 	}
@@ -65,9 +83,13 @@ func (b Builds) Available(arch platform.Arch) []Build {
 	return slices.DeleteFunc(slices.Clone(b.list), func(x Build) bool { return !x.RunsOn(arch) })
 }
 
-// RunsOn tells whether the build is published for arch; what the system installed runs on the device it is on.
+// Managed tells whether armcade installs, updates and removes the build itself: only its AppImages.
+func (x Build) Managed() bool { return x.Entry.Install.Type == catalog.InstallTypeAppImage }
+
+// RunsOn tells whether the build is published for arch; what was installed outside armcade runs on the device it
+// is on.
 func (x Build) RunsOn(arch platform.Arch) bool {
-	if x.Path != "" {
+	if !x.Managed() {
 		return true
 	}
 	_, ok := x.Entry.Origin(arch)

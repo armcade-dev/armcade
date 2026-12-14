@@ -100,7 +100,7 @@ func (o lastRunOutput) String() string {
 // installs one. Once per build: a marker in the build's folder records it, so what the user changes afterwards stays.
 func adopt(env *Env, b emulators.Build) error {
 	installed := env.installations()
-	if emulators.Managed(b) || installed.Adopted(b) {
+	if b.Managed() || installed.Adopted(b) {
 		return nil
 	}
 	if err := firstInstalled(env, b, false); err != nil {

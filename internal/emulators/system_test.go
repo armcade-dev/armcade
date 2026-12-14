@@ -33,7 +33,7 @@ func found(paths map[string]string) func(string) (string, error) {
 }
 
 func TestASystemBuildExistsWhileOneOfItsCommandsIsInPATH(t *testing.T) {
-	builds := NewBuilds(withSystemDolphin, found(map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"}))
+	builds := NewBuilds(withSystemDolphin, Finder{LookPath: found(map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"})})
 	b, ok := builds.Find("dolphin-system")
 	if !ok || b.Path != "/usr/bin/dolphin-emu" || b.Name != "Dolphin (system)" {
 		t.Fatalf("got %+v, %v", b, ok)
@@ -44,7 +44,7 @@ func TestASystemBuildExistsWhileOneOfItsCommandsIsInPATH(t *testing.T) {
 		}
 	}
 
-	builds = NewBuilds(withSystemDolphin, found(nil))
+	builds = NewBuilds(withSystemDolphin, Finder{LookPath: found(nil)})
 	if _, ok := builds.Find("dolphin-system"); ok {
 		t.Error("listed with none of its commands in PATH")
 	}
@@ -62,7 +62,7 @@ func TestInstallationsOfASystemBuild(t *testing.T) {
 	if err := os.Chtimes(exe, at, at); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := NewBuilds(withSystemDolphin, found(map[string]string{"dolphin-emu": exe})).Find("dolphin-system")
+	b, _ := NewBuilds(withSystemDolphin, Finder{LookPath: found(map[string]string{"dolphin-emu": exe})}).Find("dolphin-system")
 	installed := NewInstallations(testStore(t))
 
 	v, ok, err := installed.Installed(b)
@@ -103,13 +103,13 @@ func TestDefaultIsTheSystemBuildWhenThereIsOne(t *testing.T) {
 		"nobody has one for the arch": {nil, platform.AMD64, ""},
 	}
 	for name, tt := range tests {
-		b, ok := NewBuilds(c, found(tt.paths)).Default(systems.GameCubeID, tt.arch)
+		b, ok := NewBuilds(c, Finder{LookPath: found(tt.paths)}).Default(systems.GameCubeID, tt.arch)
 		if ok != (tt.want != "") || b.ID != tt.want {
 			t.Errorf("%s: got %q, %v; want %q", name, b.ID, ok, tt.want)
 		}
 	}
 	// It is a default like the catalog's: it runs only the systems its adapter does.
-	if b, ok := NewBuilds(c, found(map[string]string{"dolphin-emu": "/x"})).Default(systems.SwitchID, platform.ARM64); ok {
+	if b, ok := NewBuilds(c, Finder{LookPath: found(map[string]string{"dolphin-emu": "/x"})}).Default(systems.SwitchID, platform.ARM64); ok {
 		t.Errorf("switch: got %q, want none", b.ID)
 	}
 }
@@ -120,7 +120,7 @@ func TestEveryAdapterHasASystemBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builds := NewBuilds(c, func(name string) (string, error) { return "/usr/bin/" + name, nil })
+	builds := NewBuilds(c, Finder{LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil }})
 	for _, e := range All() {
 		if b, ok := builds.Find(e.ID() + "-system"); !ok || b.Emulator.ID() != e.ID() || b.Path == "" {
 			t.Errorf("%s: no system build", e.ID())
