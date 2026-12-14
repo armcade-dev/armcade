@@ -281,17 +281,17 @@ func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) erro
 			return err
 		}
 		if place.file == dolphinSysconf {
-			err = writeDolphinSysconf(home, path, place.key, cmp.Or(value, s.values[s.def]))
-		} else {
-			err = editINI(path, func(f *ini.File) {
-				if value == "" {
-					f.DeleteFunc(place.section, func(k string) bool { return k == place.key })
-					return
-				}
-				f.Set(place.section, place.key, value)
-			})
+			if err := writeDolphinSysconf(home, path, place.key, cmp.Or(value, s.values[s.def])); err != nil {
+				return err
+			}
+			continue
 		}
+		f, err := ini.Load(path)
 		if err != nil {
+			return err
+		}
+		setOrDelete(f, place.section, place.key, value)
+		if err := f.Save(); err != nil {
 			return err
 		}
 	}
@@ -372,11 +372,11 @@ const dolphinGCPadFile, dolphinGCPadSection = "GCPadNew.ini", "GCPad1"
 
 // readDolphinPad tells whether player 1 is on Steam's virtual gamepad.
 func readDolphinPad(home Home) (string, error) {
-	data, err := os.ReadFile(filepath.Join(home.Config, "dolphin-emu", dolphinGCPadFile))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(filepath.Join(home.Config, "dolphin-emu", dolphinGCPadFile))
+	if err != nil {
 		return "", err
 	}
-	if device, _ := ini.Parse(data).Get(dolphinGCPadSection, "Device"); device == dolphinSteamPad {
+	if device, _ := f.Get(dolphinGCPadSection, "Device"); device == dolphinSteamPad {
 		return "steam", nil
 	}
 	return "", nil
@@ -386,27 +386,27 @@ func readDolphinPad(home Home) (string, error) {
 // them back to Dolphin's defaults (the keyboard). Wii Remote 1 keeps its layout when it has one of armcade's, or gets
 // the first one.
 func setDolphinPad(home Home, pad string) error {
-	err := editINI(filepath.Join(home.Config, "dolphin-emu", dolphinGCPadFile), func(f *ini.File) {
-		f.DeleteFunc(dolphinGCPadSection, func(string) bool { return true }) // player 1 is armcade's: no stale binding
-		if pad == "" {
-			return
-		}
-		f.Set(dolphinGCPadSection, "Device", dolphinSteamPad)
+	gc, err := ini.Load(filepath.Join(home.Config, "dolphin-emu", dolphinGCPadFile))
+	if err != nil {
+		return err
+	}
+	gc.Clear(dolphinGCPadSection) // player 1 is armcade's: no stale binding
+	if pad != "" {
+		gc.Set(dolphinGCPadSection, "Device", dolphinSteamPad)
 		for _, key := range slices.Sorted(maps.Keys(dolphinGCPad)) {
-			f.Set(dolphinGCPadSection, key, dolphinGCPad[key])
+			gc.Set(dolphinGCPadSection, key, dolphinGCPad[key])
 		}
-	})
+	}
+	if err := gc.Save(); err != nil {
+		return err
+	}
+	f, err := ini.Load(dolphinWiimoteFile(home))
 	if err != nil {
 		return err
 	}
 	if pad == "" {
-		return editINI(dolphinWiimoteFile(home), func(f *ini.File) {
-			f.DeleteFunc(dolphinWiimoteSection, func(string) bool { return true })
-		})
-	}
-	f, err := readDolphinWiimote(home)
-	if err != nil {
-		return err
+		f.Clear(dolphinWiimoteSection)
+		return f.Save()
 	}
 	layout := dolphinWiiFirst
 	if device, _ := f.Get(dolphinWiimoteSection, "Device"); device == dolphinSteamPad {
@@ -436,28 +436,28 @@ func (Dolphin) SetAchievements(home Home, a Achievements) error {
 			return err
 		}
 	}
-	return editINI(path, func(f *ini.File) {
-		if a.User == "" {
-			f.DeleteFunc("Achievements", func(k string) bool {
-				return k == "Username" || k == "ApiToken" || k == "HostUrl"
-			})
-			f.Set("Achievements", "Enabled", "False")
-			return
-		}
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	if a.User == "" {
+		f.Delete("Achievements", "Username", "ApiToken", "HostUrl")
+		f.Set("Achievements", "Enabled", "False")
+	} else {
 		f.Set("Achievements", "Username", a.User)
 		f.Set("Achievements", "ApiToken", a.Token)
 		f.Set("Achievements", "HostUrl", dolphinAchievementsHost)
 		f.Set("Achievements", "Enabled", "True")
-	})
+	}
+	return f.Save()
 }
 
 // ReadAchievements reads the account from RetroAchievements.ini.
 func (Dolphin) ReadAchievements(home Home) (AchievementsState, error) {
-	data, err := os.ReadFile(dolphinAchievements(home))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(dolphinAchievements(home))
+	if err != nil {
 		return AchievementsState{}, err
 	}
-	f := ini.Parse(data)
 	var s AchievementsState
 	s.Account.User, _ = f.Get("Achievements", "Username")
 	s.Account.Token, _ = f.Get("Achievements", "ApiToken")

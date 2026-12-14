@@ -51,11 +51,14 @@ var rpcs3Unattended = [][3]string{
 
 // Prepare turns RPCS3's dialogs off, keeping the rest of CurrentSettings.ini.
 func (RPCS3) Prepare(home Home) error {
-	return editINI(filepath.Join(home.Config, "rpcs3", "GuiConfigs", "CurrentSettings.ini"), func(f *ini.File) {
-		for _, k := range rpcs3Unattended {
-			f.Set(k[0], k[1], k[2])
-		}
-	})
+	f, err := ini.Load(filepath.Join(home.Config, "rpcs3", "GuiConfigs", "CurrentSettings.ini"))
+	if err != nil {
+		return err
+	}
+	for _, k := range rpcs3Unattended {
+		f.Set(k[0], k[1], k[2])
+	}
+	return f.Save()
 }
 
 // SystemFiles: the PS3 firmware, which RPCS3 needs to boot any game.

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/sysconf"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -588,7 +589,7 @@ func TestARMSX2AspectRatioIsItsName(t *testing.T) {
 		if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.AspectRatio: value}); err != nil {
 			t.Fatal(err)
 		}
-		f, _ := armsx2Config(home)
+		f, _ := ini.Load(armsx2INI(home))
 		if got, _ := f.Get("EmuCore/GS", "AspectRatio"); got != stored {
 			t.Errorf("%s: stored %q, want %q", value, got, stored)
 		}
@@ -625,7 +626,7 @@ func TestARMSX2WidescreenIsItsPatches(t *testing.T) {
 	if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.Widescreen: "on"}); err != nil {
 		t.Fatal(err)
 	}
-	f, _ := armsx2Config(home)
+	f, _ := ini.Load(armsx2INI(home))
 	if got, _ := f.Get("EmuCore", "EnableWideScreenPatches"); got != "true" {
 		t.Errorf("stored %q, want true", got)
 	}

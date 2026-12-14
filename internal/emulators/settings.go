@@ -177,11 +177,10 @@ func (Eden) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	f, err := ini.Load(path)
+	if err != nil {
 		return nil, err
 	}
-	f := ini.Parse(data)
 	values := map[string]string{}
 	if game != "" {
 		readQtEnums(f, edenEnums, values, true)
@@ -226,19 +225,22 @@ func (Eden) ApplySettings(home Home, at Place, values map[string]string) error {
 	if err != nil {
 		return err
 	}
-	return editINI(path, func(f *ini.File) {
-		if dir, ok := values[config.UpdatesDir]; ok {
-			setContentDir(f, dir)
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	if dir, ok := values[config.UpdatesDir]; ok {
+		setContentDir(f, dir)
+	}
+	if pad, ok := values[config.Controller]; ok {
+		setPlayer1Pad(f, pad)
+	}
+	for _, e := range edenEnums {
+		if value, ok := values[e.setting]; ok {
+			setQt(f, e, value, game != "")
 		}
-		if pad, ok := values[config.Controller]; ok {
-			setPlayer1Pad(f, pad)
-		}
-		for _, e := range edenEnums {
-			if value, ok := values[e.setting]; ok {
-				setQt(f, e, value, game != "")
-			}
-		}
-	})
+	}
+	return f.Save()
 }
 
 // steamPadGUID is Steam's virtual gamepad (an Xbox 360 pad, 28de:11ff) as Eden keys SDL pads: SDL's GUID with the
@@ -273,7 +275,7 @@ func setPlayer1Pad(f *ini.File, pad string) {
 	for _, input := range slices.Sorted(maps.Keys(binds)) {
 		key, bind := "player_0_"+input, binds[input]
 		if pad == "" {
-			f.DeleteFunc("Controls", func(k string) bool { return k == key || k == key+`\default` })
+			f.Delete("Controls", key, key+`\default`)
 			continue
 		}
 		f.Set("Controls", key+`\default`, "false")
@@ -299,9 +301,7 @@ func setContentDir(f *ini.File, dir string) {
 func setQt(f *ini.File, e qtEnum, value string, perGame bool) {
 	stored, ok := e.values[value]
 	if !ok {
-		f.DeleteFunc(e.section, func(k string) bool {
-			return k == e.key || k == e.key+`\default` || k == e.key+`\use_global`
-		})
+		f.Delete(e.section, e.key, e.key+`\default`, e.key+`\use_global`)
 		return
 	}
 	if perGame {
@@ -309,24 +309,6 @@ func setQt(f *ini.File, e qtEnum, value string, perGame bool) {
 	}
 	f.Set(e.section, e.key+`\default`, "false")
 	f.Set(e.section, e.key, stored)
-}
-
-// editINI applies edit to the INI file at path (created when missing) and writes it only when it changed.
-func editINI(path string, edit func(*ini.File)) error {
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	perm := fs.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		perm = info.Mode().Perm()
-	}
-	f := ini.Parse(data)
-	edit(f)
-	if out := f.Bytes(); !bytes.Equal(out, data) {
-		return state.WriteFile(path, out, perm)
-	}
-	return nil
 }
 
 // editTOML applies edit to the TOML file at path (created when missing) and writes it only when it changed.
@@ -387,7 +369,7 @@ func optionOf(values map[string]string, stored string) (string, bool) {
 // setOrDelete sets section's key to value, or deletes it when value is "": the emulator's default then applies.
 func setOrDelete(f *ini.File, section, key, value string) {
 	if value == "" {
-		f.DeleteFunc(section, func(k string) bool { return k == key })
+		f.Delete(section, key)
 		return
 	}
 	f.Set(section, key, value)
