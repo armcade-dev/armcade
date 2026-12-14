@@ -273,7 +273,9 @@ func TestListStopsWhenDoneEvenWhereNoItemComes(t *testing.T) {
 }
 
 // walkAll walks root recursively among every system, every file found.
-func walkAll(root string) iter.Seq[entry] { return files([]string{root}, Options{Recursive: true, Systems: systems.All(), All: true}) }
+func walkAll(root string) iter.Seq[entry] {
+	return files([]string{root}, Options{Recursive: true, Systems: systems.All(), All: true})
+}
 
 func TestListFollowsASymlinkedFolderAndGivesRealPaths(t *testing.T) {
 	resolved := tree(t, map[string][]byte{"A.nsp": systemstest.SwitchGame("0100000000010000")})
