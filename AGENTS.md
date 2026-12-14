@@ -63,6 +63,9 @@ golangci-lint run
 make build-aarch64    # static, cross-compiled with zig cc (libchdr); also build-x86_64
 ```
 
+armcade runs on Linux, and CI tests it there. On macOS it builds and most packages test, the emulators' settings
+included; tests of AppImages, `/proc` or the device fail there: run them in a Linux container.
+
 ## On a device
 
 - Copy `dist/armcade-linux-aarch64` to the device's `~/.local/share/armcade/bin/armcade`.
