@@ -1,6 +1,7 @@
 package emulators
 
 import (
+	"path/filepath"
 	"regexp"
 	"slices"
 	"testing"
@@ -55,12 +56,12 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 		t.Fatal(err)
 	}
 	everything := func(name string) (string, error) { return "/usr/bin/" + name, nil } // the system has them all
-	builds := NewBuilds(c, Finder{LookPath: everything})
-	if len(builds.All()) != len(c.Emulators) {
-		t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
-	}
-	for _, e := range All() {
-		for _, arch := range platform.Supported() {
+	for _, arch := range platform.Supported() {
+		builds := NewBuilds(c, Finder{LookPath: everything, Arch: arch, Flatpaks: []FlatpakRoot{flatpakRootWithAll(t, c, arch)}})
+		if len(builds.All()) != len(c.Emulators) {
+			t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
+		}
+		for _, e := range All() {
 			if arch == platform.AMD64 && x86Pending[e.ID()] {
 				continue
 			}
@@ -68,7 +69,31 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 				t.Errorf("%s: no build for %s", e.ID(), arch)
 			}
 		}
+		for id, entry := range c.Emulators {
+			if entry.Install.Type != catalog.InstallTypeFlatpak {
+				continue
+			}
+			if b, ok := builds.Find(id); !ok || b.Flatpak == nil || b.Flatpak.Arch != arch {
+				t.Errorf("%s: not found as a Flatpak on %s: %+v, %v", id, arch, b, ok)
+			}
+		}
 	}
+}
+
+// flatpakRootWithAll is a Flatpak installation holding every Flatpak the catalog names, for arch.
+func flatpakRootWithAll(t *testing.T, c catalog.Catalog, arch platform.Arch) FlatpakRoot {
+	t.Helper()
+	root := t.TempDir()
+	for _, e := range c.Emulators {
+		if e.Install.Type != catalog.InstallTypeFlatpak {
+			continue
+		}
+		app := filepath.Join(root, "app", e.Install.AppID)
+		mkdirAll(t, filepath.Join(app, string(arch), "stable", "abc123", "files"))
+		symlink(t, "abc123", filepath.Join(app, string(arch), "stable", "active"))
+		symlink(t, filepath.Join(string(arch), "stable"), filepath.Join(app, "current"))
+	}
+	return FlatpakRoot{Dir: root}
 }
 
 func TestDefaults(t *testing.T) {

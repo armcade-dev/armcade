@@ -85,6 +85,14 @@ func TestJSONContract(t *testing.T) {
 		r := runIn(t, dirs, append([]string{"--json"}, s.args...)...)
 		golden(t, s.name, s.args, timestamp.ReplaceAllLiteralString(replacer.Replace(r.stdout), `"$TIME"`))
 	}
+
+	// A Flatpak the user installed is listed as found: version from its commit, install "flatpak".
+	flatpakDirs := testDirs(t)
+	env := testEnv(flatpakDirs)
+	withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
+	args := []string{"emulators", "list"}
+	r := runEnv(t, env, nil, append([]string{"--json"}, args...)...)
+	golden(t, "emulators-list-flatpak", args, timestamp.ReplaceAllLiteralString(replacer.Replace(r.stdout), `"$TIME"`))
 }
 
 // golden checks out, what args printed, against testdata/contract/<name>.json, or rewrites it with -update.

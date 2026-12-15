@@ -63,8 +63,10 @@ func withFlatpak(t *testing.T, env *Env, id, adapter, appID string) emulators.Ho
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Emulators[id] = catalog.Entry{Adapter: adapter, Name: id, Install: catalog.Install{
-		Type: catalog.InstallTypeFlatpak, AppID: appID}}
+	if _, ok := c.Emulators[id]; !ok { // an embedded entry stays as it is; others are made up
+		c.Emulators[id] = catalog.Entry{Adapter: adapter, Name: id, Install: catalog.Install{
+			Type: catalog.InstallTypeFlatpak, AppID: appID}}
+	}
 	env.Catalog = fixedCatalog(c)
 	arch := string(env.Arch)
 	root := t.TempDir()

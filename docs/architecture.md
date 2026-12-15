@@ -78,7 +78,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/chd` | CHD disc images through libchdr (vendored, BSD-3, cgo): an `io.ReaderAt` of their 2048-byte sectors, whatever the disc (DVD, CD track) |
 | `internal/switchfs`, `internal/gcdisc`, `internal/iso9660` | Read-only file formats a system reads its games' identity from (Switch containers and NCA headers; GameCube/Wii disc headers in Dolphin's formats; a CD/DVD file system, for PS2's SYSTEM.CNF); they know nothing of armcade, so formats shared by several systems (ISO 9660, CSO, CHD) get one reader each |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
-| `internal/catalog` | The emulators: adapter, and origins publishing a file per arch, of each; default per system and arch |
+| `internal/catalog` | The emulators: adapter, and how each is installed: origins publishing a file per arch (AppImage), commands in `PATH` (system) or an app ID (Flatpak); default per system and arch |
 | `internal/upstream` | Forge release APIs (Forgejo), build per arch, downloads |
 | `internal/ini` | Edits emulator INI files, keeping the lines Armcade does not manage |
 | `internal/config` | Settings vocabulary |
@@ -99,7 +99,7 @@ The CPU architecture is an axis of the whole tool, not a detail of one feature: 
 | Emulator catalog | Release file per `arch` (and `page_size` where it matters on aarch64) |
 | `emulators install --from` | The AppImage's ELF architecture must match the device's |
 | Adapters | Arch-specific arguments or environment come from `platform`, never from scattered checks |
-| Which emulator | An emulator is offered when the catalog has a file for the device's arch, and each system's default is per arch, so a system can have its own emulator per arch (ARMSX2 on aarch64, PCSX2 on x86_64) |
+| Which emulator | An emulator is offered when the catalog has a file for the device's arch (a system or Flatpak build, when it is found on the device), and each system's default is per arch, so a system can have its own emulator per arch (ARMSX2 on aarch64, PCSX2 on x86_64) |
 | Installed builds | Named after their arch (`<name>-<version>-<arch>/`, `current-<arch>`): a folder shared or copied across architectures serves each with its own |
 | `games list` | Not at all: game files are the same on every architecture |
 
@@ -219,12 +219,13 @@ emulator:
 
 `run`'s only writes are its own: the result (path, emulator, timestamp, `started` or `failed`, error), a log line,
 tidying up an emulator an older armcade installed (see
-[sources and versions](emulators.md#sources-and-versions)), and a system emulator's settings before its first run
-(see [system emulators](emulators.md#system-emulators)). `started` means handed to the emulator, not that the
-game ran: a crash right after shows only as the game stopping. Any failure, at any step including `exec`, is
-recorded and exits non-zero. `exec` makes the emulator the process the caller tracks (for Steam: focus, playtime,
-quit from Steam's menu). The one exception is a build that runs from its AppImage (DuckStation): `run` stays as its
-parent until it exits, to unmount it after (see [sources and versions](emulators.md#sources-and-versions)).
+[sources and versions](emulators.md#sources-and-versions)), and the settings of an emulator installed outside armcade
+before its first run (see [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)).
+`started` means handed to the emulator, not that the game ran: a crash right after shows only as the game
+stopping. Any failure, at any step including `exec`, is recorded and exits non-zero. `exec` makes the emulator the
+process the caller tracks (for Steam: focus, playtime, quit from Steam's menu). The one exception is a build that
+runs from its AppImage (DuckStation): `run` stays as its parent until it exits, to unmount it after (see
+[sources and versions](emulators.md#sources-and-versions)).
 
 ### Emulators
 

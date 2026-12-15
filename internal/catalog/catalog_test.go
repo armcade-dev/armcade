@@ -186,8 +186,32 @@ func TestEmbeddedBuildsInstallAsTheirTypeSays(t *testing.T) {
 			if len(i.Commands) == 0 || len(i.Origins) != 0 || i.Run != "" || !strings.HasSuffix(id, "-system") {
 				t.Errorf("%s: a system build is named -system and has only commands: %+v", id, i)
 			}
+		case InstallTypeFlatpak:
+			if i.AppID == "" || len(i.Origins) != 0 || len(i.Commands) != 0 || !strings.HasSuffix(id, "-flatpak") {
+				t.Errorf("%s: a Flatpak build is named -flatpak and has only an app ID: %+v", id, i)
+			}
 		default:
 			t.Errorf("%s: install type %q", id, i.Type)
+		}
+	}
+}
+
+// A wrong app ID is a Flatpak never found on a device: pin each embedded Flatpak entry.
+func TestEmbeddedFlatpakBuilds(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]Entry{
+		"dolphin-flatpak": {Adapter: "dolphin", Name: "Dolphin (Flatpak)", Install: Install{AppID: "org.DolphinEmu.dolphin-emu"}},
+		"ppsspp-flatpak":  {Adapter: "ppsspp", Name: "PPSSPP (Flatpak)", Install: Install{AppID: "org.ppsspp.PPSSPP"}},
+		"melonds-flatpak": {Adapter: "melonds", Name: "melonDS (Flatpak)", Install: Install{AppID: "net.kuribo64.melonDS"}},
+		"azahar-flatpak":  {Adapter: "azahar", Name: "Azahar (Flatpak)", Install: Install{AppID: "org.azahar_emu.Azahar"}},
+	} {
+		got := c.Emulators[id]
+		if got.Adapter != want.Adapter || got.Name != want.Name || got.Install.AppID != want.Install.AppID ||
+			got.Install.Type != InstallTypeFlatpak {
+			t.Errorf("%s = %+v, want %+v", id, got, want)
 		}
 	}
 }

@@ -71,6 +71,11 @@
       "name": "Dolphin (system)",
       "install": {"type": "system", "commands": ["dolphin-emu"]}
     },
+    "dolphin-flatpak": {
+      "adapter": "dolphin",
+      "name": "Dolphin (Flatpak)",
+      "install": {"type": "flatpak", "app_id": "org.DolphinEmu.dolphin-emu"}
+    },
     "armsx2": {
       "adapter": "armsx2",
       "name": "ARMSX2",
@@ -134,6 +139,11 @@
       "name": "PPSSPP (system)",
       "install": {"type": "system", "commands": ["PPSSPPSDL", "PPSSPPQt", "ppsspp"]}
     },
+    "ppsspp-flatpak": {
+      "adapter": "ppsspp",
+      "name": "PPSSPP (Flatpak)",
+      "install": {"type": "flatpak", "app_id": "org.ppsspp.PPSSPP"}
+    },
     "rpcs3": {
       "adapter": "rpcs3",
       "name": "RPCS3",
@@ -165,6 +175,11 @@
       "name": "melonDS (system)",
       "install": {"type": "system", "commands": ["melonDS"]}
     },
+    "melonds-flatpak": {
+      "adapter": "melonds",
+      "name": "melonDS (Flatpak)",
+      "install": {"type": "flatpak", "app_id": "net.kuribo64.melonDS"}
+    },
     "azahar": {
       "adapter": "azahar",
       "name": "Azahar",
@@ -177,6 +192,11 @@
       "adapter": "azahar",
       "name": "Azahar (system)",
       "install": {"type": "system", "commands": ["azahar"]}
+    },
+    "azahar-flatpak": {
+      "adapter": "azahar",
+      "name": "Azahar (Flatpak)",
+      "install": {"type": "flatpak", "app_id": "org.azahar_emu.Azahar"}
     },
     "xenia-edge": {
       "adapter": "xenia-edge",

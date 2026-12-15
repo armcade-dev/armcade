@@ -232,10 +232,10 @@ recommended core (`emulators list` gives them). Its `problems` list what `run` w
 (`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`;
 `emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
-`install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see
-[system emulators](emulators.md#system-emulators)). `games show` also gives the game's `extras`, the updates and DLC
-in its folder whose `base` is its identity: it lists the folder only for a system with updates and DLC as files
-(Switch); any other game is read alone.
+`install`: `appimage` (armcade, from its releases), `system` (the system's package manager) or `flatpak` (found by
+its deploy; see [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)).
+`games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
+lists the folder only for a system with updates and DLC as files (Switch); any other game is read alone.
 
 | Case | Result |
 |---|---|
