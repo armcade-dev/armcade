@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
 ### Added
 
 - Flatpak builds of Dolphin, PPSSPP, melonDS, Azahar, Eden and DuckStation (`dolphin-flatpak`, ...): armcade finds the
