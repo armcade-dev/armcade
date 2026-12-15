@@ -285,7 +285,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`; its NAND's `system/Contents/registered/` (`[Data%20Storage] nand_directory`, `~/.local/share/eden/nand/` by default) | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
 | melonDS | — (FreeBIOS and generated firmware; DS BIOS and firmware dumps not taken yet) | — | No |
-| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | Its `[BIOS] SearchDirectory` (`~/.local/share/duckstation/bios/` by default), next to the others: DuckStation picks one per game's region | Yes |
+| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | Its `[BIOS] SearchDirectory` (`~/.local/share/duckstation/bios/` by default, a Flatpak's in its config folder), next to the others: DuckStation picks one per game's region | Yes |
 
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
    key, required, what it accepts) and the user says which path is which. A key the emulator does not read is
@@ -534,8 +534,9 @@ remote catalog stays readable.
   ECM.
 - Data: `~/.local/share/duckstation` (`settings.ini`, `bios/`, `gamesettings/<serial>.ini`), or
   `$XDG_CONFIG_HOME/duckstation` when that is set: armcade launches it with `XDG_CONFIG_HOME` empty, so it is
-  always the former. It ignores `XDG_DATA_HOME` (`~/.local/share` itself), which armcade follows: they agree unless
-  that variable is set.
+  the former. Not in a Flatpak, whose sandbox sets that variable whatever `flatpak run` is given: there armcade
+  writes `~/.var/app/<app ID>/config/duckstation`, where it reads. It ignores `XDG_DATA_HOME` (`~/.local/share`
+  itself), which armcade follows: they agree unless that variable is set.
 - Settings: `controller steam` → `[Pad1]`, an `AnalogController` bound as its automatic mapping binds an SDL gamepad
   (`SDL-0/A` is Cross, by SDL player index); `render_scale` → `[GPU] ResolutionScale`, 1–16 (its 0, auto, is left
   out); `aspect_ratio` → `[Display] AspectRatio` by name (`Auto (Game Native)`, `4:3`, `16:9`, `Stretch To Fill`);

@@ -10,7 +10,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// A build reads system files from its own data: files add installs them there, and check looks for them there.
+// A build reads system files from its own Home: files add installs them there, and check looks for them there.
 func TestFilesGoToTheBuildNamed(t *testing.T) {
 	env := testEnv(testDirs(t))
 	flatpak := withFlatpak(t, env, "duckstation-flatpak", "duckstation", "org.duckstation.DuckStation")
@@ -29,8 +29,8 @@ func TestFilesGoToTheBuildNamed(t *testing.T) {
 	if r := runEnv(t, env, nil, "emulators", "files", "add", "duckstation-flatpak", "bios="+bios); r.code != ExitOK {
 		t.Fatalf("files add: code %d, stderr %q", r.code, r.stderr)
 	}
-	if !exists(filepath.Join(flatpak.Data, "duckstation", "bios", "SCPH-5501.bin")) {
-		t.Error("the BIOS is not in the Flatpak's data")
+	if !exists(filepath.Join(flatpak.Config, "duckstation", "bios", "SCPH-5501.bin")) {
+		t.Error("the BIOS is not in the Flatpak's DuckStation folder")
 	}
 	if _, err := os.Stat(filepath.Join(env.Dirs.UserData, "duckstation")); err == nil {
 		t.Error("the BIOS went to armcade's data too")
