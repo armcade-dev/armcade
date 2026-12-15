@@ -293,6 +293,39 @@ func TestGamesListIdentifiesXCIsWithTheInstalledKeys(t *testing.T) {
 	}
 }
 
+func TestGamesListReadsKeysFromAFlatpakEden(t *testing.T) {
+	roms := t.TempDir()
+	xci := systemstest.XCI(systemstest.Entry{Name: "a.cnmt.nca", Data: systemstest.NCA(switchfs.Meta, 0x0100152000022000)})
+	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe.xci"), string(xci))
+	identity := func(env *Env) string {
+		t.Helper()
+		return listGames(t, runEnv(t, env, nil, "--json", "games", "list", "--long", roms).stdout)[0].Identity
+	}
+	keysIn := func(home emulators.Home, content string) {
+		write(t, filepath.Join(home.Data, "eden", "keys", "prod.keys"), content)
+	}
+	setup := func() (*Env, emulators.Home) {
+		env := testEnv(testDirs(t))
+		return env, withFlatpak(t, env, "eden-flatpak", "eden", "dev.eden_emu.eden")
+	}
+
+	env, flatpak := setup()
+	if id := identity(env); id != "" {
+		t.Errorf("no keys anywhere: identity %q, want none", id)
+	}
+	keysIn(flatpak, systemstest.ProdKeys())
+	if id := identity(env); id != "switch:0100152000022000" {
+		t.Errorf("keys only in the Flatpak: identity %q", id)
+	}
+
+	env, flatpak = setup()
+	keysIn(env.home(), systemstest.ProdKeys())
+	keysIn(flatpak, "header_key = 0000000000000000000000000000000000000000000000000000000000000000\n")
+	if id := identity(env); id != "switch:0100152000022000" {
+		t.Errorf("keys in both: identity %q, want armcade's keys used", id)
+	}
+}
+
 func TestGamesShow(t *testing.T) {
 	dirs := testDirs(t)
 	roms := gameDir(t)

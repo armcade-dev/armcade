@@ -92,9 +92,19 @@ func (e *Env) home() emulators.Home {
 // homeOf returns where b keeps its config and data: its own for a Flatpak, else armcade's.
 func (e *Env) homeOf(b emulators.Build) emulators.Home { return b.Home(e.home(), e.Dirs.Home) }
 
-// systems returns every system, reading files with the console keys installed for the emulators.
+// systems returns every system, reading files with the console keys installed for the emulators: armcade's, else
+// those of a Flatpak build of a Switch emulator, which keeps its own. The catalog is local (catalog.Embedded), so
+// loading it here needs no context; if it fails, only armcade's keys are tried.
 func (e *Env) systems() []systems.System {
-	return systems.With(emulators.SystemKeys(e.home()))
+	homes := []emulators.Home{e.home()}
+	if builds, err := e.builds(context.Background()); err == nil {
+		for _, b := range builds.All() {
+			if h := e.homeOf(b); h != e.home() && b.Runs(systems.SwitchID) {
+				homes = append(homes, h)
+			}
+		}
+	}
+	return systems.With(emulators.SystemKeys(homes...))
 }
 
 // choices returns the store of what the user chose to run each game and system, knowing which of builds armcade

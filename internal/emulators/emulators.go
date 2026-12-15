@@ -188,9 +188,21 @@ type SystemFileRunner interface {
 const SwitchProdKeys = "prod_keys"
 
 // SystemKeys returns the console keys installed for the emulators, so games can be identified by content: the
-// Switch header key from the first prod.keys found. A missing or unreadable file only leaves a key out.
-func SystemKeys(home Home) systems.Keys {
+// Switch header key from the first prod.keys found, looking in homes in order. A missing or unreadable file only
+// leaves a key out.
+func SystemKeys(homes ...Home) systems.Keys {
 	var keys systems.Keys
+	for _, home := range homes {
+		if k, ok := switchHeaderKey(home); ok {
+			keys.SwitchHeader = &k
+			return keys
+		}
+	}
+	return keys
+}
+
+// switchHeaderKey returns the header key of the first prod.keys the Switch emulators have in home.
+func switchHeaderKey(home Home) (switchfs.HeaderKey, bool) {
 	for _, e := range All() {
 		user, ok := e.(SystemFilesUser)
 		if !ok || !slices.Contains(e.Systems(), systems.SwitchID) {
@@ -205,11 +217,10 @@ func SystemKeys(home Home) systems.Keys {
 			continue
 		}
 		if k, ok := switchfs.ParseHeaderKey(data); ok {
-			keys.SwitchHeader = &k
-			return keys
+			return k, true
 		}
 	}
-	return keys
+	return switchfs.HeaderKey{}, false
 }
 
 // MissingSystemFiles returns a system_files_missing problem when installed lacks a file e requires, else nil.
