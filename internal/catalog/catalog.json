@@ -46,6 +46,11 @@
       "name": "Eden (system)",
       "install": {"type": "system", "commands": ["eden"]}
     },
+    "eden-flatpak": {
+      "adapter": "eden",
+      "name": "Eden (Flatpak)",
+      "install": {"type": "flatpak", "app_id": "dev.eden_emu.eden"}
+    },
     "dolphin": {
       "adapter": "dolphin",
       "name": "Dolphin",
@@ -123,6 +128,11 @@
       "adapter": "duckstation",
       "name": "DuckStation (system)",
       "install": {"type": "system", "commands": ["duckstation-qt"]}
+    },
+    "duckstation-flatpak": {
+      "adapter": "duckstation",
+      "name": "DuckStation (Flatpak)",
+      "install": {"type": "flatpak", "app_id": "org.duckstation.DuckStation"}
     },
     "ppsspp": {
       "adapter": "ppsspp",

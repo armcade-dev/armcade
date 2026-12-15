@@ -207,6 +207,9 @@ func TestEmbeddedFlatpakBuilds(t *testing.T) {
 		"ppsspp-flatpak":  {Adapter: "ppsspp", Name: "PPSSPP (Flatpak)", Install: Install{AppID: "org.ppsspp.PPSSPP"}},
 		"melonds-flatpak": {Adapter: "melonds", Name: "melonDS (Flatpak)", Install: Install{AppID: "net.kuribo64.melonDS"}},
 		"azahar-flatpak":  {Adapter: "azahar", Name: "Azahar (Flatpak)", Install: Install{AppID: "org.azahar_emu.Azahar"}},
+		"eden-flatpak":    {Adapter: "eden", Name: "Eden (Flatpak)", Install: Install{AppID: "dev.eden_emu.eden"}},
+		"duckstation-flatpak": {Adapter: "duckstation", Name: "DuckStation (Flatpak)",
+			Install: Install{AppID: "org.duckstation.DuckStation"}},
 	} {
 		got := c.Emulators[id]
 		if got.Adapter != want.Adapter || got.Name != want.Name || got.Install.AppID != want.Install.AppID ||

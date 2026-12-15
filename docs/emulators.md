@@ -91,7 +91,7 @@ releases, only how to find it:
 | Not found | Not a build at all: not listed, and a choice naming it is skipped like any choice of a gone emulator | The same |
 | Listed | `"install": "system"`, `installed: true`, version `system`, dated as its program: the package manager knows the real one | `"install": "flatpak"`, `installed: true`; version the first `<release>` of its metainfo, else the first 12 characters of the deployed commit; dated as that commit was installed; its icon the one it exports to the desktop, scalable, else the largest |
 | Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage | Its own, in `~/.var/app/<app ID>/config` and `data` (see below) |
-| Which | Every program has one. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official ones are AppImages, which refuse to start from elsewhere): it is `exec`ed like any other, not mounted | Dolphin, PPSSPP, melonDS and Azahar: the programs with a Flathub build for aarch64 that armcade runs |
+| Which | Every program has one. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official AppImages refuse to start from elsewhere): it is `exec`ed like any other, not mounted | Dolphin, PPSSPP, melonDS, Azahar, Eden and DuckStation: the programs with a Flathub build for aarch64 that armcade runs |
 
 Neither is managed: install, update and remove are the package manager's or Flatpak's, and fail with
 `emulator_unmanaged` (its `install` param says which); `emulators update` with no name leaves them out. The builds
@@ -527,7 +527,8 @@ remote catalog stays readable.
 - License: CC BY-NC-ND. Unmodified releases may be redistributed; armcade redistributes nothing, it downloads them
   from upstream on the device and configures that copy, as its user would.
 - Runs mounted (`"run": "mounted"` in its `install`, see [sources and versions](#sources-and-versions)): official
-  builds refuse to start from extracted files ("Repackaging them is not permitted", `Core::ProcessStartup`).
+  builds refuse to start from extracted files ("Repackaging them is not permitted", `Core::ProcessStartup`). Not the
+  Flatpak (`duckstation-flatpak`): it holds the official AppImage extracted, started by its `AppRun`, and runs as is.
 - Games: BIN/CUE (the `.cue`, package `cue`; its `.bin` is not listed), CHD and ISO, recognised by their
   `PLAYSTATION` volume whose `SYSTEM.CNF` boots with `BOOT` (PS2 discs say `BOOT2`), or a `PSX.EXE` for early
   games without one; the identity is the serial (`psx:SCUS-94426`). Not yet: `.m3u` for multi-disc games, PBP,
@@ -785,6 +786,9 @@ remote catalog stays readable.
 - Launch: `-f -g <game>`; environment `VK_LOADER_DRIVERS_DISABLE=*lvp*` (its bundled Mesa otherwise picks
   llvmpipe) and `DISABLE_AUTO_UPDATES=1` (its AppImage otherwise updates itself in place through zsync, turning the
   installed version into the latest one).
+- Flatpak (`eden-flatpak`): its command, `eden-launcher`, is a script that runs Eden as its child. Config, keys and
+  NAND are at the same paths in its own Home, `~/.var/app/dev.eden_emu.eden/config` and `data`.
+  Games are identified with the first `prod.keys` found: armcade's Home's, then each Eden build's.
 - No RetroAchievements (no Switch sets).
 
 ### Xenia Edge (Xbox 360)

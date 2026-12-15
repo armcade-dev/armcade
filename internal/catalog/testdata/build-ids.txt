@@ -9,9 +9,11 @@ dolphin-dev
 dolphin-flatpak
 dolphin-system
 duckstation
+duckstation-flatpak
 duckstation-preview
 duckstation-system
 eden
+eden-flatpak
 eden-gcc
 eden-nightly
 eden-nightly-gcc

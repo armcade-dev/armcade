@@ -8,11 +8,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- Flatpak builds of Dolphin, PPSSPP, melonDS and Azahar (`dolphin-flatpak`, ...): armcade finds the ones installed
-  on the device, whoever installed them, and runs them with `flatpak run`, each with its own config in
-  `~/.var/app/<app ID>`. It does not install, update or remove them. The melonDS and Azahar Flatpaks lack the DRM
-  lease patch: on a dual-screen device the bottom screen stays on the top panel. As for any melonDS, armcade points
-  the Flatpak's saves at its data folder, so saves written next to a ROM on the desktop are not used: copy them once.
+- Flatpak builds of Dolphin, PPSSPP, melonDS, Azahar, Eden and DuckStation (`dolphin-flatpak`, ...): armcade finds the
+  ones installed on the device, whoever installed them, and runs them with `flatpak run`, each with its own config in
+  `~/.var/app/<app ID>`. It does not install, update or remove them. The melonDS and Azahar Flatpaks lack the DRM lease
+  patch: on a dual-screen device the bottom screen stays on the top panel. As for any melonDS, armcade points the
+  Flatpak's saves at its data folder, so saves written next to a ROM on the desktop are not used: copy them once.
 - `wii_controller` for Dolphin, per emulator or per game: Wii Remote 1 on Steam's pad with a Nunchuk (`nunchuk`),
   alone (`remote`), with a relative pointer for aiming (`nunchuk_relative`, `remote_relative`), held sideways
   (`sideways`) or as a Classic Controller (`classic`). A game's layout is a Dolphin profile (`Armcade <Layout>`),
