@@ -50,7 +50,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Check the `[UI]` keys and the settings version against PCSX2's, which may run ahead of the fork's.
   - [ ] Validate on an x86_64 device (Steam Deck).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
-  `Common/HttpRequest.cpp`).
+  `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.
 - **DuckStation**: `.m3u` multi-disc games, PBP, ECM.
 - **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`.
 - **RPCS3**: x86_64 (another repository), PSN packages.
@@ -137,6 +137,8 @@ from its AppImage: handled; RetroArch's melonDS DS core hangs unloading itself).
   Steam's signals into it. That needs `run` to stay the emulator's parent, as for mounted builds, without losing
   what `exec` gives Steam (focus, playtime, Exit game).
 - [ ] Check with ArmadaOS whether `armada-game-launch` forwards the signals as they are or kills on its own timeout.
+- [ ] Eden: on the Odin, the Flatpak's log stops before Exit game with no shutdown lines (its `eden-launcher` script
+  runs Eden as a child, without `exec`). Compare with the AppImage; if Eden is killed rather than closed, add it here.
 
 ## 9. Saves
 
@@ -145,6 +147,12 @@ Built on the parent `run` of 8: it knows when the game ends.
 - [ ] Saves' folders per emulator, read from its config (see 2), listed by a command.
 - [ ] Backup after each run: the game's saves, a few versions kept.
 - [ ] Sync between devices (a folder the user picks; later a service).
+
+## 10. Updates
+
+- [ ] `self update` installs only a release with the running armcade's `api` (`version --json` of the downloaded
+  binary): the plugin runs it on every load, and a release with another `api` would leave the device with a CLI its
+  plugin does not understand until the plugin is updated.
 
 ## Not now
 
