@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
@@ -198,7 +200,7 @@ func TestConfigOfAGameCubeGame(t *testing.T) {
 	dirs := testDirs(t)
 	melee := filepath.Join(t.TempDir(), "Super Smash Bros. Melee (USA).rvz")
 	write(t, melee, string(systemstest.RVZ("RVZ\x01", systemstest.Disc("GALE01", false))))
-	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin-dev", "--game", melee,
+	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin", "--game", melee,
 		"render_scale", "2"))
 	if v.Value != "2" || v.From != config.SourceGame {
 		t.Errorf("got %+v", v)
@@ -377,5 +379,41 @@ func TestConfigOfARetroArchCore(t *testing.T) {
 	r := runIn(t, dirs, "--json", "config", "specs", "--emulator", "eden", "--core", "swanstation")
 	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeUsage {
 		t.Errorf("a core of an emulator that loads none: %+v", d.Error)
+	}
+}
+
+// Each installation of an emulator keeps its own config: --emulator with a build's ID is that build's, with the
+// emulator's name its active build's.
+func TestConfigGoesToTheBuildNamed(t *testing.T) {
+	env := testEnv(testDirs(t))
+	flatpak := withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
+	base := env.home()
+	scale := func(home emulators.Home) string {
+		t.Helper()
+		data, _ := os.ReadFile(filepath.Join(home.Config, "dolphin-emu", "GFX.ini"))
+		v, _ := ini.Parse(data).Get("Settings", "InternalResolution")
+		return v
+	}
+	set := func(emulator, value string) {
+		t.Helper()
+		if r := runEnv(t, env, nil, "config", "set", "--emulator", emulator, "render_scale", value); r.code != ExitOK {
+			t.Fatalf("set --emulator %s: code %d, stderr %q", emulator, r.code, r.stderr)
+		}
+	}
+	set("dolphin", "2") // only the Flatpak is installed: it is Dolphin's active build
+	if scale(flatpak) != "2" || scale(base) != "" {
+		t.Errorf("--emulator dolphin with the Flatpak alone: Flatpak %q, armcade %q", scale(flatpak), scale(base))
+	}
+	self, err := os.Executable() // an ELF for this machine's architecture
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := runEnv(t, env, nil, "emulators", "install", "dolphin", "--from", self, "--version", "2512"); r.code != ExitOK {
+		t.Fatalf("install: code %d, stderr %q", r.code, r.stderr)
+	}
+	set("dolphin-flatpak", "3")
+	set("dolphin", "4") // armcade's build is the active one now
+	if scale(flatpak) != "3" || scale(base) != "4" {
+		t.Errorf("Flatpak %q, want 3; armcade %q, want 4", scale(flatpak), scale(base))
 	}
 }

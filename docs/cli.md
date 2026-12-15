@@ -16,16 +16,21 @@ armcade
 │                                                 screens (connected outputs), Vulkan drivers
 ├── config specs|get <key>|set <key> <value>|unset <key> --emulator <e> [--system <s>] [--core <c>] [--game <path>]
 │                                             v1  an emulator's settings, read from and written to its own config
-│                                                 (armcade stores none), shared by every build of its program
-│                                                 (eden-nightly's are eden's); specs: what it takes, the values each
-│                                                 accepts and the one it has (one call for a settings screen); one
-│                                                 set in the emulator's menu to a value armcade has none for gives
-│                                                 value "" and stored: the emulator's own text, as it holds it.
-│                                                 --game: the game's own, over the emulator's; each value says
-│                                                 where it comes from (from: game|emulator). --system: one of the
-│                                                 emulator's systems, for a setting each holds on its own (Dolphin's
-│                                                 GameCube and Wii languages); without it, set writes every system
-│                                                 that takes the value and get fails when they differ.
+│                                                 (armcade stores none): --emulator <build> (dolphin-flatpak) is
+│                                                 that installation's, --emulator <emulator> (dolphin) its active
+│                                                 build's (emulators.md), armcade's when none is installed. Builds
+│                                                 armcade or the system installed share one (eden-nightly's is
+│                                                 eden's); a Flatpak keeps its own. specs: what it takes, the values
+│                                                 each accepts and the one it has (one call for a settings screen);
+│                                                 one set in the emulator's menu to a value armcade has none for
+│                                                 gives value "" and stored: the emulator's own text, as it holds it.
+│                                                 --game: the game's own, over the emulator's, in the config of the
+│                                                 build that runs it, which --emulator names or is the emulator of
+│                                                 (else a usage error); each value says where it comes from (from:
+│                                                 game|emulator). --system: one of the emulator's systems, for a
+│                                                 setting each holds on its own (Dolphin's GameCube and Wii
+│                                                 languages); without it, set writes every system that takes the
+│                                                 value and get fails when they differ.
 │                                                 --core: a frontend's core (RetroArch's), whose settings are its
 │                                                 own (cores: [<c>]); without it, the frontend's. A setting is found
 │                                                 by emulator, system and core. A value set while the emulator
@@ -49,9 +54,9 @@ armcade
 │   └── remove <path>                         delete the game's files and forget its choice
 │
 ├── systems
-│   ├── list                                  v1  each system and the emulator its games run with (system's choice
-│   │                                             or the catalog's default for the device), and a frontend's core
-│   │                                             (core, core_choice)
+│   ├── list                                  v1  each system and the emulator its games run with (system's choice,
+│   │                                             then the default program's active build, ...), and a frontend's
+│   │                                             core (core, core_choice)
 │   └── use <system> <emulator> [--core <c>] | use <system> --default
 │                                             v1  run the system's games with an emulator unless a game has its own
 │                                                 choice, and with a frontend's core (default: the first one it
@@ -60,9 +65,9 @@ armcade
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
 │                                                 its adapter: installed version, its icon (the file its AppImage
-│                                                 carries, if any), problems; a frontend's cores, offline: those
-│                                                 it recommends, a system's best first, then the other installed
-│                                                 ones, {id, name, systems, installed}
+│                                                 carries or its Flatpak exports, if any), problems; a frontend's
+│                                                 cores, offline: those it recommends, a system's best first, then
+│                                                 the other installed ones, {id, name, systems, installed}
 │   ├── show <name>                           v1  version, required system files (present, version, region)
 │   ├── install <name> [--version <v>] [--from <file>] [--core <c>]…
 │                                             v1  latest upstream release of that emulator, the one tagged <v>,
@@ -81,7 +86,9 @@ armcade
 │                                                 the 5 s of --check; the frontend's, that its cores could not be
 │                                                 read
 │   ├── files list <name> [--core <c>]        v1  system files it reads (key, required, accepts) and where it has them;
-│                                                 --core: those a frontend's core reads, required when it needs them
+│                                                 --core: those a frontend's core reads, required when it needs them.
+│                                                 <name>: a build, in its own folders, or an emulator, its active
+│                                                 build's, as config --emulator
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
 │   ├── remove <name>                         v1  delete the emulator; its config and saves stay, and a frontend's
 │                                                 cores and resources, its other builds' too
@@ -92,10 +99,11 @@ armcade
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
 │   │                                             into every emulator that supports it (ARMSX2, Dolphin,
-│   │                                             DuckStation, PPSSPP), installed or not: {user, score,
-│   │                                             softcore_score, emulators}
+│   │                                             DuckStation, PPSSPP), installed or not, and each Flatpak's own
+│   │                                             config: {user, score, softcore_score, emulators}
 │   ├── status                                v1  signed_in, user, score and softcore_score (omitted offline), and
-│   │                                             per emulator signed_in (with this account), achievements, hardcore
+│   │                                             per emulator signed_in (with this account), achievements, hardcore,
+│   │                                             as its active build has them
 │   └── logout                                v1  signs every emulator out (achievements off), forgets the account
 │
 ├── run <path>                                v1  checks, installs a missing emulator, builds the emulator
@@ -224,10 +232,10 @@ recommended core (`emulators list` gives them). Its `problems` list what `run` w
 (`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`;
 `emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
-`install`: `appimage` (armcade, from its releases) or `system` (the system's package manager, see
-[system emulators](emulators.md#system-emulators)). `games show` also gives the game's `extras`, the updates and DLC
-in its folder whose `base` is its identity: it lists the folder only for a system with updates and DLC as files
-(Switch); any other game is read alone.
+`install`: `appimage` (armcade, from its releases), `system` (the system's package manager) or `flatpak` (found by
+its deploy; see [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)).
+`games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
+lists the folder only for a system with updates and DLC as files (Switch); any other game is read alone.
 
 | Case | Result |
 |---|---|
@@ -343,7 +351,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
 | `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
-| `emulator_unmanaged` | `emulator` | `install`, `update` or `remove` of an emulator the system installed: its package manager does that |
+| `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |

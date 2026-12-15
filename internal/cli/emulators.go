@@ -155,14 +155,14 @@ func installFile(ctx context.Context, env *Env, b emulators.Build, from, version
 	return v, firstInstalled(env, b, had)
 }
 
-// firstInstalled sets what a build's first install brings, when it had no version before: player 1 on Steam's pad,
-// unless a controller is set already (by another build of the same program, or the user), then the adapter's
-// install defaults that are still unset.
+// firstInstalled sets, in b's config, what a build's first install brings, when it had no version before: player 1
+// on Steam's pad, unless a controller is set already (by another build sharing its config, or the user), then the
+// adapter's install defaults that are still unset.
 func firstInstalled(env *Env, b emulators.Build, had bool) error {
 	if had {
 		return nil
 	}
-	home := env.home()
+	home := env.homeOf(b)
 	if err := settings.SetDefaultController(home, b.Emulator.ID()); err != nil {
 		return err
 	}
@@ -209,7 +209,7 @@ func download(ctx context.Context, env *Env, b emulators.Build, release upstream
 // managedBuild returns the emulator named id when it is built for the device and armcade's to install.
 func managedBuild(ctx context.Context, env *Env, id string) (emulators.Build, error) {
 	b, err := availableBuild(ctx, env, id)
-	if err == nil && !emulators.Managed(b) {
+	if err == nil && !b.Managed() {
 		return emulators.Build{}, emulators.Unmanaged(b)
 	}
 	return b, err
@@ -274,7 +274,7 @@ func newEmulatorsRemoveCmd(env *Env) *cobra.Command {
 			if !ok {
 				return errs.NotFoundOf("emulator", args[0])
 			}
-			if !emulators.Managed(b) {
+			if !b.Managed() {
 				return emulators.Unmanaged(b)
 			}
 			if err := emulators.NewStore(env.Dirs, env.Arch).Remove(b); err != nil {
@@ -432,13 +432,13 @@ type updateTarget struct {
 }
 
 // updateTargets returns the emulator named in args, which must be installed, or every installed one armcade
-// installed: the system updates its own.
+// installed: any other build is updated where it was installed.
 func updateTargets(ctx context.Context, env *Env, args []string) ([]updateTarget, error) {
 	builds, err := env.builds(ctx)
 	if err != nil {
 		return nil, err
 	}
-	among := slices.DeleteFunc(builds.Available(env.Arch), func(b emulators.Build) bool { return !emulators.Managed(b) })
+	among := slices.DeleteFunc(builds.Available(env.Arch), func(b emulators.Build) bool { return !b.Managed() })
 	if len(args) == 1 {
 		b, err := managedBuild(ctx, env, args[0])
 		if err != nil {
@@ -520,7 +520,7 @@ func newEmulatorsShowCmd(env *Env) *cobra.Command {
 			if out.Problems, err = env.checker().Emulator(b); err != nil {
 				return err
 			}
-			f, err := files(env, b.Emulator, "")
+			f, err := files(env, b, "")
 			if err != nil {
 				return err
 			}

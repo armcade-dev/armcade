@@ -1,6 +1,7 @@
 package emulators
 
 import (
+	"path/filepath"
 	"regexp"
 	"slices"
 	"testing"
@@ -38,11 +39,11 @@ func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builds := NewBuilds(c, nil)
+	builds := NewBuilds(c, Finder{})
 	for _, arch := range platform.Supported() {
 		for _, s := range systems.All() {
 			pending := arch == platform.AMD64 && x86Pending[string(s.ID())]
-			if _, ok := builds.Default(s.ID(), arch); !ok && !pending {
+			if _, ok := builds.Default(s.ID(), arch, nil); !ok && !pending {
 				t.Errorf("no emulator for system %q on %s", s.ID(), arch)
 			}
 		}
@@ -55,12 +56,12 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 		t.Fatal(err)
 	}
 	everything := func(name string) (string, error) { return "/usr/bin/" + name, nil } // the system has them all
-	builds := NewBuilds(c, everything)
-	if len(builds.All()) != len(c.Emulators) {
-		t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
-	}
-	for _, e := range All() {
-		for _, arch := range platform.Supported() {
+	for _, arch := range platform.Supported() {
+		builds := NewBuilds(c, Finder{LookPath: everything, Arch: arch, Flatpaks: []FlatpakRoot{flatpakRootWithAll(t, c, arch)}})
+		if len(builds.All()) != len(c.Emulators) {
+			t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
+		}
+		for _, e := range All() {
 			if arch == platform.AMD64 && x86Pending[e.ID()] {
 				continue
 			}
@@ -68,7 +69,31 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 				t.Errorf("%s: no build for %s", e.ID(), arch)
 			}
 		}
+		for id, entry := range c.Emulators {
+			if entry.Install.Type != catalog.InstallTypeFlatpak {
+				continue
+			}
+			if b, ok := builds.Find(id); !ok || b.Flatpak == nil || b.Flatpak.Arch != arch {
+				t.Errorf("%s: not found as a Flatpak on %s: %+v, %v", id, arch, b, ok)
+			}
+		}
 	}
+}
+
+// flatpakRootWithAll is a Flatpak installation holding every Flatpak the catalog names, for arch.
+func flatpakRootWithAll(t *testing.T, c catalog.Catalog, arch platform.Arch) FlatpakRoot {
+	t.Helper()
+	root := t.TempDir()
+	for _, e := range c.Emulators {
+		if e.Install.Type != catalog.InstallTypeFlatpak {
+			continue
+		}
+		app := filepath.Join(root, "app", e.Install.AppID)
+		mkdirAll(t, filepath.Join(app, string(arch), "stable", "abc123", "files"))
+		symlink(t, "abc123", filepath.Join(app, string(arch), "stable", "active"))
+		symlink(t, filepath.Join(string(arch), "stable"), filepath.Join(app, "current"))
+	}
+	return FlatpakRoot{Dir: root}
 }
 
 func TestDefaults(t *testing.T) {
@@ -81,14 +106,14 @@ func TestDefaults(t *testing.T) {
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.ARM64: "eden-gcc", platform.AMD64: "eden-gcc"}},
 	}
-	builds := NewBuilds(c, nil)
+	builds := NewBuilds(c, Finder{})
 	if _, ok := builds.Find("cemu"); ok {
 		t.Error("a build of an unknown adapter was kept")
 	}
-	if b, ok := builds.Default(systems.SwitchID, platform.ARM64); !ok || b.ID != "eden-gcc" {
+	if b, ok := builds.Default(systems.SwitchID, platform.ARM64, nil); !ok || b.ID != "eden-gcc" {
 		t.Errorf("aarch64: got %+v", b)
 	}
-	if b, ok := builds.Default(systems.SwitchID, platform.AMD64); ok { // eden-gcc has no x86_64 build
+	if b, ok := builds.Default(systems.SwitchID, platform.AMD64, nil); ok { // eden-gcc has no x86_64 build
 		t.Errorf("x86_64: got %+v, want none", b)
 	}
 }
@@ -137,5 +162,23 @@ func TestDolphinCommandRunsTheGameAloneFullscreen(t *testing.T) {
 		"-C", "Dolphin.Interface.UsePanicHandlers=False", "-C", "Dolphin.Interface.SkipNKitWarning=True", "-e", game}
 	if !slices.Equal(cmd.Args, want) {
 		t.Errorf("got %v", cmd.Args)
+	}
+}
+
+// A build of an install type this armcade does not know, or of none, is not a build: it cannot be installed or run.
+func TestBuildsLeaveOutUnknownInstallTypes(t *testing.T) {
+	c := catalog.Catalog{Emulators: map[string]catalog.Entry{
+		"dolphin-snap":  {Adapter: "dolphin", Install: catalog.Install{Type: "snap"}},
+		"dolphin-empty": {Adapter: "dolphin"},
+	}}
+	finder := Finder{LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil }, Arch: platform.ARM64}
+	builds := NewBuilds(c, finder)
+	if all := builds.All(); len(all) != 0 {
+		t.Errorf("got %+v, want no builds", all)
+	}
+	for _, arch := range platform.Supported() {
+		if got := builds.Available(arch); len(got) != 0 {
+			t.Errorf("%s: available %+v", arch, got)
+		}
 	}
 }

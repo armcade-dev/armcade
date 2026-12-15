@@ -23,19 +23,22 @@ type Installations struct {
 func NewInstallations(store Store) Installations { return Installations{Store: store} }
 
 func (i Installations) provider(b Build) Provider {
-	if b.Entry.Install.Type == catalog.InstallTypeSystem {
+	switch b.Entry.Install.Type {
+	case catalog.InstallTypeAppImage:
+		return i.Store
+	case catalog.InstallTypeSystem:
 		return System{}
+	case catalog.InstallTypeFlatpak:
+		return Flatpak{}
 	}
 	return i.Store
 }
 
-// Managed tells whether armcade installs, updates and removes b itself.
-func Managed(b Build) bool { return b.Entry.Install.Type != catalog.InstallTypeSystem }
-
-// Unmanaged is the emulator_unmanaged error of b: what the system installed is its package manager's to change.
+// Unmanaged is the emulator_unmanaged error of b: what was installed outside armcade is changed where it was.
 func Unmanaged(b Build) *errs.Error {
-	return errs.New(errs.CodeEmulatorUnmanaged, errs.Params{"emulator": b.ID},
-		b.Name+" is installed by the system: install, update or remove it with its package manager")
+	return errs.New(errs.CodeEmulatorUnmanaged,
+		errs.Params{"emulator": b.ID, "install": string(b.Entry.Install.Type)},
+		b.Name+" is installed outside armcade: install, update or remove it where it was installed")
 }
 
 // Installed returns the installed version of b (found=false when none).
@@ -46,9 +49,9 @@ func (i Installations) CurrentExecutable(b Build) (string, error) {
 	return i.provider(b).CurrentExecutable(b)
 }
 
-// Ready makes b's installed version ready to run (see Store.Ready); what the system installed already is.
+// Ready makes b's installed version ready to run (see Store.Ready); what the system or a Flatpak installed already is.
 func (i Installations) Ready(b Build) error {
-	if !Managed(b) {
+	if !b.Managed() {
 		return nil
 	}
 	return i.Store.Ready(b)

@@ -40,7 +40,7 @@ var validVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
 type Version struct {
 	Version     string    `json:"version"`
 	InstalledAt time.Time `json:"installed_at"`
-	Icon        string    `json:"icon,omitempty"` // the emulator's own icon file, when its AppImage carries one
+	Icon        string    `json:"icon,omitempty"` // the emulator's own icon file: its AppImage's or its Flatpak's
 	packed      bool      // on disk as its AppImage: a mounted build's, or one an older armcade left, which Ready extracts
 }
 
@@ -138,14 +138,19 @@ func (s Store) current(id string) (Version, bool, error) {
 }
 
 // icon returns the icon file of an extracted version, or "" when it has none. An emulator shows with its own icon
-// this way, read from what the user installed, without armcade shipping anyone's logo. A link that leaves the
-// version's folder is not followed: the path is handed to whoever draws it.
+// this way, read from what the user installed, without armcade shipping anyone's logo.
 func (s Store) icon(id, version string) string {
-	root, err := filepath.EvalSymlinks(s.versionDir(id, version))
+	return fileWithin(s.versionDir(id, version), dirIcon)
+}
+
+// fileWithin returns the regular file name names under dir, its links followed, or "" when there is none or a link
+// leaves dir: the path is handed to whoever draws it.
+func fileWithin(dir, name string) string {
+	root, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return ""
 	}
-	path, err := filepath.EvalSymlinks(filepath.Join(root, dirIcon))
+	path, err := filepath.EvalSymlinks(filepath.Join(root, name))
 	if err != nil {
 		return ""
 	}
@@ -162,9 +167,9 @@ func (s Store) icon(id, version string) string {
 type Status struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
-	Adapter string `json:"adapter"` // the program it is a build of: builds sharing one share its config
-	// Install is who put it on the device: armcade (appimage) or the system. Its builds of one adapter are the
-	// same program from different places.
+	Adapter string `json:"adapter"` // the program it is a build of
+	// Builds of one adapter share its config, except a Flatpak build, which has its own. Install is who put it on the
+	// device: armcade (appimage), the system or a Flatpak: the same program from different places.
 	Install   catalog.InstallType `json:"install"`
 	Systems   []systems.ID        `json:"systems"`
 	Installed bool                `json:"installed"`

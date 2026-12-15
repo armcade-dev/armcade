@@ -78,7 +78,11 @@ func newRunner(cmd *cobra.Command, env *Env) (run.Runner, error) {
 	if err != nil {
 		return run.Runner{}, err
 	}
-	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.home(), env.choices(builds),
+	chosen, err := env.choices(builds)
+	if err != nil {
+		return run.Runner{}, err
+	}
+	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.homeOf, chosen,
 		env.checker().Pick, install, installCore, prepare, env.Dirs.Logs()), nil
 }
 
@@ -96,15 +100,16 @@ func (o lastRunOutput) String() string {
 	return fmt.Sprintf("%s  failed %s: %s", when, o.Path, reason)
 }
 
-// adopt sets, before a system emulator's first run, what armcade sets on a first install (firstInstalled): it never
-// installs one. Once per build: a marker in the build's folder records it, so what the user changes afterwards stays.
+// adopt sets, before the first run of a build installed outside armcade, what armcade sets on a first install
+// (firstInstalled), in the build's config: it never installs one. Once per build: a marker records it (a Flatpak's in
+// its own config), so what the user changes afterwards stays.
 func adopt(env *Env, b emulators.Build) error {
-	installed := env.installations()
-	if emulators.Managed(b) || installed.Adopted(b) {
+	installed, home := env.installations(), env.homeOf(b)
+	if b.Managed() || installed.Adopted(b, home) {
 		return nil
 	}
 	if err := firstInstalled(env, b, false); err != nil {
 		return err
 	}
-	return installed.Adopt(b)
+	return installed.Adopt(b, home)
 }

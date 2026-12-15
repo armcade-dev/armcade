@@ -8,6 +8,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Flatpak builds of Dolphin, PPSSPP, melonDS, Azahar, Eden and DuckStation (`dolphin-flatpak`, ...): armcade finds the
+  ones installed on the device, whoever installed them, and runs them with `flatpak run`, each with its own config in
+  `~/.var/app/<app ID>`. It does not install, update or remove them. The melonDS and Azahar Flatpaks lack the DRM lease
+  patch: on a dual-screen device the bottom screen stays on the top panel. As for any melonDS, armcade points the
+  Flatpak's saves at its data folder, so saves written next to a ROM on the desktop are not used: copy them once.
 - `wii_controller` for Dolphin, per emulator or per game: Wii Remote 1 on Steam's pad with a Nunchuk (`nunchuk`),
   alone (`remote`), with a relative pointer for aiming (`nunchuk_relative`, `remote_relative`), held sideways
   (`sideways`) or as a Classic Controller (`classic`). A game's layout is a Dolphin profile (`Armcade <Layout>`),
@@ -34,6 +39,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- A system build no longer runs games before the build armcade installed of the same emulator, nor takes a system
+  whose default is another emulator (a system RetroArch, PlayStation games from DuckStation).
+- Another build armcade installed of a system's default program (`eden-nightly` alone, say) now runs its games,
+  instead of the default being downloaded.
+- `emulator_unmanaged` carries the build's `install` type, and its message no longer says the system installed it.
+- `config … --game` with `--emulator` naming neither the build that runs the game nor its emulator is a usage
+  error: a game's settings are in the config of the build that runs it.
 - Setting a key an emulator's INI or TOML config already has changes its value only: the line keeps its spacing
   (`key = value`), its line ending and, in Xenia's config, the comment describing it.
 

@@ -2,6 +2,7 @@ package emulators
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -33,7 +34,7 @@ func found(paths map[string]string) func(string) (string, error) {
 }
 
 func TestASystemBuildExistsWhileOneOfItsCommandsIsInPATH(t *testing.T) {
-	builds := NewBuilds(withSystemDolphin, found(map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"}))
+	builds := NewBuilds(withSystemDolphin, Finder{LookPath: found(map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"})})
 	b, ok := builds.Find("dolphin-system")
 	if !ok || b.Path != "/usr/bin/dolphin-emu" || b.Name != "Dolphin (system)" {
 		t.Fatalf("got %+v, %v", b, ok)
@@ -44,7 +45,7 @@ func TestASystemBuildExistsWhileOneOfItsCommandsIsInPATH(t *testing.T) {
 		}
 	}
 
-	builds = NewBuilds(withSystemDolphin, found(nil))
+	builds = NewBuilds(withSystemDolphin, Finder{LookPath: found(nil)})
 	if _, ok := builds.Find("dolphin-system"); ok {
 		t.Error("listed with none of its commands in PATH")
 	}
@@ -62,7 +63,7 @@ func TestInstallationsOfASystemBuild(t *testing.T) {
 	if err := os.Chtimes(exe, at, at); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := NewBuilds(withSystemDolphin, found(map[string]string{"dolphin-emu": exe})).Find("dolphin-system")
+	b, _ := NewBuilds(withSystemDolphin, Finder{LookPath: found(map[string]string{"dolphin-emu": exe})}).Find("dolphin-system")
 	installed := NewInstallations(testStore(t))
 
 	v, ok, err := installed.Installed(b)
@@ -88,29 +89,173 @@ func TestInstallationsOfASystemBuild(t *testing.T) {
 	}
 }
 
-// What the system has installed runs a system's games before anything is downloaded.
-func TestDefaultIsTheSystemBuildWhenThereIsOne(t *testing.T) {
-	c := withSystemDolphin
-	c.Defaults = map[string]map[platform.Arch]string{"gc": {platform.ARM64: "dolphin"}}
+// appImageOn is how armcade installs a build published for archs.
+func appImageOn(archs ...platform.Arch) catalog.Install {
+	files := make(map[platform.Arch]*regexp.Regexp, len(archs))
+	for _, a := range archs {
+		files[a] = regexp.MustCompile("x")
+	}
+	return catalog.Install{Type: catalog.InstallTypeAppImage, Origins: []catalog.Origin{{Type: catalog.OriginTypeForgejo, Files: files}}}
+}
+
+// dolphinEverywhere is a catalog of Dolphin as armcade installs it (aarch64 only), as the system does and as a
+// Flatpak, armcade's the default for GameCube games on aarch64.
+func dolphinEverywhere() catalog.Catalog {
+	c := catalog.Catalog{Emulators: maps.Clone(withSystemDolphin.Emulators),
+		Defaults: map[string]map[platform.Arch]string{"gc": {platform.ARM64: "dolphin"}}}
+	maps.Copy(c.Emulators, withFlatpakDolphin.Emulators)
+	return c
+}
+
+// dolphinFinder finds the system's Dolphin when system, and its Flatpak when flatpak, on aarch64.
+func dolphinFinder(t *testing.T, system, flatpak bool) Finder {
+	t.Helper()
+	paths := map[string]string{"flatpak": "/usr/bin/flatpak"}
+	if system {
+		paths["dolphin-emu"] = "/usr/bin/dolphin-emu"
+	}
+	find := Finder{LookPath: found(paths), Arch: platform.ARM64}
+	if flatpak {
+		root := t.TempDir()
+		deploy(t, root, string(platform.ARM64), "stable", "abc123")
+		find.Flatpaks = []FlatpakRoot{{Dir: root}}
+	}
+	return find
+}
+
+// The build armcade installed runs a system's games before one installed outside it, the system's before a
+// Flatpak; with none, the catalog's default is downloaded.
+func TestArmcadesBuildRunsBeforeExternalOnes(t *testing.T) {
 	tests := map[string]struct {
-		paths map[string]string
-		arch  platform.Arch
-		want  string // "" for none
+		installed       map[string]bool
+		system, flatpak bool
+		want            string
 	}{
-		"the system has it":           {map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"}, platform.ARM64, "dolphin-system"},
-		"only the system has one":     {map[string]string{"dolphin-emu": "/usr/bin/dolphin-emu"}, platform.AMD64, "dolphin-system"},
-		"the system has none":         {nil, platform.ARM64, "dolphin"},
-		"nobody has one for the arch": {nil, platform.AMD64, ""},
+		"all of them":          {map[string]bool{"dolphin": true}, true, true, "dolphin"},
+		"without armcade's":    {nil, true, true, "dolphin-system"},
+		"only the Flatpak":     {nil, false, true, "dolphin-flatpak"},
+		"nothing":              {nil, false, false, "dolphin"},
+		"another one's":        {map[string]bool{"eden": true}, true, false, "dolphin-system"},
+		"armcade's, no others": {map[string]bool{"dolphin": true}, false, false, "dolphin"},
 	}
 	for name, tt := range tests {
-		b, ok := NewBuilds(c, found(tt.paths)).Default(systems.GameCubeID, tt.arch)
-		if ok != (tt.want != "") || b.ID != tt.want {
+		b, ok := NewBuilds(dolphinEverywhere(), dolphinFinder(t, tt.system, tt.flatpak)).
+			Default(systems.GameCubeID, platform.ARM64, tt.installed)
+		if !ok || b.ID != tt.want {
 			t.Errorf("%s: got %q, %v; want %q", name, b.ID, ok, tt.want)
 		}
 	}
-	// It is a default like the catalog's: it runs only the systems its adapter does.
-	if b, ok := NewBuilds(c, found(map[string]string{"dolphin-emu": "/x"})).Default(systems.SwitchID, platform.ARM64); ok {
+	// On x86_64, which has no default: what is installed outside armcade, else nothing to download.
+	if b, ok := NewBuilds(withSystemDolphin, Finder{LookPath: found(map[string]string{"dolphin-emu": "/x"})}).
+		Default(systems.GameCubeID, platform.AMD64, nil); !ok || b.ID != "dolphin-system" {
+		t.Errorf("x86_64, the system has one: got %q, %v", b.ID, ok)
+	}
+	if b, ok := NewBuilds(withSystemDolphin, Finder{LookPath: found(nil)}).
+		Default(systems.GameCubeID, platform.AMD64, nil); ok {
+		t.Errorf("x86_64, nobody has one: got %q", b.ID)
+	}
+	// An external build runs only the systems its adapter does.
+	if b, ok := NewBuilds(dolphinEverywhere(), dolphinFinder(t, true, true)).
+		Default(systems.SwitchID, platform.ARM64, nil); ok {
 		t.Errorf("switch: got %q, want none", b.ID)
+	}
+}
+
+func TestAnotherArmcadeBuildOfTheAdapter(t *testing.T) {
+	c := catalog.Catalog{
+		Emulators: map[string]catalog.Entry{
+			"eden":         {Adapter: "eden", Install: appImageOn(platform.ARM64)},
+			"eden-gcc":     {Adapter: "eden", Install: appImageOn(platform.ARM64)},
+			"eden-nightly": {Adapter: "eden", Install: appImageOn(platform.ARM64)},
+			"eden-system":  {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeSystem, Commands: []string{"eden"}}},
+		},
+		Defaults: map[string]map[platform.Arch]string{"switch": {platform.ARM64: "eden"}},
+	}
+	builds := NewBuilds(c, Finder{LookPath: found(map[string]string{"eden": "/usr/bin/eden"})})
+	tests := map[string]struct {
+		installed map[string]bool
+		want      string
+	}{
+		"only a nightly":             {map[string]bool{"eden-nightly": true}, "eden-nightly"},
+		"the default among them":     {map[string]bool{"eden-nightly": true, "eden": true}, "eden"},
+		"by ID without the default":  {map[string]bool{"eden-nightly": true, "eden-gcc": true}, "eden-gcc"},
+		"none: the system's instead": {nil, "eden-system"},
+	}
+	for name, tt := range tests {
+		if b, ok := builds.Default(systems.SwitchID, platform.ARM64, tt.installed); !ok || b.ID != tt.want {
+			t.Errorf("%s: got %q, %v; want %q", name, b.ID, ok, tt.want)
+		}
+	}
+}
+
+// RetroArch, whoever installed it, does not take PlayStation games from DuckStation: DuckStation is downloaded.
+func TestAFrontendDoesNotTakeOtherSystems(t *testing.T) {
+	c := catalog.Catalog{
+		Emulators: map[string]catalog.Entry{
+			"duckstation":      {Adapter: "duckstation", Install: appImageOn(platform.ARM64)},
+			"retroarch":        {Adapter: "retroarch", Install: appImageOn(platform.ARM64)},
+			"retroarch-system": {Adapter: "retroarch", Install: catalog.Install{Type: catalog.InstallTypeSystem, Commands: []string{"retroarch"}}},
+		},
+		Defaults: map[string]map[platform.Arch]string{"psx": {platform.ARM64: "duckstation"}},
+	}
+	builds := NewBuilds(c, Finder{LookPath: found(map[string]string{"retroarch": "/usr/bin/retroarch"})})
+	if r, _ := builds.Find("retroarch-system"); !r.Runs(systems.PSXID) {
+		t.Fatal("RetroArch runs no PlayStation games: the test proves nothing")
+	}
+	if b, ok := builds.Default(systems.PSXID, platform.ARM64, map[string]bool{"retroarch": true}); !ok || b.ID != "duckstation" {
+		t.Errorf("got %q, %v; want duckstation", b.ID, ok)
+	}
+}
+
+// A system without a default on the device takes what is installed outside armcade, the system's before a Flatpak,
+// else the first build that runs it, downloaded.
+func TestSystemWithoutADefault(t *testing.T) {
+	c, err := catalog.Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	armsx2 := found(map[string]string{"armsx2-qt": "/usr/bin/armsx2-qt"})
+	if b, ok := NewBuilds(c, Finder{LookPath: armsx2}).Default(systems.PS2ID, platform.AMD64, nil); !ok || b.ID != "armsx2-system" {
+		t.Errorf("ps2, the system's ARMSX2: got %q, %v", b.ID, ok)
+	}
+	if b, ok := NewBuilds(c, Finder{}).Default(systems.PS2ID, platform.AMD64, nil); ok {
+		t.Errorf("ps2, nothing: got %q, want none", b.ID)
+	}
+
+	noDefault := dolphinEverywhere()
+	noDefault.Defaults = nil
+	noDefault.Emulators["dolphin"] = catalog.Entry{Adapter: "dolphin", Install: appImageOn(platform.ARM64, platform.AMD64)}
+	tests := map[string]struct {
+		system, flatpak bool
+		want            string
+	}{
+		"both":             {true, true, "dolphin-system"},
+		"only the Flatpak": {false, true, "dolphin-flatpak"},
+		"nothing":          {false, false, "dolphin"}, // the first available, downloaded
+	}
+	for name, tt := range tests {
+		b, ok := NewBuilds(noDefault, dolphinFinder(t, tt.system, tt.flatpak)).
+			Default(systems.GameCubeID, platform.ARM64, nil)
+		if !ok || b.ID != tt.want {
+			t.Errorf("%s: got %q, %v; want %q", name, b.ID, ok, tt.want)
+		}
+	}
+}
+
+// Without a default, a build armcade installed runs a system's games before one installed outside it, and before
+// another of armcade's is downloaded.
+func TestSystemWithoutADefaultTakesArmcadesInstalledBuild(t *testing.T) {
+	c := catalog.Catalog{Emulators: map[string]catalog.Entry{
+		"dolphin":        {Adapter: "dolphin", Install: appImageOn(platform.ARM64)},
+		"dolphin-dev":    {Adapter: "dolphin", Install: appImageOn(platform.ARM64)},
+		"dolphin-system": withSystemDolphin.Emulators["dolphin-system"],
+	}}
+	installed := map[string]bool{"dolphin-dev": true}
+	for name, system := range map[string]bool{"an external one found": true, "nothing external": false} {
+		b, ok := NewBuilds(c, dolphinFinder(t, system, false)).Default(systems.GameCubeID, platform.ARM64, installed)
+		if !ok || b.ID != "dolphin-dev" {
+			t.Errorf("%s: got %q, %v; want dolphin-dev", name, b.ID, ok)
+		}
 	}
 }
 
@@ -120,7 +265,7 @@ func TestEveryAdapterHasASystemBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builds := NewBuilds(c, func(name string) (string, error) { return "/usr/bin/" + name, nil })
+	builds := NewBuilds(c, Finder{LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil }})
 	for _, e := range All() {
 		if b, ok := builds.Find(e.ID() + "-system"); !ok || b.Emulator.ID() != e.ID() || b.Path == "" {
 			t.Errorf("%s: no system build", e.ID())

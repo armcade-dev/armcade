@@ -12,6 +12,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
 
@@ -44,14 +45,16 @@ func (o filesOutput) String() string {
 	return table([]string{"KEY", "REQUIRED", "INSTALLED", "ACCEPTS"}, rows)
 }
 
-// files reports the system files e reads and which are installed; with a core, a frontend's, those it reads.
-func files(env *Env, e emulators.Emulator, core string) (filesOutput, error) {
+// files reports the system files b reads and which it has, in its own folders; with a core, a frontend's, those it
+// reads.
+func files(env *Env, b emulators.Build, core string) (filesOutput, error) {
+	e := b.Emulator
 	out := filesOutput{Emulator: e.ID(), Core: core, Files: []systemFile{}}
 	user, ok := e.(emulators.SystemFilesUser)
 	if !ok {
 		return out, nil
 	}
-	installed, err := env.checker().SystemFiles(e)
+	installed, err := env.checker().SystemFiles(b)
 	if err != nil {
 		return filesOutput{}, err
 	}
@@ -86,11 +89,11 @@ func newFilesListCmd(env *Env) *cobra.Command {
 		Short: "List the system files an emulator reads: their keys, which are required and which it has",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			e, err := env.adapter(cmd.Context(), args[0])
+			b, err := env.target(cmd.Context(), args[0], systems.File{})
 			if err != nil {
 				return err
 			}
-			out, err := files(env, e, core)
+			out, err := files(env, b, core)
 			if err != nil {
 				return err
 			}
@@ -107,10 +110,11 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 		Short: "Install copies of system files where an emulator reads them, each under its key (see files list)",
 		Args:  cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			e, err := env.adapter(cmd.Context(), args[0])
+			b, err := env.target(cmd.Context(), args[0], systems.File{})
 			if err != nil {
 				return err
 			}
+			e, home := b.Emulator, env.homeOf(b)
 			picked, err := parseFiles(e, args[1:])
 			if err != nil {
 				return err
@@ -122,16 +126,16 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 					if err != nil {
 						return err
 					}
-					if err := runner.InstallSystemFileWith(cmd.Context(), env.home(), exe, p.key, p.path); err != nil {
+					if err := runner.InstallSystemFileWith(cmd.Context(), home, exe, p.key, p.path); err != nil {
 						return err
 					}
 					continue
 				}
-				if err := user.InstallSystemFile(env.home(), p.key, p.path); err != nil {
+				if err := user.InstallSystemFile(home, p.key, p.path); err != nil {
 					return err
 				}
 			}
-			out, err := files(env, e, "")
+			out, err := files(env, b, "")
 			if err != nil {
 				return err
 			}

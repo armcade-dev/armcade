@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/ini"
 )
 
@@ -143,5 +144,22 @@ func TestDolphinSignsInOverHTTPAndHardcoreOnByDefault(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(path); strings.Contains(string(data), "HostUrl") {
 		t.Errorf("RetroAchievements.ini after sign-out:\n%s", data)
+	}
+}
+
+// A Flatpak's runtime has the CA certificates armcade's AppImage lacks: Dolphin signs in to its own HTTPS host.
+func TestDolphinFlatpakSignsInOverHTTPS(t *testing.T) {
+	home := Home{Config: t.TempDir(), Install: catalog.InstallTypeFlatpak}
+	path := filepath.Join(home.Config, "dolphin-emu", "RetroAchievements.ini")
+	writeFile(t, path, "[Achievements]\nHostUrl = http://retroachievements.org\n")
+	if err := (Dolphin{}).SetAchievements(home, Achievements{User: "Ana", Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if host, ok := ini.Parse(data).Get("Achievements", "HostUrl"); ok {
+		t.Errorf("HostUrl %q, want none: Dolphin's default, https://retroachievements.org", host)
+	}
+	if s, _ := (Dolphin{}).ReadAchievements(home); s.Account != (Achievements{User: "Ana", Token: "tok"}) || !s.Enabled {
+		t.Errorf("signed in: %+v", s)
 	}
 }

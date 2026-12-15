@@ -15,13 +15,13 @@ import (
 // emulator once.
 type Checker struct {
 	installed emulators.Installations
-	home      emulators.Home           // where emulators keep their config and data
-	problems  map[string][]*errs.Error // build ID → problems
+	homeOf    func(emulators.Build) emulators.Home // where each build keeps its config and data
+	problems  map[string][]*errs.Error             // build ID → problems
 }
 
-// New returns a checker over the installed emulators and their files under home.
-func New(installed emulators.Installations, home emulators.Home) *Checker {
-	return &Checker{installed: installed, home: home, problems: map[string][]*errs.Error{}}
+// New returns a checker over the installed emulators and their files, each build's in homeOf(build).
+func New(installed emulators.Installations, homeOf func(emulators.Build) emulators.Home) *Checker {
+	return &Checker{installed: installed, homeOf: homeOf, problems: map[string][]*errs.Error{}}
 }
 
 // Emulator returns what stops b from running games; empty when it is ready.
@@ -37,7 +37,7 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 		}
 		problems = append(problems, coded)
 	}
-	installed, err := c.SystemFiles(b.Emulator)
+	installed, err := c.SystemFiles(b)
 	if err != nil {
 		return nil, err
 	}
@@ -56,12 +56,12 @@ func (c *Checker) Core(b emulators.Build, core string) ([]*errs.Error, error) {
 		return nil, nil
 	}
 	var problems []*errs.Error
-	if _, ok, err := emulators.CoresOf(f, c.home, c.installed.Store.Arch).Find(core); err != nil {
+	if _, ok, err := emulators.CoresOf(f, c.homeOf(b), c.installed.Store.Arch).Find(core); err != nil {
 		return nil, err
 	} else if !ok {
 		problems = append(problems, emulators.CoreMissing(f, core))
 	}
-	installed, err := c.SystemFiles(b.Emulator)
+	installed, err := c.SystemFiles(b)
 	if err != nil {
 		return nil, err
 	}
@@ -84,13 +84,13 @@ func (c *Checker) Pick(b emulators.Build, core string) ([]*errs.Error, error) {
 	return append(append([]*errs.Error{}, emulator...), cores...), nil
 }
 
-// SystemFiles returns where the adapter e reads each system file installed in its own folders, by key.
-func (c *Checker) SystemFiles(e emulators.Emulator) (map[string]string, error) {
-	user, ok := e.(emulators.SystemFilesUser)
+// SystemFiles returns where b reads each system file installed in its own folders, by key.
+func (c *Checker) SystemFiles(b emulators.Build) (map[string]string, error) {
+	user, ok := b.Emulator.(emulators.SystemFilesUser)
 	if !ok {
 		return nil, nil
 	}
-	return user.InstalledSystemFiles(c.home)
+	return user.InstalledSystemFiles(c.homeOf(b))
 }
 
 // Game returns what stops the game at path from running whatever runs it: a PS3 ISO's missing disc key or an

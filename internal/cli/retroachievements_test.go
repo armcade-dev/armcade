@@ -11,6 +11,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 )
@@ -69,6 +70,39 @@ func TestLoginSignsEveryEmulatorInAndKeepsOnlyTheToken(t *testing.T) {
 	}
 	if r := runEnv(t, raEnv(t, dirs, ""), nil, "ra", "login", "--username", "ana"); r.code != ExitUsage {
 		t.Errorf("no password: code %d, want usage", r.code)
+	}
+}
+
+// The account is the user's: every installation of an emulator is signed in, each in its own config, and the
+// Flatpak of Dolphin over HTTPS, which its runtime's CA certificates reach.
+func TestLoginSignsInEveryBuild(t *testing.T) {
+	dirs := testDirs(t)
+	env := raEnv(t, dirs, "pw")
+	flatpak := withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
+	account := func(home emulators.Home) (string, string) {
+		data, _ := os.ReadFile(filepath.Join(home.Config, "dolphin-emu", "RetroAchievements.ini"))
+		f := ini.Parse(data)
+		user, _ := f.Get("Achievements", "Username")
+		host, _ := f.Get("Achievements", "HostUrl")
+		return user, host
+	}
+	if r := runEnv(t, env, nil, "ra", "login", "--username", "ana"); r.code != ExitOK {
+		t.Fatalf("login: %d %s", r.code, r.stderr)
+	}
+	if user, host := account(env.home()); user != "Ana" || host != "http://retroachievements.org" {
+		t.Errorf("armcade's Dolphin: user %q, host %q; want Ana over HTTP", user, host)
+	}
+	if user, host := account(flatpak); user != "Ana" || host != "" {
+		t.Errorf("the Flatpak: user %q, host %q; want Ana on Dolphin's own HTTPS host", user, host)
+	}
+	if _, err := os.Stat(filepath.Join(flatpak.Config, "ppsspp")); err == nil {
+		t.Error("another emulator's account written into the Flatpak's config")
+	}
+	if r := runEnv(t, env, nil, "ra", "logout"); r.code != ExitOK {
+		t.Fatalf("logout: %d %s", r.code, r.stderr)
+	}
+	if user, _ := account(flatpak); user != "" {
+		t.Errorf("the Flatpak after logout: user %q", user)
 	}
 }
 

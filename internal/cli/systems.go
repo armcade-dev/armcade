@@ -51,9 +51,13 @@ func newSystemsListCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			chosen, err := env.choices(builds)
+			if err != nil {
+				return err
+			}
 			out := systemsOutput{Systems: []systemPick{}}
 			for _, s := range systems.All() {
-				p, err := pickOf(env.choices(builds), s.ID())
+				p, err := pickOf(chosen, s.ID())
 				if err != nil {
 					return err
 				}
@@ -94,7 +98,10 @@ func newSystemsUseCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			chosen := env.choices(builds)
+			chosen, err := env.choices(builds)
+			if err != nil {
+				return err
+			}
 			if reset {
 				err = chosen.ForgetSystem(system)
 			} else {

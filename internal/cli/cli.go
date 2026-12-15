@@ -4,11 +4,13 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -44,8 +46,11 @@ type Env struct {
 	Catalog catalog.Source
 	HTTP    *http.Client
 	Device  device.Source // what device show reads; a fake one in tests
-	// LookPath finds the programs the system installed (exec.LookPath); nil, as in tests, finds none.
+	// LookPath finds the programs the system installed, and the flatpak command that gates Flatpaks (exec.LookPath);
+	// nil, as in tests, finds none.
 	LookPath func(name string) (string, error)
+	// Flatpaks are the Flatpak installations to look in, the user's first; none, as in tests, finds no Flatpak.
+	Flatpaks []emulators.FlatpakRoot
 	// FreeSpace returns the bytes free for a user on the file system holding path; injected so tests fake it.
 	FreeSpace func(path string) (uint64, error)
 	Stdin     io.Reader // secrets (a password) are read from it, never from arguments
@@ -65,49 +70,102 @@ func (e *Env) clock() func() time.Time {
 	return e.Now
 }
 
-// builds returns the emulators the catalog lists.
+// builds returns the emulators the catalog lists. Without a home folder no Flatpak is found: it would have none to
+// keep its files in (emulators.Build.Home).
 func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 	c, err := e.Catalog.Load(ctx)
 	if err != nil {
 		return emulators.Builds{}, err
 	}
-	return emulators.NewBuilds(c, e.LookPath), nil
+	find := emulators.Finder{LookPath: e.LookPath, Flatpaks: e.Flatpaks, Arch: e.Arch}
+	if e.Dirs.Home == "" {
+		find.Flatpaks = nil
+	}
+	return emulators.NewBuilds(c, find), nil
 }
 
-// home returns where emulators keep their own config and data.
+// home returns where armcade's own builds keep their config and data, and the system's.
 func (e *Env) home() emulators.Home {
 	return emulators.Home{Config: e.Dirs.UserConfig, Data: e.Dirs.UserData}
 }
 
-// systems returns every system, reading files with the console keys installed for the emulators.
+// homeOf returns where b keeps its config and data: its own for a Flatpak, else armcade's.
+func (e *Env) homeOf(b emulators.Build) emulators.Home { return b.Home(e.home(), e.Dirs.Home) }
+
+// systems returns every system, reading files with the console keys installed for the emulators: armcade's, else
+// those of a Flatpak build of a Switch emulator, which keeps its own. The catalog is local (catalog.Embedded), so
+// loading it here needs no context; if it fails, only armcade's keys are tried.
 func (e *Env) systems() []systems.System {
-	return systems.With(emulators.SystemKeys(e.home()))
-}
-
-// choices returns the store of what the user chose to run each game and system.
-func (e *Env) choices(builds emulators.Builds) choices.Store {
-	return choices.Store{Games: e.Dirs.Games(), Systems: e.Dirs.Systems(), Builds: builds, Arch: e.Arch}
-}
-
-// adapter returns the adapter named id, or the one running the emulator named id: settings and system files belong
-// to the program, shared by all its builds.
-func (e *Env) adapter(ctx context.Context, id string) (emulators.Emulator, error) {
-	if a, ok := emulators.Find(id); ok {
-		return a, nil
+	homes := []emulators.Home{e.home()}
+	if builds, err := e.builds(context.Background()); err == nil {
+		for _, b := range builds.All() {
+			if h := e.homeOf(b); h != e.home() && b.Runs(systems.SwitchID) {
+				homes = append(homes, h)
+			}
+		}
 	}
+	return systems.With(emulators.SystemKeys(homes...))
+}
+
+// choices returns the store of what the user chose to run each game and system, knowing which of builds armcade
+// installed: what runs a game without a choice depends on it.
+func (e *Env) choices(builds emulators.Builds) (choices.Store, error) {
+	installations := e.installations()
+	installed := map[string]bool{}
+	for _, b := range builds.All() {
+		if !b.Managed() {
+			continue
+		}
+		_, found, err := installations.Installed(b)
+		if err != nil {
+			return choices.Store{}, err
+		}
+		if found {
+			installed[b.ID] = true
+		}
+	}
+	return choices.Store{Games: e.Dirs.Games(), Systems: e.Dirs.Systems(), Builds: builds, Arch: e.Arch,
+		Installed: installed}, nil
+}
+
+// target returns the build whose config and system files emulator names (docs/cli.md): a build's ID names that
+// build; an adapter's name, always the adapter, names its active build, or with none installed the adapter alone
+// (no ID), in armcade's Home. With game, the build that runs it, which emulator must name or be the adapter of.
+func (e *Env) target(ctx context.Context, emulator string, game systems.File) (emulators.Build, error) {
 	builds, err := e.builds(ctx)
 	if err != nil {
-		return nil, err
+		return emulators.Build{}, err
 	}
-	if b, ok := builds.Find(id); ok {
-		return b.Emulator, nil
+	chosen, err := e.choices(builds)
+	if err != nil {
+		return emulators.Build{}, err
 	}
-	return nil, errs.NotFoundOf("emulator", id)
+	var named emulators.Build
+	if a, ok := emulators.Find(emulator); ok {
+		if named, ok = builds.Active(a.ID(), chosen.Installed); !ok {
+			named = emulators.Build{Emulator: a}
+		}
+	} else if named, ok = builds.Find(emulator); !ok {
+		return emulators.Build{}, errs.NotFoundOf("emulator", emulator)
+	}
+	if game.Path == "" {
+		return named, nil
+	}
+	pick, ok, err := chosen.Pick(game.Path, game.System)
+	switch {
+	case err != nil:
+		return emulators.Build{}, err
+	case !ok || !runsSystem(named.Emulator, game.System): // nothing runs it, or not this one: the caller says so
+		return named, nil
+	case pick.Build.ID == emulator || pick.Build.Emulator.ID() == emulator:
+		return pick.Build, nil
+	}
+	return emulators.Build{}, errs.UsageOf(fmt.Sprintf("--emulator %s, but %s runs the game", emulator, pick.Build.ID))
 }
 
 // checker returns a checker of what stops emulators and games from running, for one command.
 func (e *Env) checker() *check.Checker {
-	return check.New(e.installations(), e.home())
+	return check.New(e.installations(), e.homeOf)
 }
 
 // installations returns what is on the device of each build.
@@ -146,6 +204,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return ExitError
 	}
 	env.Dirs = dirs
+	env.Flatpaks = []emulators.FlatpakRoot{{Dir: filepath.Join(dirs.UserData, "flatpak")}, {Dir: "/var/lib/flatpak", System: true}}
 	// Commands stop on Ctrl-C or SIGTERM: a download in progress is cancelled and its partial file removed.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

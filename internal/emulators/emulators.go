@@ -71,7 +71,7 @@ type BIOSBooter interface {
 // LaunchRequest is everything an adapter may need to build its command; new needs (settings, device info) are
 // new fields, not new parameters.
 type LaunchRequest struct {
-	Executable string // the emulator's AppImage
+	Executable string // the emulator's AppImage; for a Flatpak build the flatpak command, which Build.Wrap replaces
 	Game       string // absolute path of the game file
 	Arch       platform.Arch
 	Core       string // a frontend's: the file of the libretro core it loads
@@ -93,7 +93,7 @@ func qtScale(r LaunchRequest) []string {
 
 // Command is a process to exec.
 type Command struct {
-	Args []string // Args[0] is the executable
+	Args []string // Args[0] is the executable; for a Flatpak build Build.Wrap replaces it
 	Env  []string // "KEY=value" added to the caller's environment
 }
 
@@ -188,9 +188,21 @@ type SystemFileRunner interface {
 const SwitchProdKeys = "prod_keys"
 
 // SystemKeys returns the console keys installed for the emulators, so games can be identified by content: the
-// Switch header key from the first prod.keys found. A missing or unreadable file only leaves a key out.
-func SystemKeys(home Home) systems.Keys {
+// Switch header key from the first prod.keys found, looking in homes in order. A missing or unreadable file only
+// leaves a key out.
+func SystemKeys(homes ...Home) systems.Keys {
 	var keys systems.Keys
+	for _, home := range homes {
+		if k, ok := switchHeaderKey(home); ok {
+			keys.SwitchHeader = &k
+			return keys
+		}
+	}
+	return keys
+}
+
+// switchHeaderKey returns the header key of the first prod.keys the Switch emulators have in home.
+func switchHeaderKey(home Home) (switchfs.HeaderKey, bool) {
 	for _, e := range All() {
 		user, ok := e.(SystemFilesUser)
 		if !ok || !slices.Contains(e.Systems(), systems.SwitchID) {
@@ -205,11 +217,10 @@ func SystemKeys(home Home) systems.Keys {
 			continue
 		}
 		if k, ok := switchfs.ParseHeaderKey(data); ok {
-			keys.SwitchHeader = &k
-			return keys
+			return k, true
 		}
 	}
-	return keys
+	return switchfs.HeaderKey{}, false
 }
 
 // MissingSystemFiles returns a system_files_missing problem when installed lacks a file e requires, else nil.

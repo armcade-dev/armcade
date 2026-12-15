@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
 )
@@ -30,6 +31,36 @@ func TestDuckStationRunsUnattendedInItsOwnDataFolder(t *testing.T) {
 		"[AutoUpdater]\nCheckAtStartup=false"} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("settings.ini lacks %q:\n%s", want, data)
+		}
+	}
+}
+
+// The Flatpak's sandbox sets XDG_CONFIG_HOME, so its DuckStation keeps everything in its config folder.
+func TestDuckStationFlatpakKeepsItsDataInItsConfigFolder(t *testing.T) {
+	bios := filepath.Join(t.TempDir(), "scph5502.bin")
+	writeFile(t, bios, strings.Repeat("\x00", 512<<10))
+	for name, home := range map[string]Home{
+		"armcade's": {Config: t.TempDir(), Data: t.TempDir()},
+		"Flatpak":   {Config: t.TempDir(), Data: t.TempDir(), Install: catalog.InstallTypeFlatpak},
+	} {
+		root := filepath.Join(home.Data, "duckstation")
+		if home.Install == catalog.InstallTypeFlatpak {
+			root = filepath.Join(home.Config, "duckstation")
+		}
+		if err := (DuckStation{}).Prepare(home); err != nil {
+			t.Fatal(err)
+		}
+		if err := (DuckStation{}).InstallSystemFile(home, "bios", bios); err != nil {
+			t.Fatal(err)
+		}
+		if err := (DuckStation{}).ApplySettings(home, Place{Game: "psx:SCUS-94426"},
+			map[string]string{config.RenderScale: "4"}); err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range []string{"settings.ini", "bios/scph5502.bin", "gamesettings/SCUS-94426.ini"} {
+			if _, err := os.Stat(filepath.Join(root, file)); err != nil {
+				t.Errorf("%s DuckStation: %s not in %s: %v", name, file, root, err)
+			}
 		}
 	}
 }

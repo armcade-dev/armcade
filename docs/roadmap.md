@@ -118,8 +118,10 @@ running tells the player whether a game has achievements and which dump to look 
 Armada Emulation (ArmadaOS' Decky plugin) installs emulators too: Flatpaks and AppImages in `~/Applications`. Armcade
 runs them without managing them, as it does system builds.
 
-- [ ] Flatpak builds (`<name>-flatpak`, by ref: `org.libretro.RetroArch`), run with `flatpak run`; install, update
-  and remove are the other tool's (`emulator_unmanaged`).
+- [x] Flatpak builds (`<name>-flatpak`, by app ID) of Dolphin, PPSSPP, melonDS, Azahar, Eden and DuckStation, found
+  by their deploy and run with `flatpak run`; install, update and remove are the other tool's (`emulator_unmanaged`).
+  Not RetroArch (its cores) nor RPCS3 (its firmware install runs outside `run`).
+- [ ] Installing Flatpaks from armcade. Not planned until an emulator needs it.
 - [ ] AppImages in `~/Applications` as external builds, by the names Armada Emulation installs them under
   (`Cemu.AppImage`, `melonDS.AppImage`); version unknown, as for system builds.
 - [ ] A marker both tools read saying who manages an emulator, so each shows the other's as such.

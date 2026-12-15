@@ -21,14 +21,14 @@ func testStore(t *testing.T) Store {
 		Emulators: map[string]catalog.Entry{
 			"eden":         {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
 			"eden-nightly": {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
-			"eden-x86":     {Adapter: "eden"}, // built for no architecture this test runs on
+			"eden-x86":     {Adapter: "eden", Install: catalog.Install{Type: catalog.InstallTypeAppImage}}, // built for no architecture this test runs on
 			// RetroArch's builds: snes9x, then bsnes, for snes games.
 			"frontend":         {Adapter: "retroarch", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
 			"frontend-nightly": {Adapter: "retroarch", Install: catalog.Install{Type: catalog.InstallTypeAppImage, Origins: everywhere}},
 		},
 		Defaults: map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"},
 			"snes": {platform.Current(): "frontend"}},
-	}, nil)
+	}, emulators.Finder{})
 	root := t.TempDir()
 	return Store{Games: filepath.Join(root, "games"), Systems: filepath.Join(root, "systems"), Builds: builds,
 		Arch: platform.Current()}
@@ -64,6 +64,15 @@ func TestPick(t *testing.T) {
 		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 			t.Errorf("forgetting leaves %v", entries)
 		}
+	}
+}
+
+// Without a choice, the build of the default's emulator armcade installed runs a system's games.
+func TestSystemPickTakesTheInstalledBuild(t *testing.T) {
+	s := testStore(t)
+	s.Installed = map[string]bool{"eden-nightly": true}
+	if p, ok, err := s.SystemPick(systems.SwitchID); err != nil || !ok || p.Build.ID != "eden-nightly" || p.Source != SourceDefault {
+		t.Errorf("got %+v, %v, %v; want eden-nightly (default)", p, ok, err)
 	}
 }
 

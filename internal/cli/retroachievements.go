@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -39,9 +40,14 @@ func achievementsUsers() map[string]emulators.AchievementsUser {
 	return users
 }
 
-// signIn writes a into every emulator that supports RetroAchievements (a zero a signs them out), installed or not:
-// one installed later finds it there. It returns their IDs.
-func (e *Env) signIn(a emulators.Achievements) ([]string, error) {
+// signIn writes a into every emulator that supports RetroAchievements (a zero a signs them out), installed or not,
+// in armcade's config: one installed later finds it there; and into the config of every build found that keeps its
+// own (a Flatpak), as the account is the user's. It returns the emulators' IDs.
+func (e *Env) signIn(ctx context.Context, a emulators.Achievements) ([]string, error) {
+	builds, err := e.builds(ctx)
+	if err != nil {
+		return nil, err
+	}
 	ids := []string{}
 	users := achievementsUsers()
 	for _, id := range slices.Sorted(maps.Keys(users)) {
@@ -50,14 +56,23 @@ func (e *Env) signIn(a emulators.Achievements) ([]string, error) {
 		}
 		ids = append(ids, id)
 	}
+	for _, b := range builds.All() {
+		u, ok := users[b.Emulator.ID()]
+		if home := e.homeOf(b); ok && home != e.home() {
+			if err := u.SetAchievements(home, a); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return ids, nil
 }
 
 // prepare writes, before a run, what the build's emulator needs to run the game unattended (emulators.Preparer),
 // and the RetroAchievements account armcade holds when the emulator lost it (one signs out after a refused login).
 func (e *Env) prepare(b emulators.Build) error {
+	home := e.homeOf(b)
 	if p, ok := b.Emulator.(emulators.Preparer); ok {
-		if err := p.Prepare(e.home()); err != nil {
+		if err := p.Prepare(home); err != nil {
 			return err
 		}
 	}
@@ -69,11 +84,11 @@ func (e *Env) prepare(b emulators.Build) error {
 	if err != nil || !found {
 		return err
 	}
-	held, err := u.ReadAchievements(e.home())
+	held, err := u.ReadAchievements(home)
 	if err != nil || held.Account == (emulators.Achievements{User: a.User, Token: a.Token}) {
 		return err
 	}
-	return u.SetAchievements(e.home(), emulators.Achievements{User: a.User, Token: a.Token})
+	return u.SetAchievements(home, emulators.Achievements{User: a.User, Token: a.Token})
 }
 
 type raLoginOutput struct {
@@ -103,7 +118,7 @@ func newRALoginCmd(env *Env) *cobra.Command {
 			if err := retroachievements.Save(env.Dirs.Secrets(), a); err != nil {
 				return err
 			}
-			ids, err := env.signIn(emulators.Achievements{User: a.User, Token: a.Token})
+			ids, err := env.signIn(cmd.Context(), emulators.Achievements{User: a.User, Token: a.Token})
 			if err != nil {
 				return err
 			}
@@ -165,6 +180,14 @@ func newRAStatusCmd(env *Env) *cobra.Command {
 		Short: "Show the account, its points, and which emulators are signed in to it, with achievements and hardcore",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			builds, err := env.builds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			chosen, err := env.choices(builds)
+			if err != nil {
+				return err
+			}
 			a, found, err := retroachievements.Load(env.Dirs.Secrets())
 			if err != nil {
 				return err
@@ -181,7 +204,11 @@ func newRAStatusCmd(env *Env) *cobra.Command {
 			}
 			users := achievementsUsers()
 			for _, id := range slices.Sorted(maps.Keys(users)) {
-				held, err := users[id].ReadAchievements(env.home())
+				home := env.home() // the active build's, or armcade's for an emulator none of whose builds is installed
+				if b, ok := builds.Active(id, chosen.Installed); ok {
+					home = env.homeOf(b)
+				}
+				held, err := users[id].ReadAchievements(home)
 				if err != nil {
 					return err
 				}
@@ -205,8 +232,8 @@ func newRALogoutCmd(env *Env) *cobra.Command {
 		Use:   "logout",
 		Short: "Sign every supporting emulator out and forget the account",
 		Args:  cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
-			ids, err := env.signIn(emulators.Achievements{})
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ids, err := env.signIn(cmd.Context(), emulators.Achievements{})
 			if err != nil {
 				return err
 			}

@@ -49,7 +49,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 |---|---|
 | **Library** | Recognises each game by its content, not its name or folder, and gives it a clean title. The plugin adds it to Steam, with artwork from [SteamGridDB](https://www.steamgriddb.com/) (an API key of your own). |
 | **Launch** | Every game starts with `armcade run <path>`: it checks the game, its emulator and the system files, installs the emulator (and core) when missing, then hands over. Shortcuts keep working without the plugin. |
-| **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system installed. |
+| **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system or a Flatpak installed. |
 | **Defaults** | Player 1 on Steam's controller, fullscreen, no dialog a controller cannot answer. |
 | **Settings** | In plain words, per emulator and per game: resolution, aspect ratio, widescreen, language, region. |
 | **RetroAchievements** | Sign in once; every emulator that supports it uses the account. |

@@ -293,6 +293,39 @@ func TestGamesListIdentifiesXCIsWithTheInstalledKeys(t *testing.T) {
 	}
 }
 
+func TestGamesListReadsKeysFromAFlatpakEden(t *testing.T) {
+	roms := t.TempDir()
+	xci := systemstest.XCI(systemstest.Entry{Name: "a.cnmt.nca", Data: systemstest.NCA(switchfs.Meta, 0x0100152000022000)})
+	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe.xci"), string(xci))
+	identity := func(env *Env) string {
+		t.Helper()
+		return listGames(t, runEnv(t, env, nil, "--json", "games", "list", "--long", roms).stdout)[0].Identity
+	}
+	keysIn := func(home emulators.Home, content string) {
+		write(t, filepath.Join(home.Data, "eden", "keys", "prod.keys"), content)
+	}
+	setup := func() (*Env, emulators.Home) {
+		env := testEnv(testDirs(t))
+		return env, withFlatpak(t, env, "eden-flatpak", "eden", "dev.eden_emu.eden")
+	}
+
+	env, flatpak := setup()
+	if id := identity(env); id != "" {
+		t.Errorf("no keys anywhere: identity %q, want none", id)
+	}
+	keysIn(flatpak, systemstest.ProdKeys())
+	if id := identity(env); id != "switch:0100152000022000" {
+		t.Errorf("keys only in the Flatpak: identity %q", id)
+	}
+
+	env, flatpak = setup()
+	keysIn(env.home(), systemstest.ProdKeys())
+	keysIn(flatpak, "header_key = 0000000000000000000000000000000000000000000000000000000000000000\n")
+	if id := identity(env); id != "switch:0100152000022000" {
+		t.Errorf("keys in both: identity %q, want armcade's keys used", id)
+	}
+}
+
 func TestGamesShow(t *testing.T) {
 	dirs := testDirs(t)
 	roms := gameDir(t)
@@ -473,7 +506,7 @@ func TestGamesListSystemFiltersCandidates(t *testing.T) {
 
 func TestAnnotateReportsASystemWithoutAnEmulator(t *testing.T) {
 	dir := t.TempDir()
-	chosen := choices.Store{Games: dir, Systems: dir, Builds: emulators.NewBuilds(catalog.Catalog{}, nil),
+	chosen := choices.Store{Games: dir, Systems: dir, Builds: emulators.NewBuilds(catalog.Catalog{}, emulators.Finder{}),
 		Arch: platform.Current()}
 	out, err := annotate(games.Game{Path: "/roms/Patapon.iso", System: systems.PSPID}, testEnv(testDirs(t)).checker(),
 		chosen)
@@ -718,4 +751,48 @@ func TestGamesListStopsWhenCancelled(t *testing.T) {
 			t.Errorf("%s: %d goroutines before, %d after", long, before, after)
 		}
 	}
+}
+
+// A game's settings are in the config of the build that runs it: its pick, which --emulator must name.
+func TestGameConfigGoesToTheBuildRunningIt(t *testing.T) {
+	env := systemDolphinEnv(t) // the system's Dolphin, armcade's base config, runs GameCube games by default
+	flatpak := withFlatpak(t, env, "dolphin-flatpak", "dolphin", "org.DolphinEmu.dolphin-emu")
+	game := gameCubeGame(t)
+	gameFile := func(home emulators.Home) string {
+		return filepath.Join(home.Data, "dolphin-emu", "GameSettings", "GLMP01.ini")
+	}
+	set := func(emulator, scale string) result {
+		return runEnv(t, env, nil, "--json", "config", "set", "--emulator", emulator, "--game", game, "render_scale", scale)
+	}
+	if r := set("dolphin", "2"); r.code != ExitOK || !exists(gameFile(env.home())) || exists(gameFile(flatpak)) {
+		t.Fatalf("by default: code %d, stdout %q; want the system Dolphin's file only", r.code, r.stdout)
+	}
+	if r := runEnv(t, env, nil, "games", "use", game, "dolphin-flatpak"); r.code != ExitOK {
+		t.Fatalf("games use: %q", r.stderr)
+	}
+	for _, emulator := range []string{"dolphin", "dolphin-flatpak"} {
+		if err := os.RemoveAll(flatpak.Data); err != nil {
+			t.Fatal(err)
+		}
+		if r := set(emulator, "3"); r.code != ExitOK || !exists(gameFile(flatpak)) {
+			t.Errorf("--emulator %s: code %d, stdout %q; want the Flatpak's file", emulator, r.code, r.stdout)
+		}
+	}
+	if d := decode(t, set("dolphin-dev", "3").stdout); d.Error == nil || d.Error.Code != errs.CodeUsage {
+		t.Errorf("--emulator dolphin-dev for a game the Flatpak runs: %+v, want %s", d.Error, errs.CodeUsage)
+	}
+	var show gameShowOutput
+	if err := jsonData(t, runEnv(t, env, nil, "--json", "games", "show", game), &show); err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(show.Settings, func(v config.Value) bool { return v.Key == config.RenderScale }); i < 0 ||
+		show.Settings[i].Value != "3" || show.Settings[i].From != config.SourceGame {
+		t.Errorf("games show: %+v, want the Flatpak's render_scale 3", show.Settings)
+	}
+}
+
+// exists tells whether path is there.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

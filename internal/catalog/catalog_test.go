@@ -1,7 +1,10 @@
 package catalog
 
 import (
+	"maps"
+	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -183,8 +186,66 @@ func TestEmbeddedBuildsInstallAsTheirTypeSays(t *testing.T) {
 			if len(i.Commands) == 0 || len(i.Origins) != 0 || i.Run != "" || !strings.HasSuffix(id, "-system") {
 				t.Errorf("%s: a system build is named -system and has only commands: %+v", id, i)
 			}
+		case InstallTypeFlatpak:
+			if i.AppID == "" || len(i.Origins) != 0 || len(i.Commands) != 0 || !strings.HasSuffix(id, "-flatpak") {
+				t.Errorf("%s: a Flatpak build is named -flatpak and has only an app ID: %+v", id, i)
+			}
 		default:
 			t.Errorf("%s: install type %q", id, i.Type)
 		}
+	}
+}
+
+// A wrong app ID is a Flatpak never found on a device: pin each embedded Flatpak entry.
+func TestEmbeddedFlatpakBuilds(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]Entry{
+		"dolphin-flatpak": {Adapter: "dolphin", Name: "Dolphin (Flatpak)", Install: Install{AppID: "org.DolphinEmu.dolphin-emu"}},
+		"ppsspp-flatpak":  {Adapter: "ppsspp", Name: "PPSSPP (Flatpak)", Install: Install{AppID: "org.ppsspp.PPSSPP"}},
+		"melonds-flatpak": {Adapter: "melonds", Name: "melonDS (Flatpak)", Install: Install{AppID: "net.kuribo64.melonDS"}},
+		"azahar-flatpak":  {Adapter: "azahar", Name: "Azahar (Flatpak)", Install: Install{AppID: "org.azahar_emu.Azahar"}},
+		"eden-flatpak":    {Adapter: "eden", Name: "Eden (Flatpak)", Install: Install{AppID: "dev.eden_emu.eden"}},
+		"duckstation-flatpak": {Adapter: "duckstation", Name: "DuckStation (Flatpak)",
+			Install: Install{AppID: "org.duckstation.DuckStation"}},
+	} {
+		got := c.Emulators[id]
+		if got.Adapter != want.Adapter || got.Name != want.Name || got.Install.AppID != want.Install.AppID ||
+			got.Install.Type != InstallTypeFlatpak {
+			t.Errorf("%s = %+v, want %+v", id, got, want)
+		}
+	}
+}
+
+func TestParseReadsAFlatpakBuild(t *testing.T) {
+	c, err := Parse([]byte(`{"schema_version": 1, "emulators": {"dolphin-flatpak": {"adapter": "dolphin",
+		"install": {"type": "flatpak", "app_id": "org.DolphinEmu.dolphin-emu"}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := c.Emulators["dolphin-flatpak"]
+	if e.Install.Type != InstallTypeFlatpak || e.Install.AppID != "org.DolphinEmu.dolphin-emu" {
+		t.Errorf("install = %+v", e.Install)
+	}
+	if _, ok := e.Origin(platform.ARM64); ok {
+		t.Error("a flatpak build has an origin")
+	}
+}
+
+// The build IDs are what users' configs and games name: dropping or renaming one breaks them.
+func TestBuildIDsAreStable(t *testing.T) {
+	want, err := os.ReadFile("testdata/build-ids.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := slices.Sorted(maps.Keys(c.Emulators))
+	if strings.Join(got, "\n")+"\n" != string(want) {
+		t.Errorf("build IDs = %v, want those of testdata/build-ids.txt", got)
 	}
 }

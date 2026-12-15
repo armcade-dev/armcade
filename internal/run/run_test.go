@@ -64,15 +64,16 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	builds := emulators.NewBuilds(catalog.Catalog{
 		Emulators: map[string]catalog.Entry{"eden": eden.Entry},
 		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
-	}, nil)
-	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch}
+	}, emulators.Finder{})
+	chosen := choices.Store{Games: dirs.Games(), Systems: dirs.Systems(), Builds: builds, Arch: store.Arch,
+		Installed: map[string]bool{"eden": installEden}}
 	calls := &[]execCall{}
 	return fixture{
 		chosen: chosen,
 		runner: Runner{
 			Systems: systems.All(), Pick: chosen.PickFor(), PickSystem: chosen.SystemPick,
 			Check: noProblems, Emulators: emulators.NewInstallations(store), Arch: store.Arch,
-			Now: clock, Logs: dirs.Logs(),
+			Now: clock, Logs: dirs.Logs(), HomeOf: func(emulators.Build) emulators.Home { return emulators.Home{} },
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
 				"VK_LOADER_DRIVERS_DISABLE=old"},
 			Exec: func(argv0 string, argv, envv []string) error {
@@ -484,13 +485,19 @@ func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 	game := filepath.Join(filepath.Dir(f.game), "Crash.iso")
 	write(t, game, systemstest.PSXDisc("SCUS_944.26"))
 	f.chosen.Builds = emulators.NewBuilds(catalog.Catalog{Emulators: map[string]catalog.Entry{"retroarch": retroarch.Entry},
-		Defaults: map[string]map[platform.Arch]string{"psx": {platform.Current(): "retroarch"}}}, nil)
+		Defaults: map[string]map[platform.Arch]string{"psx": {platform.Current(): "retroarch"}}}, emulators.Finder{})
 	if err := f.chosen.UseForSystem("psx", choices.Choice{Emulator: "retroarch", Core: "pcsx_rearmed"}); err != nil {
 		t.Fatal(err)
 	}
 	f.runner.Pick = f.chosen.PickFor()
-	f.runner.Home = emulators.Home{Config: "/cfg", Data: t.TempDir()}
-	cores := emulators.CoresOf(emulators.RetroArch{}, f.runner.Home, store.Arch)
+	home := emulators.Home{Config: "/cfg", Data: t.TempDir()}
+	f.runner.HomeOf = func(b emulators.Build) emulators.Home { // the core is where the build that runs keeps it
+		if b.ID == "retroarch" {
+			return home
+		}
+		return emulators.Home{}
+	}
+	cores := emulators.CoresOf(emulators.RetroArch{}, home, store.Arch)
 	var installed []string
 	f.runner.InstallCore = func(b emulators.Build, core string) error {
 		installed = append(installed, b.ID+"/"+core)
@@ -534,7 +541,7 @@ func TestRunGivesTheEmulatorAFolderGamesMarker(t *testing.T) {
 	builds := emulators.NewBuilds(catalog.Catalog{
 		Emulators: map[string]catalog.Entry{"xenia-edge": xenia.Entry},
 		Defaults:  map[string]map[platform.Arch]string{"xbox360": {platform.Current(): "xenia-edge"}},
-	}, nil)
+	}, emulators.Finder{})
 	f.chosen.Builds = builds
 	f.runner.Pick = f.chosen.PickFor()
 	f.runner.PickSystem = f.chosen.SystemPick
@@ -546,5 +553,61 @@ func TestRunGivesTheEmulatorAFolderGamesMarker(t *testing.T) {
 	}
 	if len(*f.calls) != 1 || !slices.Contains((*f.calls)[0].argv, xex) {
 		t.Errorf("exec %+v, want %s among its arguments", *f.calls, xex)
+	}
+}
+
+// A Flatpak runs through flatpak run, with the game's folder (a folder game's own) read-only; its interface and BIOS
+// menu expose nothing.
+func TestRunWrapsAFlatpakBuild(t *testing.T) {
+	f := newFixture(t, false, nil)
+	const appID = "org.DolphinEmu.dolphin-emu"
+	arch := string(platform.Current())
+	root := t.TempDir()
+	app := filepath.Join(root, "app", appID)
+	if err := os.MkdirAll(filepath.Join(app, arch, "stable", "abc123", "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		filepath.Join(app, "current"):                filepath.Join(arch, "stable"),
+		filepath.Join(app, arch, "stable", "active"): "abc123",
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	builds := emulators.NewBuilds(catalog.Catalog{Emulators: map[string]catalog.Entry{"dolphin-flatpak": {
+		Adapter: "dolphin", Name: "Dolphin (Flatpak)", Install: catalog.Install{Type: catalog.InstallTypeFlatpak, AppID: appID}}}},
+		emulators.Finder{LookPath: func(string) (string, error) { return "/usr/bin/flatpak", nil },
+			Flatpaks: []emulators.FlatpakRoot{{Dir: root}}, Arch: platform.Current()})
+	dolphin, ok := builds.Find("dolphin-flatpak")
+	if !ok {
+		t.Fatal("Flatpak not found")
+	}
+	gameDir, err := filepath.EvalSymlinks(t.TempDir()) // the game is recorded by its real path
+	if err != nil {
+		t.Fatal(err)
+	}
+	game := filepath.Join(gameDir, "Luigi's Mansion (Europe).iso")
+	write(t, game, systemstest.Disc("GLMP01", false))
+	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) { return choices.Pick{Build: dolphin}, true, nil }
+	f.runner.PickSystem = func(systems.ID) (choices.Pick, bool, error) { return choices.Pick{Build: dolphin}, true, nil }
+
+	if err := f.runner.Run(game); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/usr/bin/flatpak", "run", "--user", "--arch=" + arch, "--branch=stable",
+		"--filesystem=" + gameDir + ":ro", appID, "-b"}
+	if len(*f.calls) != 1 || (*f.calls)[0].argv0 != "/usr/bin/flatpak" ||
+		!slices.Equal((*f.calls)[0].argv[:len(want)], want) || !slices.Contains((*f.calls)[0].argv, game) {
+		t.Fatalf("exec %+v, want %q ... %s", *f.calls, want, game)
+	}
+
+	plan, err := f.runner.PlanEmulator(dolphin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := []string{"/usr/bin/flatpak", "run", "--user", "--arch=" + arch, "--branch=stable", appID}
+	if !slices.Equal(plan.Args[:len(open)], open) {
+		t.Errorf("open: %q, want it to start %q, nothing exposed", plan.Args, open)
 	}
 }

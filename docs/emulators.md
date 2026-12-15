@@ -54,7 +54,7 @@ What the user picks is one name, an emulator: a **build** of a program (`eden`, 
 `eden-nightly-gcc`, later `dolphin` and `dolphin-dev`). One decision, never a program plus a channel. Each build is
 a catalog entry naming the **adapter** that runs it, the Go code of its program:
 
-| Belongs to the build (what is picked) | Belongs to the adapter (what its builds share) |
+| Belongs to the build (what is picked) | Belongs to the adapter (what its builds share; a Flatpak build has its own config and data, below) |
 |---|---|
 | Install, update, remove; its one version on disk | Config files, per-game files, saves |
 | Where releases come from, per arch; `update` follows only that source, so it never moves to another channel | System files and where they go |
@@ -62,39 +62,82 @@ a catalog entry naming the **adapter** that runs it, the Go code of its program:
 
 So a new build (a nightly, another compiler) is catalog data; only a new program needs an adapter. `config` and
 `emulators files` take a build or an adapter name and answer for the adapter (`"emulator": "eden"`): setting the
-language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`.
+language of `eden-nightly` sets Eden's, as every Eden build reads the same `qt-config.ini`. A Flatpak build is the
+exception: it has its own config (below), and `--emulator <build ID>` answers for that installation.
 
-### System emulators
+### Emulators installed outside armcade
 
-An emulator the distribution installed (pacman, apt) is a build too, `<name>-system`, with the adapter of its
-program: `dolphin-system` beside `dolphin` and `dolphin-dev`. Its catalog entry names no releases, only the
-commands a package may install it as:
+An emulator the distribution installed (pacman, apt) or the user installed as a Flatpak is a build too, with the
+adapter of its program: `dolphin-system` and `dolphin-flatpak` beside `dolphin` and `dolphin-dev`. Armcade says how a
+build is installed, not who installed it: it finds the deploy, whatever tool made it. Its catalog entry names no
+releases, only how to find it:
 
 ```json
 "dolphin-system": {
   "adapter": "dolphin",
   "name": "Dolphin (system)",
   "install": {"type": "system", "commands": ["dolphin-emu"]}
+},
+"dolphin-flatpak": {
+  "adapter": "dolphin",
+  "name": "Dolphin (Flatpak)",
+  "install": {"type": "flatpak", "app_id": "org.DolphinEmu.dolphin-emu"}
 }
 ```
 
-| Piece | How |
-|---|---|
-| Exists | Only while one of its `commands` is in `PATH` (the first found is what runs). Otherwise it is not a build at all: not listed, and a choice naming it is skipped like any choice of a gone emulator |
-| Listed | `emulators list` gives it `"install": "system"`, `installed: true` and the version `system`, dated as its program: the package manager knows the real one, armcade does not ask |
-| Default | It runs its systems' games when nothing is chosen, before the catalog's default: it is there already, nothing is downloaded. Another build runs them once chosen (`systems use gc dolphin`); installing one does not choose it |
-| Install, update, remove | The package manager's: these fail with `emulator_unmanaged`, and `emulators update` with no name leaves it out. The builds armcade installs stay installable beside it |
-| First run | A build armcade installs gets `controller steam` and its adapter's defaults on its first install. This one is never installed, so `run` sets them before its first run and leaves a marker, `emulators/<name>/adopted`: a controller unset afterwards stays unset |
-| Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage |
-| Which | Every program has one: whatever the system installed can be used. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official ones are AppImages, which refuse to start from elsewhere): it is `exec`ed like any other, not mounted |
+| Piece | System | Flatpak |
+|---|---|---|
+| Exists | Only while one of its `commands` is in `PATH` (the first found runs) | Only while `flatpak` is in `PATH`, a home folder is known and its app ID is deployed for the device's arch, in the user's installation (`~/.local/share/flatpak`) or else the system's (`/var/lib/flatpak`) |
+| Not found | Not a build at all: not listed, and a choice naming it is skipped like any choice of a gone emulator | The same |
+| Listed | `"install": "system"`, `installed: true`, version `system`, dated as its program: the package manager knows the real one | `"install": "flatpak"`, `installed: true`; version the first `<release>` of its metainfo, else the first 12 characters of the deployed commit; dated as that commit was installed; its icon the one it exports to the desktop, scalable, else the largest |
+| Config, system files | The adapter's, so unchanged: a system Dolphin reads the same `~/.config/dolphin-emu` as its AppImage | Its own, in `~/.var/app/<app ID>/config` and `data` (see below) |
+| Which | Every program has one. Tried with the packages of Dolphin, PPSSPP and Azahar; the others' commands are the names their builds install, not yet tried. A DuckStation in `PATH` is someone's own build (official AppImages refuse to start from elsewhere): it is `exec`ed like any other, not mounted | Dolphin, PPSSPP, melonDS, Azahar, Eden and DuckStation: the programs with a Flathub build for aarch64 that armcade runs |
 
-A distribution's version may be older or newer than the config keys the adapter writes: the same risk as an
-upstream changing its config format, more likely here.
+Neither is managed: install, update and remove are the package manager's or Flatpak's, and fail with
+`emulator_unmanaged` (its `install` param says which); `emulators update` with no name leaves them out. The builds
+armcade installs stay installable beside them. Armcade does not install Flatpaks (`docs/roadmap.md`, section 7).
 
-What runs a game: its own choice (`games use <path> <emulator>`), else its system's
-(`systems use <system> <emulator>`), else an emulator the system installed, else the catalog's default for the
-system on the device's arch (`games list` says which in `emulator_choice`: `game`, `system` or `default`). A choice
-whose emulator is gone or not built for the device is skipped.
+Both are defaults only where armcade installed no build of their program: they are there already, nothing is
+downloaded. Installing armcade's build (`emulators install dolphin`) makes that one run their systems' games from
+then on.
+
+Each build keeps its config and data where it reads them, its `Home`: the builds armcade or the system installed
+share `~/.config` and `~/.local/share`; a Flatpak has its own, `~/.var/app/<app ID>/config` and `data`, where its
+sandbox points `XDG_CONFIG_HOME` and `XDG_DATA_HOME` (off `$HOME`: without a home folder no Flatpak is found). As on
+the desktop, two installations are two emulators and armcade does not sync them: settings, system files and the
+first-run setup go to the build in use (the one that runs; `--emulator <build>` names one, the program's name its
+active build), the RetroAchievements account to every one.
+
+First run: a build armcade installs gets `controller steam` and its adapter's defaults on its first install. One
+installed outside is never installed by armcade, so `run` sets them before its first run and leaves a marker: a
+controller unset afterwards stays unset. The system build's is `emulators/<name>/adopted`; a Flatpak's is
+`.armcade-adopted` in its own config, so one removed with its data and installed again is set up again.
+
+A Flatpak runs as `flatpak run --system|--user --arch=<arch> --branch=<branch> <app ID>`, the deploy found. A game
+run gives it the game's folder, read-only, as armcade treats the collection (`--filesystem=<folder>:ro`); opening
+its interface or a BIOS gives it nothing. The caller's environment reaches the sandbox, but for the XDG folders,
+which the sandbox points into the app's Home whatever it is given.
+
+The melonDS and Azahar Flatpaks lack the DRM lease patch of armcade's builds: on a dual-screen device the bottom
+screen stays on the top panel. Known, not fixed.
+
+A distribution's or Flathub's version may be older or newer than the config keys the adapter writes: the same risk as
+an upstream changing its config format, more likely here.
+
+What runs a game, the first that applies (`games show` says which in `emulator_choice`: `game`, `system` or
+`default`):
+
+1. Its own choice (`games use <path> <emulator>`), else its system's (`systems use <system> <emulator>`). A choice
+   whose emulator is gone or not built for the device is skipped.
+2. With a catalog default for the system on the device's arch: the active build of the default's program, else the
+   default itself, downloaded. A frontend never takes a system whose default is another program's: RetroArch,
+   whoever installed it, does not take PlayStation games from DuckStation.
+3. Without one (`ps2`, `nds`, `n3ds` on x86_64): a build armcade installed that runs it, by ID; else one installed
+   outside armcade, the system's before a Flatpak, by ID; else the first available build that runs it, downloaded.
+
+A program's active build: one armcade installed (a catalog default first, then by ID), else its system build, else
+its Flatpak. Installing armcade's build makes it the active one from then on; what was installed outside armcade
+runs only until then, nothing downloaded.
 
 ## Interfaces
 
@@ -242,7 +285,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`; its NAND's `system/Contents/registered/` (`[Data%20Storage] nand_directory`, `~/.local/share/eden/nand/` by default) | All but `title_keys`; keys must match or be newer than firmware |
 | PPSSPP | — (HLE: no PSP firmware) | — | No |
 | melonDS | — (FreeBIOS and generated firmware; DS BIOS and firmware dumps not taken yet) | — | No |
-| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | Its `[BIOS] SearchDirectory` (`~/.local/share/duckstation/bios/` by default), next to the others: DuckStation picks one per game's region | Yes |
+| DuckStation | `bios`: PlayStation BIOS (`SCPH-*.bin`, 512 KB), one per region the games need | Its `[BIOS] SearchDirectory` (`~/.local/share/duckstation/bios/` by default, a Flatpak's in its config folder), next to the others: DuckStation picks one per game's region | Yes |
 
 1. **Keyed by the user**, never guessed: each emulator declares the files it reads (`emulators files list <e>`:
    key, required, what it accepts) and the user says which path is which. A key the emulator does not read is
@@ -484,15 +527,17 @@ remote catalog stays readable.
 - License: CC BY-NC-ND. Unmodified releases may be redistributed; armcade redistributes nothing, it downloads them
   from upstream on the device and configures that copy, as its user would.
 - Runs mounted (`"run": "mounted"` in its `install`, see [sources and versions](#sources-and-versions)): official
-  builds refuse to start from extracted files ("Repackaging them is not permitted", `Core::ProcessStartup`).
+  builds refuse to start from extracted files ("Repackaging them is not permitted", `Core::ProcessStartup`). Not the
+  Flatpak (`duckstation-flatpak`): it holds the official AppImage extracted, started by its `AppRun`, and runs as is.
 - Games: BIN/CUE (the `.cue`, package `cue`; its `.bin` is not listed), CHD and ISO, recognised by their
   `PLAYSTATION` volume whose `SYSTEM.CNF` boots with `BOOT` (PS2 discs say `BOOT2`), or a `PSX.EXE` for early
   games without one; the identity is the serial (`psx:SCUS-94426`). Not yet: `.m3u` for multi-disc games, PBP,
   ECM.
 - Data: `~/.local/share/duckstation` (`settings.ini`, `bios/`, `gamesettings/<serial>.ini`), or
   `$XDG_CONFIG_HOME/duckstation` when that is set: armcade launches it with `XDG_CONFIG_HOME` empty, so it is
-  always the former. It ignores `XDG_DATA_HOME` (`~/.local/share` itself), which armcade follows: they agree unless
-  that variable is set.
+  the former. Not in a Flatpak, whose sandbox sets that variable whatever `flatpak run` is given: there armcade
+  writes `~/.var/app/<app ID>/config/duckstation`, where it reads. It ignores `XDG_DATA_HOME` (`~/.local/share`
+  itself), which armcade follows: they agree unless that variable is set.
 - Settings: `controller steam` → `[Pad1]`, an `AnalogController` bound as its automatic mapping binds an SDL gamepad
   (`SDL-0/A` is Cross, by SDL player index); `render_scale` → `[GPU] ResolutionScale`, 1–16 (its 0, auto, is left
   out); `aspect_ratio` → `[Display] AspectRatio` by name (`Auto (Game Native)`, `4:3`, `16:9`, `Stretch To Fill`);
@@ -539,7 +584,9 @@ remote catalog stays readable.
   savestates in `$XDG_DATA_HOME/melonDS/savestates/`. melonDS's default is next to the ROM, which `games move`
   would leave behind on the old card; before each run armcade points either at its folder, and creates it, only
   while melonDS's key is empty: a folder the user or another tool chose stays. Saves already next to a ROM are not
-  moved: copy them into `saves/` by hand.
+  moved: copy them into `saves/` by hand. The same for the Flatpak, whose folder is
+  `~/.var/app/net.kuribo64.melonDS/data/melonDS/saves`: a save a desktop session wrote next to the ROM is not
+  used, and the game's folder is exposed to it read-only.
 - No system files: its FreeBIOS and generated firmware run commercial games. No RetroAchievements.
 - Bottom screen: when Steam's gamescope offers a DRM lease (`wp_drm_lease_device_v1`; ArmadaOS starts it with
   `--lease-connector DSI-2` on dual-screen devices), melonDS leases that panel, draws the bottom screen there by
@@ -739,6 +786,9 @@ remote catalog stays readable.
 - Launch: `-f -g <game>`; environment `VK_LOADER_DRIVERS_DISABLE=*lvp*` (its bundled Mesa otherwise picks
   llvmpipe) and `DISABLE_AUTO_UPDATES=1` (its AppImage otherwise updates itself in place through zsync, turning the
   installed version into the latest one).
+- Flatpak (`eden-flatpak`): its command, `eden-launcher`, is a script that runs Eden as its child. Config, keys and
+  NAND are at the same paths in its own Home, `~/.var/app/dev.eden_emu.eden/config` and `data`.
+  Games are identified with the first `prod.keys` found: armcade's Home's, then each Eden build's.
 - No RetroAchievements (no Switch sets).
 
 ### Xenia Edge (Xbox 360)

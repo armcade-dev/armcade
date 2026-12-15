@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/ini"
@@ -26,8 +27,9 @@ import (
 
 // DuckStation is the PlayStation emulator (https://www.duckstation.org). On Linux it keeps everything in
 // ~/.local/share/duckstation (settings.ini, bios/, gamesettings/), or in $XDG_CONFIG_HOME/duckstation when that is
-// set: armcade clears it for DuckStation, so it is always the former. Its releases are CC BY-NC-ND: armcade
-// downloads them unmodified from upstream and configures the copy on the device, as its user would.
+// set: armcade clears it for DuckStation, so it is always the former, except in the Flatpak, whose sandbox sets it
+// (duckstationRoot). Its releases are CC BY-NC-ND: armcade downloads them unmodified from upstream and configures
+// the copy on the device, as its user would.
 type DuckStation struct{}
 
 func (DuckStation) ID() string { return "duckstation" }
@@ -52,10 +54,17 @@ func (DuckStation) BIOSCommand(r LaunchRequest) Command {
 }
 
 // duckstationEnv keeps DuckStation's data in ~/.local/share/duckstation, where armcade writes it: it moves to
-// $XDG_CONFIG_HOME/duckstation whenever that is set to an absolute path.
+// $XDG_CONFIG_HOME/duckstation whenever that is set to an absolute path. No effect in a Flatpak: see duckstationRoot.
 var duckstationEnv = []string{"XDG_CONFIG_HOME="}
 
-func duckstationRoot(home Home) string { return filepath.Join(home.Data, "duckstation") }
+// duckstationRoot is DuckStation's data folder. A Flatpak's sandbox sets XDG_CONFIG_HOME whatever the caller passes,
+// so its DuckStation reads its config folder instead.
+func duckstationRoot(home Home) string {
+	if home.Install == catalog.InstallTypeFlatpak {
+		return filepath.Join(home.Config, "duckstation")
+	}
+	return filepath.Join(home.Data, "duckstation")
+}
 
 func duckstationINI(home Home) string { return filepath.Join(duckstationRoot(home), "settings.ini") }
 

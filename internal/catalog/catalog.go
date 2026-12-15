@@ -46,6 +46,8 @@ type Install struct {
 	// Commands are the names a system's package may give the program, the first found in PATH being the one used.
 	// Data, not adapter code: distributions rename binaries more often than armcade ships.
 	Commands []string `json:"commands,omitempty"`
+	// AppID is a Flatpak's application ID ("org.DolphinEmu.dolphin-emu"), the name it is installed and run by.
+	AppID string `json:"app_id,omitempty"`
 }
 
 // InstallType is a way a build gets on the device. A build of a type this armcade does not know is unavailable.
@@ -57,6 +59,8 @@ const (
 	InstallTypeAppImage InstallType = "appimage"
 	// InstallTypeSystem is a program the system installed (pacman, apt): armcade only finds and runs it.
 	InstallTypeSystem InstallType = "system"
+	// InstallTypeFlatpak is a Flatpak the user installed: armcade only finds and runs it.
+	InstallTypeFlatpak InstallType = "flatpak"
 )
 
 // RunType is how a build's AppImage runs.

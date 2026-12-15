@@ -8,6 +8,7 @@ import (
 
 // Dirs are armcade's root directories. Everything else is derived from them.
 type Dirs struct {
+	Home       string // the user's home
 	Config     string // ~/.config/armcade
 	Data       string // ~/.local/share/armcade
 	UserConfig string // ~/.config: where emulators keep their own config
@@ -22,7 +23,7 @@ func FromEnv(getenv func(string) string, home string) (Dirs, error) {
 		return Dirs{}, errors.New("cannot locate armcade's directories: no HOME and no XDG variables")
 	}
 	return Dirs{
-		Config: filepath.Join(config, "armcade"), Data: filepath.Join(data, "armcade"),
+		Home: home, Config: filepath.Join(config, "armcade"), Data: filepath.Join(data, "armcade"),
 		UserConfig: config, UserData: data,
 	}, nil
 }
