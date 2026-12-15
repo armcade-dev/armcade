@@ -3,19 +3,16 @@
 What is left for the CLI. What is done is in the [changelog](../CHANGELOG.md); the Decky plugin has its own
 repository ([armcade-decky](https://github.com/armcade-dev/armcade-decky)).
 
-## 1. Checks on real games
+## 1. Settings
 
-- [ ] Switch identity against the real collection (the WD disk, read-only): every NSP and XCI gets its ID, matching
-  Eden's.
-- [ ] Eden v0.2.1 aborts Super Mario Bros. Wonder at boot, the nightly runs it (checked on the Odin in the log
-  only). Check it on screen; drop the game's nightly choice once a release fixes it.
-- [ ] RetroAchievements in ARMSX2, Dolphin and PPSSPP with a real account, signed in by `ra login`.
-- [ ] DuckStation, PPSSPP and melonDS on the single-screen Odin.
-
-## 2. Settings
-
-- [ ] VSync off in every emulator, set by armcade rather than a setting: gamescope shows whole frames, so the
-  emulator's VSync only adds latency. Check frame pacing on the Odin (one game per emulator, on and off) first.
+- [ ] `vsync`, off by default in every emulator that has it, per emulator and per game: gamescope shows whole
+  frames, so the emulator's VSync only adds latency. A game that paces worse without it turns it back on.
+- [ ] The console's language from Steam's by default, in every emulator with one (Eden, Dolphin, PPSSPP, melonDS,
+  Azahar, RPCS3, Xenia, Vita3K), and the region where the console ties them (Switch, 3DS). Eden has neither setting
+  yet. The CLI never calls Steam: the plugin passes the language.
+- [ ] The player's name from Steam's (the one friends see), set on an emulator's first install, then the
+  emulator's: Eden's profile, Xenia's gamertag (today "Armcade"), PPSSPP's nickname, melonDS's firmware, Azahar's
+  and RPCS3's user. The plugin passes it too.
 - [ ] Folders set in an emulator's config are its own: armcade reads them and never pins its own over them.
   RetroArch's `armcade.cfg` still pins `system_directory`, `savefile_directory` and `savestate_directory` on
   every run; check PPSSPP, Azahar and Dolphin's folders too. (melonDS, DuckStation and Eden: done.)
@@ -25,7 +22,7 @@ repository ([armcade-decky](https://github.com/armcade-dev/armcade-decky)).
 - Not settings: speed limit (Steam caps the frame rate; fast-forward belongs to hotkeys) and shader cache (on in
   every emulator, nothing gained turning it off).
 
-## 3. Emulators
+## 2. Emulators
 
 Each one is an adapter plus its builds in the catalog, and a system that recognises its games by content.
 
@@ -49,6 +46,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
     so the BIOS, dialogs off, the Steam pad, settings and RetroAchievements carry over.
   - [ ] Check the `[UI]` keys and the settings version against PCSX2's, which may run ahead of the fork's.
   - [ ] Validate on an x86_64 device (Steam Deck).
+- **Eden**: drop Super Mario Bros. Wonder's nightly choice once a release runs it (v0.2.1 aborts it at boot).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
   `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.
 - **DuckStation**: `.m3u` multi-disc games, PBP, ECM.
@@ -84,7 +82,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Try `retroarch-system` with a distribution's package; a nightly build (`retroarch-nightly`), which shares
     the cores and resources as any build does.
 
-## 4. Compressed discs
+## 3. Compressed discs
 
 CHD saves space on DVD systems (PS2, Xbox). libchdr only reads CHDs: writing one needs a CHD v5 writer of our own
 (hunks compressed with zlib or zstd, its map) or `chdman` alongside armcade.
@@ -95,7 +93,7 @@ CHD saves space on DVD systems (PS2, Xbox). libchdr only reads CHDs: writing one
 - [ ] A game's choices and settings follow it when its identity does not change.
 - [ ] CD images (BIN/CUE) into CHD and back, with their tracks.
 
-## 5. RetroAchievements
+## 4. RetroAchievements
 
 A game's achievements hang on the hash of its dump, which each emulator computes with `rcheevos`; a dump with
 another hash shows none (Crash Bandicoot 3 in [retroachievements.md](retroachievements.md)). Knowing it before
@@ -107,13 +105,13 @@ running tells the player whether a game has achievements and which dump to look 
   and a problem when the hash is unknown: a dump RetroAchievements does not support.
 - [ ] `hardcore` as armcade's choice, written into every emulator.
 
-## 6. Controllers
+## 5. Controllers
 
 - [ ] Profiles: named controller profiles, loaded per emulator and per game.
 - [ ] Hotkeys: a common combination to quit or open the emulator menu.
 - [ ] More than one player.
 
-## 7. Emulators installed by other tools
+## 6. Emulators installed by other tools
 
 Armada Emulation (ArmadaOS' Decky plugin) installs emulators too: Flatpaks and AppImages in `~/Applications`. Armcade
 runs them without managing them, as it does system builds.
@@ -128,7 +126,7 @@ runs them without managing them, as it does system builds.
 - [ ] A tool resetting an emulator's config (Armada Emulation's Reset Configuration replaces the whole file) loses
   armcade's keys: `run` writes the pad and the RetroAchievements account back when they are gone.
 
-## 8. Closing games
+## 7. Closing games
 
 Steam closes a game with SIGINT, then SIGTERM a second later. Some emulators do not exit cleanly on it (DuckStation
 from its AppImage: handled; RetroArch's melonDS DS core hangs unloading itself).
@@ -140,15 +138,15 @@ from its AppImage: handled; RetroArch's melonDS DS core hangs unloading itself).
 - [ ] Eden: on the Odin, the Flatpak's log stops before Exit game with no shutdown lines (its `eden-launcher` script
   runs Eden as a child, without `exec`). Compare with the AppImage; if Eden is killed rather than closed, add it here.
 
-## 9. Saves
+## 8. Saves
 
-Built on the parent `run` of 8: it knows when the game ends.
+Built on the parent `run` of 7: it knows when the game ends.
 
-- [ ] Saves' folders per emulator, read from its config (see 2), listed by a command.
+- [ ] Saves' folders per emulator, read from its config (see 1), listed by a command.
 - [ ] Backup after each run: the game's saves, a few versions kept.
 - [ ] Sync between devices (a folder the user picks; later a service).
 
-## 10. Updates
+## 9. Updates
 
 - [ ] `self update` installs only a release with the running armcade's `api` (`version --json` of the downloaded
   binary): the plugin runs it on every load, and a release with another `api` would leave the device with a CLI its

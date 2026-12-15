@@ -95,7 +95,7 @@ releases, only how to find it:
 
 Neither is managed: install, update and remove are the package manager's or Flatpak's, and fail with
 `emulator_unmanaged` (its `install` param says which); `emulators update` with no name leaves them out. The builds
-armcade installs stay installable beside them. Armcade does not install Flatpaks (`docs/roadmap.md`, section 7).
+armcade installs stay installable beside them. Armcade does not install Flatpaks (`docs/roadmap.md`, section 6).
 
 Both are defaults only where armcade installed no build of their program: they are there already, nothing is
 downloaded. Installing armcade's build (`emulators install dolphin`) makes that one run their systems' games from
