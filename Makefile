@@ -4,8 +4,8 @@ LDFLAGS := -s -w -X github.com/armcade-dev/armcade/internal/cli.version=$(VERSIO
 ARCHS := aarch64 x86_64
 GOARCH_aarch64 := arm64
 GOARCH_x86_64 := amd64
-# libchdr (package chd) is C, built with cgo: zig cross-compiles it against musl for each architecture, so a release
-# binary stays static, with no libc dependency.
+# libchdr (package chd) and rcheevos (package rahash) are C, built with cgo: zig cross-compiles them against musl for
+# each architecture, so a release binary stays static, with no libc dependency.
 ZIG_TARGET_aarch64 := aarch64-linux-musl
 ZIG_TARGET_x86_64 := x86_64-linux-musl
 STATIC := -linkmode external -extldflags '-static -s'

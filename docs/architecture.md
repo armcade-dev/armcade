@@ -76,6 +76,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
 | `internal/chd` | CHD disc images through libchdr (vendored, BSD-3, cgo): an `io.ReaderAt` of their 2048-byte sectors, whatever the disc (DVD, CD track) |
+| `internal/rahash` | RetroAchievements hashes of game files through rcheevos' `rc_hash` (vendored, MIT, cgo): the hash emulators send, computed by the same code |
 | `internal/switchfs`, `internal/gcdisc`, `internal/iso9660` | Read-only file formats a system reads its games' identity from (Switch containers and NCA headers; GameCube/Wii disc headers in Dolphin's formats; a CD/DVD file system, for PS2's SYSTEM.CNF); they know nothing of armcade, so formats shared by several systems (ISO 9660, CSO, CHD) get one reader each |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
 | `internal/catalog` | The emulators: adapter, and how each is installed: origins publishing a file per arch (AppImage), commands in `PATH` (system) or an app ID (Flatpak); default per system and arch |
@@ -239,7 +240,7 @@ runs from its AppImage (DuckStation): `run` stays as its parent until it exits, 
 
 | Step | How |
 |---|---|
-| Build | Each `armcade` release publishes static binaries for every supported architecture (`make release`): `armcade-linux-aarch64`, `armcade-linux-x86_64`, named as `uname -m` names the architecture. libchdr (CHD images) is C, built with cgo: `zig cc` cross-compiles it against musl, so the binaries stay static; building needs `zig`. Pushing an annotated tag `vX.Y.Z` on `main` runs `.github/workflows/release.yml`: the CI checks, both builds, then a GitHub release with the binaries, `SHA256SUMS` and the version's `CHANGELOG.md` section as notes |
+| Build | Each `armcade` release publishes static binaries for every supported architecture (`make release`): `armcade-linux-aarch64`, `armcade-linux-x86_64`, named as `uname -m` names the architecture. libchdr (CHD images) and rcheevos (RetroAchievements hashes) are C, built with cgo: `zig cc` cross-compiles them against musl, so the binaries stay static; building needs `zig`. Pushing an annotated tag `vX.Y.Z` on `main` runs `.github/workflows/release.yml`: the CI checks, both builds, then a GitHub release with the binaries, `SHA256SUMS` and the version's `CHANGELOG.md` section as notes |
 | Bundle | The `armcade-decky` CI downloads the CLI release it pins, checks its sha256 and puts it in the plugin zip's `bin/` (no Go build in the plugin, no `remote_binary`: works for every install path) |
 | Install the plugin | Decky › Settings › General › Developer mode, then Developer › "Install Plugin from URL" (release zip) or "Install Plugin from ZIP File"; or unzip into `~/homebrew/plugins/`. Later: Armada Store catalog |
 | Update the plugin | Not being in Decky's store, the plugin asks GitHub for its latest release once per session; a newer one shows in the quick access panel and Settings › About, and installs through Decky's own `utilities/install_plugin` (the store's route, not part of `@decky/api`): Decky prompts, checks the zip's sha256 from the release asset's `digest`, then replaces and reloads the plugin |
