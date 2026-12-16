@@ -1,0 +1,93 @@
+package retroachievements_test
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/md5"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/retroachievements"
+	"github.com/armcade-dev/armcade/internal/systems"
+)
+
+func TestEverySystemWithSetsHasAConsole(t *testing.T) {
+	want := map[systems.ID]uint32{
+		"nes": 7, "snes": 3, "gb": 4, "gbc": 6, "gba": 5, "n64": 2, "virtualboy": 28, "nds": 18, "gc": 16,
+		"wii": 19, "megadrive": 1, "sega32x": 10, "mastersystem": 11, "gamegear": 15, "sg-1000": 33,
+		"segacd": 9, "pcengine": 8, "atari2600": 25, "atari7800": 51, "atarilynx": 13, "ngp": 14, "ngpc": 14,
+		"wonderswan": 53, "wonderswancolor": 53, "psx": 12, "ps2": 21, "psp": 41, "dreamcast": 40,
+	}
+	for id, console := range want {
+		if got, ok := retroachievements.ConsoleOf(id); !ok || got != console {
+			t.Errorf("%s: console %d, %v; want %d", id, got, ok, console)
+		}
+	}
+	for _, id := range []systems.ID{"switch", "n3ds", "ps3", "xbox", "xbox360"} {
+		if _, ok := retroachievements.ConsoleOf(id); ok {
+			t.Errorf("%s has a console", id)
+		}
+	}
+}
+
+func TestAZippedGameIsHashedByItsEntry(t *testing.T) {
+	body := bytes.Repeat([]byte{0xA5}, 0x8000)
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	e, err := w.Create("game.sfc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Write(append(make([]byte, 512), body...)); err != nil { // with a copier header
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "game.zip")
+	if err := os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := retroachievements.HashGame(systems.SNESID, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := md5.Sum(body)
+	if want := hex.EncodeToString(sum[:]); got != want {
+		t.Errorf("hash %s, want %s", got, want)
+	}
+}
+
+func TestAnUnreadableGameIsUnsupported(t *testing.T) {
+	cases := []struct {
+		system systems.ID
+		path   string
+		format string
+	}{
+		{systems.GameCubeID, "x.rvz", ".rvz"},
+		{systems.WiiID, "x.WBFS", ".wbfs"},
+		{systems.DreamcastID, "x.cdi", ".cdi"},
+		{systems.PSXID, "x.m3u", ".m3u"},
+		{systems.PS3ID, "x.iso", ""},
+		{systems.SwitchID, "x.nsp", ""},
+	}
+	for _, c := range cases {
+		_, err := retroachievements.HashGame(c.system, c.path)
+		var u *retroachievements.UnsupportedError
+		if !errors.As(err, &u) || u.System != c.system || u.Format != c.format {
+			t.Errorf("%s %s: %v, want unsupported with format %q", c.system, c.path, err, c.format)
+		}
+	}
+}
+
+func TestAMissingFileIsAnErrorNotUnsupported(t *testing.T) {
+	_, err := retroachievements.HashGame(systems.GBAID, filepath.Join(t.TempDir(), "x.gba"))
+	var u *retroachievements.UnsupportedError
+	if err == nil || errors.As(err, &u) {
+		t.Errorf("got %v", err)
+	}
+}

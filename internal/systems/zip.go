@@ -28,14 +28,15 @@ func zipEntry(path string) (name string, ok bool) {
 		return "", false
 	}
 	defer func() { _ = r.Close() }() // read only
-	f, ok := onlyFile(&r.Reader)
+	f, ok := OnlyFile(&r.Reader)
 	if !ok {
 		return "", false
 	}
 	return f.Name, true
 }
 
-func onlyFile(r *zip.Reader) (*zip.File, bool) {
+// OnlyFile returns the only regular file of r, and false when it holds none or several; folders do not count.
+func OnlyFile(r *zip.Reader) (*zip.File, bool) {
 	var only *zip.File
 	for _, f := range r.File {
 		if !f.Mode().IsRegular() {
@@ -76,7 +77,7 @@ func recogniseZip(among []System, path string) (File, error) {
 		return File{}, err
 	}
 	defer func() { _ = r.Close() }() // read only
-	entry, ok := onlyFile(&r.Reader)
+	entry, ok := OnlyFile(&r.Reader)
 	if !ok {
 		return File{}, unknown(path) // changed since zipCandidates read it
 	}
