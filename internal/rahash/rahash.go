@@ -11,11 +11,16 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime/cgo"
 	"strings"
 	"sync"
 	"unsafe"
 
 	_ "github.com/armcade-dev/armcade/internal/chd" // compiles libchdr, whose symbols chd_cdreader.c calls
+	"github.com/armcade-dev/armcade/internal/cso"
 )
 
 // ErrUnhashable is returned when rcheevos cannot hash a file for the console: a format or a console it does not read,
@@ -23,16 +28,45 @@ import (
 var ErrUnhashable = errors.New("rahash: cannot hash")
 
 // Hash returns the RetroAchievements hash (32 lowercase hex digits) of the game at path for console, an rcheevos
-// console id (RC_CONSOLE_*).
+// console id (RC_CONSOLE_*). A CSO is hashed as the ISO it holds.
 func Hash(console uint32, path string) (string, error) {
-	return generate(console, path)
+	if strings.EqualFold(filepath.Ext(path), ".cso") {
+		return hashCSO(console, path)
+	}
+	return generate(console, path, false)
+}
+
+// HashReader hashes size bytes of r as the file name would be: rcheevos reads name's extension to choose how.
+func HashReader(console uint32, name string, r io.ReaderAt, size int64) (string, error) {
+	s := &source{r: r, size: size, name: name}
+	h := cgo.NewHandle(s)
+	defer h.Delete()
+	hash, err := generate(console, readerPath(h, name), true)
+	if s.err != nil {
+		return "", fmt.Errorf("%w: %s: %w", ErrUnhashable, name, s.err)
+	}
+	return hash, err
+}
+
+func hashCSO(console uint32, path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrUnhashable, err)
+	}
+	defer func() { _ = f.Close() }() // read only
+	img, err := cso.Open(f)
+	if err != nil {
+		return "", fmt.Errorf("%w: %s: %w", ErrUnhashable, path, err)
+	}
+	return HashReader(console, "x.iso", img, img.Size())
 }
 
 // mu serializes hashing: rcheevos does not promise to be reentrant, and v12.5.0 keeps a static buffer for the files
 // it hashes from memory (rc_buffered_file in hash.c; only N64 and DS dumps given as a buffer reach it today).
 var mu sync.Mutex
 
-func generate(console uint32, path string) (string, error) {
+// generate hashes path, through the reader HashReader registered when reader is set.
+func generate(console uint32, path string, reader bool) (string, error) {
 	if msg := recurses(console, path); msg != "" {
 		return "", fmt.Errorf("%w: %s", ErrUnhashable, msg)
 	}
@@ -41,7 +75,7 @@ func generate(console uint32, path string) (string, error) {
 	var hash [33]C.char
 	var msg [256]C.char
 	mu.Lock()
-	ok := C.armcade_rahash(C.uint32_t(console), cpath, &hash[0], &msg[0], C.size_t(len(msg)))
+	ok := C.armcade_rahash(C.uint32_t(console), cpath, C.int(boolInt(reader)), &hash[0], &msg[0], C.size_t(len(msg)))
 	mu.Unlock()
 	if ok == 0 {
 		if m := C.GoString(&msg[0]); m != "" {
@@ -72,4 +106,11 @@ func recurses(console uint32, path string) string {
 		return "playlists are not hashed"
 	}
 	return ""
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

@@ -161,6 +161,57 @@ func TestADataTrackAfterAudioIsReadFromItsOwnStart(t *testing.T) {
 	}
 }
 
+func TestACSOHashesAsItsISO(t *testing.T) {
+	pspISO := systemstest.ISO("PSP GAME", map[string]string{
+		"PSP_GAME/PARAM.SFO":        string(systemstest.ParamSFO(map[string]string{"DISC_ID": "ULUS10041"})),
+		"PSP_GAME/SYSDIR/EBOOT.BIN": "~PSP an encrypted executable",
+	})
+	fromISO, err := rahash.Hash(41, write(t, "x.iso", pspISO))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromCSO, err := rahash.Hash(41, write(t, "x.cso", systemstest.CSO(pspISO)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fromCSO != fromISO {
+		t.Errorf("cso hashes %s, iso %s", fromCSO, fromISO)
+	}
+}
+
+func TestAReaderHashesAsTheFile(t *testing.T) {
+	nes := append([]byte("NES\x1a"+strings.Repeat("\x00", 12)), bytes.Repeat([]byte{0x5A}, 0x8000)...)
+	fromFile, err := rahash.Hash(7, write(t, "g.nes", nes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromReader, err := rahash.HashReader(7, "g.nes", bytes.NewReader(nes), int64(len(nes)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fromReader != fromFile {
+		t.Errorf("reader hashes %s, file %s", fromReader, fromFile)
+	}
+}
+
+type failingReader struct{}
+
+func (failingReader) ReadAt([]byte, int64) (int, error) { return 0, errors.New("disk on fire") }
+
+func TestAReaderThatFailsIsUnhashable(t *testing.T) {
+	_, err := rahash.HashReader(5, "g.gba", failingReader{}, 0x8000)
+	if !errors.Is(err, rahash.ErrUnhashable) || !strings.Contains(err.Error(), "disk on fire") {
+		t.Fatalf("err %v, want ErrUnhashable with the read error", err)
+	}
+}
+
+func TestACorruptCSOIsUnhashable(t *testing.T) {
+	_, err := rahash.Hash(41, write(t, "x.cso", []byte("not a CSO")))
+	if !errors.Is(err, rahash.ErrUnhashable) {
+		t.Fatalf("err %v, want ErrUnhashable", err)
+	}
+}
+
 // rcheevos v12.5.0 recurses without bound, until the process crashes, on a PC Engine CD image named .iso (it buffers
 // the file, then reopens it as a disc) and on a playlist that leads back to itself.
 func TestInputsRcheevosRecursesOnAreUnhashable(t *testing.T) {
@@ -175,7 +226,14 @@ func TestInputsRcheevosRecursesOnAreUnhashable(t *testing.T) {
 	}{
 		{"pce cd iso", func() (string, error) { return rahash.Hash(76, write(t, "x.iso", data)) }},
 		{"pce cd ISO", func() (string, error) { return rahash.Hash(76, write(t, "X.ISO", data)) }},
+		{"pce cd cso", func() (string, error) { return rahash.Hash(76, write(t, "x.cso", systemstest.CSO(data))) }},
+		{"pce cd reader", func() (string, error) {
+			return rahash.HashReader(76, "x.iso", bytes.NewReader(data), int64(len(data)))
+		}},
 		{"playlist", func() (string, error) { return rahash.Hash(12, filepath.Join(dir, "self.m3u")) }},
+		{"playlist reader", func() (string, error) {
+			return rahash.HashReader(12, "self.m3u", strings.NewReader("self.m3u\n"), 9)
+		}},
 	}
 	for _, c := range cases {
 		if _, err := c.hash(); !errors.Is(err, rahash.ErrUnhashable) {
