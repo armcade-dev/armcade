@@ -29,8 +29,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **hakuX-lr** (original Xbox): a RetroArch core from [`portare-ch/hakuX-lr`](https://github.com/portare-ch/hakuX-lr)'s
   releases (aarch64 with FEX, x86_64 with KVM, `.sha256` per asset), not the buildbot: the first core with an origin
   of its own. No BIOS nor hard disk image.
-  - [ ] Validate on the Odin (aarch64 needs glibc 2.38) and, with `/dev/kvm`, on x86_64. The core needs Vulkan
-    and `base.cfg` starts on `glcore`: check RetroArch switches drivers for it, else set it for the core.
+  - [ ] Validate on x86_64, with `/dev/kvm` (validated on the Odin).
 - **Vita3K** (PS Vita): continuous AppImages (aarch64, x86_64).
   - [ ] Firmware (`PSVUPDAT.PUP`, `PSP2UPDAT.PUP`) through `emulators files add`, installed by Vita3K itself.
   - [ ] Games by `sce_sys/param.sfo`'s `TITLE_ID`: decrypted folders and `.vpk`. Vita3K runs games installed into
@@ -70,7 +69,6 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] RetroAchievements.
   - [ ] Validate on the Odin.
 - **Xenia Edge** (Xbox 360)
-  - [ ] Validate on a device: boot, the profile armcade writes, Turnip.
   - [ ] Games on Demand and XBLA packages (STFS), title updates and DLC into `content/`.
   - [ ] Titles from a title database (an XEX holds none).
 - **RetroArch**
