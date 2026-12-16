@@ -145,17 +145,53 @@ func pceTrack() (track, program []byte) {
 
 func TestADataTrackAfterAudioIsReadFromItsOwnStart(t *testing.T) {
 	// A PC Engine CD opens with an audio track and boots from the data track after it, whose sectors rcheevos counts
-	// from the track's own start: past the audio's pregap, its frames and the padding chdman adds after them.
+	// from the track's own start: past the audio's pregap, its frames, the padding chdman adds after them and the
+	// data track's own stored pregap.
 	data, program := pceTrack()
 	disc := systemstest.CDTracks([]systemstest.Track{
 		{Type: "AUDIO", Data: bytes.Repeat([]byte{0x11}, 5*2352), Pregap: 150},
-		{Type: "MODE1_RAW", Data: data},
+		{Type: "MODE1_RAW", Data: data, Pregap: 2},
 	})
 	got, err := rahash.Hash(76, write(t, "disc.chd", disc))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := md5Hex([]byte("A PC ENGINE GAME      "), program); got != want {
+		t.Errorf("hash %s, want %s", got, want)
+	}
+}
+
+// rcheevos v12.5.0 recurses without bound, until the process crashes, on a PC Engine CD image named .iso (it buffers
+// the file, then reopens it as a disc) and on a playlist that leads back to itself.
+func TestInputsRcheevosRecursesOnAreUnhashable(t *testing.T) {
+	data, _ := pceTrack()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "self.m3u"), []byte("self.m3u\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		hash func() (string, error)
+	}{
+		{"pce cd iso", func() (string, error) { return rahash.Hash(76, write(t, "x.iso", data)) }},
+		{"pce cd ISO", func() (string, error) { return rahash.Hash(76, write(t, "X.ISO", data)) }},
+		{"playlist", func() (string, error) { return rahash.Hash(12, filepath.Join(dir, "self.m3u")) }},
+	}
+	for _, c := range cases {
+		if _, err := c.hash(); !errors.Is(err, rahash.ErrUnhashable) {
+			t.Errorf("%s: err %v, want ErrUnhashable", c.name, err)
+		}
+	}
+}
+
+func TestAPCEngineCartridgeNamedISOStillHashes(t *testing.T) {
+	// The PC Engine (8), unlike its CD, hashes a buffered file as a cartridge: an .iso name does not recurse.
+	rom := bytes.Repeat([]byte{0x3C}, 0x8000)
+	got, err := rahash.Hash(8, write(t, "x.iso", rom))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := md5Hex(rom); got != want {
 		t.Errorf("hash %s, want %s", got, want)
 	}
 }
