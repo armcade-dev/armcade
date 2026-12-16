@@ -52,25 +52,65 @@ func (c Client) Check(ctx context.Context, a Account) (Profile, error) {
 	return p, err
 }
 
-// login posts form to dorequest.php. A refused sign-in is auth_failed; no answer, or an unexpected one,
-// download_failed.
-func (c Client) login(ctx context.Context, form url.Values) (Account, Profile, error) {
+// send posts form to dorequest.php and returns the HTTP status and the body, read up to 4 MiB. No answer is
+// download_failed, a cancelled context cancelled.
+func (c Client) send(ctx context.Context, form url.Values) (int, []byte, error) {
 	endpoint := c.URL + "/dorequest.php"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return Account{}, Profile{}, err
+		return 0, nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", c.UserAgent)
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return Account{}, Profile{}, errs.New(errs.CodeCancelled, nil, "cancelled")
+			return 0, nil, errs.New(errs.CodeCancelled, nil, "cancelled")
 		}
-		return Account{}, Profile{}, errs.New(errs.CodeDownloadFailed, errs.Params{"url": endpoint},
+		return 0, nil, errs.New(errs.CodeDownloadFailed, errs.Params{"url": endpoint},
 			"cannot reach RetroAchievements: "+err.Error())
 	}
 	defer func() { _ = res.Body.Close() }() // read only
+	data, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	if err != nil && ctx.Err() != nil {
+		return 0, nil, errs.New(errs.CodeCancelled, nil, "cancelled")
+	}
+	return res.StatusCode, data, err
+}
+
+// post posts form and decodes the answer into out. HTTP 401 and 403 are auth_failed; any other failure, an
+// unparseable body or "Success": false is download_failed.
+func (c Client) post(ctx context.Context, form url.Values, out any) error {
+	status, data, err := c.send(ctx, form)
+	if errs.CodeOf(err) != "" {
+		return err
+	}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return errs.New(errs.CodeAuthFailed, errs.Params{"service": "retroachievements"},
+			fmt.Sprintf("RetroAchievements refused the account (HTTP %d)", status))
+	}
+	var ok struct {
+		Success bool `json:"Success"`
+	}
+	if err == nil && status == http.StatusOK {
+		if err = json.Unmarshal(data, &ok); err == nil {
+			err = json.Unmarshal(data, out)
+		}
+	}
+	if err != nil || status != http.StatusOK || !ok.Success {
+		return errs.New(errs.CodeDownloadFailed, errs.Params{"url": c.URL + "/dorequest.php", "status": status},
+			fmt.Sprintf("unexpected answer from RetroAchievements (HTTP %d)", status))
+	}
+	return nil
+}
+
+// login posts form to dorequest.php. A refused sign-in is auth_failed; no answer, or an unexpected one,
+// download_failed.
+func (c Client) login(ctx context.Context, form url.Values) (Account, Profile, error) {
+	status, data, err := c.send(ctx, form)
+	if errs.CodeOf(err) != "" {
+		return Account{}, Profile{}, err
+	}
 	var body struct {
 		Success       bool   `json:"Success"`
 		User          string `json:"User"`
@@ -79,18 +119,18 @@ func (c Client) login(ctx context.Context, form url.Values) (Account, Profile, e
 		SoftcoreScore int    `json:"SoftcoreScore"`
 		Error         string `json:"Error"`
 	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err == nil {
 		err = json.Unmarshal(data, &body)
 	}
 	switch {
-	case err == nil && !body.Success && (res.StatusCode == http.StatusUnauthorized ||
-		res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusOK):
+	case err == nil && !body.Success && (status == http.StatusUnauthorized ||
+		status == http.StatusForbidden || status == http.StatusOK):
 		return Account{}, Profile{}, errs.New(errs.CodeAuthFailed, errs.Params{"service": "retroachievements"},
 			"RetroAchievements refused the sign-in: "+body.Error)
-	case err != nil || res.StatusCode != http.StatusOK || body.Token == "" || body.User == "":
-		return Account{}, Profile{}, errs.New(errs.CodeDownloadFailed, errs.Params{"url": endpoint, "status": res.StatusCode},
-			fmt.Sprintf("unexpected answer from RetroAchievements (HTTP %d)", res.StatusCode))
+	case err != nil || status != http.StatusOK || body.Token == "" || body.User == "":
+		return Account{}, Profile{}, errs.New(errs.CodeDownloadFailed,
+			errs.Params{"url": c.URL + "/dorequest.php", "status": status},
+			fmt.Sprintf("unexpected answer from RetroAchievements (HTTP %d)", status))
 	}
 	return Account{User: body.User, Token: body.Token},
 		Profile{User: body.User, Score: body.Score, SoftcoreScore: body.SoftcoreScore}, nil
