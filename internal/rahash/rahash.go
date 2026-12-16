@@ -3,6 +3,7 @@
 package rahash
 
 // #cgo CFLAGS: -O2 -DRC_HASH_NO_ENCRYPTED -DRC_HASH_NO_ZIP -I${SRCDIR}/rcheevos/include
+// #cgo CFLAGS: -I${SRCDIR}/../chd/libchdr/include
 // #include <stdlib.h>
 // #include "rahash.h"
 import "C"
@@ -11,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"unsafe"
+
+	_ "github.com/armcade-dev/armcade/internal/chd" // compiles libchdr, whose symbols chd_cdreader.c calls
 )
 
 // ErrUnhashable is returned when rcheevos cannot hash a file for the console: a format or a console it does not read,

@@ -6,6 +6,7 @@
 #include "rcheevos/src/rhash/hash_rom.c"
 #include "rcheevos/src/rhash/hash_disc.c"
 
+#include "chd_cdreader.h"
 #include "rahash.h"
 
 typedef struct {
@@ -31,6 +32,7 @@ int armcade_rahash(uint32_t console, const char* path, char hash[33], char* err,
   rc_hash_initialize_iterator(&iterator, path, NULL, 0);
   iterator.userdata = &e;
   iterator.callbacks.error_message = armcade_error_message;
+  armcade_chd_cdreader(&iterator.callbacks.cdreader);
   ok = rc_hash_generate(hash, console, &iterator);
   rc_hash_destroy_iterator(&iterator);
   return ok;
