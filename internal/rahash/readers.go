@@ -49,7 +49,12 @@ func armcadeReaderOpen(path *C.char, size *C.int64_t) C.uintptr_t {
 func armcadeReaderRead(h C.uintptr_t, buf unsafe.Pointer, n C.size_t, off C.int64_t) C.size_t {
 	s := cgo.Handle(h).Value().(*source)
 	got, err := s.r.ReadAt(unsafe.Slice((*byte)(buf), int(n)), int64(off))
-	if err != nil && !errors.Is(err, io.EOF) && s.err == nil {
+	if errors.Is(err, io.EOF) && int64(off)+int64(got) < s.size {
+		err = io.ErrUnexpectedEOF // the reader ends before the size it declared
+	} else if errors.Is(err, io.EOF) {
+		err = nil
+	}
+	if err != nil && s.err == nil {
 		s.err = err
 	}
 	return C.size_t(got)

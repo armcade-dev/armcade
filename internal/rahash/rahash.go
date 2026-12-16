@@ -61,8 +61,8 @@ func hashCSO(console uint32, path string) (string, error) {
 	return HashReader(console, "x.iso", img, img.Size())
 }
 
-// mu serializes hashing: rcheevos does not promise to be reentrant, and v12.5.0 keeps a static buffer for the files
-// it hashes from memory (rc_buffered_file in hash.c; only N64 and DS dumps given as a buffer reach it today).
+// mu serializes hashing: rcheevos does not promise to be reentrant, and v12.5.0 keeps a static buffer for files hashed
+// from memory (rc_buffered_file in hash.c). rahash never passes a buffer, so this guards that shared state should it.
 var mu sync.Mutex
 
 // generate hashes path, through the reader HashReader registered when reader is set.

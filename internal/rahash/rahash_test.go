@@ -205,6 +205,14 @@ func TestAReaderThatFailsIsUnhashable(t *testing.T) {
 	}
 }
 
+func TestAReaderShorterThanItsSizeIsUnhashable(t *testing.T) {
+	short := bytes.Repeat([]byte{0x5A}, 0x4000)
+	_, err := rahash.HashReader(5, "g.gba", bytes.NewReader(short), 0x8000)
+	if !errors.Is(err, rahash.ErrUnhashable) {
+		t.Fatalf("err %v, want ErrUnhashable", err)
+	}
+}
+
 func TestACorruptCSOIsUnhashable(t *testing.T) {
 	_, err := rahash.Hash(41, write(t, "x.cso", []byte("not a CSO")))
 	if !errors.Is(err, rahash.ErrUnhashable) {
