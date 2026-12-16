@@ -76,7 +76,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
 | `internal/chd` | CHD disc images through libchdr (vendored, BSD-3, cgo): an `io.ReaderAt` of their 2048-byte sectors, whatever the disc (DVD, CD track) |
-| `internal/rahash` | RetroAchievements hashes of game files through rcheevos' `rc_hash` (vendored, MIT, cgo): the hash emulators send, computed by the same code; CHD discs read through `internal/chd`'s libchdr, CSO discs (and any `io.ReaderAt`) through a Go filereader |
+| `internal/rahash` | RetroAchievements hashes of game files through rcheevos' `rc_hash` (vendored, MIT, cgo): the hash emulators send, computed by the same code; CHD discs read through `internal/chd`'s libchdr, CSO discs and zip entries (any `io.ReaderAt`) through a Go filereader |
 | `internal/switchfs`, `internal/gcdisc`, `internal/iso9660` | Read-only file formats a system reads its games' identity from (Switch containers and NCA headers; GameCube/Wii disc headers in Dolphin's formats; a CD/DVD file system, for PS2's SYSTEM.CNF); they know nothing of armcade, so formats shared by several systems (ISO 9660, CSO, CHD) get one reader each |
 | `internal/emulators` | Installed builds, atomic swap; one adapter per emulator |
 | `internal/catalog` | The emulators: adapter, and how each is installed: origins publishing a file per arch (AppImage), commands in `PATH` (system) or an app ID (Flatpak); default per system and arch |
