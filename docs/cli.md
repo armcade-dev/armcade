@@ -331,7 +331,7 @@ playing.
 
 - `achievements` are the core set's official ones (without the warning RetroAchievements adds for an unknown
   client); `progress` counts over them, `unlocked` softcore or hardcore. Both only when signed in and fetched.
-- `problems`, the command still succeeding: `ra_unsupported` (no hash, nor `console` when the system has no sets),
+- `problems`, the command still succeeding: `ra_unsupported` (no `hash` nor `console`),
   `ra_unhashable`, `ra_dump_unknown` (no `game`), and, once the game is known, `auth_failed` (the token is refused:
   sign in again) or `download_failed` (the account's part cannot be reached), as `ra status` degrades offline.
 - A console's listing and a game's achievements are cached for 7 days in
