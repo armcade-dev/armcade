@@ -9,9 +9,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -54,10 +54,9 @@ type Store struct {
 	Installed map[string]bool // the IDs of the managed builds installed, which the defaults prefer
 }
 
-// gameFile returns where the choice of the game at path (absolute) is kept: dashes doubled, then slashes made
-// dashes, so "/sd/ROMs/Mario-Kart.nsp" → "-sd-ROMs-Mario--Kart.nsp.json" and "a-b/c" and "a/b-c" stay apart.
+// gameFile returns where the choice of the game at path (absolute) is kept, named by paths.GameFileName.
 func (s Store) gameFile(path string) string {
-	return filepath.Join(s.Games, strings.ReplaceAll(strings.ReplaceAll(path, "-", "--"), "/", "-")+".json")
+	return filepath.Join(s.Games, paths.GameFileName(path)+".json")
 }
 
 func (s Store) systemFile(system systems.ID) string {

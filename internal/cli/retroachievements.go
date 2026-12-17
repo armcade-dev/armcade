@@ -6,19 +6,24 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"maps"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/games"
 	"github.com/armcade-dev/armcade/internal/retroachievements"
+	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
 
 func newRetroAchievementsCmd(env *Env) *cobra.Command {
 	cmd := newGroupCmd("retroachievements", "Sign every emulator that supports RetroAchievements in to one account",
-		logged(newRALoginCmd(env)), newRAStatusCmd(env), logged(newRALogoutCmd(env)))
+		logged(newRALoginCmd(env)), newRAStatusCmd(env), logged(newRALogoutCmd(env)), logged(newRAHashCmd(env)))
 	cmd.Aliases = []string{"ra"}
 	return cmd
 }
@@ -27,6 +32,11 @@ func newRetroAchievementsCmd(env *Env) *cobra.Command {
 func (e *Env) raClient() retroachievements.Client {
 	return retroachievements.Client{URL: e.RAURL, HTTP: e.HTTP,
 		UserAgent: "Armcade/" + version + " (+https://armcade.dev)"}
+}
+
+// hashCache returns where games' RetroAchievements hashes are cached.
+func (e *Env) hashCache() retroachievements.HashCache {
+	return retroachievements.HashCache{Dir: filepath.Join(e.Dirs.Cache(), "retroachievements", "hashes")}
 }
 
 // achievementsUsers returns the adapters that sign in to RetroAchievements, by ID.
@@ -242,5 +252,81 @@ func newRALogoutCmd(env *Env) *cobra.Command {
 			}
 			return env.Print(raLogoutOutput{Emulators: ids})
 		},
+	}
+}
+
+// raHashItem is an item of ra hash: a game's hash and the console RetroAchievements knows it on, or why it has none.
+type raHashItem struct {
+	Path     string        `json:"path"`
+	System   systems.ID    `json:"system"`
+	Console  uint32        `json:"console,omitempty"`
+	Hash     string        `json:"hash,omitempty"`
+	Problems []*errs.Error `json:"problems,omitempty"` // ra_unsupported or ra_unhashable
+}
+
+func newRAHashCmd(env *Env) *cobra.Command {
+	var recursive bool
+	cmd := &cobra.Command{
+		Use:   "hash <path>...",
+		Short: "Compute the hash RetroAchievements knows each game in folders or files by, offline, and cache it",
+		Args:  cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: []systems.Kind{systems.KindGame},
+				Done: cmd.Context().Done()}
+			env := env
+			if env.JSON { // the walk reports where it is from its own goroutine, between the items
+				out := &syncWriter{w: env.Stdout}
+				opts.Scanning = scanProgress(out, env.clock())
+				listing := *env
+				listing.Stdout = out
+				env = &listing
+			}
+			return env.stream(cmd.Context(), []string{"HASH", "CONSOLE", "SYSTEM", "PATH"},
+				raHashItems(games.List(args, opts), env.hashCache()), "no games found")
+		},
+	}
+	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
+	return cmd
+}
+
+// raHashItems hashes each game listed through cache; a path given that cannot be read comes all the same. A game
+// RetroAchievements cannot identify (ra_unsupported) or that cannot be hashed (ra_unhashable: a disc rcheevos finds
+// no executable on, a corrupt image) is an item with that problem, and the stream goes on.
+func raHashItems(listed iter.Seq[games.Listed[games.Game]], cache retroachievements.HashCache) iter.Seq2[any, []string] {
+	return func(yield func(any, []string) bool) {
+		for l := range listed {
+			if sk := l.Skipped; sk != nil {
+				if !yield(sk, []string{"", "", string(sk.Reason), sk.Path}) {
+					return
+				}
+				continue
+			}
+			g := l.Found
+			item := raHashItem{Path: g.Path, System: g.System}
+			h, err := cache.Hash(systems.File{Path: g.Path, System: g.System, Parts: g.Files[1:]})
+			var unsupported *retroachievements.UnsupportedError
+			status := h
+			switch {
+			case errors.As(err, &unsupported):
+				item.Problems = []*errs.Error{errs.New(errs.CodeRAUnsupported,
+					errs.Params{"system": unsupported.System, "format": unsupported.Format}, unsupported.Error())}
+				status = "unsupported"
+			case err != nil:
+				item.Console, _ = retroachievements.ConsoleOf(g.System)
+				item.Problems = []*errs.Error{errs.New(errs.CodeRAUnhashable, errs.Params{"path": g.Path}, err.Error())}
+				status = "unhashable"
+			default:
+				item.Console, _ = retroachievements.ConsoleOf(g.System)
+				item.Hash = h
+			}
+			console := ""
+			if item.Console != 0 {
+				console = strconv.FormatUint(uint64(item.Console), 10)
+			}
+			row := []string{status, console, string(item.System), item.Path}
+			if !yield(item, row) {
+				return
+			}
+		}
 	}
 }

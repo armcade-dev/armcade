@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 // raEnv returns an environment on dirs whose RetroAchievements answers for user "ana", password "pw", token "tok";
@@ -144,4 +146,94 @@ type offlineRA struct{}
 
 func (offlineRA) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errs.New(errs.CodeInternal, nil, "offline")
+}
+
+// raHashDir returns a folder holding a SNES ROM, which RetroAchievements hashes, and a Switch game, which it has no
+// sets for.
+func raHashDir(t *testing.T) (dir, snes string) {
+	t.Helper()
+	dir, err := paths.Resolve(t.TempDir()) // as games are named
+	if err != nil {
+		t.Fatal(err)
+	}
+	snes = filepath.Join(dir, "Super Mario World (USA).sfc")
+	write(t, snes, strings.Repeat("\xa5", 0x8000))
+	write(t, filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp"), string(systemstest.SwitchGame("0100152000022000")))
+	return dir, snes
+}
+
+func TestRAHashContract(t *testing.T) {
+	dir, _ := raHashDir(t)
+	args := []string{"ra", "hash", dir}
+	r := runIn(t, testDirs(t), append([]string{"--json"}, args...)...)
+	golden(t, "ra-hash", args, strings.ReplaceAll(r.stdout, dir, "$ROMS"))
+}
+
+func TestMovingOrRemovingAGameForgetsItsHash(t *testing.T) {
+	dirs := testDirs(t)
+	cached := func(path string) bool {
+		_, err := os.Stat(filepath.Join(dirs.Cache(), "retroachievements", "hashes", paths.GameFileName(path)+".ra"))
+		return err == nil
+	}
+	dir, snes := raHashDir(t)
+	if r := runIn(t, dirs, "ra", "hash", snes); r.code != ExitOK || !cached(snes) {
+		t.Fatalf("ra hash: %d %s; cached %v", r.code, r.stderr, cached(snes))
+	}
+	if r := runIn(t, dirs, "games", "move", snes, filepath.Join(dir, "moved")); r.code != ExitOK {
+		t.Fatalf("games move: %d %s", r.code, r.stderr)
+	}
+	if cached(snes) {
+		t.Error("the moved game's hash is still cached under its old path")
+	}
+	moved := filepath.Join(dir, "moved", filepath.Base(snes))
+	if r := runIn(t, dirs, "ra", "hash", moved); r.code != ExitOK || !cached(moved) {
+		t.Fatalf("ra hash: %d %s; cached %v", r.code, r.stderr, cached(moved))
+	}
+	if r := runIn(t, dirs, "games", "remove", moved); r.code != ExitOK {
+		t.Fatalf("games remove: %d %s", r.code, r.stderr)
+	}
+	if cached(moved) {
+		t.Error("the removed game's hash is still cached")
+	}
+}
+
+// A dump that cannot be hashed is an item of its own with ra_unhashable, and the games after it still come.
+func TestADumpThatCannotBeHashedIsAProblemAndTheScanGoesOn(t *testing.T) {
+	dirs := testDirs(t)
+	dir, err := paths.Resolve(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "A.sfc"), strings.Repeat("\xa5", 0x8000))
+	// A PlayStation disc whose boot executable rcheevos cannot find: recognised, but not hashable.
+	write(t, filepath.Join(dir, "B.bin"), string(systemstest.RawBin(systemstest.PSXDisc("SCES_003.44"))))
+	write(t, filepath.Join(dir, "B.cue"), "FILE \"B.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n")
+	write(t, filepath.Join(dir, "C.sfc"), strings.Repeat("\x5a", 0x8000))
+	r := runIn(t, dirs, "--json", "ra", "hash", dir)
+	lines := strings.Split(strings.TrimSpace(r.stdout), "\n")
+	got := make([]raHashItem, 0, len(lines)-1)
+	for _, line := range lines[:len(lines)-1] { // the envelope last
+		var item raHashItem
+		if err := json.Unmarshal([]byte(line), &item); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, item)
+	}
+	if r.code != ExitOK || len(got) != 3 || !strings.Contains(lines[len(lines)-1], `"count":3`) {
+		t.Fatalf("ra hash: %d, %d items\n%s", r.code, len(got), r.stdout)
+	}
+	if got[0].Hash == "" || got[2].Hash == "" {
+		t.Errorf("the good ROMs: %+v, %+v", got[0], got[2])
+	}
+	b := got[1]
+	if b.Hash != "" || b.Console != 12 || len(b.Problems) != 1 || b.Problems[0].Code != errs.CodeRAUnhashable ||
+		b.Problems[0].Params["path"] != filepath.Join(dir, "B.cue") {
+		t.Errorf("the bad dump: %+v %+v", b, b.Problems)
+	}
+	entries, _ := os.ReadDir(filepath.Join(dirs.Cache(), "retroachievements", "hashes"))
+	for _, e := range entries {
+		if strings.Contains(e.Name(), "B.cue") {
+			t.Errorf("a hash cached for the bad dump: %s", e.Name())
+		}
+	}
 }

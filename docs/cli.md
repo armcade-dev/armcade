@@ -104,7 +104,11 @@ armcade
 │   ├── status                                v1  signed_in, user, score and softcore_score (omitted offline), and
 │   │                                             per emulator signed_in (with this account), achievements, hardcore,
 │   │                                             as its active build has them
-│   └── logout                                v1  signs every emulator out (achievements off), forgets the account
+│   ├── logout                                v1  signs every emulator out (achievements off), forgets the account
+│   └── hash <path>... [--recursive]          v1  streamed, offline: each game's {path, system, console, hash}, as
+│                                                 emulators compute it, or {path, system, problems:
+│                                                 [ra_unsupported]}, or {path, system, console, problems:
+│                                                 [ra_unhashable]}; cached per game (see below)
 │
 ├── run <path>                                v1  checks, installs a missing emulator, builds the emulator
 │                                                 command, exec
@@ -287,6 +291,24 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
                                 "/run/media/armada/SD/ROMs/psx/CTR (Europe).sbi"]}}
 ```
 
+### `ra hash`
+
+Lists games as `games list --long` does (items, `scan` progress, `{"count": N}`; games only, not updates or DLC) and
+gives each the hash RetroAchievements knows its dump by, and its `console` there, without the network.
+A game whose system has no sets (Switch, PS3) or in a format rcheevos cannot read (RVZ, WBFS, `.cdi`) has
+`ra_unsupported` as its problem instead, and one that fails to hash (a disc rcheevos finds no executable on, a
+corrupt image) has `ra_unhashable`, its `console` given and nothing cached; the stream goes on after either.
+
+```json
+{"path": "/run/media/armada/SD/ROMs/snes/Super Mario World (USA).sfc", "system": "snes", "console": 3,
+ "hash": "cdd3c8c37322978ca8669b34bc89c804"}
+```
+
+Hashing can read a whole disc, so each hash is cached in `~/.local/share/armcade/cache/retroachievements/hashes/`,
+one file per game named after its path (as `games use` names its choice), with the mtime of the game's data file (a
+`.cue`'s data track, the file itself for a CHD or zip). It is used while both mtimes are equal; anything else hashes
+the game again. `games move` and `games remove` forget it.
+
 ## Output
 
 stdout carries the result, stderr carries logs. Exit code 0 on success, 1 on error, 2 on usage error.
@@ -370,5 +392,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
+| `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.rvz`) for it (a problem of `ra hash`) |
+| `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`) |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
 | `internal` | — | Bug; details in the log |

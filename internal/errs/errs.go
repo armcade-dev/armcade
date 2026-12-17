@@ -42,6 +42,8 @@ const (
 	CodeHoldsGames          Code = "holds_games"
 	CodeDiscKeyMissing      Code = "disc_key_missing"
 	CodeGameEncrypted       Code = "game_encrypted"
+	CodeRAUnsupported       Code = "ra_unsupported"
+	CodeRAUnhashable        Code = "ra_unhashable"
 )
 
 // Params are the values the plugin interpolates into its translated text.

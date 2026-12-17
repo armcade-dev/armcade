@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `ra hash <path>...`: the hash RetroAchievements knows each game by, as emulators compute it, offline, streamed as
+  `games list` streams; a system or format it cannot identify is `ra_unsupported`, a dump that fails to hash
+  `ra_unhashable`, and the scan goes on. Hashes are cached per game while its data file is unchanged; `games move`
+  and `games remove` forget them.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added

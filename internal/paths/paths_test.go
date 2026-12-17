@@ -61,3 +61,16 @@ func TestResolveFollowsSymlinks(t *testing.T) {
 		}
 	}
 }
+
+func TestGameFileNameKeepsPathsApart(t *testing.T) {
+	tests := map[string]string{
+		"/sd/ROMs/Mario-Kart.nsp": "-sd-ROMs-Mario--Kart.nsp",
+		"/a-b/c":                  "-a--b-c",
+		"/a/b-c":                  "-a-b--c",
+	}
+	for path, want := range tests {
+		if got := GameFileName(path); got != want {
+			t.Errorf("%s: got %s, want %s", path, got, want)
+		}
+	}
+}
