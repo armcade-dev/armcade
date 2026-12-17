@@ -86,7 +86,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/settings` | What each layer offers and accepts, joining the vocabulary with what each emulator declares |
 | `internal/platform` | CPU architecture of the device and of executables |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
-| `internal/retroachievements` | Login, token storage |
+| `internal/retroachievements` | Login, token storage; a dump's hash as `rcheevos` computes it, cached per game; the web API's reads (a console's games, the account's progress, a game's achievements and unlocks), cached; the session that serves an invocation from those caches and stops asking after a failure; a set's story progress |
 | `internal/run` | `armcade run <path>` |
 
 ## CPU architecture

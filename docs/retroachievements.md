@@ -1,7 +1,7 @@
 # RetroAchievements
 
 One sign-in in Armcade; every emulator that supports [RetroAchievements](https://retroachievements.org/) gets the
-same account. In v1: `armcade retroachievements login|status|logout|hash|show` (alias `armcade ra …`).
+same account. In v1: `armcade retroachievements login|status|logout|hash|list|show` (alias `armcade ra …`).
 
 ## Credentials
 
@@ -47,6 +47,9 @@ UI › RetroAchievements: user + password (Steam keyboard)
 `ra show <path>` ([cli.md](cli.md#ra-show)) tells whether a game has achievements before it runs, and, signed in,
 the player's progress, its story and each achievement, for the plugin to show on Steam's game page.
 `ra list <path>...` ([cli.md](cli.md#ra-list)) gives each game of a library its game and the player's progress.
+`ra hash` is what both start from: the hash of each game, with no network. `list` and `show` add the `game` found by
+that hash and, signed in, the account's data; `list` makes the library's view (one request per console), `show` the
+game page's (one game, all its achievements).
 
 - RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`.
   Armcade links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, zipped
@@ -57,16 +60,28 @@ the player's progress, its story and each achievement, for the plugin to show on
 - The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days. A
   Famicom Disk System disk (`.fds`) is an `nes` game to armcade but has a console of its own there (81).
   Not there: `ra_dump_unknown`, another dump of the game may have achievements.
-- Signed in, the core set's official achievements (`achievementsets`, cached 7 days) and the player's unlocks
-  (`unlocks`, softcore and hardcore, always fetched; `unlocks-<game>.json` stands in only when that fails) are read
-  with the account's token. Nothing is written on the account: no `startsession`, `ping` or award, so the player is
-  never shown as playing. The unlocks fetched update the game's counts in `progress-<console>.json`, the account's
-  progress on the console, when there is one.
-- A library's progress is one request per console (`allprogress`, the counts of every game played on it), cached
-  5 minutes in `progress-<console>.json`: a game it does not list has none unlocked.
-- Account caches (`progress-*`, `unlocks-*`) carry the user: another user's is never shown, and is overwritten.
+- Requests (`POST /dorequest.php`, serial, 10 s each, only reads), each cached under
+  `~/.local/share/armcade/cache/retroachievements/`:
+
+  | Command | Request | Cache | Fresh |
+  |---|---|---|---|
+  | `list`, `show` | `systemgames s=<console>`, lazily at a console's first game | `console-<c>.json` | 7 days |
+  | `list`, signed in | `allprogress c=<console>`, once per console | `progress-<c>.json` | 5 minutes |
+  | `show`, signed in | `achievementsets g=<game>` | `game-<id>.json` | 7 days |
+  | `show`, signed in | `unlocks h=0`, then `h=1` unless `h=0` is empty | `unlocks-<id>.json` | fallback only |
+
+- `progress-<c>.json` is `{user, fetched_at, games: {id: {unlocked, unlocked_hardcore}}}`: a game it does not list
+  has none unlocked. `unlocks-<id>.json` is `{user, fetched_at, unlocked[], hardcore[]}`. Unlocks are always fetched,
+  as they change while playing; their cache stands in only when the request fails.
+- Write-through: the unlocks `show` fetches update that game's counts in `progress-<console>.json` (`fetched_at`
+  untouched), so the next `list` is right after play with zero requests.
+- Stale use: a cached copy of the same user stands in at any age when its request fails, with the problem.
+- Account caches carry `user`: another user's file is a miss, never shown, and is overwritten. `ra logout` removes
+  them.
+- Nothing is written on the account: no `startsession`, `ping` or award, so the player is never shown as playing.
 - A refused token (HTTP 401/403, or 200 with `Success: false` and invalid credentials) is `auth_failed` and stops the
-  token requests; no answer is `download_failed` and stops all of them: one invocation never waits on more than one.
+  requests that carry the token (`systemgames` goes on); no answer is `download_failed` and stops all of them: one
+  invocation never waits on more than one failure.
 - The achievement RetroAchievements adds for an unknown client (`101000001`, "Warning: Unknown Emulator") is left out,
   as unofficial ones (`Flags` 5) are.
 
@@ -122,8 +137,8 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Castlevania: Symphony of the Night (USA), `SLUS-00067` | Identified, achievements shown |
 | Crash Bandicoot 3: Warped (Europe), `SCES-01420` | Nothing shown: DuckStation's list holds one hash for the game, seemingly not this dump's |
 
-2026-12-13 and 2026-12-17, AYN Odin 3 (ArmadaOS), User-Agent `Armcade/<version>`. The requests `ra game` (now `ra
-show`) makes (`POST /dorequest.php`, form):
+2026-12-13 and 2026-12-17, AYN Odin 3 (ArmadaOS), User-Agent `Armcade/<version>`. The requests the old `ra game`
+(replaced by `ra show`) made (`POST /dorequest.php`, form):
 
 | Request | Auth | Answer used |
 |---|---|---|
@@ -132,7 +147,7 @@ show`) makes (`POST /dorequest.php`, form):
 | `r=unlocks&g=<game>&h=0\|1&u&t` | token | `UserUnlocks[]` (ids); `h=0` lists softcore and hardcore unlocks, `h=1` hardcore only |
 | Any of the above from an unknown client | — | Adds achievement `101000001` "Warning: Unknown Emulator" (`Flags` 3), also listed in `unlocks h=0` |
 
-`ra hash` and `ra game` (v0.4.0-21) over a library of zips, CHDs, RVZs, 3DS and Xbox images and Switch NSPs:
+`ra hash` and the old `ra game` (v0.4.0-21) over a library of zips, CHDs, RVZs, 3DS and Xbox images and Switch NSPs:
 
 | Check | Result |
 |---|---|
