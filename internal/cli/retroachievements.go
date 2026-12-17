@@ -268,7 +268,7 @@ type raHashItem struct {
 	System   systems.ID    `json:"system"`
 	Console  uint32        `json:"console,omitempty"`
 	Hash     string        `json:"hash,omitempty"`
-	Problems []*errs.Error `json:"problems,omitempty"` // ra_unsupported or ra_unhashable
+	Problems []*errs.Error `json:"problems"` // ra_unsupported or ra_unhashable; empty, not absent, without one
 }
 
 func newRAHashCmd(env *Env) *cobra.Command {
@@ -309,8 +309,12 @@ func raHashItems(listed iter.Seq[games.Listed[games.Game]], cache retroachieveme
 				continue
 			}
 			g := l.Found
-			item := raHashItem{Path: g.Path, System: g.System}
-			h, err := cache.Hash(systems.File{Path: g.Path, System: g.System, Parts: g.Files[1:]})
+			item := raHashItem{Path: g.Path, System: g.System, Problems: []*errs.Error{}}
+			var parts []string // none when the game's files went between the walk and now: it fails to hash
+			if len(g.Files) > 1 {
+				parts = g.Files[1:]
+			}
+			h, err := cache.Hash(systems.File{Path: g.Path, System: g.System, Parts: parts})
 			var unsupported *retroachievements.UnsupportedError
 			status := h
 			switch {

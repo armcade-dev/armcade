@@ -105,8 +105,8 @@ armcade
 │   │                                             per emulator signed_in (with this account), achievements, hardcore,
 │   │                                             as its active build has them
 │   ├── logout                                v1  signs every emulator out (achievements off), forgets the account
-│   ├── hash <path>... [--recursive]          v1  streamed, offline: each game's {path, system, console, hash}, as
-│   │                                             emulators compute it, or {path, system, problems:
+│   ├── hash <path>... [--recursive]          v1  streamed, offline: each game's {path, system, console, hash,
+│   │                                             problems: []}, as emulators compute it, or {path, system, problems:
 │   │                                             [ra_unsupported]}, or {path, system, console, problems:
 │   │                                             [ra_unhashable]}; cached per game (see below)
 │   └── game <path>                           v1  read-only: {hash, console, game, progress, achievements, problems}
@@ -304,7 +304,7 @@ corrupt image) has `ra_unhashable`, its `console` given and nothing cached; the 
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/snes/Super Mario World (USA).sfc", "system": "snes", "console": 3,
- "hash": "cdd3c8c37322978ca8669b34bc89c804"}
+ "hash": "cdd3c8c37322978ca8669b34bc89c804", "problems": []}
 ```
 
 Hashing can read a whole disc, so each hash is cached in `~/.local/share/armcade/cache/retroachievements/hashes/`,

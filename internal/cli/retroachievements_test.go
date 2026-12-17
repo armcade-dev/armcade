@@ -15,6 +15,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/games"
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -267,6 +268,25 @@ func TestAFamicomDiskSystemDiskIsLookedUpUnderItsOwnConsole(t *testing.T) {
 	if d.Hash != item.Hash || len(d.Problems) != 1 || d.Problems[0].Code != errs.CodeRADumpUnknown ||
 		!slices.Equal(consoles, []string{"81"}) {
 		t.Errorf("ra game: %+v %+v; systemgames of consoles %v", d, d.Problems, consoles)
+	}
+}
+
+// A game whose files went between the walk and its hash (no Files left) is an item with ra_unhashable, and the
+// games after it still come.
+func TestAGameGoneMidScanIsUnhashableAndTheScanGoesOn(t *testing.T) {
+	dir, snes := raHashDir(t)
+	gone := filepath.Join(dir, "Gone (USA).sfc")
+	listed := func(yield func(games.Listed[games.Game]) bool) {
+		_ = yield(games.Listed[games.Game]{Found: games.Game{Path: gone, System: "snes"}}) &&
+			yield(games.Listed[games.Game]{Found: games.Game{Path: snes, System: "snes", Files: []string{snes}}})
+	}
+	var got []raHashItem
+	for item := range raHashItems(listed, retroachievements.HashCache{Dir: t.TempDir()}) {
+		got = append(got, item.(raHashItem))
+	}
+	if len(got) != 2 || len(got[0].Problems) != 1 || got[0].Problems[0].Code != errs.CodeRAUnhashable ||
+		got[1].Hash != raGameHash || got[1].Problems == nil {
+		t.Errorf("items: %+v", got)
 	}
 }
 
