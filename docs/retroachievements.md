@@ -113,6 +113,31 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Castlevania: Symphony of the Night (USA), `SLUS-00067` | Identified, achievements shown |
 | Crash Bandicoot 3: Warped (Europe), `SCES-01420` | Nothing shown: DuckStation's list holds one hash for the game, seemingly not this dump's |
 
+2026-12-13 and 2026-12-17, AYN Odin 3 (ArmadaOS), User-Agent `Armcade/<version>`. The requests `ra game` makes
+(`POST /dorequest.php`, form):
+
+| Request | Auth | Answer used |
+|---|---|---|
+| `r=systemgames&s=<console>` | none | `Response[]`: `ID`, `Title`, `ImageUrl`, `NumAchievements`, `Points`, `SupportedHashes[]` |
+| `r=achievementsets&g=<game>&u&t` | token (401 `invalid_credentials` without) | `Sets[]` with `Type` (`core`, …) and `Achievements[]`: `ID`, `Title`, `Description`, `Points`, `Flags` (3 core, 5 unofficial), `BadgeURL`, `BadgeLockedURL`, `Type`, `Rarity`, `RarityHardcore`; ~200–290 KB |
+| `r=unlocks&g=<game>&h=0\|1&u&t` | token | `UserUnlocks[]` (ids); `h=0` lists softcore and hardcore unlocks, `h=1` hardcore only |
+| Any of the above from an unknown client | — | Adds achievement `101000001` "Warning: Unknown Emulator" (`Flags` 3), also listed in `unlocks h=0` |
+
+`ra hash` and `ra game` (v0.4.0-21) over a library of zips, CHDs, RVZs, 3DS and Xbox images and Switch NSPs:
+
+| Check | Result |
+|---|---|
+| Hashes against Blip's, validated on the AYN Thor | Super Mario World (USA) `cdd3c8c3…`, Super Mario 64 (USA) `20b854b2…`, A Link to the Past (USA) `608c22b8…`, all zipped: equal, and each found by `ra game` (games 228, 10003, 355) |
+| Found by `ra game`, one per system and format | Zipped SNES, N64, NES (iNES header), GBA, GBC, Mega Drive, NDS; PS1 CHD of 1, 2 and 3 tracks (Tekken 3, Symphony of the Night); Dreamcast GD-ROM CHD (Soulcalibur); PS2 CHD (God of War); PSP CHD (LocoRoco) |
+| `ra_dump_unknown` | Jak and Daxter (USA) (Rev 1) PS2 CHD, as ARMSX2 says (above); CTR (Europe) PS1 CHD |
+| `ra_unsupported` | GameCube and Wii RVZ (`format` `.rvz`); Switch, 3DS, Xbox (`format` empty) |
+| Time to hash, no cache | 0.01–0.3 s a game (God of War 6.1 GB CHD 0.31 s, Soulcalibur 0.17 s, Super Mario 64 0.13 s): discs are read up to their executable. `ra hash --recursive` over 89 games: 4 s cold, under 1 s cached, no `ra_unhashable` |
+| `ra game` time | First call 0.3–1.2 s (downloads the console's listing and the game's achievements), cached 0.2–0.35 s; far below the 10 s per-request timeout |
+| Achievement count | `ra game` gives as many achievements as `allprogress`'s `Achievements` (Super Mario World 89 and 20 unlocked, A Link to the Past 109, Super Mario 64 114): the warning and unofficial ones are left out |
+| Console listings cached | 11 consoles, largest NDS (18) 1.05 MiB, then PS2 0.84 MiB and SNES 0.81 MiB; all below the 4 MiB read limit |
+| Achievement `Type` | `progression`, `missable`, `win_condition`, or none |
+| Not in the library, not checked on a device | Uncompressed carts, BIN/CUE, ISO and CSO discs, Famicom Disk System |
+
 ## Precedent and open points
 
 - [RetroDECK](https://retrodeck.readthedocs.io/en/latest/wiki_development/api/do-cheevos-login/) does the same:
