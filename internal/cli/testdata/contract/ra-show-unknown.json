@@ -1,8 +1,10 @@
 {
   "ok": true,
   "data": {
-    "hash": "f816a83cfbdc4f3dc1871d895af81875",
+    "path": "$ROMS/Unknown (USA).sfc",
+    "system": "snes",
     "console": 3,
+    "hash": "f816a83cfbdc4f3dc1871d895af81875",
     "problems": [
       {
         "code": "ra_dump_unknown",

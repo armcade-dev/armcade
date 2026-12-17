@@ -1,18 +1,32 @@
 {
   "ok": true,
   "data": {
-    "hash": "98beb8bfbd5ebd919e0e55c0d3f12d32",
+    "path": "$ROMS/Super Mario World (USA).sfc",
+    "system": "snes",
     "console": 3,
+    "hash": "98beb8bfbd5ebd919e0e55c0d3f12d32",
     "game": {
       "id": 228,
       "title": "Super Mario World",
       "icon": "https://media.example/228.png",
-      "achievements": 3,
-      "points": 30
+      "achievements": 4,
+      "points": 40
     },
     "progress": {
       "unlocked": 2,
-      "unlocked_hardcore": 1
+      "unlocked_hardcore": 1,
+      "missable_locked": 0,
+      "missable_locked_hardcore": 1
+    },
+    "story": {
+      "total": 2,
+      "win_condition": true,
+      "unlocked": 1,
+      "unlocked_hardcore": 1,
+      "beaten": false,
+      "beaten_hardcore": false,
+      "next": 343,
+      "next_hardcore": 343
     },
     "achievements": [
       {
@@ -33,11 +47,24 @@
         "title": "Cape",
         "description": "Fly",
         "points": 10,
+        "type": "missable",
         "badge": "https://media.example/b/342.png",
         "badge_locked": "https://media.example/b/342_lock.png",
         "rarity": 40,
         "rarity_hardcore": 20,
         "unlocked": true,
+        "unlocked_hardcore": false
+      },
+      {
+        "id": 344,
+        "title": "Coins",
+        "description": "Get 99",
+        "points": 10,
+        "badge": "https://media.example/b/344.png",
+        "badge_locked": "https://media.example/b/344_lock.png",
+        "rarity": 30,
+        "rarity_hardcore": 15,
+        "unlocked": false,
         "unlocked_hardcore": false
       },
       {

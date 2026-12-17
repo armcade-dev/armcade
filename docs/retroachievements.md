@@ -1,7 +1,7 @@
 # RetroAchievements
 
 One sign-in in Armcade; every emulator that supports [RetroAchievements](https://retroachievements.org/) gets the
-same account. In v1: `armcade retroachievements login|status|logout|hash|game` (alias `armcade ra …`).
+same account. In v1: `armcade retroachievements login|status|logout|hash|show` (alias `armcade ra …`).
 
 ## Credentials
 
@@ -35,7 +35,8 @@ UI › RetroAchievements: user + password (Steam keyboard)
   adapter's config, installed or not, so one installed later already has it.
 - A token an emulator cleared (it signs out after a refused login) is written back by `run` before the game starts,
   when armcade holds an account.
-- `ra logout` signs every supporting emulator out and turns achievements off; `self uninstall` deletes
+- `ra logout` signs every supporting emulator out, turns achievements off and removes the account's cached progress
+  and unlocks; `self uninstall` deletes
   `secrets.json` with the rest of armcade's folders (emulators keep the account: later).
 - Hardcore is the emulator's own setting, shown by `ra status`; armcade does not change it yet. The defaults differ
   (ARMSX2 off, PPSSPP on): a `hardcore` choice written into every emulator comes later.
@@ -43,8 +44,8 @@ UI › RetroAchievements: user + password (Steam keyboard)
 
 ## A game's achievements
 
-`ra game <path>` ([cli.md](cli.md#ra-game)) tells whether a game has achievements before it runs, and, signed in,
-the player's progress, for the plugin to show on Steam's game page.
+`ra show <path>` ([cli.md](cli.md#ra-show)) tells whether a game has achievements before it runs, and, signed in,
+the player's progress, its story and each achievement, for the plugin to show on Steam's game page.
 
 - RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`.
   Armcade links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, zipped
@@ -56,8 +57,13 @@ the player's progress, for the plugin to show on Steam's game page.
   Famicom Disk System disk (`.fds`) is an `nes` game to armcade but has a console of its own there (81).
   Not there: `ra_dump_unknown`, another dump of the game may have achievements.
 - Signed in, the core set's official achievements (`achievementsets`, cached 7 days) and the player's unlocks
-  (`unlocks`, softcore and hardcore, never cached) are read with the account's token. Nothing is written: no
-  `startsession`, `ping` or award, so the player is never shown as playing.
+  (`unlocks`, softcore and hardcore, always fetched; `unlocks-<game>.json` stands in only when that fails) are read
+  with the account's token. Nothing is written on the account: no `startsession`, `ping` or award, so the player is
+  never shown as playing. The unlocks fetched update the game's counts in `progress-<console>.json`, the account's
+  progress on the console, when there is one.
+- Account caches (`progress-*`, `unlocks-*`) carry the user: another user's is never shown, and is overwritten.
+- A refused token (HTTP 401/403, or 200 with `Success: false` and invalid credentials) is `auth_failed` and stops the
+  token requests; no answer is `download_failed` and stops all of them: one invocation never waits on more than one.
 - The achievement RetroAchievements adds for an unknown client (`101000001`, "Warning: Unknown Emulator") is left out,
   as unofficial ones (`Flags` 5) are.
 
@@ -113,8 +119,8 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Castlevania: Symphony of the Night (USA), `SLUS-00067` | Identified, achievements shown |
 | Crash Bandicoot 3: Warped (Europe), `SCES-01420` | Nothing shown: DuckStation's list holds one hash for the game, seemingly not this dump's |
 
-2026-12-13 and 2026-12-17, AYN Odin 3 (ArmadaOS), User-Agent `Armcade/<version>`. The requests `ra game` makes
-(`POST /dorequest.php`, form):
+2026-12-13 and 2026-12-17, AYN Odin 3 (ArmadaOS), User-Agent `Armcade/<version>`. The requests `ra game` (now `ra
+show`) makes (`POST /dorequest.php`, form):
 
 | Request | Auth | Answer used |
 |---|---|---|

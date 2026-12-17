@@ -99,7 +99,7 @@ running tells the player whether a game has achievements and which dump to look 
 
 - [ ] The hash of a game checked on a device for uncompressed carts, BIN/CUE, ISO and CSO discs and the Famicom
   Disk System (zips and CHDs are, in [retroachievements.md](retroachievements.md#validated)).
-- [ ] `ra game <path>` gives it, with its RetroAchievements game, achievements and the player's progress looked up
+- [ ] `ra show <path>` gives it, with its RetroAchievements game, achievements and the player's progress looked up
   online (cached), and `ra_dump_unknown` when the hash is unknown; the plugin shows it on Steam's game page.
 - [ ] `hardcore` as armcade's choice, written into every emulator.
 

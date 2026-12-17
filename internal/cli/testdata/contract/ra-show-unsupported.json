@@ -1,6 +1,8 @@
 {
   "ok": true,
   "data": {
+    "path": "$ROMS/Mario Kart 8 Deluxe (Europe).nsp",
+    "system": "switch",
     "problems": [
       {
         "code": "ra_unsupported",

@@ -216,9 +216,9 @@ func TestADumpThatCannotBeHashedIsAProblemAndTheScanGoesOn(t *testing.T) {
 	write(t, filepath.Join(dir, "C.sfc"), strings.Repeat("\x5a", 0x8000))
 	r := runIn(t, dirs, "--json", "ra", "hash", dir)
 	lines := strings.Split(strings.TrimSpace(r.stdout), "\n")
-	got := make([]raHashItem, 0, len(lines)-1)
+	got := make([]raItem, 0, len(lines)-1)
 	for _, line := range lines[:len(lines)-1] { // the envelope last
-		var item raHashItem
+		var item raItem
 		if err := json.Unmarshal([]byte(line), &item); err != nil {
 			t.Fatal(err)
 		}
@@ -259,15 +259,15 @@ func TestAFamicomDiskSystemDiskIsLookedUpUnderItsOwnConsole(t *testing.T) {
 	t.Cleanup(s.Close)
 	dirs := testDirs(t)
 	r := runIn(t, dirs, "--json", "ra", "hash", fds)
-	var item raHashItem
+	var item raItem
 	if err := json.Unmarshal([]byte(strings.SplitN(r.stdout, "\n", 2)[0]), &item); err != nil || item.Hash == "" ||
 		item.Console != 81 {
 		t.Errorf("ra hash: %d %s", r.code, r.stdout)
 	}
-	d := raGameOf(t, runEnv(t, raGameEnv(t, dirs, s, ""), nil, "--json", "ra", "game", fds))
+	d := raShowOf(t, runEnv(t, raShowEnv(t, dirs, s, ""), nil, "--json", "ra", "show", fds))
 	if d.Hash != item.Hash || len(d.Problems) != 1 || d.Problems[0].Code != errs.CodeRADumpUnknown ||
 		!slices.Equal(consoles, []string{"81"}) {
-		t.Errorf("ra game: %+v %+v; systemgames of consoles %v", d, d.Problems, consoles)
+		t.Errorf("ra show: %+v %+v; systemgames of consoles %v", d, d.Problems, consoles)
 	}
 }
 
@@ -280,29 +280,32 @@ func TestAGameGoneMidScanIsUnhashableAndTheScanGoesOn(t *testing.T) {
 		_ = yield(games.Listed[games.Game]{Found: games.Game{Path: gone, System: "snes"}}) &&
 			yield(games.Listed[games.Game]{Found: games.Game{Path: snes, System: "snes", Files: []string{snes}}})
 	}
-	var got []raHashItem
+	var got []raItem
 	for item := range raHashItems(listed, retroachievements.HashCache{Dir: t.TempDir()}) {
-		got = append(got, item.(raHashItem))
+		got = append(got, item.(raItem))
 	}
 	if len(got) != 2 || len(got[0].Problems) != 1 || got[0].Problems[0].Code != errs.CodeRAUnhashable ||
-		got[1].Hash != raGameHash || got[1].Problems == nil {
+		got[1].Hash != raSNESHash || got[1].Problems == nil {
 		t.Errorf("items: %+v", got)
 	}
 }
 
-// raGameHash is the hash of raHashDir's SNES ROM.
-const raGameHash = "98beb8bfbd5ebd919e0e55c0d3f12d32"
+// raSNESHash is the hash of raHashDir's SNES ROM.
+const raSNESHash = "98beb8bfbd5ebd919e0e55c0d3f12d32"
 
-// raGameServer is a RetroAchievements that knows raHashDir's SNES ROM as game 228 and accepts user "ana" with token
-// "tok". It records each request's r and fails the test on any that is not a read of games, sets or unlocks.
-func raGameServer(t *testing.T) (*httptest.Server, *[]string) {
+// raShowServer is a RetroAchievements that knows raHashDir's SNES ROM as game 228 and accepts user "ana" with token
+// "tok"; it refuses token "refused" with HTTP 200, as RetroAchievements may, and any other with HTTP 401. It
+// records each request's r and fails the test on any that is not a read of games, sets or unlocks.
+func raShowServer(t *testing.T) (*httptest.Server, *[]string) {
 	t.Helper()
 	var seen []string
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		req := r.FormValue("r")
 		seen = append(seen, req)
 		if req != "systemgames" && (!strings.EqualFold(r.FormValue("u"), "ana") || r.FormValue("t") != "tok") {
-			w.WriteHeader(http.StatusUnauthorized)
+			if r.FormValue("t") != "refused" {
+				w.WriteHeader(http.StatusUnauthorized)
+			}
 			_, _ = w.Write([]byte(`{"Success":false,"Error":"Invalid credentials","Code":"invalid_credentials"}`))
 			return
 		}
@@ -311,14 +314,16 @@ func raGameServer(t *testing.T) (*httptest.Server, *[]string) {
 			_, _ = w.Write([]byte(`{"Success":true,"Response":[
 				{"ID":1,"Title":"Other","ImageUrl":"https://media.example/1.png","NumAchievements":5,"Points":50,
 				 "SupportedHashes":["00000000000000000000000000000000"]},
-				{"ID":228,"Title":"Super Mario World","ImageUrl":"https://media.example/228.png","NumAchievements":3,
-				 "Points":30,"SupportedHashes":["98BEB8BFBD5EBD919E0E55C0D3F12D32"]}]}`))
+				{"ID":228,"Title":"Super Mario World","ImageUrl":"https://media.example/228.png","NumAchievements":4,
+				 "Points":40,"SupportedHashes":["98BEB8BFBD5EBD919E0E55C0D3F12D32"]}]}`))
 		case req == "achievementsets" && r.FormValue("g") == "228":
 			_, _ = w.Write([]byte(`{"Success":true,"Sets":[{"Type":"core","Achievements":[
 				{"ID":341,"Title":"Yoshi","Description":"Find Yoshi","Points":5,"Flags":3,"BadgeURL":"https://media.example/b/341.png",
 				 "BadgeLockedURL":"https://media.example/b/341_lock.png","Type":"progression","Rarity":80.5,"RarityHardcore":60.1},
 				{"ID":342,"Title":"Cape","Description":"Fly","Points":10,"Flags":3,"BadgeURL":"https://media.example/b/342.png",
-				 "BadgeLockedURL":"https://media.example/b/342_lock.png","Type":null,"Rarity":40,"RarityHardcore":20},
+				 "BadgeLockedURL":"https://media.example/b/342_lock.png","Type":"missable","Rarity":40,"RarityHardcore":20},
+				{"ID":344,"Title":"Coins","Description":"Get 99","Points":10,"Flags":3,"BadgeURL":"https://media.example/b/344.png",
+				 "BadgeLockedURL":"https://media.example/b/344_lock.png","Type":null,"Rarity":30,"RarityHardcore":15},
 				{"ID":343,"Title":"Star Road","Description":"Find it","Points":15,"Flags":3,"BadgeURL":"https://media.example/b/343.png",
 				 "BadgeLockedURL":"https://media.example/b/343_lock.png","Type":"win_condition","Rarity":10,"RarityHardcore":5},
 				{"ID":900,"Title":"Draft","Description":"Unofficial","Points":1,"Flags":5,"BadgeURL":"","BadgeLockedURL":"",
@@ -340,8 +345,8 @@ func raGameServer(t *testing.T) (*httptest.Server, *[]string) {
 	return s, &seen
 }
 
-// raGameEnv returns an environment on dirs whose RetroAchievements is s, signed in with token when it is not "".
-func raGameEnv(t *testing.T, dirs paths.Dirs, s *httptest.Server, token string) *Env {
+// raShowEnv returns an environment on dirs whose RetroAchievements is s, signed in with token when it is not "".
+func raShowEnv(t *testing.T, dirs paths.Dirs, s *httptest.Server, token string) *Env {
 	t.Helper()
 	if token != "" {
 		if err := retroachievements.Save(dirs.Secrets(), retroachievements.Account{User: "Ana", Token: token}); err != nil {
@@ -353,37 +358,52 @@ func raGameEnv(t *testing.T, dirs paths.Dirs, s *httptest.Server, token string) 
 	return env
 }
 
-func TestRAGameContract(t *testing.T) {
+// offlineEnv returns an environment on dirs, as the one that cached what it could, now without network.
+func offlineEnv(dirs paths.Dirs) *Env {
+	env := testEnv(dirs)
+	env.HTTP, env.RAURL = &http.Client{Transport: offlineRA{}}, "https://retroachievements.invalid"
+	return env
+}
+
+func TestRAShowContract(t *testing.T) {
 	dir, snes := raHashDir(t)
 	unknown := filepath.Join(dir, "Unknown (USA).sfc")
 	write(t, unknown, strings.Repeat("\x11", 0x8000))
-	s, _ := raGameServer(t)
+	s, _ := raShowServer(t)
+	cached := testDirs(t) // what an earlier show cached, for the offline case
+	if r := runEnv(t, raShowEnv(t, cached, s, "tok"), nil, "ra", "show", snes); r.code != ExitOK {
+		t.Fatalf("online: %d %s", r.code, r.stderr)
+	}
 	for _, c := range []struct {
-		name  string
-		token string
-		path  string
+		name string
+		env  *Env
+		path string
 	}{
-		{"ra-game", "tok", snes},
-		{"ra-game-signed-out", "", snes},
-		{"ra-game-unknown", "", unknown},
-		{"ra-game-unsupported", "", filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp")},
+		{"ra-show", raShowEnv(t, testDirs(t), s, "tok"), snes},
+		{"ra-show-signed-out", raShowEnv(t, testDirs(t), s, ""), snes},
+		{"ra-show-unknown", raShowEnv(t, testDirs(t), s, ""), unknown},
+		{"ra-show-unsupported", raShowEnv(t, testDirs(t), s, ""), filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp")},
+		{"ra-show-offline", offlineEnv(cached), snes},
+		{"ra-show-refused", raShowEnv(t, testDirs(t), s, "refused"), snes},
 	} {
-		args := []string{"ra", "game", c.path}
-		r := runEnv(t, raGameEnv(t, testDirs(t), s, c.token), nil, append([]string{"--json"}, args...)...)
+		args := []string{"ra", "show", c.path}
+		r := runEnv(t, c.env, nil, append([]string{"--json"}, args...)...)
 		if r.code != ExitOK {
 			t.Errorf("%s: exit %d %s", c.name, r.code, r.stderr)
 		}
-		golden(t, c.name, []string{"ra", "game", strings.ReplaceAll(c.path, dir, "$ROMS")}, r.stdout)
+		golden(t, c.name, []string{"ra", "show", strings.ReplaceAll(c.path, dir, "$ROMS")},
+			strings.ReplaceAll(r.stdout, dir, "$ROMS"))
 	}
 }
 
-// ra game only reads: it never starts a session, pings or awards, which would show the player as playing.
-func TestRAGameNeverStartsASession(t *testing.T) {
+// ra show only reads: it never starts a session, pings or awards, which would show the player as playing.
+func TestRAShowNeverStartsASession(t *testing.T) {
 	_, snes := raHashDir(t)
-	s, seen := raGameServer(t)
-	r := runEnv(t, raGameEnv(t, testDirs(t), s, "tok"), nil, "ra", "game", snes)
-	if r.code != ExitOK || !strings.HasPrefix(r.stdout, "Super Mario World: 2/3\n") || !strings.Contains(r.stdout, "✓") {
-		t.Fatalf("ra game: %d %s %s", r.code, r.stdout, r.stderr)
+	s, seen := raShowServer(t)
+	r := runEnv(t, raShowEnv(t, testDirs(t), s, "tok"), nil, "ra", "show", snes)
+	if r.code != ExitOK || !strings.HasPrefix(r.stdout, "Super Mario World: 2/4 (1 hardcore)\nstory 1/2, next: Star Road\n") ||
+		!strings.Contains(r.stdout, "✓") || !strings.Contains(r.stdout, "missable") {
+		t.Fatalf("ra show: %d %s %s", r.code, r.stdout, r.stderr)
 	}
 	for _, req := range *seen {
 		if req != "systemgames" && req != "achievementsets" && req != "unlocks" {
@@ -395,19 +415,19 @@ func TestRAGameNeverStartsASession(t *testing.T) {
 	}
 }
 
-type raGameData struct {
-	Hash     string          `json:"hash"`
-	Game     *raGameSummary  `json:"game"`
-	Progress *raGameProgress `json:"progress"`
-	Problems []*errs.Error   `json:"problems"`
+type raShowData struct {
+	Hash     string         `json:"hash"`
+	Game     *raGameSummary `json:"game"`
+	Progress *raProgress    `json:"progress"`
+	Problems []*errs.Error  `json:"problems"`
 }
 
-func raGameOf(t *testing.T, r result) raGameData {
+func raShowOf(t *testing.T, r result) raShowData {
 	t.Helper()
 	d := decode(t, r.stdout)
-	var data raGameData
+	var data raShowData
 	if r.code != ExitOK || !d.OK || json.Unmarshal(d.Data, &data) != nil {
-		t.Fatalf("ra game: %d %s %s", r.code, r.stdout, r.stderr)
+		t.Fatalf("ra show: %d %s %s", r.code, r.stdout, r.stderr)
 	}
 	return data
 }
@@ -415,38 +435,21 @@ func raGameOf(t *testing.T, r result) raGameData {
 // A token RetroAchievements now refuses still gives the game, with auth_failed so the plugin can ask to sign in.
 func TestARefusedTokenStillGivesTheGame(t *testing.T) {
 	_, snes := raHashDir(t)
-	s, _ := raGameServer(t)
-	d := raGameOf(t, runEnv(t, raGameEnv(t, testDirs(t), s, "expired"), nil, "--json", "ra", "game", snes))
-	if d.Hash != raGameHash || d.Game == nil || d.Game.ID != 228 || d.Progress != nil || len(d.Problems) != 1 ||
+	s, _ := raShowServer(t)
+	d := raShowOf(t, runEnv(t, raShowEnv(t, testDirs(t), s, "expired"), nil, "--json", "ra", "show", snes))
+	if d.Hash != raSNESHash || d.Game == nil || d.Game.ID != 228 || d.Progress != nil || len(d.Problems) != 1 ||
 		d.Problems[0].Code != errs.CodeAuthFailed || d.Problems[0].Params["service"] != "retroachievements" {
 		t.Errorf("refused token: %+v %+v", d, d.Problems)
 	}
 }
 
-// Offline, signed in, with the listing cached: the game from the cache, and download_failed for the account's part.
-func TestOfflineSignedInStillGivesTheGame(t *testing.T) {
-	dirs := testDirs(t)
-	_, snes := raHashDir(t)
-	s, _ := raGameServer(t)
-	if r := runEnv(t, raGameEnv(t, dirs, s, "tok"), nil, "ra", "game", snes); r.code != ExitOK {
-		t.Fatalf("online: %d %s", r.code, r.stderr)
-	}
-	offline := testEnv(dirs)
-	offline.HTTP, offline.RAURL = &http.Client{Transport: offlineRA{}}, "https://retroachievements.invalid"
-	d := raGameOf(t, runEnv(t, offline, nil, "--json", "ra", "game", snes))
-	if d.Game == nil || d.Game.Title != "Super Mario World" || d.Progress != nil || len(d.Problems) != 1 ||
-		d.Problems[0].Code != errs.CodeDownloadFailed {
-		t.Errorf("offline: %+v %+v", d, d.Problems)
-	}
-}
-
-// A server that takes the request and never answers is offline after raGameTimeout: the game from the stale cached
-// listing, and download_failed for the account's part.
+// A server that takes the request and never answers is offline after raTimeout: the game from the stale cached
+// listing, the last-known progress, and download_failed.
 func TestAServerThatHangsStillGivesTheGame(t *testing.T) {
 	dirs := testDirs(t)
 	_, snes := raHashDir(t)
-	s, _ := raGameServer(t)
-	if r := runEnv(t, raGameEnv(t, dirs, s, "tok"), nil, "ra", "game", snes); r.code != ExitOK {
+	s, _ := raShowServer(t)
+	if r := runEnv(t, raShowEnv(t, dirs, s, "tok"), nil, "ra", "show", snes); r.code != ExitOK {
 		t.Fatalf("online: %d %s", r.code, r.stderr)
 	}
 	release := make(chan struct{})
@@ -463,30 +466,119 @@ func TestAServerThatHangsStillGivesTheGame(t *testing.T) {
 	}))
 	t.Cleanup(hung.Close)
 	t.Cleanup(func() { close(release) }) // before Close, which waits for the handler
-	defer func(old time.Duration) { raGameTimeout = old }(raGameTimeout)
-	raGameTimeout = 100 * time.Millisecond
-	env := raGameEnv(t, dirs, hung, "")
+	defer func(old time.Duration) { raTimeout = old }(raTimeout)
+	raTimeout = 100 * time.Millisecond
+	env := raShowEnv(t, dirs, hung, "")
 	stale := time.Now().Add(8 * 24 * time.Hour) // past the listings' 7 days: each is asked for again
 	env.Now = func() time.Time { return stale }
-	d := raGameOf(t, runEnv(t, env, nil, "--json", "ra", "game", snes))
-	if d.Game == nil || d.Game.Title != "Super Mario World" || d.Progress != nil || len(d.Problems) != 1 ||
-		d.Problems[0].Code != errs.CodeDownloadFailed {
+	d := raShowOf(t, runEnv(t, env, nil, "--json", "ra", "show", snes))
+	if d.Game == nil || d.Game.Title != "Super Mario World" || d.Progress == nil || d.Progress.Unlocked != 2 ||
+		len(d.Problems) != 1 || d.Problems[0].Code != errs.CodeDownloadFailed {
 		t.Errorf("server hung: %+v %+v", d, d.Problems)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if !slices.Contains(seen, "systemgames") {
-		t.Errorf("the stale listing was not asked for again: %v", seen)
+	if !slices.Equal(seen, []string{"systemgames"}) {
+		t.Errorf("requests after the first failure, or the stale listing not asked for again: %v", seen)
 	}
 }
 
-// Offline with nothing cached, there is no game to give: download_failed.
-func TestOfflineWithNoListingFails(t *testing.T) {
+// Offline with nothing cached, there is no game to give: download_failed, a problem as the path is fine.
+func TestOfflineWithNoListingIsAProblem(t *testing.T) {
 	_, snes := raHashDir(t)
-	offline := testEnv(testDirs(t))
-	offline.HTTP, offline.RAURL = &http.Client{Transport: offlineRA{}}, "https://retroachievements.invalid"
-	r := runEnv(t, offline, nil, "--json", "ra", "game", snes)
-	if d := decode(t, r.stdout); r.code == ExitOK || d.OK || d.Error.Code != errs.CodeDownloadFailed {
-		t.Errorf("offline, nothing cached: %d %s", r.code, r.stdout)
+	d := raShowOf(t, runEnv(t, offlineEnv(testDirs(t)), nil, "--json", "ra", "show", snes))
+	if d.Hash != raSNESHash || d.Game != nil || len(d.Problems) != 1 || d.Problems[0].Code != errs.CodeDownloadFailed {
+		t.Errorf("offline, nothing cached: %+v %+v", d, d.Problems)
+	}
+}
+
+// Only the path fails ra show.
+func TestRAShowFailsOnlyForThePath(t *testing.T) {
+	dir, _ := raHashDir(t)
+	r := runEnv(t, offlineEnv(testDirs(t)), nil, "--json", "ra", "show", filepath.Join(dir, "gone.sfc"))
+	if d := decode(t, r.stdout); r.code == ExitOK || d.OK || d.Error.Code != errs.CodeGameMissing {
+		t.Errorf("a missing game: %d %s", r.code, r.stdout)
+	}
+}
+
+// Right after play, show reads the unlocks, and the library's progress of the console has them with no request.
+func TestShowAfterPlayUpdatesTheLibraryProgress(t *testing.T) {
+	dirs := testDirs(t)
+	_, snes := raHashDir(t)
+	s, seen := raShowServer(t)
+	env := raShowEnv(t, dirs, s, "tok")
+	progress := filepath.Join(dirs.Cache(), "retroachievements", "progress-3.json")
+	write(t, progress, `{"user":"Ana","fetched_at":"2026-12-01T00:00:00Z","games":{"228":{"unlocked":0,"unlocked_hardcore":0}}}`)
+	if r := runEnv(t, env, nil, "ra", "show", snes); r.code != ExitOK {
+		t.Fatalf("ra show: %d %s", r.code, r.stderr)
+	}
+	requests := len(*seen)
+	session, err := env.raSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := session.Progress(t.Context(), 3, 228)
+	if err != nil || p == nil || *p != (retroachievements.Counts{Unlocked: 2, UnlockedHardcore: 1}) {
+		t.Errorf("progress after show: %+v %v", p, err)
+	}
+	if len(*seen) != requests {
+		t.Errorf("the library asked again: %v", (*seen)[requests:])
+	}
+}
+
+func TestLogoutRemovesAccountCaches(t *testing.T) {
+	dirs := testDirs(t)
+	cache := filepath.Join(dirs.Cache(), "retroachievements")
+	for _, name := range []string{"progress-3.json", "unlocks-228.json", "console-3.json", "game-228.json"} {
+		write(t, filepath.Join(cache, name), "{}")
+	}
+	if r := runEnv(t, raEnv(t, dirs, ""), nil, "ra", "logout"); r.code != ExitOK {
+		t.Fatalf("logout: %d %s", r.code, r.stderr)
+	}
+	entries, _ := os.ReadDir(cache)
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if !slices.Equal(names, []string{"console-3.json", "game-228.json"}) {
+		t.Errorf("left %v", names)
+	}
+}
+
+// A refused token keeps the account's last-known progress on the game, from its console's cached progress, without
+// the missable counts only the achievements give, and asks allprogress nothing.
+func TestARefusedTokenKeepsTheCachedProgress(t *testing.T) {
+	dirs := testDirs(t)
+	_, snes := raHashDir(t)
+	s, seen := raShowServer(t)
+	write(t, filepath.Join(dirs.Cache(), "retroachievements", "progress-3.json"),
+		`{"user":"Ana","fetched_at":"2026-12-01T00:00:00Z","games":{"228":{"unlocked":3,"unlocked_hardcore":1}}}`)
+	d := raShowOf(t, runEnv(t, raShowEnv(t, dirs, s, "refused"), nil, "--json", "ra", "show", snes))
+	if d.Game == nil || d.Progress == nil || d.Progress.Unlocked != 3 || d.Progress.UnlockedHardcore != 1 ||
+		d.Progress.MissableLocked != nil || d.Progress.MissableLockedHardcore != nil ||
+		len(d.Problems) != 1 || d.Problems[0].Code != errs.CodeAuthFailed {
+		t.Errorf("refused token, cached progress: %+v %+v %+v", d, d.Progress, d.Problems)
+	}
+	if slices.Contains(*seen, "allprogress") {
+		t.Errorf("requested allprogress: %v", *seen)
+	}
+}
+
+func TestRAShowTextSaysMissableLeftAndBeaten(t *testing.T) {
+	two, zero := 2, 0
+	achievements := []retroachievements.Achievement{{ID: 1, Title: "Go"}, {ID: 2, Title: "End"}}
+	for _, c := range []struct {
+		story    retroachievements.Story
+		missable *int
+		want     string
+	}{
+		{retroachievements.Story{Total: 2, Unlocked: 1, Next: 2}, &two, "story 1/2, next: End; 2 missable left"},
+		{retroachievements.Story{Total: 2, Unlocked: 2, Beaten: true}, &zero, "story 2/2, beaten"},
+	} {
+		out := raShowOutput{raItem{Game: &raGameSummary{Title: "Game", Achievements: 2},
+			Progress: &raProgress{Unlocked: 1, MissableLocked: c.missable}, Story: &c.story, Achievements: achievements}}
+		if got := strings.SplitN(out.String(), "\n", 3)[1]; got != c.want {
+			t.Errorf("story line %q, want %q", got, c.want)
+		}
 	}
 }
