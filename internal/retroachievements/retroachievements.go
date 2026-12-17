@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/state"
@@ -38,7 +39,8 @@ type Profile struct {
 type Client struct {
 	URL       string // URL, or a test server
 	HTTP      *http.Client
-	UserAgent string // "Armcade/<version> (+https://armcade.dev)"
+	UserAgent string        // "Armcade/<version> (+https://armcade.dev)"
+	Timeout   time.Duration // bounds each request, its answer read, when not zero; past it, download_failed
 }
 
 // Login signs in with user and password and returns the account's token.
@@ -53,10 +55,16 @@ func (c Client) Check(ctx context.Context, a Account) (Profile, error) {
 }
 
 // send posts form to dorequest.php and returns the HTTP status and the body, read up to 4 MiB. No answer is
-// download_failed, a cancelled context cancelled.
+// download_failed, as is one past c.Timeout; a cancelled context is cancelled.
 func (c Client) send(ctx context.Context, form url.Values) (int, []byte, error) {
 	endpoint := c.URL + "/dorequest.php"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	rctx := ctx
+	if c.Timeout > 0 {
+		var cancel context.CancelFunc
+		rctx, cancel = context.WithTimeout(ctx, c.Timeout)
+		defer cancel()
+	}
+	req, err := http.NewRequestWithContext(rctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return 0, nil, err
 	}

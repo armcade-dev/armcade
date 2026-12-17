@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -415,6 +417,46 @@ func TestOfflineSignedInStillGivesTheGame(t *testing.T) {
 	if d.Game == nil || d.Game.Title != "Super Mario World" || d.Progress != nil || len(d.Problems) != 1 ||
 		d.Problems[0].Code != errs.CodeDownloadFailed {
 		t.Errorf("offline: %+v %+v", d, d.Problems)
+	}
+}
+
+// A server that takes the request and never answers is offline after raGameTimeout: the game from the stale cached
+// listing, and download_failed for the account's part.
+func TestAServerThatHangsStillGivesTheGame(t *testing.T) {
+	dirs := testDirs(t)
+	_, snes := raHashDir(t)
+	s, _ := raGameServer(t)
+	if r := runEnv(t, raGameEnv(t, dirs, s, "tok"), nil, "ra", "game", snes); r.code != ExitOK {
+		t.Fatalf("online: %d %s", r.code, r.stderr)
+	}
+	release := make(chan struct{})
+	var mu sync.Mutex
+	var seen []string
+	hung := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen = append(seen, r.FormValue("r"))
+		mu.Unlock()
+		select {
+		case <-r.Context().Done(): // the client gave up
+		case <-release:
+		}
+	}))
+	t.Cleanup(hung.Close)
+	t.Cleanup(func() { close(release) }) // before Close, which waits for the handler
+	defer func(old time.Duration) { raGameTimeout = old }(raGameTimeout)
+	raGameTimeout = 100 * time.Millisecond
+	env := raGameEnv(t, dirs, hung, "")
+	stale := time.Now().Add(8 * 24 * time.Hour) // past the listings' 7 days: each is asked for again
+	env.Now = func() time.Time { return stale }
+	d := raGameOf(t, runEnv(t, env, nil, "--json", "ra", "game", snes))
+	if d.Game == nil || d.Game.Title != "Super Mario World" || d.Progress != nil || len(d.Problems) != 1 ||
+		d.Problems[0].Code != errs.CodeDownloadFailed {
+		t.Errorf("server hung: %+v %+v", d, d.Problems)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Contains(seen, "systemgames") {
+		t.Errorf("the stale listing was not asked for again: %v", seen)
 	}
 }
 

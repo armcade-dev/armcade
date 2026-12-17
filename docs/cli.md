@@ -336,7 +336,8 @@ playing.
   sign in again) or `download_failed` (the account's part cannot be reached), as `ra status` degrades offline.
 - A console's listing and a game's achievements are cached for 7 days in
   `~/.local/share/armcade/cache/retroachievements/`, and a stale copy stands in offline; the player's unlocks are
-  never cached. Offline with no listing cached, it fails with `download_failed`.
+  never cached. Offline with no listing cached, it fails with `download_failed`. A request unanswered after 10 s
+  counts as offline: the plugin runs `ra game` on every game page.
 
 ## Output
 

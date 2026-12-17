@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -406,6 +407,10 @@ func newRAGameCmd(env *Env) *cobra.Command {
 	}
 }
 
+// raGameTimeout bounds each of ra game's requests, which the plugin makes on every Steam game page of a game: a
+// server that does not answer gives the cached listing, or download_failed, instead of holding the page.
+var raGameTimeout = 10 * time.Second
+
 // raGame looks game up on RetroAchievements and, signed in, reads the player's unlocks. It only reads: no session
 // is started. A game that cannot be hashed, or whose hash RetroAchievements does not know, is a problem, not an
 // error; so are a refused token and an unreachable server once the game is known, as ra status degrades offline.
@@ -425,7 +430,10 @@ func raGame(ctx context.Context, env *Env, game systems.File) (raGameOutput, err
 	}
 	out.Hash = hash
 	out.Console, _ = retroachievements.ConsoleOfFile(game.System, game.Path) // a hashed game has one
+	client := env.raClient()
+	client.Timeout = raGameTimeout
 	index := env.raIndex()
+	index.Client = client
 	g, found, err := index.Lookup(ctx, out.Console, hash)
 	if err != nil {
 		return raGameOutput{}, err
@@ -440,7 +448,7 @@ func raGame(ctx context.Context, env *Env, game systems.File) (raGameOutput, err
 	if err != nil || !signedIn {
 		return out, err
 	}
-	list, progress, err := raProgress(ctx, env.raClient(), index, a, g.ID)
+	list, progress, err := raProgress(ctx, client, index, a, g.ID)
 	coded, _ := errors.AsType[*errs.Error](err)
 	switch {
 	case coded != nil && (coded.Code == errs.CodeAuthFailed || coded.Code == errs.CodeDownloadFailed):
