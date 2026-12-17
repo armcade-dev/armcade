@@ -105,10 +105,12 @@ armcade
 │   │                                             per emulator signed_in (with this account), achievements, hardcore,
 │   │                                             as its active build has them
 │   ├── logout                                v1  signs every emulator out (achievements off), forgets the account
-│   └── hash <path>... [--recursive]          v1  streamed, offline: each game's {path, system, console, hash}, as
-│                                                 emulators compute it, or {path, system, problems:
-│                                                 [ra_unsupported]}, or {path, system, console, problems:
-│                                                 [ra_unhashable]}; cached per game (see below)
+│   ├── hash <path>... [--recursive]          v1  streamed, offline: each game's {path, system, console, hash}, as
+│   │                                             emulators compute it, or {path, system, problems:
+│   │                                             [ra_unsupported]}, or {path, system, console, problems:
+│   │                                             [ra_unhashable]}; cached per game (see below)
+│   └── game <path>                           v1  read-only: {hash, console, game, progress, achievements, problems}
+│                                                 looked up online by the game's hash (see below)
 │
 ├── run <path>                                v1  checks, installs a missing emulator, builds the emulator
 │                                                 command, exec
@@ -309,6 +311,32 @@ one file per game named after its path (as `games use` names its choice), with t
 `.cue`'s data track, the file itself for a CHD or zip). It is used while both mtimes are equal; anything else hashes
 the game again. `games move` and `games remove` forget it.
 
+### `ra game`
+
+Whether RetroAchievements has a game, found by its hash (as `ra hash` computes and caches it) in the console's
+listing, and, signed in, the player's progress and each achievement: what the plugin shows on Steam's game page. It
+only reads (`systemgames`, `achievementsets`, `unlocks`): it never starts a session, so the player is not shown as
+playing.
+
+```json
+{"hash": "cdd3c8c37322978ca8669b34bc89c804", "console": 3,
+ "game": {"id": 228, "title": "Super Mario World", "icon": "https://…", "achievements": 89, "points": 1234},
+ "progress": {"unlocked": 20, "unlocked_hardcore": 20},
+ "achievements": [{"id": 341, "title": "…", "description": "…", "points": 5, "type": "progression",
+                   "badge": "https://…", "badge_locked": "https://…", "rarity": 80.5,
+                   "unlocked": true, "unlocked_hardcore": true}],
+ "problems": []}
+```
+
+- `achievements` are the core set's official ones (without the warning RetroAchievements adds for an unknown
+  client); `progress` counts over them, `unlocked` softcore or hardcore. Both only when signed in and fetched.
+- `problems`, the command still succeeding: `ra_unsupported` (no hash, nor `console` when the system has no sets),
+  `ra_unhashable`, `ra_dump_unknown` (no `game`), and, once the game is known, `auth_failed` (the token is refused:
+  sign in again) or `download_failed` (the account's part cannot be reached), as `ra status` degrades offline.
+- A console's listing and a game's achievements are cached for 7 days in
+  `~/.local/share/armcade/cache/retroachievements/`, and a stale copy stands in offline; the player's unlocks are
+  never cached. Offline with no listing cached, it fails with `download_failed`.
+
 ## Output
 
 stdout carries the result, stderr carries logs. Exit code 0 on success, 1 on error, 2 on usage error.
@@ -392,7 +420,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
-| `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.rvz`) for it (a problem of `ra hash`) |
-| `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`) |
+| `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.rvz`) for it (a problem of `ra hash` and `ra game`) |
+| `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash` and `ra game`) |
+| `ra_dump_unknown` | `hash` | RetroAchievements links no game to the dump's hash: another dump of the game may have achievements (a problem of `ra game`) |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
 | `internal` | — | Bug; details in the log |

@@ -98,9 +98,10 @@ another hash shows none (Crash Bandicoot 3 in [retroachievements.md](retroachiev
 running tells the player whether a game has achievements and which dump to look for.
 
 - [ ] The hash of a game as RetroAchievements computes it, per system: `rcheevos`' `rc_hash` linked through cgo, as
-  libchdr is, so it matches the emulators' for every format (CHD, CSO, RVZ, a disc's executable, a ROM's header).
-- [ ] `games show` gives it, with its RetroAchievements game ID and achievement count looked up online (cached),
-  and a problem when the hash is unknown: a dump RetroAchievements does not support.
+  libchdr is, so it matches the emulators' (CHD, CSO, zip, a disc's executable, a ROM's header). RVZ, WIA, GCZ,
+  WBFS and CISO stay out (`ra_unsupported`): `rc_hash` cannot read them.
+- [ ] `ra game <path>` gives it, with its RetroAchievements game, achievements and the player's progress looked up
+  online (cached), and `ra_dump_unknown` when the hash is unknown; the plugin shows it on Steam's game page.
 - [ ] `hardcore` as armcade's choice, written into every emulator.
 
 ## 5. Controllers

@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "data": {
+    "hash": "f816a83cfbdc4f3dc1871d895af81875",
+    "console": 3,
+    "problems": [
+      {
+        "code": "ra_dump_unknown",
+        "params": {
+          "hash": "f816a83cfbdc4f3dc1871d895af81875"
+        },
+        "message": "RetroAchievements knows no game with hash f816a83cfbdc4f3dc1871d895af81875"
+      }
+    ]
+  }
+}

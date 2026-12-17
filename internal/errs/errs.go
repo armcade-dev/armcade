@@ -44,6 +44,7 @@ const (
 	CodeGameEncrypted       Code = "game_encrypted"
 	CodeRAUnsupported       Code = "ra_unsupported"
 	CodeRAUnhashable        Code = "ra_unhashable"
+	CodeRADumpUnknown       Code = "ra_dump_unknown"
 )
 
 // Params are the values the plugin interpolates into its translated text.

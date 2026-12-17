@@ -23,7 +23,8 @@ import (
 
 func newRetroAchievementsCmd(env *Env) *cobra.Command {
 	cmd := newGroupCmd("retroachievements", "Sign every emulator that supports RetroAchievements in to one account",
-		logged(newRALoginCmd(env)), newRAStatusCmd(env), logged(newRALogoutCmd(env)), logged(newRAHashCmd(env)))
+		logged(newRALoginCmd(env)), newRAStatusCmd(env), logged(newRALogoutCmd(env)), logged(newRAHashCmd(env)),
+		newRAGameCmd(env))
 	cmd.Aliases = []string{"ra"}
 	return cmd
 }
@@ -37,6 +38,11 @@ func (e *Env) raClient() retroachievements.Client {
 // hashCache returns where games' RetroAchievements hashes are cached.
 func (e *Env) hashCache() retroachievements.HashCache {
 	return retroachievements.HashCache{Dir: filepath.Join(e.Dirs.Cache(), "retroachievements", "hashes")}
+}
+
+// raIndex returns the cache of RetroAchievements' listings, refreshed through the client.
+func (e *Env) raIndex() retroachievements.Index {
+	return retroachievements.Index{Dir: e.Dirs.Cache(), Client: e.raClient(), Now: e.clock()}
 }
 
 // achievementsUsers returns the adapters that sign in to RetroAchievements, by ID.
@@ -329,4 +335,152 @@ func raHashItems(listed iter.Seq[games.Listed[games.Game]], cache retroachieveme
 			}
 		}
 	}
+}
+
+// raGameProgress is how many of a game's achievements the player has unlocked, softcore or hardcore, and hardcore.
+type raGameProgress struct {
+	Unlocked         int `json:"unlocked"`
+	UnlockedHardcore int `json:"unlocked_hardcore"`
+}
+
+// raGameSummary is a game RetroAchievements has, without the hashes it was found by.
+type raGameSummary struct {
+	ID           int    `json:"id"`
+	Title        string `json:"title"`
+	Icon         string `json:"icon"`
+	Achievements int    `json:"achievements"`
+	Points       int    `json:"points"`
+}
+
+type raGameOutput struct {
+	Hash         string                          `json:"hash,omitempty"`
+	Console      uint32                          `json:"console,omitempty"`
+	Game         *raGameSummary                  `json:"game,omitempty"`     // nil when the hash is unknown
+	Progress     *raGameProgress                 `json:"progress,omitempty"` // signed in and fetched only
+	Achievements []retroachievements.Achievement `json:"achievements,omitempty"`
+	// ra_unsupported, ra_unhashable, ra_dump_unknown, or auth_failed or download_failed for the account's part
+	Problems []*errs.Error `json:"problems"`
+}
+
+func (o raGameOutput) String() string {
+	lines := make([]string, 0, 1+len(o.Problems))
+	switch {
+	case o.Progress != nil:
+		lines = append(lines, fmt.Sprintf("%s: %d/%d", o.Game.Title, o.Progress.Unlocked, len(o.Achievements)))
+	case o.Game != nil:
+		lines = append(lines, fmt.Sprintf("%s: %d achievements, %d points", o.Game.Title, o.Game.Achievements,
+			o.Game.Points))
+	}
+	for _, p := range o.Problems {
+		lines = append(lines, p.Message)
+	}
+	head := strings.Join(lines, "\n")
+	if len(o.Achievements) == 0 {
+		return head
+	}
+	rows := make([][]string, 0, len(o.Achievements))
+	mark := func(b bool, s string) string { return map[bool]string{true: s, false: ""}[b] }
+	for _, a := range o.Achievements {
+		rows = append(rows, []string{mark(a.Unlocked, "✓"), mark(a.UnlockedHardcore, "H"),
+			strconv.Itoa(a.Points), a.Title, a.Description})
+	}
+	return head + "\n\n" + table([]string{"", "", "points", "title", "description"}, rows)
+}
+
+func newRAGameCmd(env *Env) *cobra.Command {
+	return &cobra.Command{
+		Use:   "game <path>",
+		Short: "Show whether RetroAchievements has a game, by its dump's hash, and, signed in, the player's progress",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			game, err := gameToChoose(env, args[0])
+			if err != nil {
+				return err
+			}
+			out, err := raGame(cmd.Context(), env, game)
+			if err != nil {
+				return err
+			}
+			return env.Print(out)
+		},
+	}
+}
+
+// raGame looks game up on RetroAchievements and, signed in, reads the player's unlocks. It only reads: no session
+// is started. A game that cannot be hashed, or whose hash RetroAchievements does not know, is a problem, not an
+// error; so are a refused token and an unreachable server once the game is known, as ra status degrades offline.
+func raGame(ctx context.Context, env *Env, game systems.File) (raGameOutput, error) {
+	out := raGameOutput{Problems: []*errs.Error{}}
+	hash, err := env.hashCache().Hash(game)
+	var unsupported *retroachievements.UnsupportedError
+	switch {
+	case errors.As(err, &unsupported):
+		out.Problems = append(out.Problems, errs.New(errs.CodeRAUnsupported,
+			errs.Params{"system": unsupported.System, "format": unsupported.Format}, unsupported.Error()))
+		return out, nil
+	case err != nil:
+		out.Console, _ = retroachievements.ConsoleOf(game.System)
+		out.Problems = append(out.Problems, errs.New(errs.CodeRAUnhashable, errs.Params{"path": game.Path}, err.Error()))
+		return out, nil
+	}
+	out.Hash = hash
+	out.Console, _ = retroachievements.ConsoleOf(game.System) // a hashed game has one
+	index := env.raIndex()
+	g, found, err := index.Lookup(ctx, out.Console, hash)
+	if err != nil {
+		return raGameOutput{}, err
+	}
+	if !found {
+		out.Problems = append(out.Problems, errs.New(errs.CodeRADumpUnknown, errs.Params{"hash": hash},
+			"RetroAchievements knows no game with hash "+hash))
+		return out, nil
+	}
+	out.Game = &raGameSummary{ID: g.ID, Title: g.Title, Icon: g.Icon, Achievements: g.Achievements, Points: g.Points}
+	a, signedIn, err := retroachievements.Load(env.Dirs.Secrets())
+	if err != nil || !signedIn {
+		return out, err
+	}
+	list, progress, err := raProgress(ctx, env.raClient(), index, a, g.ID)
+	coded, _ := errors.AsType[*errs.Error](err)
+	switch {
+	case coded != nil && (coded.Code == errs.CodeAuthFailed || coded.Code == errs.CodeDownloadFailed):
+		out.Problems = append(out.Problems, coded)
+	case err != nil:
+		return raGameOutput{}, err
+	default:
+		out.Achievements, out.Progress = list, &progress
+	}
+	return out, nil
+}
+
+// raProgress lists game's achievements with a's unlocks, and counts them over that list, which leaves out what is
+// not official.
+func raProgress(ctx context.Context, client retroachievements.Client, index retroachievements.Index,
+	a retroachievements.Account, game int) ([]retroachievements.Achievement, raGameProgress, error) {
+	list, err := index.Achievements(ctx, a, game)
+	if err != nil {
+		return nil, raGameProgress{}, err
+	}
+	unlocked, err := client.Unlocks(ctx, a, game, false)
+	if err != nil {
+		return nil, raGameProgress{}, err
+	}
+	hardcore, err := client.Unlocks(ctx, a, game, true)
+	if err != nil {
+		return nil, raGameProgress{}, err
+	}
+	var p raGameProgress
+	shown := make([]retroachievements.Achievement, 0, len(list)) // the cached list is not changed
+	for _, x := range list {
+		x.Unlocked, x.UnlockedHardcore = slices.Contains(unlocked, x.ID), slices.Contains(hardcore, x.ID)
+		if x.Unlocked || x.UnlockedHardcore {
+			x.Unlocked = true
+			p.Unlocked++
+		}
+		if x.UnlockedHardcore {
+			p.UnlockedHardcore++
+		}
+		shown = append(shown, x)
+	}
+	return shown, p, nil
 }

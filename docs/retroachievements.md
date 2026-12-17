@@ -1,7 +1,7 @@
 # RetroAchievements
 
 One sign-in in Armcade; every emulator that supports [RetroAchievements](https://retroachievements.org/) gets the
-same account. In v1: `armcade retroachievements login|status|logout` (alias `armcade ra …`).
+same account. In v1: `armcade retroachievements login|status|logout|hash|game` (alias `armcade ra …`).
 
 ## Credentials
 
@@ -40,6 +40,25 @@ UI › RetroAchievements: user + password (Steam keyboard)
 - Hardcore is the emulator's own setting, shown by `ra status`; armcade does not change it yet. The defaults differ
   (ARMSX2 off, PPSSPP on): a `hardcore` choice written into every emulator comes later.
 - The plugin backend must not log `callable` arguments (the password passes through it on its way to stdin).
+
+## A game's achievements
+
+`ra game <path>` ([cli.md](cli.md#ra-game)) tells whether a game has achievements before it runs, and, signed in,
+the player's progress, for the plugin to show on Steam's game page.
+
+- RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`.
+  Armcade links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, zipped
+  ROMs (read without inflating them whole), a disc's executable, a ROM without its header.
+- Not hashed, `ra_unsupported`: systems RetroAchievements has no sets for (Switch, PS3, 3DS, Xbox, Xbox 360) and
+  formats `rc_hash` cannot read (RVZ, WIA, GCZ, WBFS, CISO for GameCube and Wii; `.cdi`). A dump it cannot hash
+  (a disc whose executable it cannot find) is `ra_unhashable`.
+- The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days.
+  Not there: `ra_dump_unknown`, another dump of the game may have achievements.
+- Signed in, the core set's official achievements (`achievementsets`, cached 7 days) and the player's unlocks
+  (`unlocks`, softcore and hardcore, never cached) are read with the account's token. Nothing is written: no
+  `startsession`, `ping` or award, so the player is never shown as playing.
+- The achievement RetroAchievements adds for an unknown client (`101000001`, "Warning: Unknown Emulator") is left out,
+  as unofficial ones (`Flags` 5) are.
 
 ## Hardcore
 
