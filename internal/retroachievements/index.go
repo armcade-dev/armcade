@@ -62,8 +62,11 @@ func (x Index) storeAchievements(game int, list []Achievement) {
 	x.writeCache(gameName(game), gameFile{FetchedAt: x.now(), Achievements: list})
 }
 
-// fresh tells that something fetched at is younger than ttl.
-func (x Index) fresh(at time.Time, ttl time.Duration) bool { return x.now().Sub(at) < ttl }
+// fresh tells that something fetched at is younger than ttl; one fetched in the future (a clock set back) is not.
+func (x Index) fresh(at time.Time, ttl time.Duration) bool {
+	age := x.now().Sub(at)
+	return age >= 0 && age < ttl
+}
 
 // readCache reads the cache file name into v; false when it is missing or unreadable: a cache is only a cache.
 func (x Index) readCache(name string, v any) bool {

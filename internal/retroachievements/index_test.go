@@ -47,6 +47,19 @@ func TestAListingOlderThanAWeekIsFetchedAgain(t *testing.T) {
 	}
 }
 
+func TestAListingFetchedInTheFutureIsFetchedAgain(t *testing.T) {
+	c, f := newFake(t, answer(systemGamesBody))
+	now := epoch.Add(24 * time.Hour) // the clock was ahead when it was fetched
+	s := session(t, c, &now, false)
+	if _, err := s.Game(context.Background(), 3, "ffff"); err != nil {
+		t.Fatal(err)
+	}
+	now = epoch
+	if _, err := again(s).Game(context.Background(), 3, "ffff"); err != nil || f.count() != 2 {
+		t.Fatalf("%v, %d requests", err, f.count())
+	}
+}
+
 func TestAGamesAchievementsAreCachedForAWeek(t *testing.T) {
 	c, f := newFake(t, ra(map[string]string{"achievementsets": setsBody, "unlocks0": `{"Success":true,"UserUnlocks":[]}`}))
 	now := epoch
