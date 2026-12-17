@@ -24,6 +24,7 @@
         "badge": "https://media.example/b/341.png",
         "badge_locked": "https://media.example/b/341_lock.png",
         "rarity": 80.5,
+        "rarity_hardcore": 60.1,
         "unlocked": true,
         "unlocked_hardcore": true
       },
@@ -35,6 +36,7 @@
         "badge": "https://media.example/b/342.png",
         "badge_locked": "https://media.example/b/342_lock.png",
         "rarity": 40,
+        "rarity_hardcore": 20,
         "unlocked": true,
         "unlocked_hardcore": false
       },
@@ -47,6 +49,7 @@
         "badge": "https://media.example/b/343.png",
         "badge_locked": "https://media.example/b/343_lock.png",
         "rarity": 10,
+        "rarity_hardcore": 5,
         "unlocked": false,
         "unlocked_hardcore": false
       }

@@ -86,8 +86,9 @@ func (c Client) send(ctx context.Context, form url.Values) (int, []byte, error) 
 	return res.StatusCode, data, err
 }
 
-// post posts form and decodes the answer into out. HTTP 401 and 403 are auth_failed; any other failure, an
-// unparseable body or "Success": false is download_failed.
+// post posts form and decodes the answer into out. HTTP 401 and 403 are auth_failed, as is an HTTP 200 with
+// "Success": false whose Code, Error or Status refuses the credentials, whatever the rest of the body; an
+// unparseable body or any other "Success": false is download_failed.
 func (c Client) post(ctx context.Context, form url.Values, out any) error {
 	status, data, err := c.send(ctx, form)
 	if errs.CodeOf(err) != "" {
@@ -98,10 +99,18 @@ func (c Client) post(ctx context.Context, form url.Values, out any) error {
 			fmt.Sprintf("RetroAchievements refused the account (HTTP %d)", status))
 	}
 	var ok struct {
-		Success bool `json:"Success"`
+		Success bool   `json:"Success"`
+		Code    string `json:"Code"`
+		Error   string `json:"Error"`
+		Status  any    `json:"Status"`
 	}
 	if err == nil && status == http.StatusOK {
-		if err = json.Unmarshal(data, &ok); err == nil {
+		err = json.Unmarshal(data, &ok)
+		if err == nil && !ok.Success && refusedCredentials(ok.Code, ok.Error, ok.Status) {
+			return errs.New(errs.CodeAuthFailed, errs.Params{"service": "retroachievements"},
+				"RetroAchievements refused the account")
+		}
+		if err == nil && ok.Success {
 			err = json.Unmarshal(data, out)
 		}
 	}
@@ -110,6 +119,16 @@ func (c Client) post(ctx context.Context, form url.Values, out any) error {
 			fmt.Sprintf("unexpected answer from RetroAchievements (HTTP %d)", status))
 	}
 	return nil
+}
+
+// refusedCredentials tells a refused token answered with HTTP 200: code "invalid_credentials", or "credentials" in
+// the error or status text.
+func refusedCredentials(code, message string, status any) bool {
+	if code == "invalid_credentials" {
+		return true
+	}
+	text, _ := status.(string)
+	return strings.Contains(strings.ToLower(message), "credentials") || strings.Contains(strings.ToLower(text), "credentials")
 }
 
 // login posts form to dorequest.php. A refused sign-in is auth_failed; no answer, or an unexpected one,
