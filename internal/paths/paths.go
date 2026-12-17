@@ -4,6 +4,7 @@ package paths
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 )
 
 // Dirs are armcade's root directories. Everything else is derived from them.
@@ -48,11 +49,20 @@ func (d Dirs) Logs() string { return filepath.Join(d.Data, "logs") }
 // Games holds one file per game the user chose an emulator or version for.
 func (d Dirs) Games() string { return filepath.Join(d.Config, "games") }
 
+// Cache holds what armcade can fetch again, such as RetroAchievements' listings.
+func (d Dirs) Cache() string { return filepath.Join(d.Data, "cache") }
+
 // Secrets holds the RetroAchievements account (its login token), readable by the user only.
 func (d Dirs) Secrets() string { return filepath.Join(d.Config, "secrets.json") }
 
 // Systems holds one file per system the user chose an emulator for.
 func (d Dirs) Systems() string { return filepath.Join(d.Config, "systems") }
+
+// GameFileName names a file kept for the game at path (absolute): dashes doubled, then slashes made dashes, so
+// "/sd/ROMs/Mario-Kart.nsp" → "-sd-ROMs-Mario--Kart.nsp" and "/a-b/c" and "/a/b-c" stay apart.
+func GameFileName(path string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(path, "-", "--"), "/", "-")
+}
 
 // Resolve returns path absolute, cleaned and with its symlinks resolved. A game is its path, so a file reached
 // through a link (on ArmadaOS /run/media/SANDISK is one to /run/media/armada/SANDISK) must have one path only. A

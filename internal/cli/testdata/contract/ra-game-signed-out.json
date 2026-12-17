@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "data": {
+    "hash": "98beb8bfbd5ebd919e0e55c0d3f12d32",
+    "console": 3,
+    "game": {
+      "id": 228,
+      "title": "Super Mario World",
+      "icon": "https://media.example/228.png",
+      "achievements": 3,
+      "points": 30
+    },
+    "problems": []
+  }
+}

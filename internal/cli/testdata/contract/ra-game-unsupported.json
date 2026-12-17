@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "data": {
+    "problems": [
+      {
+        "code": "ra_unsupported",
+        "params": {
+          "format": "",
+          "system": "switch"
+        },
+        "message": "retroachievements: no sets for switch"
+      }
+    ]
+  }
+}

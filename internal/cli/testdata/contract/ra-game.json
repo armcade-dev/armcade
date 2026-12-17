@@ -1,0 +1,56 @@
+{
+  "ok": true,
+  "data": {
+    "hash": "98beb8bfbd5ebd919e0e55c0d3f12d32",
+    "console": 3,
+    "game": {
+      "id": 228,
+      "title": "Super Mario World",
+      "icon": "https://media.example/228.png",
+      "achievements": 3,
+      "points": 30
+    },
+    "progress": {
+      "unlocked": 2,
+      "unlocked_hardcore": 1
+    },
+    "achievements": [
+      {
+        "id": 341,
+        "title": "Yoshi",
+        "description": "Find Yoshi",
+        "points": 5,
+        "type": "progression",
+        "badge": "https://media.example/b/341.png",
+        "badge_locked": "https://media.example/b/341_lock.png",
+        "rarity": 80.5,
+        "unlocked": true,
+        "unlocked_hardcore": true
+      },
+      {
+        "id": 342,
+        "title": "Cape",
+        "description": "Fly",
+        "points": 10,
+        "badge": "https://media.example/b/342.png",
+        "badge_locked": "https://media.example/b/342_lock.png",
+        "rarity": 40,
+        "unlocked": true,
+        "unlocked_hardcore": false
+      },
+      {
+        "id": 343,
+        "title": "Star Road",
+        "description": "Find it",
+        "points": 15,
+        "type": "win_condition",
+        "badge": "https://media.example/b/343.png",
+        "badge_locked": "https://media.example/b/343_lock.png",
+        "rarity": 10,
+        "unlocked": false,
+        "unlocked_hardcore": false
+      }
+    ],
+    "problems": []
+  }
+}

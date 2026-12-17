@@ -85,6 +85,7 @@ func transferGame(cmd *cobra.Command, env *Env, path, destdir string, move bool)
 	if err != nil {
 		return err
 	}
+	env.hashCache().Forget(g.Path)
 	chosen, err := env.choices(emulators.Builds{})
 	if err != nil {
 		return err
@@ -110,6 +111,7 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 				return err
 			}
 			if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+				env.hashCache().Forget(path)
 				return printForgotten(env, chosen.ForgetGame(path), gameRemoveOutput{Path: path})
 			}
 			game, err := gameToTransfer(env, path)
@@ -123,6 +125,7 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err := games.Remove(g); err != nil {
 				return err
 			}
+			env.hashCache().Forget(game.Path)
 			return printForgotten(env, chosen.ForgetGame(game.Path), gameRemoveOutput{game.Path, game.Kind, game.Base})
 		},
 	}
