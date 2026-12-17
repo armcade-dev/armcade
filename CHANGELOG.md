@@ -12,6 +12,9 @@ All notable changes to this project are documented in this file. The format is b
   `games list` streams; a system or format it cannot identify is `ra_unsupported`, a dump that fails to hash
   `ra_unhashable`, and the scan goes on. Hashes are cached per game while its data file is unchanged; `games move`
   and `games remove` forget them.
+- `ra list <path>... [--recursive]`: `ra hash`'s items, streamed, each with its RetroAchievements game and, signed
+  in, the account's progress on it, read once per console (`allprogress`, cached 5 minutes); read-only, and network
+  or account failures are item problems that keep the last-known data.
 - `ra show <path>`: whether RetroAchievements has a game, by its dump's hash, with its achievement count and points,
   and, signed in, the player's progress, missable achievements still locked, the story (progression and win
   condition: how far from beaten, what is next) and each achievement; read-only on the account. A hash it does not

@@ -46,6 +46,7 @@ UI › RetroAchievements: user + password (Steam keyboard)
 
 `ra show <path>` ([cli.md](cli.md#ra-show)) tells whether a game has achievements before it runs, and, signed in,
 the player's progress, its story and each achievement, for the plugin to show on Steam's game page.
+`ra list <path>...` ([cli.md](cli.md#ra-list)) gives each game of a library its game and the player's progress.
 
 - RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`.
   Armcade links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, zipped
@@ -61,6 +62,8 @@ the player's progress, its story and each achievement, for the plugin to show on
   with the account's token. Nothing is written on the account: no `startsession`, `ping` or award, so the player is
   never shown as playing. The unlocks fetched update the game's counts in `progress-<console>.json`, the account's
   progress on the console, when there is one.
+- A library's progress is one request per console (`allprogress`, the counts of every game played on it), cached
+  5 minutes in `progress-<console>.json`: a game it does not list has none unlocked.
 - Account caches (`progress-*`, `unlocks-*`) carry the user: another user's is never shown, and is overwritten.
 - A refused token (HTTP 401/403, or 200 with `Success: false` and invalid credentials) is `auth_failed` and stops the
   token requests; no answer is `download_failed` and stops all of them: one invocation never waits on more than one.

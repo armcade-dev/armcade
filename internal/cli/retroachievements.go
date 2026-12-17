@@ -26,7 +26,7 @@ import (
 func newRetroAchievementsCmd(env *Env) *cobra.Command {
 	cmd := newGroupCmd("retroachievements", "Sign every emulator that supports RetroAchievements in to one account",
 		logged(newRALoginCmd(env)), newRAStatusCmd(env), logged(newRALogoutCmd(env)), logged(newRAHashCmd(env)),
-		newRAShowCmd(env))
+		newRAListCmd(env), newRAShowCmd(env))
 	cmd.Aliases = []string{"ra"}
 	return cmd
 }
@@ -453,8 +453,8 @@ func (o raShowOutput) storyLine() string {
 	return strings.Join(parts, "; ")
 }
 
-// raTimeout bounds each of ra show's requests, which the plugin makes on every Steam game page of a game: a server
-// that does not answer gives the cached data, with download_failed, instead of holding the page.
+// raTimeout bounds each request of ra list and ra show, which the plugin runs for its library and on every game
+// page: a server that does not answer gives the cached data, with download_failed, instead of holding the page.
 var raTimeout = 10 * time.Second
 
 // raSession returns this invocation's session of RetroAchievements, with the account armcade holds, if any.
@@ -513,28 +513,89 @@ func newRAHashCmd(env *Env) *cobra.Command {
 		Short: "Compute the hash RetroAchievements knows each game in folders or files by, offline, and cache it",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: []systems.Kind{systems.KindGame},
-				Done: cmd.Context().Done()}
-			env := env
-			if env.JSON { // the walk reports where it is from its own goroutine, between the items
-				out := &syncWriter{w: env.Stdout}
-				opts.Scanning = scanProgress(out, env.clock())
-				listing := *env
-				listing.Stdout = out
-				env = &listing
-			}
-			return env.stream(cmd.Context(), []string{"HASH", "CONSOLE", "SYSTEM", "PATH"},
-				raHashItems(games.List(args, opts), env.hashCache()), "no games found")
+			return raStream(cmd.Context(), env, args, recursive, []string{"HASH", "CONSOLE", "SYSTEM", "PATH"},
+				func(listed iter.Seq[games.Listed[games.Game]]) iter.Seq2[any, []string] {
+					return raHashItems(listed, env.hashCache())
+				})
 		},
 	}
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
 	return cmd
 }
 
+func newRAListCmd(env *Env) *cobra.Command {
+	var recursive bool
+	cmd := &cobra.Command{
+		Use:     "list <path>...",
+		Aliases: []string{"ls"},
+		Short:   "List each game in folders or files with its RetroAchievements game and, signed in, the account's progress",
+		Args:    cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := env.raSession() // one for the run: a failure on one console stops the requests for the next
+			if err != nil {
+				return err
+			}
+			return raStream(cmd.Context(), env, args, recursive, []string{"PROGRESS", "GAME", "SYSTEM", "PATH"},
+				func(listed iter.Seq[games.Listed[games.Game]]) iter.Seq2[any, []string] {
+					return raListItems(cmd.Context(), listed, env.hashCache(), s)
+				})
+		},
+	}
+	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
+	return cmd
+}
+
+// raStream lists the games in paths as games list does, with scan progress in JSON, and streams the items that
+// items makes of them under header.
+func raStream(ctx context.Context, env *Env, paths []string, recursive bool, header []string,
+	items func(iter.Seq[games.Listed[games.Game]]) iter.Seq2[any, []string]) error {
+	opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: []systems.Kind{systems.KindGame},
+		Done: ctx.Done()}
+	if env.JSON { // the walk reports where it is from its own goroutine, between the items
+		out := &syncWriter{w: env.Stdout}
+		opts.Scanning = scanProgress(out, env.clock())
+		listing := *env
+		listing.Stdout = out
+		env = &listing
+	}
+	return env.stream(ctx, header, items(games.List(paths, opts)), "no games found")
+}
+
 // raHashItems hashes each game listed through cache; a path given that cannot be read comes all the same. A game
 // RetroAchievements cannot identify (ra_unsupported) or that cannot be hashed (ra_unhashable: a disc rcheevos finds
 // no executable on, a corrupt image) is an item with that problem, and the stream goes on.
 func raHashItems(listed iter.Seq[games.Listed[games.Game]], cache retroachievements.HashCache) iter.Seq2[any, []string] {
+	return raItems(listed, cache, nil, func(item raItem) []string {
+		return []string{raHashStatus(item), raConsole(item.Console), string(item.System), item.Path}
+	})
+}
+
+// raListItems is raHashItems' items, each hashed one with its game looked up through s and the account's progress
+// on it: a console's listing and progress are read at its first game.
+func raListItems(ctx context.Context, listed iter.Seq[games.Listed[games.Game]], cache retroachievements.HashCache,
+	s *retroachievements.Session) iter.Seq2[any, []string] {
+	more := func(item *raItem) error {
+		if item.Hash == "" { // its problem says why: nothing to look up
+			return nil
+		}
+		if err := item.lookUp(ctx, s); err != nil || item.Game == nil {
+			return err
+		}
+		return item.addProgress(ctx, s)
+	}
+	return raItems(listed, cache, more, func(item raItem) []string {
+		game := ""
+		if item.Game != nil {
+			game = item.Game.Title
+		}
+		return []string{raListProgress(item), game, string(item.System), item.Path}
+	})
+}
+
+// raItems makes an item of each game listed, hashed through cache, then given more (when not nil), with row as its
+// text; an error more returns (a cancel) ends the stream.
+func raItems(listed iter.Seq[games.Listed[games.Game]], cache retroachievements.HashCache, more func(*raItem) error,
+	row func(raItem) []string) iter.Seq2[any, []string] {
 	return func(yield func(any, []string) bool) {
 		for l := range listed {
 			if sk := l.Skipped; sk != nil {
@@ -549,11 +610,33 @@ func raHashItems(listed iter.Seq[games.Listed[games.Game]], cache retroachieveme
 				parts = g.Files[1:]
 			}
 			item := raHashed(cache, g.Path, g.System, parts)
-			if !yield(item, []string{raHashStatus(item), raConsole(item.Console), string(item.System), item.Path}) {
+			if more != nil {
+				if err := more(&item); err != nil {
+					yield(err, nil)
+					return
+				}
+			}
+			if !yield(item, row(item)) {
 				return
 			}
 		}
 	}
+}
+
+// raListProgress is an item's progress, 20/89, or -/89 without one; or why it has no game: unsupported,
+// unhashable, unknown (RetroAchievements has none for its hash) or offline.
+func raListProgress(item raItem) string {
+	switch {
+	case item.Game != nil && item.Progress != nil:
+		return fmt.Sprintf("%d/%d", item.Progress.Unlocked, item.Game.Achievements)
+	case item.Game != nil:
+		return fmt.Sprintf("-/%d", item.Game.Achievements)
+	case item.Hash == "":
+		return raHashStatus(item)
+	case slices.ContainsFunc(item.Problems, func(p *errs.Error) bool { return p.Code == errs.CodeRADumpUnknown }):
+		return "unknown"
+	}
+	return "offline"
 }
 
 // raHashStatus is the hash of an item, or why it has none: unsupported or unhashable.

@@ -110,6 +110,8 @@ armcade
 │   │                                             problems: []}, as emulators compute it, or {path, system, problems:
 │   │                                             [ra_unsupported]}, or {path, system, console, problems:
 │   │                                             [ra_unhashable]}; cached per game (see below)
+│   ├── list (ls) <path>... [--recursive]     v1  streamed, read-only: hash's items + {game, progress (signed in)},
+│   │                                             looked up online per console (see below)
 │   └── show <path>                           v1  read-only, one game: hash's item + {game, progress, story,
 │                                                 achievements}, looked up online by its hash (see below)
 │
@@ -313,6 +315,28 @@ one file per game named after its path (as `games use` names its choice), with t
 `.cue`'s data track, the file itself for a CHD or zip). It is used while both mtimes are equal; anything else hashes
 the game again. `games move` and `games remove` forget it.
 
+### `ra list`
+
+The library's view: `ra hash`'s items (`scan` progress, skipped paths, `{"count": N}`), each hashed one with the
+`game` the console's listing has for its hash and, signed in, the account's `progress` on it (`unlocked` softcore or
+hardcore). It only reads (`systemgames`, `allprogress`), each at the first game of its console: one of each per
+console.
+
+```json
+{"path": "/run/media/armada/SD/ROMs/snes/Super Mario World (USA).sfc", "system": "snes", "console": 3,
+ "hash": "cdd3c8c37322978ca8669b34bc89c804",
+ "game": {"id": 228, "title": "Super Mario World", "icon": "https://…", "achievements": 89, "points": 713},
+ "progress": {"unlocked": 20, "unlocked_hardcore": 18}, "problems": []}
+```
+
+- A game the console's progress does not list has `{0, 0}`. Signed out: no `progress`, and no problem.
+- Problems, failures and caches as `ra show`'s; a secrets file that cannot be read fails it. `ra_dump_unknown` (no
+  `game`), `auth_failed` or `download_failed` with the last-known listing and progress. The first `download_failed`
+  stops every request after it, the first `auth_failed` those that carry the token (`allprogress`). The account's
+  progress of a console is cached 5 minutes; `ra show` updates it after play.
+- Text: `PROGRESS GAME SYSTEM PATH`, progress `20/89`, `-/89` without one, or `unsupported`, `unhashable`, `unknown`
+  (no game for the hash) or `offline` (no listing).
+
 ### `ra show`
 
 One game, by its hash (as `ra hash` computes and caches it), as the plugin shows it on Steam's game page: `ra hash`'s
@@ -371,10 +395,11 @@ and items, one per line, with no `type`. A client tells the lines apart by `ok` 
 (progress); any other line is an item.
 
 - Jobs (`emulators install|update`, `games copy|move`, and `run` or `emulators files add` when they install an
-  emulator) print progress lines, and so does `games list` while it walks (step `scan`).
-- Listings that can be long or slow (`games list`) stream their items, each as soon as it is known, and end with
-  `{"ok": true, "data": {"count": N}}`. A listing that fails midway ends with the error envelope instead, so a
-  client knows it is incomplete; on SIGTERM it stops at once, the items printed staying, and ends `cancelled`.
+  emulator) print progress lines, and so do `games list`, `ra hash` and `ra list` while they walk (step `scan`).
+- Listings that can be long or slow (`games list`, `ra hash`, `ra list`) stream their items, each as soon as it is
+  known, and end with `{"ok": true, "data": {"count": N}}`. A listing that fails midway ends with the error envelope
+  instead, so a client knows it is incomplete; on SIGTERM it stops at once, the items printed staying, and ends
+  `cancelled`.
   Without `--json`, their table grows as rows come, aligned 50 rows at a time.
 
 ```json
@@ -436,8 +461,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
-| `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.rvz`) for it (a problem of `ra hash` and `ra show`) |
-| `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash` and `ra show`) |
-| `ra_dump_unknown` | `hash` | RetroAchievements links no game to the dump's hash: another dump of the game may have achievements (a problem of `ra show`) |
+| `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.rvz`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
+| `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
+| `ra_dump_unknown` | `hash` | RetroAchievements links no game to the dump's hash: another dump of the game may have achievements (a problem of `ra list` and `ra show`) |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
 | `internal` | — | Bug; details in the log |
