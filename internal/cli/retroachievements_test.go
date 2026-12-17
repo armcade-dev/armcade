@@ -240,6 +240,34 @@ func TestADumpThatCannotBeHashedIsAProblemAndTheScanGoesOn(t *testing.T) {
 	}
 }
 
+// A Famicom Disk System disk, an NES game to armcade, is hashed and looked up under RetroAchievements' FDS console.
+func TestAFamicomDiskSystemDiskIsLookedUpUnderItsOwnConsole(t *testing.T) {
+	dir, err := paths.Resolve(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fds := filepath.Join(dir, "Zelda no Densetsu (Japan).fds")
+	write(t, fds, "FDS\x1a"+strings.Repeat("\x00", 12)+strings.Repeat("\x5a", 65500))
+	var consoles []string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		consoles = append(consoles, r.FormValue("s"))
+		_, _ = w.Write([]byte(`{"Success":true,"Response":[]}`))
+	}))
+	t.Cleanup(s.Close)
+	dirs := testDirs(t)
+	r := runIn(t, dirs, "--json", "ra", "hash", fds)
+	var item raHashItem
+	if err := json.Unmarshal([]byte(strings.SplitN(r.stdout, "\n", 2)[0]), &item); err != nil || item.Hash == "" ||
+		item.Console != 81 {
+		t.Errorf("ra hash: %d %s", r.code, r.stdout)
+	}
+	d := raGameOf(t, runEnv(t, raGameEnv(t, dirs, s, ""), nil, "--json", "ra", "game", fds))
+	if d.Hash != item.Hash || len(d.Problems) != 1 || d.Problems[0].Code != errs.CodeRADumpUnknown ||
+		!slices.Equal(consoles, []string{"81"}) {
+		t.Errorf("ra game: %+v %+v; systemgames of consoles %v", d, d.Problems, consoles)
+	}
+}
+
 // raGameHash is the hash of raHashDir's SNES ROM.
 const raGameHash = "98beb8bfbd5ebd919e0e55c0d3f12d32"
 

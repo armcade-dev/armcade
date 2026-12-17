@@ -52,7 +52,8 @@ the player's progress, for the plugin to show on Steam's game page.
 - Not hashed, `ra_unsupported`: systems RetroAchievements has no sets for (Switch, PS3, 3DS, Xbox, Xbox 360) and
   formats `rc_hash` cannot read (RVZ, WIA, GCZ, WBFS, CISO for GameCube and Wii; `.cdi`). A dump it cannot hash
   (a disc whose executable it cannot find) is `ra_unhashable`.
-- The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days.
+- The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days. A
+  Famicom Disk System disk (`.fds`) is an `nes` game to armcade but has a console of its own there (81).
   Not there: `ra_dump_unknown`, another dump of the game may have achievements.
 - Signed in, the core set's official achievements (`achievementsets`, cached 7 days) and the player's unlocks
   (`unlocks`, softcore and hardcore, never cached) are read with the account's token. Nothing is written: no

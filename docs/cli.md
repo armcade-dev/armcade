@@ -296,7 +296,8 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 ### `ra hash`
 
 Lists games as `games list --long` does (items, `scan` progress, `{"count": N}`; games only, not updates or DLC) and
-gives each the hash RetroAchievements knows its dump by, and its `console` there, without the network.
+gives each the hash RetroAchievements knows its dump by, and its `console` there (81 for a Famicom Disk System `.fds`,
+an `nes` game to armcade), without the network.
 A game whose system has no sets (Switch, PS3) or in a format rcheevos cannot read (RVZ, WBFS, `.cdi`) has
 `ra_unsupported` as its problem instead, and one that fails to hash (a disc rcheevos finds no executable on, a
 corrupt image) has `ra_unhashable`, its `console` given and nothing cached; the stream goes on after either.

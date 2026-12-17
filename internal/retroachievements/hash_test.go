@@ -33,6 +33,52 @@ func TestEverySystemWithSetsHasAConsole(t *testing.T) {
 	}
 }
 
+// zipOf writes a zip holding name with data and returns its path.
+func zipOf(t *testing.T, name string, data []byte) string {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	e, err := w.Create(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "game.zip")
+	if err := os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// RetroAchievements lists Famicom Disk System disks under a console of their own, though armcade runs them as NES
+// games.
+func TestAFamicomDiskSystemDiskHasItsOwnConsole(t *testing.T) {
+	disk := append([]byte("FDS\x1a"), make([]byte, 12+65500)...)
+	cases := []struct {
+		path string
+		want uint32
+	}{
+		{"/roms/nes/Zelda no Densetsu (Japan).fds", 81},
+		{"/roms/nes/Zelda no Densetsu (Japan).FDS", 81},
+		{zipOf(t, "Zelda no Densetsu (Japan).fds", disk), 81},
+		{"/roms/nes/Super Mario Bros. (World).nes", 7},
+		{zipOf(t, "Super Mario Bros. (World).nes", disk), 7},
+	}
+	for _, c := range cases {
+		if got, ok := retroachievements.ConsoleOfFile(systems.NESID, c.path); !ok || got != c.want {
+			t.Errorf("%s: console %d, %v; want %d", c.path, got, ok, c.want)
+		}
+	}
+	if got, _ := retroachievements.ConsoleOfFile(systems.SNESID, "/roms/snes/x.fds"); got != 3 {
+		t.Errorf("an .fds of another system: console %d, want 3", got)
+	}
+}
+
 func TestAZippedGameIsHashedByItsEntry(t *testing.T) {
 	body := bytes.Repeat([]byte{0xA5}, 0x8000)
 	var buf bytes.Buffer

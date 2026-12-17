@@ -318,11 +318,11 @@ func raHashItems(listed iter.Seq[games.Listed[games.Game]], cache retroachieveme
 					errs.Params{"system": unsupported.System, "format": unsupported.Format}, unsupported.Error())}
 				status = "unsupported"
 			case err != nil:
-				item.Console, _ = retroachievements.ConsoleOf(g.System)
+				item.Console, _ = retroachievements.ConsoleOfFile(g.System, g.Path)
 				item.Problems = []*errs.Error{errs.New(errs.CodeRAUnhashable, errs.Params{"path": g.Path}, err.Error())}
 				status = "unhashable"
 			default:
-				item.Console, _ = retroachievements.ConsoleOf(g.System)
+				item.Console, _ = retroachievements.ConsoleOfFile(g.System, g.Path)
 				item.Hash = h
 			}
 			console := ""
@@ -419,12 +419,12 @@ func raGame(ctx context.Context, env *Env, game systems.File) (raGameOutput, err
 			errs.Params{"system": unsupported.System, "format": unsupported.Format}, unsupported.Error()))
 		return out, nil
 	case err != nil:
-		out.Console, _ = retroachievements.ConsoleOf(game.System)
+		out.Console, _ = retroachievements.ConsoleOfFile(game.System, game.Path)
 		out.Problems = append(out.Problems, errs.New(errs.CodeRAUnhashable, errs.Params{"path": game.Path}, err.Error()))
 		return out, nil
 	}
 	out.Hash = hash
-	out.Console, _ = retroachievements.ConsoleOf(game.System) // a hashed game has one
+	out.Console, _ = retroachievements.ConsoleOfFile(game.System, game.Path) // a hashed game has one
 	index := env.raIndex()
 	g, found, err := index.Lookup(ctx, out.Console, hash)
 	if err != nil {

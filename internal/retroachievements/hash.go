@@ -28,20 +28,20 @@ func (e *UnsupportedError) Error() string {
 // by its only file. A .cue is hashed by its own path: rcheevos follows it to the tracks. A system without a console
 // or a format rcheevos cannot read gives an *UnsupportedError; any other failure is an ordinary error.
 func HashGame(system systems.ID, path string) (string, error) {
-	console, ok := ConsoleOf(system)
-	if !ok {
+	if _, ok := ConsoleOf(system); !ok {
 		return "", &UnsupportedError{System: system}
 	}
 	if strings.EqualFold(filepath.Ext(path), ".zip") {
-		return hashZip(system, console, path)
+		return hashZip(system, path)
 	}
 	if err := checkFormat(system, path); err != nil {
 		return "", err
 	}
+	console, _ := consoleOfName(system, path)
 	return rahash.Hash(console, path)
 }
 
-func hashZip(system systems.ID, console uint32, path string) (string, error) {
+func hashZip(system systems.ID, path string) (string, error) {
 	r, err := zip.OpenReader(path)
 	if err != nil {
 		return "", fmt.Errorf("retroachievements: open %s: %w", path, err)
@@ -54,6 +54,7 @@ func hashZip(system systems.ID, console uint32, path string) (string, error) {
 	if err := checkFormat(system, entry.Name); err != nil {
 		return "", err
 	}
+	console, _ := consoleOfName(system, entry.Name)
 	data, size := rahash.ZipEntry(entry)
 	hash, err := rahash.HashReader(console, entry.Name, data, size)
 	if err != nil {
