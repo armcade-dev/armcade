@@ -82,7 +82,9 @@ static int read_toc(cd_handle* handle) {
   uint32_t log_offset = 0, chd_offset = 0;
   for (uint32_t index = 0; index < CD_MAX_TRACKS; ++index) {
     int number = 0, frames = 0, pregap = 0, postgap = 0, pad = 0;
-    char type[32] = "", subtype[32] = "", pgtype[32] = "", pgsub[32] = "";
+    /* libchdr's formats read the words with a bare %s: each field gets room for the whole text, so a crafted CHD
+     * cannot write past it. */
+    char type[sizeof(text)] = "", subtype[sizeof(text)] = "", pgtype[sizeof(text)] = "", pgsub[sizeof(text)] = "";
     if (read_metadata(handle->chd, CDROM_TRACK_METADATA_TAG, index, text, sizeof(text))) {
       if (sscanf(text, CDROM_TRACK_METADATA_FORMAT, &number, type, subtype, &frames) != 4)
         return 0;

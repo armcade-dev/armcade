@@ -161,6 +161,19 @@ func TestADataTrackAfterAudioIsReadFromItsOwnStart(t *testing.T) {
 	}
 }
 
+// A CHD's track metadata is text read with libchdr's bare %s formats: a word as long as the text itself (a crafted
+// or corrupt file) makes the disc unhashable, never writes past the fields it is read into.
+func TestACHDWithALongTrackTypeIsUnhashable(t *testing.T) {
+	long := strings.Repeat("X", 200)
+	for _, pregap := range []int{0, 2} { // with a pregap, its PGTYPE is as long too
+		disc := systemstest.CDTracks([]systemstest.Track{{Type: long, Data: make([]byte, 4*2048), Pregap: pregap}})
+		_, err := rahash.Hash(12, write(t, "disc.chd", disc))
+		if !errors.Is(err, rahash.ErrUnhashable) {
+			t.Fatalf("pregap %d: err %v, want ErrUnhashable", pregap, err)
+		}
+	}
+}
+
 func TestACSOHashesAsItsISO(t *testing.T) {
 	pspISO := systemstest.ISO("PSP GAME", map[string]string{
 		"PSP_GAME/PARAM.SFO":        string(systemstest.ParamSFO(map[string]string{"DISC_ID": "ULUS10041"})),
