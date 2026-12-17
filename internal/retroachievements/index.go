@@ -58,13 +58,8 @@ func (x Index) Lookup(ctx context.Context, console uint32, hash string) (SystemG
 }
 
 func (x Index) games(ctx context.Context, console uint32) ([]SystemGame, error) {
-	path := x.path("console-" + strconv.FormatUint(uint64(console), 10) + ".json")
-	var cached consoleFile
-	found, err := state.Read(path, &cached)
-	if err != nil {
-		found = false // an unreadable cache is only a cache
-	}
-	if found && x.now().Sub(cached.FetchedAt) < listingTTL {
+	cached, found := x.cachedGames(console)
+	if found && x.fresh(cached.FetchedAt, listingTTL) {
 		return cached.Games, nil
 	}
 	games, err := x.Client.SystemGames(ctx, console)
@@ -74,20 +69,51 @@ func (x Index) games(ctx context.Context, console uint32) ([]SystemGame, error) 
 		}
 		return nil, err
 	}
-	_ = state.Write(path, consoleFile{FetchedAt: x.now(), Games: games}, 0o644) // a cache that cannot be written is refetched
+	x.storeGames(console, games)
 	return games, nil
 }
+
+func consoleName(console uint32) string {
+	return "console-" + strconv.FormatUint(uint64(console), 10) + ".json"
+}
+
+func gameName(game int) string { return "game-" + strconv.Itoa(game) + ".json" }
+
+func (x Index) cachedGames(console uint32) (consoleFile, bool) {
+	var cached consoleFile
+	return cached, x.readCache(consoleName(console), &cached)
+}
+
+func (x Index) storeGames(console uint32, games []SystemGame) {
+	x.writeCache(consoleName(console), consoleFile{FetchedAt: x.now(), Games: games})
+}
+
+func (x Index) cachedAchievements(game int) (gameFile, bool) {
+	var cached gameFile
+	return cached, x.readCache(gameName(game), &cached)
+}
+
+func (x Index) storeAchievements(game int, list []Achievement) {
+	x.writeCache(gameName(game), gameFile{FetchedAt: x.now(), Achievements: list})
+}
+
+// fresh tells that something fetched at is younger than ttl.
+func (x Index) fresh(at time.Time, ttl time.Duration) bool { return x.now().Sub(at) < ttl }
+
+// readCache reads the cache file name into v; false when it is missing or unreadable: a cache is only a cache.
+func (x Index) readCache(name string, v any) bool {
+	found, err := state.Read(x.path(name), v)
+	return found && err == nil
+}
+
+// writeCache writes v to the cache file name; one that cannot be written is fetched again next time.
+func (x Index) writeCache(name string, v any) { _ = state.Write(x.path(name), v, 0o644) }
 
 // Achievements lists game's achievements, from the cache while it is fresh. Unlocks are not set: they are never
 // cached.
 func (x Index) Achievements(ctx context.Context, a Account, game int) ([]Achievement, error) {
-	path := x.path("game-" + strconv.Itoa(game) + ".json")
-	var cached gameFile
-	found, err := state.Read(path, &cached)
-	if err != nil {
-		found = false
-	}
-	if found && x.now().Sub(cached.FetchedAt) < listingTTL {
+	cached, found := x.cachedAchievements(game)
+	if found && x.fresh(cached.FetchedAt, listingTTL) {
 		return cached.Achievements, nil
 	}
 	list, err := x.Client.Achievements(ctx, a, game)
@@ -97,6 +123,6 @@ func (x Index) Achievements(ctx context.Context, a Account, game int) ([]Achieve
 		}
 		return nil, err
 	}
-	_ = state.Write(path, gameFile{FetchedAt: x.now(), Achievements: list}, 0o644)
+	x.storeAchievements(game, list)
 	return list, nil
 }
