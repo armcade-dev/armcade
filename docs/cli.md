@@ -463,6 +463,6 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
 | `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.rvz`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
-| `ra_dump_unknown` | `hash` | RetroAchievements links no game to the dump's hash: another dump of the game may have achievements (a problem of `ra list` and `ra show`) |
+| `ra_dump_unknown` | `hash` | RetroAchievements links no game with achievements to the dump's hash: the game has none, or another dump of it has them (a problem of `ra list` and `ra show`) |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
 | `internal` | — | Bug; details in the log |

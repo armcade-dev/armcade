@@ -50,8 +50,9 @@ func newFake(t *testing.T, handler func(form url.Values, w http.ResponseWriter))
 
 const systemGamesBody = `{"Success":true,"Response":[
 	{"ID":7,"Title":"Zelda","ImageUrl":"/i/7.png","NumAchievements":12,"Points":300,"SupportedHashes":["ABCDEF0123","ffff"]},
-	{"ID":8,"Title":"Mario","ImageUrl":"/i/8.png","NumAchievements":0,"Points":0,"SupportedHashes":null}]}`
+	{"ID":8,"Title":"Mario","ImageUrl":"/i/8.png","NumAchievements":0,"Points":0,"SupportedHashes":["0000"]}]}`
 
+// A game with no achievements is left out: nothing about it is worth a cache entry, and its dump is ra_dump_unknown.
 func TestSystemGamesPostsTheConsoleWithoutTheAccount(t *testing.T) {
 	c, f := newFake(t, func(_ url.Values, w http.ResponseWriter) { _, _ = w.Write([]byte(systemGamesBody)) })
 	games, err := c.SystemGames(context.Background(), 3)
@@ -64,7 +65,7 @@ func TestSystemGamesPostsTheConsoleWithoutTheAccount(t *testing.T) {
 	}
 	want := SystemGame{ID: 7, Title: "Zelda", Icon: "/i/7.png", Achievements: 12, Points: 300,
 		Hashes: []string{"abcdef0123", "ffff"}}
-	if len(games) != 2 || games[0].ID != want.ID || games[0].Icon != want.Icon || games[0].Achievements != 12 ||
+	if len(games) != 1 || games[0].ID != want.ID || games[0].Icon != want.Icon || games[0].Achievements != 12 ||
 		games[0].Points != 300 || !slices.Equal(games[0].Hashes, want.Hashes) {
 		t.Errorf("got %+v", games)
 	}

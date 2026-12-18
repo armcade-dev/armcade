@@ -57,9 +57,10 @@ game page's (one game, all its achievements).
 - Not hashed, `ra_unsupported`: systems RetroAchievements has no sets for (Switch, PS3, 3DS, Xbox, Xbox 360) and
   formats `rc_hash` cannot read (RVZ, WIA, GCZ, WBFS, CISO for GameCube and Wii; `.cdi`). A dump it cannot hash
   (a disc whose executable it cannot find) is `ra_unhashable`.
-- The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days. A
-  Famicom Disk System disk (`.fds`) is an `nes` game to armcade but has a console of its own there (81).
-  Not there: `ra_dump_unknown`, another dump of the game may have achievements.
+- The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days with
+  only the games that have achievements (most have none). A Famicom Disk System disk (`.fds`) is an `nes` game to
+  armcade but has a console of its own there (81). Not there: `ra_dump_unknown`, the game has no achievements or
+  another dump of it has them.
 - Requests (`POST /dorequest.php`, serial, 10 s each, only reads), each cached under
   `~/.local/share/armcade/cache/retroachievements/`:
 
@@ -173,7 +174,7 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Refused token (a random one) | `allprogress`, `unlocks`, `achievementsets`: HTTP 401 `{"Success":false,"Status":401,"Code":"invalid_credentials"}`; `ra list` and `ra show` give `auth_failed` with the last-known progress and achievements |
 | Offline (no route) | Cached: last-known data with `download_failed`, 0.23 s; no cache: `download_failed` on every RA-capable game, 4.8 s (hashing) |
 | 20 serial `allprogress` | All HTTP 200, 3.1 s; no rate limit seen |
-| `systemgames` entries with 0 achievements | 40–80 % of each listing (SNES 1650 of 2855); none matched a dump of this library |
+| `systemgames` entries with 0 achievements | 40–80 % of each listing (SNES 1650 of 2855); left out of the cache since (`ra_dump_unknown`): the 11 listings take 1.8 MB, not 5.1 (SNES keeps 1205 games, as many as `allprogress` lists) |
 | `ra logout` | Removes `progress-*` and `unlocks-*`, keeps listings, achievements and hashes |
 | Not checked | Array order against the site's (its game page is rendered by scripts) |
 

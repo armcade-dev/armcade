@@ -44,8 +44,8 @@ type Achievement struct {
 	UnlockedHardcore bool    `json:"unlocked_hardcore"`
 }
 
-// SystemGames lists the games RetroAchievements has for console (its console id), with the hashes it knows. It
-// needs no account.
+// SystemGames lists the games RetroAchievements has achievements for on console (its console id), with the hashes
+// it knows. It needs no account. Games with none (most of a listing) are left out, so they are never cached.
 func (c Client) SystemGames(ctx context.Context, console uint32) ([]SystemGame, error) {
 	var body struct {
 		Response []struct {
@@ -63,6 +63,9 @@ func (c Client) SystemGames(ctx context.Context, console uint32) ([]SystemGame, 
 	}
 	games := make([]SystemGame, 0, len(body.Response))
 	for _, g := range body.Response {
+		if g.NumAchievements == 0 {
+			continue
+		}
 		hashes := make([]string, 0, len(g.SupportedHashes))
 		for _, h := range g.SupportedHashes {
 			hashes = append(hashes, strings.ToLower(h))
