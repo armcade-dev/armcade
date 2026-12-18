@@ -2,6 +2,7 @@ package retroachievements
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -49,8 +50,9 @@ func newFake(t *testing.T, handler func(form url.Values, w http.ResponseWriter))
 
 const systemGamesBody = `{"Success":true,"Response":[
 	{"ID":7,"Title":"Zelda","ImageUrl":"/i/7.png","NumAchievements":12,"Points":300,"SupportedHashes":["ABCDEF0123","ffff"]},
-	{"ID":8,"Title":"Mario","ImageUrl":"/i/8.png","NumAchievements":0,"Points":0,"SupportedHashes":null}]}`
+	{"ID":8,"Title":"Mario","ImageUrl":"/i/8.png","NumAchievements":0,"Points":0,"SupportedHashes":["0000"]}]}`
 
+// A game with no achievements is left out: nothing about it is worth a cache entry, and its dump is ra_dump_unknown.
 func TestSystemGamesPostsTheConsoleWithoutTheAccount(t *testing.T) {
 	c, f := newFake(t, func(_ url.Values, w http.ResponseWriter) { _, _ = w.Write([]byte(systemGamesBody)) })
 	games, err := c.SystemGames(context.Background(), 3)
@@ -63,7 +65,7 @@ func TestSystemGamesPostsTheConsoleWithoutTheAccount(t *testing.T) {
 	}
 	want := SystemGame{ID: 7, Title: "Zelda", Icon: "/i/7.png", Achievements: 12, Points: 300,
 		Hashes: []string{"abcdef0123", "ffff"}}
-	if len(games) != 2 || games[0].ID != want.ID || games[0].Icon != want.Icon || games[0].Achievements != 12 ||
+	if len(games) != 1 || games[0].ID != want.ID || games[0].Icon != want.Icon || games[0].Achievements != 12 ||
 		games[0].Points != 300 || !slices.Equal(games[0].Hashes, want.Hashes) {
 		t.Errorf("got %+v", games)
 	}
@@ -128,5 +130,72 @@ func TestUnlocksAsksHardcoreOrNot(t *testing.T) {
 		if form.Get("r") != "unlocks" || form.Get("g") != "5" || form.Get("h") != want || form.Get("t") != "tok" {
 			t.Errorf("hardcore %v: form %v", hardcore, form)
 		}
+	}
+}
+
+func TestAllProgressReadsEachGamesCounters(t *testing.T) {
+	c, f := newFake(t, func(_ url.Values, w http.ResponseWriter) {
+		_, _ = w.Write([]byte(`{"Success":true,"Response":{
+			"7":{"Achievements":12,"Unlocked":5,"UnlockedHardcore":3},
+			"8":{"Achievements":4},
+			"9":{"Unlocked":2}}}`))
+	})
+	got, err := c.AllProgress(context.Background(), Account{User: "ana", Token: "tok"}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := f.last()
+	if form.Get("r") != "allprogress" || form.Get("c") != "3" || form.Get("u") != "ana" || form.Get("t") != "tok" {
+		t.Errorf("form %v", form)
+	}
+	want := map[int]Counts{7: {Unlocked: 5, UnlockedHardcore: 3}, 8: {}, 9: {Unlocked: 2}}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestAllProgressOfAnEmptyConsoleIsEmpty(t *testing.T) {
+	for _, body := range []string{`{"Success":true,"Response":[]}`, `{"Success":true,"Response":[ ]}`} {
+		c, _ := newFake(t, func(_ url.Values, w http.ResponseWriter) { _, _ = w.Write([]byte(body)) })
+		got, err := c.AllProgress(context.Background(), Account{User: "ana", Token: "tok"}, 81)
+		if err != nil || got == nil || len(got) != 0 {
+			t.Errorf("%s: got %v %v", body, got, err)
+		}
+	}
+}
+
+func TestARefusedTokenAnsweredWithStatus200IsAuthFailed(t *testing.T) {
+	a := Account{User: "ana", Token: "old"}
+	for _, body := range []string{
+		`{"Success":false,"Code":"invalid_credentials"}`,
+		`{"Success":false,"Error":"Credentials invalid (0)"}`,
+		`{"Success":false,"Status":401,"Error":"x","Code":"invalid_credentials"}`,
+		`{"Success":false,"Status":"Invalid credentials"}`,
+	} {
+		c, _ := newFake(t, func(_ url.Values, w http.ResponseWriter) { _, _ = w.Write([]byte(body)) })
+		if _, err := c.AllProgress(context.Background(), a, 3); errs.CodeOf(err) != errs.CodeAuthFailed {
+			t.Errorf("%s: %v", body, err)
+		}
+	}
+	c, _ := newFake(t, answer(`{"Success":false,"Status":"Invalid credentials","UserUnlocks":"not a list"}`))
+	if _, err := c.Unlocks(context.Background(), a, 5, false); errs.CodeOf(err) != errs.CodeAuthFailed {
+		t.Errorf("a refusal whose body does not fit: %v", err)
+	}
+	c, _ = newFake(t, func(_ url.Values, w http.ResponseWriter) {
+		_, _ = w.Write([]byte(`{"Success":false,"Error":"Unknown game"}`))
+	})
+	if _, err := c.AllProgress(context.Background(), a, 3); errs.CodeOf(err) != errs.CodeDownloadFailed {
+		t.Errorf("another error: %v", err)
+	}
+}
+
+func TestAchievementsCarryHardcoreRarity(t *testing.T) {
+	c, _ := newFake(t, func(_ url.Values, w http.ResponseWriter) {
+		_, _ = w.Write([]byte(`{"Success":true,"Sets":[{"Type":"core","Achievements":[
+			{"ID":1,"Flags":3,"Rarity":80.5,"RarityHardcore":41.2}]}]}`))
+	})
+	got, err := c.Achievements(context.Background(), Account{User: "ana", Token: "tok"}, 5)
+	if err != nil || len(got) != 1 || got[0].Rarity != 80.5 || got[0].RarityHardcore != 41.2 {
+		t.Errorf("got %+v %v", got, err)
 	}
 }

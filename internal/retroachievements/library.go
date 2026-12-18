@@ -1,10 +1,15 @@
 package retroachievements
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/armcade-dev/armcade/internal/errs"
 )
 
 // warningAchievementID is the achievement RetroAchievements adds for a client it does not know
@@ -34,12 +39,13 @@ type Achievement struct {
 	Badge            string  `json:"badge"`          // BadgeURL
 	BadgeLocked      string  `json:"badge_locked"`   // BadgeLockedURL
 	Rarity           float64 `json:"rarity"`
+	RarityHardcore   float64 `json:"rarity_hardcore"`
 	Unlocked         bool    `json:"unlocked"`
 	UnlockedHardcore bool    `json:"unlocked_hardcore"`
 }
 
-// SystemGames lists the games RetroAchievements has for console (its console id), with the hashes it knows. It
-// needs no account.
+// SystemGames lists the games RetroAchievements has achievements for on console (its console id), with the hashes
+// it knows. It needs no account. Games with none (most of a listing) are left out, so they are never cached.
 func (c Client) SystemGames(ctx context.Context, console uint32) ([]SystemGame, error) {
 	var body struct {
 		Response []struct {
@@ -57,6 +63,9 @@ func (c Client) SystemGames(ctx context.Context, console uint32) ([]SystemGame, 
 	}
 	games := make([]SystemGame, 0, len(body.Response))
 	for _, g := range body.Response {
+		if g.NumAchievements == 0 {
+			continue
+		}
 		hashes := make([]string, 0, len(g.SupportedHashes))
 		for _, h := range g.SupportedHashes {
 			hashes = append(hashes, strings.ToLower(h))
@@ -83,6 +92,7 @@ func (c Client) Achievements(ctx context.Context, a Account, game int) ([]Achiev
 				BadgeLockedURL string  `json:"BadgeLockedURL"`
 				Type           *string `json:"Type"`
 				Rarity         float64 `json:"Rarity"`
+				RarityHardcore float64 `json:"RarityHardcore"`
 			} `json:"Achievements"`
 		} `json:"Sets"`
 	}
@@ -104,7 +114,8 @@ func (c Client) Achievements(ctx context.Context, a Account, game int) ([]Achiev
 				kind = *x.Type
 			}
 			list = append(list, Achievement{ID: x.ID, Title: x.Title, Description: x.Description, Points: x.Points,
-				Type: kind, Badge: x.BadgeURL, BadgeLocked: x.BadgeLockedURL, Rarity: x.Rarity})
+				Type: kind, Badge: x.BadgeURL, BadgeLocked: x.BadgeLockedURL, Rarity: x.Rarity,
+				RarityHardcore: x.RarityHardcore})
 		}
 	}
 	return list, nil
@@ -124,4 +135,48 @@ func (c Client) Unlocks(ctx context.Context, a Account, game int, hardcore bool)
 		return nil, err
 	}
 	return body.UserUnlocks, nil
+}
+
+// Counts is how many of a game's achievements an account has unlocked, hardcore ones included in Unlocked.
+type Counts struct {
+	Unlocked         int `json:"unlocked"`
+	UnlockedHardcore int `json:"unlocked_hardcore"`
+}
+
+// AllProgress returns a's unlock counters for every game of console that has any, by game id. It is empty when
+// RetroAchievements answers an empty list.
+func (c Client) AllProgress(ctx context.Context, a Account, console uint32) (map[int]Counts, error) {
+	var body struct {
+		Response json.RawMessage `json:"Response"` // an object keyed by game id, or [] when empty
+	}
+	form := url.Values{"r": {"allprogress"}, "c": {strconv.FormatUint(uint64(console), 10)}, "u": {a.User}, "t": {a.Token}}
+	if err := c.post(ctx, form, &body); err != nil {
+		return nil, err
+	}
+	var entries map[string]struct {
+		Unlocked         int `json:"Unlocked"`
+		UnlockedHardcore int `json:"UnlockedHardcore"`
+	}
+	var err error
+	if raw := bytes.TrimSpace(body.Response); len(raw) > 0 && raw[0] == '[' {
+		var list []json.RawMessage
+		if err = json.Unmarshal(raw, &list); err == nil && len(list) > 0 {
+			err = errors.New("a list of progress where an object was expected")
+		}
+	} else {
+		err = json.Unmarshal(raw, &entries)
+	}
+	if err != nil {
+		return nil, errs.New(errs.CodeDownloadFailed, errs.Params{"url": c.URL + "/dorequest.php"},
+			"unexpected answer from RetroAchievements: "+err.Error())
+	}
+	progress := make(map[int]Counts, len(entries))
+	for id, e := range entries {
+		n, err := strconv.Atoi(id)
+		if err != nil {
+			continue
+		}
+		progress[n] = Counts{Unlocked: e.Unlocked, UnlockedHardcore: e.UnlockedHardcore}
+	}
+	return progress, nil
 }

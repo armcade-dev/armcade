@@ -1,7 +1,7 @@
 # RetroAchievements
 
 One sign-in in Armcade; every emulator that supports [RetroAchievements](https://retroachievements.org/) gets the
-same account. In v1: `armcade retroachievements login|status|logout|hash|game` (alias `armcade ra …`).
+same account. In v1: `armcade retroachievements login|status|logout|hash|list|show` (alias `armcade ra …`).
 
 ## Credentials
 
@@ -35,7 +35,8 @@ UI › RetroAchievements: user + password (Steam keyboard)
   adapter's config, installed or not, so one installed later already has it.
 - A token an emulator cleared (it signs out after a refused login) is written back by `run` before the game starts,
   when armcade holds an account.
-- `ra logout` signs every supporting emulator out and turns achievements off; `self uninstall` deletes
+- `ra logout` signs every supporting emulator out, turns achievements off and removes the account's cached progress
+  and unlocks; `self uninstall` deletes
   `secrets.json` with the rest of armcade's folders (emulators keep the account: later).
 - Hardcore is the emulator's own setting, shown by `ra status`; armcade does not change it yet. The defaults differ
   (ARMSX2 off, PPSSPP on): a `hardcore` choice written into every emulator comes later.
@@ -43,8 +44,12 @@ UI › RetroAchievements: user + password (Steam keyboard)
 
 ## A game's achievements
 
-`ra game <path>` ([cli.md](cli.md#ra-game)) tells whether a game has achievements before it runs, and, signed in,
-the player's progress, for the plugin to show on Steam's game page.
+`ra show <path>` ([cli.md](cli.md#ra-show)) tells whether a game has achievements before it runs, and, signed in,
+the player's progress, its story and each achievement, for the plugin to show on Steam's game page.
+`ra list <path>...` ([cli.md](cli.md#ra-list)) gives each game of a library its game and the player's progress.
+`ra hash` is what both start from: the hash of each game, with no network. `list` and `show` add the `game` found by
+that hash and, signed in, the account's data; `list` makes the library's view (one request per console), `show` the
+game page's (one game, all its achievements).
 
 - RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`.
   Armcade links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, zipped
@@ -52,12 +57,32 @@ the player's progress, for the plugin to show on Steam's game page.
 - Not hashed, `ra_unsupported`: systems RetroAchievements has no sets for (Switch, PS3, 3DS, Xbox, Xbox 360) and
   formats `rc_hash` cannot read (RVZ, WIA, GCZ, WBFS, CISO for GameCube and Wii; `.cdi`). A dump it cannot hash
   (a disc whose executable it cannot find) is `ra_unhashable`.
-- The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days. A
-  Famicom Disk System disk (`.fds`) is an `nes` game to armcade but has a console of its own there (81).
-  Not there: `ra_dump_unknown`, another dump of the game may have achievements.
-- Signed in, the core set's official achievements (`achievementsets`, cached 7 days) and the player's unlocks
-  (`unlocks`, softcore and hardcore, never cached) are read with the account's token. Nothing is written: no
-  `startsession`, `ping` or award, so the player is never shown as playing.
+- The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days with
+  only the games that have achievements (most have none). A Famicom Disk System disk (`.fds`) is an `nes` game to
+  armcade but has a console of its own there (81). Not there: `ra_dump_unknown`, the game has no achievements or
+  another dump of it has them.
+- Requests (`POST /dorequest.php`, serial, 10 s each, only reads), each cached under
+  `~/.local/share/armcade/cache/retroachievements/`:
+
+  | Command | Request | Cache | Fresh |
+  |---|---|---|---|
+  | `list`, `show` | `systemgames s=<console>`, lazily at a console's first game | `console-<c>.json` | 7 days |
+  | `list`, signed in | `allprogress c=<console>`, once per console | `progress-<c>.json` | 5 minutes |
+  | `show`, signed in | `achievementsets g=<game>` | `game-<id>.json` | 7 days |
+  | `show`, signed in | `unlocks h=0`, then `h=1` unless `h=0` is empty | `unlocks-<id>.json` | fallback only |
+
+- `progress-<c>.json` is `{user, fetched_at, games: {id: {unlocked, unlocked_hardcore}}}`: a game it does not list
+  has none unlocked. `unlocks-<id>.json` is `{user, fetched_at, unlocked[], hardcore[]}`. Unlocks are always fetched,
+  as they change while playing; their cache stands in only when the request fails.
+- Write-through: the unlocks `show` fetches update that game's counts in `progress-<console>.json` (`fetched_at`
+  untouched), so the next `list` is right after play with zero requests.
+- Stale use: a cached copy of the same user stands in at any age when its request fails, with the problem.
+- Account caches carry `user`: another user's file is a miss, never shown, and is overwritten. `ra logout` removes
+  them.
+- Nothing is written on the account: no `startsession`, `ping` or award, so the player is never shown as playing.
+- A refused token (HTTP 401/403, or 200 with `Success: false` and invalid credentials) is `auth_failed` and stops the
+  requests that carry the token (`systemgames` goes on); no answer is `download_failed` and stops all of them: one
+  invocation never waits on more than one failure.
 - The achievement RetroAchievements adds for an unknown client (`101000001`, "Warning: Unknown Emulator") is left out,
   as unofficial ones (`Flags` 5) are.
 
@@ -113,17 +138,18 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Castlevania: Symphony of the Night (USA), `SLUS-00067` | Identified, achievements shown |
 | Crash Bandicoot 3: Warped (Europe), `SCES-01420` | Nothing shown: DuckStation's list holds one hash for the game, seemingly not this dump's |
 
-2026-12-13 and 2026-12-17, AYN Odin 3 (ArmadaOS), User-Agent `Armcade/<version>`. The requests `ra game` makes
-(`POST /dorequest.php`, form):
+2026-12-13 and 2026-12-17, AYN Odin 3 (ArmadaOS), User-Agent `Armcade/<version>`. The requests the old `ra game`
+(replaced by `ra show`) made (`POST /dorequest.php`, form):
 
 | Request | Auth | Answer used |
 |---|---|---|
 | `r=systemgames&s=<console>` | none | `Response[]`: `ID`, `Title`, `ImageUrl`, `NumAchievements`, `Points`, `SupportedHashes[]` |
 | `r=achievementsets&g=<game>&u&t` | token (401 `invalid_credentials` without) | `Sets[]` with `Type` (`core`, …) and `Achievements[]`: `ID`, `Title`, `Description`, `Points`, `Flags` (3 core, 5 unofficial), `BadgeURL`, `BadgeLockedURL`, `Type`, `Rarity`, `RarityHardcore`; ~200–290 KB |
+| `r=allprogress&c=<console>&u&t` | token | `Response{<id>: {Achievements, Unlocked, UnlockedHardcore}}`: every game of the console with a set, played or not (SNES 1205, 33 KB, 0.2 s); unplayed ones lack `Unlocked*` |
 | `r=unlocks&g=<game>&h=0\|1&u&t` | token | `UserUnlocks[]` (ids); `h=0` lists softcore and hardcore unlocks, `h=1` hardcore only |
 | Any of the above from an unknown client | — | Adds achievement `101000001` "Warning: Unknown Emulator" (`Flags` 3), also listed in `unlocks h=0` |
 
-`ra hash` and `ra game` (v0.4.0-21) over a library of zips, CHDs, RVZs, 3DS and Xbox images and Switch NSPs:
+`ra hash` and the old `ra game` (v0.4.0-21) over a library of zips, CHDs, RVZs, 3DS and Xbox images and Switch NSPs:
 
 | Check | Result |
 |---|---|
@@ -137,6 +163,20 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Console listings cached | 11 consoles, largest NDS (18) 1.05 MiB, then PS2 0.84 MiB and SNES 0.81 MiB; all below the 4 MiB read limit |
 | Achievement `Type` | `progression`, `missable`, `win_condition`, or none |
 | Not in the library, not checked on a device | Uncompressed carts, BIN/CUE, ISO and CSO discs, Famicom Disk System |
+
+`ra list` and `ra show` (v0.4.0-30), same library and account, 2026-12-18:
+
+| Check | Result |
+|---|---|
+| `ra list` over 89 games, 11 consoles | Fully cold (hashes, listings, progress) 8.6 s; listings cached, progress not 1.6 s; all cached 0.23 s. 40 `ra_unsupported`, 7 `ra_dump_unknown`, the rest with `game` and `progress` |
+| Counts | Super Mario World 20/89 (20 hardcore) in `ra list` (`allprogress`) and `ra show` (`unlocks`): `Unlocked` counts hardcore unlocks too, as `unlocks h=0`; Mario Kart 64 3/72 |
+| `ra show` Super Mario World | 89 achievements, no warning; `story` 1/2, next the win condition; 4 missables locked; `rarity_hardcore` as `RarityHardcore` (47.27). 0.35 s with no game cache |
+| Refused token (a random one) | `allprogress`, `unlocks`, `achievementsets`: HTTP 401 `{"Success":false,"Status":401,"Code":"invalid_credentials"}`; `ra list` and `ra show` give `auth_failed` with the last-known progress and achievements |
+| Offline (no route) | Cached: last-known data with `download_failed`, 0.23 s; no cache: `download_failed` on every RA-capable game, 4.8 s (hashing) |
+| 20 serial `allprogress` | All HTTP 200, 3.1 s; no rate limit seen |
+| `systemgames` entries with 0 achievements | 40–80 % of each listing (SNES 1650 of 2855); left out of the cache since (`ra_dump_unknown`): the 11 listings take 1.8 MB, not 5.1 (SNES keeps 1205 games, as many as `allprogress` lists) |
+| `ra logout` | Removes `progress-*` and `unlocks-*`, keeps listings, achievements and hashes |
+| Not checked | Array order against the site's (its game page is rendered by scripts) |
 
 ## Precedent and open points
 
