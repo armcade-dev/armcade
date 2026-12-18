@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
 ### Added
 
 - `ra hash <path>...`: the hash RetroAchievements knows each game by, as emulators compute it, offline, streamed as
