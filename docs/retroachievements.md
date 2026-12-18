@@ -144,6 +144,7 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 |---|---|---|
 | `r=systemgames&s=<console>` | none | `Response[]`: `ID`, `Title`, `ImageUrl`, `NumAchievements`, `Points`, `SupportedHashes[]` |
 | `r=achievementsets&g=<game>&u&t` | token (401 `invalid_credentials` without) | `Sets[]` with `Type` (`core`, …) and `Achievements[]`: `ID`, `Title`, `Description`, `Points`, `Flags` (3 core, 5 unofficial), `BadgeURL`, `BadgeLockedURL`, `Type`, `Rarity`, `RarityHardcore`; ~200–290 KB |
+| `r=allprogress&c=<console>&u&t` | token | `Response{<id>: {Achievements, Unlocked, UnlockedHardcore}}`: every game of the console with a set, played or not (SNES 1205, 33 KB, 0.2 s); unplayed ones lack `Unlocked*` |
 | `r=unlocks&g=<game>&h=0\|1&u&t` | token | `UserUnlocks[]` (ids); `h=0` lists softcore and hardcore unlocks, `h=1` hardcore only |
 | Any of the above from an unknown client | — | Adds achievement `101000001` "Warning: Unknown Emulator" (`Flags` 3), also listed in `unlocks h=0` |
 
@@ -161,6 +162,20 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | Console listings cached | 11 consoles, largest NDS (18) 1.05 MiB, then PS2 0.84 MiB and SNES 0.81 MiB; all below the 4 MiB read limit |
 | Achievement `Type` | `progression`, `missable`, `win_condition`, or none |
 | Not in the library, not checked on a device | Uncompressed carts, BIN/CUE, ISO and CSO discs, Famicom Disk System |
+
+`ra list` and `ra show` (v0.4.0-30), same library and account, 2026-12-18:
+
+| Check | Result |
+|---|---|
+| `ra list` over 89 games, 11 consoles | Fully cold (hashes, listings, progress) 8.6 s; listings cached, progress not 1.6 s; all cached 0.23 s. 40 `ra_unsupported`, 7 `ra_dump_unknown`, the rest with `game` and `progress` |
+| Counts | Super Mario World 20/89 (20 hardcore) in `ra list` (`allprogress`) and `ra show` (`unlocks`): `Unlocked` counts hardcore unlocks too, as `unlocks h=0`; Mario Kart 64 3/72 |
+| `ra show` Super Mario World | 89 achievements, no warning; `story` 1/2, next the win condition; 4 missables locked; `rarity_hardcore` as `RarityHardcore` (47.27). 0.35 s with no game cache |
+| Refused token (a random one) | `allprogress`, `unlocks`, `achievementsets`: HTTP 401 `{"Success":false,"Status":401,"Code":"invalid_credentials"}`; `ra list` and `ra show` give `auth_failed` with the last-known progress and achievements |
+| Offline (no route) | Cached: last-known data with `download_failed`, 0.23 s; no cache: `download_failed` on every RA-capable game, 4.8 s (hashing) |
+| 20 serial `allprogress` | All HTTP 200, 3.1 s; no rate limit seen |
+| `systemgames` entries with 0 achievements | 40–80 % of each listing (SNES 1650 of 2855); none matched a dump of this library |
+| `ra logout` | Removes `progress-*` and `unlocks-*`, keeps listings, achievements and hashes |
+| Not checked | Array order against the site's (its game page is rendered by scripts) |
 
 ## Precedent and open points
 
