@@ -414,7 +414,8 @@ remote catalog stays readable.
   `opengl` of `graphics_api` is not built (and carries over from `azahar`, as they share `qt-config.ini`); RF's
   `resolution_factor` takes quarter steps that `render_scale` does not offer; its `async_shader_compilation`
   defaults to on, so unset reads `off` wrongly; FeralAI keeps 14 releases of whichever channel is newest, so
-  `azahar-rf` can find none (`not_found`). `n3ds` still defaults to `azahar`: pick RF with `systems use`.
+  `azahar-rf` can find none (`not_found`). `n3ds` runs `azahar-rf` by default: the Adreno tuning is what the
+  handhelds armcade targets need, and it is what Armada installs; `azahar` stays a `systems use` away.
 - Games: `.3ds`/`.cci` (cartridge dump, NCSD), `.cxi`/`.app` (executable, NCCH), `.3dsx` (homebrew) and Azahar's
   zstd-compressed `.zcci`, `.zcxi`, `.z3dsx`, recognised by their headers. The identity is the program ID
   (`n3ds:0004000000030800`), read from the NCCH, or from a compressed file's `titleinfo` metadata (no zstd needed;

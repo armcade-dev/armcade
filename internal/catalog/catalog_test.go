@@ -78,8 +78,8 @@ func TestAzaharRunsThe3DSOnARMOnly(t *testing.T) {
 	if _, ok := c.Emulators["azahar"].Origin(platform.AMD64); ok {
 		t.Error("azahar: an x86_64 origin, want none")
 	}
-	if got := c.Defaults["n3ds"]; len(got) != 1 || got[platform.ARM64] != "azahar" {
-		t.Errorf("n3ds defaults = %v, want azahar on aarch64 only", got)
+	if got := c.Defaults["n3ds"]; len(got) != 1 || got[platform.ARM64] != "azahar-rf" {
+		t.Errorf("n3ds defaults = %v, want azahar-rf on aarch64 only", got)
 	}
 }
 
