@@ -99,7 +99,7 @@ running tells the player whether a game has achievements and which dump to look 
 
 - [ ] The hash of a game checked on a device for uncompressed carts, BIN/CUE, ISO and CSO discs and the Famicom
   Disk System (zips and CHDs are, in [retroachievements.md](retroachievements.md#validated)).
-- [ ] Plugin: the library's progress from `ra list`, Steam's game page from `ra show`, `ra hash` after an import.
+- [ ] Plugin: `ra hash` after an import (the library's progress and Steam's game page are done).
 - [ ] Validate on a device: `allprogress` (hardcore within unlocked, zero-progress games, `[]`, size and time, `c=81`),
   refused-token answers, its `Achievements` against the listing and the core set, ~20 serial requests (429?),
   `systemgames` entries with no achievements, the array order against the site.
