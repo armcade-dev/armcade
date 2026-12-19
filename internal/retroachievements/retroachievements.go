@@ -79,12 +79,20 @@ func (c Client) send(ctx context.Context, form url.Values) (int, []byte, error) 
 			"cannot reach RetroAchievements: "+err.Error())
 	}
 	defer func() { _ = res.Body.Close() }() // read only
-	data, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	data, err := io.ReadAll(io.LimitReader(res.Body, int64(maxAnswer)+1))
 	if err != nil && ctx.Err() != nil {
 		return 0, nil, errs.New(errs.CodeCancelled, nil, "cancelled")
 	}
+	if len(data) > maxAnswer {
+		return 0, nil, errs.New(errs.CodeDownloadFailed, errs.Params{"url": endpoint},
+			fmt.Sprintf("RetroAchievements answered more than %d MiB", maxAnswer>>20))
+	}
 	return res.StatusCode, data, err
 }
+
+// maxAnswer bounds what is read of an answer. A game's achievements carry each one's logic: Mario Kart Wii's 202 take
+// over 4 MiB.
+var maxAnswer = 32 << 20
 
 // post posts form and decodes the answer into out. HTTP 401 and 403 are auth_failed, as is an HTTP 200 with
 // "Success": false whose Code, Error or Status refuses the credentials, whatever the rest of the body; an
