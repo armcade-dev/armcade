@@ -406,3 +406,18 @@ func TestCheckedFailsAtTheEndOfWhatDoesNotMatchItsSum(t *testing.T) {
 		t.Errorf("another file: got %v, want %s", err, errs.CodeInvalidFile)
 	}
 }
+
+func TestGitHubPicksTheLatestPublishedMatchWhenReleasesAreOutOfOrder(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[
+		  {"tag_name": "b4888ba34-rc", "published_at": "2026-12-17T15:25:54Z", "assets": []},
+		  {"tag_name": "9fa3232b1-rc", "published_at": "2026-12-18T04:46:30Z", "assets": []},
+		  {"tag_name": "333d9c782", "published_at": "2026-12-16T02:48:05Z", "assets": []}]`)
+	}))
+	t.Cleanup(srv.Close)
+	r, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "FeralAI/azahar-rf-drm-lease-appimage",
+		Tags: regexp.MustCompile(`-rc$`)}, srv.Client())
+	if rel, err := r.Release(t.Context(), ""); err != nil || rel.Version != "9fa3232b1-rc" {
+		t.Errorf("got %+v, %v; want 9fa3232b1-rc", rel, err)
+	}
+}
