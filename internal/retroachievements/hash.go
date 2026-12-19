@@ -71,7 +71,7 @@ func checkFormat(system systems.ID, name string) error {
 		unsupported = unsupported || ext == ".cdi"
 	}
 	if system == systems.GameCubeID || system == systems.WiiID {
-		unsupported = unsupported || (ext != ".iso" && ext != ".gcm")
+		unsupported = unsupported || (ext != ".iso" && ext != ".gcm" && ext != ".rvz")
 	}
 	if unsupported {
 		return &UnsupportedError{System: system, Format: ext}

@@ -53,9 +53,12 @@ game page's (one game, all its achievements).
 
 - RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`.
   Armcade links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, zipped
-  ROMs (read without inflating them whole), a disc's executable, a ROM without its header.
+  ROMs (read without inflating them whole), a disc's executable, a ROM without its header. RVZ, which `rc_hash` does
+  not read, is hashed as the ISO it holds (`internal/rvz`, as Dolphin reads it: Wii partitions hashed and encrypted
+  again with the key the image carries, so no console key is needed); only Zstandard and uncompressed RVZs, Dolphin's
+  default and the only ones seen.
 - Not hashed, `ra_unsupported`: systems RetroAchievements has no sets for (Switch, PS3, 3DS, Xbox, Xbox 360) and
-  formats `rc_hash` cannot read (RVZ, WIA, GCZ, WBFS, CISO for GameCube and Wii; `.cdi`). A dump it cannot hash
+  formats `rc_hash` cannot read (WIA, GCZ, WBFS, CISO for GameCube and Wii; `.cdi`). A dump it cannot hash
   (a disc whose executable it cannot find) is `ra_unhashable`.
 - The hash is found in the console's listing (`systemgames`, no account needed, ~1 MB for SNES), cached 7 days with
   only the games that have achievements (most have none). A Famicom Disk System disk (`.fds`) is an `nes` game to
@@ -177,6 +180,14 @@ Drop `HostUrl` when a Dolphin build ships CA certificates or upstream probes the
 | `systemgames` entries with 0 achievements | 40–80 % of each listing (SNES 1650 of 2855); left out of the cache since (`ra_dump_unknown`): the 11 listings take 1.8 MB, not 5.1 (SNES keeps 1205 games, as many as `allprogress` lists) |
 | `ra logout` | Removes `progress-*` and `unlocks-*`, keeps listings, achievements and hashes |
 | Not checked | Array order against the site's (its game page is rendered by scripts) |
+
+RVZ (v0.5.0+, `internal/rvz`), Odin 2, 2026-12-19, 9 GameCube and 5 Wii RVZs (Zstandard, 128 KiB chunks):
+
+| Check | Result |
+|---|---|
+| Against `dolphin-tool convert -f iso` (Dolphin 2609b), byte for byte (`TestMatchesDolphin`) | Mario Kart: Double Dash!! (USA), GameCube, 1.4 GB: equal, 10 s; Super Paper Mario (Europe) (Rev 1), Wii, 4.7 GB: equal, 30 s |
+| Hash of the RVZ against the hash of its ISO | Equal: `adad8934…` and `eb616534…` |
+| `ra show` | 12 of 14 found (F-Zero GX, Wind Waker, Mario Kart Wii, Super Mario Galaxy 1 and 2, New Super Mario Bros. Wii…); Twilight Princess and Pikmin 2 (Europe) `ra_dump_unknown`. 0.35–0.6 s a GameCube game, 0.5–1.2 s a Wii one, no cache |
 
 ## Precedent and open points
 

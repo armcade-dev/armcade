@@ -301,7 +301,7 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 Lists games as `games list --long` does (items, `scan` progress, `{"count": N}`; games only, not updates or DLC) and
 gives each the hash RetroAchievements knows its dump by, and its `console` there (81 for a Famicom Disk System `.fds`,
 an `nes` game to armcade), without the network.
-A game whose system has no sets (Switch, PS3) or in a format rcheevos cannot read (RVZ, WBFS, `.cdi`) has
+A game whose system has no sets (Switch, PS3) or in a format rcheevos cannot read (WBFS, `.cdi`) has
 `ra_unsupported` as its problem instead, and one that fails to hash (a disc rcheevos finds no executable on, a
 corrupt image) has `ra_unhashable`, its `console` given and nothing cached; the stream goes on after either.
 
@@ -461,7 +461,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
-| `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.rvz`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
+| `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.wbfs`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_dump_unknown` | `hash` | RetroAchievements links no game with achievements to the dump's hash: the game has none, or another dump of it has them (a problem of `ra list` and `ra show`) |
 | `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
