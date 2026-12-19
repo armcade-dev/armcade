@@ -114,7 +114,7 @@ func TestAnUnreadableGameIsUnsupported(t *testing.T) {
 		path   string
 		format string
 	}{
-		{systems.GameCubeID, "x.rvz", ".rvz"},
+		{systems.GameCubeID, "x.wbfs", ".wbfs"},
 		{systems.WiiID, "x.WBFS", ".wbfs"},
 		{systems.DreamcastID, "x.cdi", ".cdi"},
 		{systems.PSXID, "x.m3u", ".m3u"},

@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `ra hash`, `ra list`, `ra show`: GameCube and Wii RVZ images (Dolphin's format) are hashed as the ISO they hold,
+  byte for byte as Dolphin reads them, so RetroAchievements finds them; they were `ra_unsupported`. Zstandard and
+  uncompressed RVZs.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added

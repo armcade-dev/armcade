@@ -21,6 +21,7 @@ import (
 
 	_ "github.com/armcade-dev/armcade/internal/chd" // compiles libchdr, whose symbols chd_cdreader.c calls
 	"github.com/armcade-dev/armcade/internal/cso"
+	"github.com/armcade-dev/armcade/internal/rvz"
 )
 
 // ErrUnhashable is returned when rcheevos cannot hash a file for the console: a format or a console it does not read,
@@ -28,10 +29,13 @@ import (
 var ErrUnhashable = errors.New("rahash: cannot hash")
 
 // Hash returns the RetroAchievements hash (32 lowercase hex digits) of the game at path for console, an rcheevos
-// console id (RC_CONSOLE_*). A CSO is hashed as the ISO it holds.
+// console id (RC_CONSOLE_*). A CSO or an RVZ is hashed as the ISO it holds.
 func Hash(console uint32, path string) (string, error) {
-	if strings.EqualFold(filepath.Ext(path), ".cso") {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".cso":
 		return hashCSO(console, path)
+	case ".rvz":
+		return hashRVZ(console, path)
 	}
 	return generate(console, path, false)
 }
@@ -55,6 +59,19 @@ func hashCSO(console uint32, path string) (string, error) {
 	}
 	defer func() { _ = f.Close() }() // read only
 	img, err := cso.Open(f)
+	if err != nil {
+		return "", fmt.Errorf("%w: %s: %w", ErrUnhashable, path, err)
+	}
+	return HashReader(console, "x.iso", img, img.Size())
+}
+
+func hashRVZ(console uint32, path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrUnhashable, err)
+	}
+	defer func() { _ = f.Close() }() // read only
+	img, err := rvz.Open(f)
 	if err != nil {
 		return "", fmt.Errorf("%w: %s: %w", ErrUnhashable, path, err)
 	}
