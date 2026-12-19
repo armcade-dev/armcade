@@ -198,6 +198,22 @@
          "version_from": "published", "files": {"aarch64": "^Azahar-[0-9a-f]+-anylinux-aarch64\\.AppImage$"}}
       ]}
     },
+    "azahar-rf": {
+      "adapter": "azahar",
+      "name": "Azahar RF",
+      "install": {"type": "appimage", "origins": [
+        {"type": "github", "repo": "FeralAI/azahar-rf-drm-lease-appimage", "tags": "^[0-9a-f]+$",
+         "version_from": "published", "files": {"aarch64": "^Azahar-RF-[0-9a-f]+-anylinux-aarch64\\.AppImage$"}}
+      ]}
+    },
+    "azahar-rf-rc": {
+      "adapter": "azahar",
+      "name": "Azahar RF (RC)",
+      "install": {"type": "appimage", "origins": [
+        {"type": "github", "repo": "FeralAI/azahar-rf-drm-lease-appimage", "tags": "-rc$",
+         "version_from": "published", "files": {"aarch64": "^Azahar-RF-[0-9a-f]+-rc-anylinux-aarch64\\.AppImage$"}}
+      ]}
+    },
     "azahar-system": {
       "adapter": "azahar",
       "name": "Azahar (system)",
