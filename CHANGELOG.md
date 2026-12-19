@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
 ### Added
 
 - `ra hash`, `ra list`, `ra show`: GameCube and Wii RVZ images (Dolphin's format) are hashed as the ISO they hold,
