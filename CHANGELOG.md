@@ -12,6 +12,11 @@ All notable changes to this project are documented in this file. The format is b
   byte for byte as Dolphin reads them, so RetroAchievements finds them; they were `ra_unsupported`. Zstandard and
   uncompressed RVZs.
 
+### Fixed
+
+- `ra show`: a game with many achievements (Mario Kart Wii's 202) no longer fails with `download_failed`: answers
+  were cut at 4 MiB, now 32 MiB, and one larger says so.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added

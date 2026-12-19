@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -197,5 +198,25 @@ func TestAchievementsCarryHardcoreRarity(t *testing.T) {
 	got, err := c.Achievements(context.Background(), Account{User: "ana", Token: "tok"}, 5)
 	if err != nil || len(got) != 1 || got[0].Rarity != 80.5 || got[0].RarityHardcore != 41.2 {
 		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+// An answer is read whole up to maxAnswer, and one larger is a download failure that says so, not a broken answer.
+func TestLargeAnswersAreReadWholeUpToTheLimit(t *testing.T) {
+	description := strings.Repeat("x", 5<<20) // larger than the 4 MiB once read
+	c, _ := newFake(t, func(_ url.Values, w http.ResponseWriter) {
+		_, _ = w.Write([]byte(`{"Success":true,"Sets":[{"Type":"core","Achievements":[` +
+			`{"ID":1,"Title":"Big","Description":"` + description + `","Flags":3}]}]}`))
+	})
+	a := Account{User: "ana", Token: "tok"}
+	got, err := c.Achievements(context.Background(), a, 5)
+	if err != nil || len(got) != 1 || len(got[0].Description) != len(description) {
+		t.Fatalf("got %d achievements, %v", len(got), err)
+	}
+	defer func(old int) { maxAnswer = old }(maxAnswer)
+	maxAnswer = 1 << 20
+	if _, err := c.Achievements(context.Background(), a, 5); errs.CodeOf(err) != errs.CodeDownloadFailed ||
+		!strings.Contains(err.Error(), "more than 1 MiB") {
+		t.Errorf("over the limit: %v", err)
 	}
 }
