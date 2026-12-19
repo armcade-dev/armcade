@@ -78,16 +78,22 @@ func (g GitHub) newest(ctx context.Context) (Release, error) {
 		return g.release(r), nil
 	}
 	// Newest first, a page at a time: ARMSX2's nightlies, one a day, push its stable release past the first page.
+	// Within a page GitHub's order is not by date (FeralAI's lists an older RC first): the first page with a match
+	// gives the one published last.
 	for page := 1; page <= maxPages; page++ {
 		endpoint := fmt.Sprintf("%s/repos/%s/releases?per_page=%d&page=%d", g.URL, g.Repo, perPage, page)
 		var list []githubRelease
 		if err := g.get(ctx, endpoint, errs.NotFoundOf("release", g.Repo+" latest"), &list); err != nil {
 			return Release{}, err
 		}
-		for _, r := range list {
-			if !r.Draft && g.Tags.MatchString(r.TagName) {
-				return g.release(r), nil
+		var newest *githubRelease
+		for i, r := range list {
+			if !r.Draft && g.Tags.MatchString(r.TagName) && (newest == nil || r.PublishedAt.After(newest.PublishedAt)) {
+				newest = &list[i]
 			}
+		}
+		if newest != nil {
+			return g.release(*newest), nil
 		}
 		if len(list) < perPage {
 			break // the last page

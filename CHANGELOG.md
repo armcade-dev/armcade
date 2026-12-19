@@ -11,6 +11,13 @@ All notable changes to this project are documented in this file. The format is b
 - `ra hash`, `ra list`, `ra show`: GameCube and Wii RVZ images (Dolphin's format) are hashed as the ISO they hold,
   byte for byte as Dolphin reads them, so RetroAchievements finds them; they were `ra_unsupported`. Zstandard and
   uncompressed RVZs.
+- Azahar RF builds, `azahar-rf` (stable) and `azahar-rf-rc` (release candidates): the Adreno-tuned 3DS fork with the
+  DRM lease, as Armada Emulation installs it.
+
+### Changed
+
+- 3DS games run with Azahar RF (`azahar-rf`) by default: `run` installs it the first time. It keeps Azahar's settings
+  and saves; `systems use n3ds azahar` goes back.
 
 ### Fixed
 

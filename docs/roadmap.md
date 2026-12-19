@@ -63,9 +63,13 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Identity of compressed dumps without `titleinfo` (inside the zstd content).
   - [ ] x86_64 (upstream's AppImage as a second origin).
   - [ ] Own build (current Azahar plus the lease patch) if the fork stalls; it also fixes `GHSA-h74v-5mw8-qg8r`.
-  - [ ] Azahar RF ([`FeralAI/azahar-rf-drm-lease-appimage`](https://github.com/FeralAI/azahar-rf-drm-lease-appimage),
-    tuned for Adreno, with the lease) as a build of the adapter: what Armada Emulation installs; coordinate ports
-    with Armada rather than build the same fork twice.
+  - [x] Azahar RF ([`FeralAI/azahar-rf-drm-lease-appimage`](https://github.com/FeralAI/azahar-rf-drm-lease-appimage),
+    tuned for Adreno, with the lease) as builds of the adapter, `azahar-rf` and `azahar-rf-rc`: what Armada
+    Emulation installs; coordinate ports with Armada rather than build the same fork twice.
+  - [ ] Options per build: RF has no OpenGL, and its `resolution_factor` takes quarter steps.
+  - [ ] RF's defaults in `config specs` (`async_shaders` is on in RF, off upstream).
+  - [x] Validate Azahar RF on the Odin: install (stable and RC) and Mario Kart 7 played and quit.
+  - [ ] Azahar RF's settings round-trip on the Odin, and its lease on the Duo.
   - [ ] RetroAchievements.
   - [ ] Validate on the Odin.
 - **Xenia Edge** (Xbox 360)

@@ -45,6 +45,15 @@ func TestFilePatterns(t *testing.T) {
 		{"azahar", platform.ARM64, "Azahar-d16299140-anylinux-aarch64.AppImage", true},
 		{"azahar", platform.ARM64, "Azahar-d16299140-anylinux-aarch64.AppImage.zsync", false},
 		{"azahar", platform.ARM64, "appinfo", false},
+		{"azahar", platform.ARM64, "Azahar-RF-333d9c782-anylinux-aarch64.AppImage", false},
+		{"azahar-rf", platform.ARM64, "Azahar-RF-333d9c782-anylinux-aarch64.AppImage", true},
+		{"azahar-rf", platform.ARM64, "Azahar-RF-9fa3232b1-rc-anylinux-aarch64.AppImage", false},
+		{"azahar-rf", platform.ARM64, "Azahar-RF-333d9c782-anylinux-aarch64.AppImage.sha256", false},
+		{"azahar-rf", platform.ARM64, "Azahar-RF-333d9c782-anylinux-aarch64.AppImage.zsync", false},
+		{"azahar-rf", platform.ARM64, "LICENSE.txt", false},
+		{"azahar-rf-rc", platform.ARM64, "Azahar-RF-9fa3232b1-rc-anylinux-aarch64.AppImage", true},
+		{"azahar-rf-rc", platform.ARM64, "Azahar-RF-333d9c782-anylinux-aarch64.AppImage", false},
+		{"azahar-rf-rc", platform.ARM64, "Azahar-RF-9fa3232b1-rc-anylinux-aarch64.AppImage.zsync", false},
 	}
 	for _, tt := range tests {
 		o, ok := c.Emulators[tt.emulator].Origin(tt.arch)
@@ -69,8 +78,8 @@ func TestAzaharRunsThe3DSOnARMOnly(t *testing.T) {
 	if _, ok := c.Emulators["azahar"].Origin(platform.AMD64); ok {
 		t.Error("azahar: an x86_64 origin, want none")
 	}
-	if got := c.Defaults["n3ds"]; len(got) != 1 || got[platform.ARM64] != "azahar" {
-		t.Errorf("n3ds defaults = %v, want azahar on aarch64 only", got)
+	if got := c.Defaults["n3ds"]; len(got) != 1 || got[platform.ARM64] != "azahar-rf" {
+		t.Errorf("n3ds defaults = %v, want azahar-rf on aarch64 only", got)
 	}
 }
 

@@ -3,6 +3,8 @@ armsx2-nightly
 armsx2-system
 azahar
 azahar-flatpak
+azahar-rf
+azahar-rf-rc
 azahar-system
 dolphin
 dolphin-dev
