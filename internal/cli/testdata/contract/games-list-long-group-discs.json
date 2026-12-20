@@ -1,0 +1,114 @@
+{
+  "path": "$SETS/Luigi's Mansion (Europe).iso",
+  "system": "gc",
+  "systems": [
+    "gc",
+    "wii",
+    "ps2",
+    "psp",
+    "psx",
+    "ps3",
+    "xbox360",
+    "segacd",
+    "xbox"
+  ],
+  "title": "Luigi's Mansion",
+  "kind": "game",
+  "identity": "gc:GLMP01",
+  "files": [
+    "$SETS/Luigi's Mansion (Europe).iso"
+  ],
+  "size": 1024,
+  "problems": []
+}
+{
+  "path": "$SETS/Baten Kaitos.m3u",
+  "system": "gc",
+  "systems": [
+    "gc",
+    "wii",
+    "ps2",
+    "psp",
+    "psx",
+    "ps3",
+    "xbox360",
+    "segacd",
+    "xbox"
+  ],
+  "title": "Baten Kaitos",
+  "kind": "game",
+  "identity": "gc:GKBPAF",
+  "files": [
+    "$SETS/Baten Kaitos.m3u",
+    "$SETS/Baten Kaitos (Europe) (Disc 1).iso",
+    "$SETS/Baten Kaitos (Europe) (Disc 2).iso"
+  ],
+  "size": 2118,
+  "discs": [
+    {
+      "path": "$SETS/Baten Kaitos (Europe) (Disc 1).iso",
+      "disc": 1,
+      "files": [
+        "$SETS/Baten Kaitos (Europe) (Disc 1).iso"
+      ],
+      "size": 1024
+    },
+    {
+      "path": "$SETS/Baten Kaitos (Europe) (Disc 2).iso",
+      "disc": 2,
+      "files": [
+        "$SETS/Baten Kaitos (Europe) (Disc 2).iso"
+      ],
+      "size": 1024
+    }
+  ],
+  "problems": []
+}
+{
+  "path": "$SETS/Killer7 (Europe).m3u",
+  "system": "gc",
+  "systems": [
+    "gc",
+    "wii",
+    "ps2",
+    "psp",
+    "psx",
+    "ps3",
+    "xbox360",
+    "segacd",
+    "xbox"
+  ],
+  "title": "Killer7",
+  "kind": "game",
+  "identity": "gc:GK7P08",
+  "files": [
+    "$SETS/Killer7 (Europe) (Disc 1).iso",
+    "$SETS/Killer7 (Europe) (Disc 2).iso"
+  ],
+  "size": 2048,
+  "discs": [
+    {
+      "path": "$SETS/Killer7 (Europe) (Disc 1).iso",
+      "disc": 1,
+      "files": [
+        "$SETS/Killer7 (Europe) (Disc 1).iso"
+      ],
+      "size": 1024
+    },
+    {
+      "path": "$SETS/Killer7 (Europe) (Disc 2).iso",
+      "disc": 2,
+      "files": [
+        "$SETS/Killer7 (Europe) (Disc 2).iso"
+      ],
+      "size": 1024
+    }
+  ],
+  "problems": []
+}
+{
+  "ok": true,
+  "data": {
+    "count": 3
+  }
+}

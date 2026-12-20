@@ -66,7 +66,9 @@ func GameFileName(path string) string {
 
 // Resolve returns path absolute, cleaned and with its symlinks resolved. A game is its path, so a file reached
 // through a link (on ArmadaOS /run/media/SANDISK is one to /run/media/armada/SANDISK) must have one path only. A
-// path that does not resolve, such as a missing file, stays absolute and cleaned, for its caller to report.
+// path that does not resolve, such as a missing file, stays absolute and cleaned, in its folder's real path when
+// that resolves (a file that is gone, or a disc set's playlist not written yet, has one path too), for its caller
+// to report.
 func Resolve(path string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -74,6 +76,9 @@ func Resolve(path string) (string, error) {
 	}
 	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
 		return resolved, nil
+	}
+	if dir, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
+		return filepath.Join(dir, filepath.Base(abs)), nil
 	}
 	return abs, nil
 }

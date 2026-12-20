@@ -3,11 +3,8 @@ package cli
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"iter"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -31,10 +28,13 @@ func newGamesCmd(env *Env) *cobra.Command {
 		logged(newGamesMoveCmd(env)), logged(newGamesRemoveCmd(env)))
 }
 
+// groupDiscsHelp says what --group-discs does to a listing.
+const groupDiscsHelp = "list the discs of a multi-disc game as one game, its .m3u (written when it runs)"
+
 func newGamesListCmd(env *Env) *cobra.Command {
 	var (
-		recursive, all, long bool
-		system, kind         string
+		recursive, all, long, groupDiscs bool
+		system, kind                     string
 	)
 	cmd := &cobra.Command{
 		Use:     "list <path>...",
@@ -50,12 +50,15 @@ func newGamesListCmd(env *Env) *cobra.Command {
 			if all && !long {
 				return errs.UsageOf("--all needs --long")
 			}
+			if groupDiscs && !long {
+				return errs.UsageOf("--group-discs needs --long")
+			}
 			kinds, err := parseKinds(kind)
 			if err != nil {
 				return err
 			}
 			opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: kinds, All: all,
-				Done: cmd.Context().Done()}
+				GroupDiscs: groupDiscs, Done: cmd.Context().Done()}
 			env := env
 			if env.JSON { // the walk reports where it is from its own goroutine, between the items
 				out := &syncWriter{w: env.Stdout}
@@ -81,6 +84,7 @@ func newGamesListCmd(env *Env) *cobra.Command {
 	cmd.Flags().StringVar(&system, "system", "", "only this system (e.g. switch)")
 	cmd.Flags().StringVar(&kind, "kind", "", "only these kinds, comma-separated: game, update, dlc; default all")
 	cmd.Flags().BoolVar(&all, "all", false, "with --long, also list the files that are not games, and why")
+	cmd.Flags().BoolVar(&groupDiscs, "group-discs", false, "with --long, "+groupDiscsHelp)
 	return cmd
 }
 
@@ -315,16 +319,13 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 	return cmd
 }
 
-// gameToChoose recognises the game at path.
+// gameToChoose recognises the game at path: a file, a folder, or a disc set by its .m3u, there or not.
 func gameToChoose(env *Env, path string) (systems.File, error) {
 	abs, err := paths.Resolve(path)
 	if err != nil {
 		return systems.File{}, err
 	}
-	if _, err := os.Stat(abs); errors.Is(err, fs.ErrNotExist) {
-		return systems.File{}, errs.New(errs.CodeGameMissing, errs.Params{"path": abs}, "game file not found: "+abs)
-	}
-	game, err := systems.Recognise(env.systems(), abs)
+	game, err := systems.Resolve(env.systems(), abs)
 	if err != nil {
 		return systems.File{}, err
 	}
@@ -384,7 +385,7 @@ type gameShowOutput struct {
 
 func (o gameShowOutput) String() string {
 	var b strings.Builder
-	fields := make([][2]string, 0, 6+len(o.Extras))
+	fields := make([][2]string, 0, 6+len(o.Extras)+len(o.Discs))
 	fields = append(fields,
 		[2]string{"title", o.Title}, [2]string{"system", string(o.System)},
 		[2]string{"identity", cmp.Or(o.Identity, "unknown")},
@@ -394,6 +395,9 @@ func (o gameShowOutput) String() string {
 	)
 	for _, x := range o.Extras {
 		fields = append(fields, [2]string{"extra", x})
+	}
+	for _, d := range o.Discs {
+		fields = append(fields, [2]string{"disc " + strconv.Itoa(d.Disc), d.Path})
 	}
 	for _, f := range fields {
 		fmt.Fprintf(&b, "%-9s %s\n", f[0]+":", f[1])

@@ -4,8 +4,11 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/games"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -68,6 +71,9 @@ func transferGame(cmd *cobra.Command, env *Env, path, destdir string, move bool)
 	if err := games.CheckWhole(g, env.systems()); err != nil {
 		return err
 	}
+	if err := setFree(game, destdir); err != nil {
+		return err
+	}
 	p := newProgress(env, "copy", g.Path, "copying "+g.Title, g.Size)
 	t := games.Transfer{
 		Free:     func(dir string) (uint64, error) { return env.FreeSpace(existing(dir)) },
@@ -79,18 +85,27 @@ func transferGame(cmd *cobra.Command, env *Env, path, destdir string, move bool)
 		if err != nil {
 			return err
 		}
+		if out, err = setCopied(game, out); err != nil {
+			return err
+		}
 		return env.Print(copiedOutput{out, "copied"})
 	}
 	out, err := t.Move(cmd.Context(), g, destdir)
 	if err != nil {
 		return err
 	}
-	env.hashCache().Forget(g.Path)
+	if out, err = setCopied(game, out); err != nil {
+		return err
+	}
+	forgetHashes(env, g)
 	chosen, err := env.choices(emulators.Builds{})
 	if err != nil {
 		return err
 	}
 	if err := chosen.MoveGame(g.Path, out.Path); err != nil {
+		return err
+	}
+	if err := tidySets(env, game); err != nil { // last: the game is moved whatever becomes of a playlist
 		return err
 	}
 	return env.Print(copiedOutput{out, "moved"})
@@ -110,11 +125,17 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+			game, err := gameToTransfer(env, path)
+			// A set has a path without a file: only a path with neither is a game already gone.
+			// The playlist armcade wrote for discs that are a set no more is all that is left of one: it goes.
+			_, lerr := os.Lstat(path)
+			if errs.CodeOf(err) == errs.CodeGameMissing && (errors.Is(lerr, fs.ErrNotExist) || systems.IsSet(path)) {
+				if err := systems.DropSet(path); err != nil {
+					return err
+				}
 				env.hashCache().Forget(path)
 				return printForgotten(env, chosen.ForgetGame(path), gameRemoveOutput{Path: path})
 			}
-			game, err := gameToTransfer(env, path)
 			if err != nil {
 				return err
 			}
@@ -125,8 +146,14 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err := games.Remove(g); err != nil {
 				return err
 			}
-			env.hashCache().Forget(game.Path)
-			return printForgotten(env, chosen.ForgetGame(game.Path), gameRemoveOutput{game.Path, game.Kind, game.Base})
+			forgetHashes(env, g)
+			if err := chosen.ForgetGame(game.Path); err != nil {
+				return err
+			}
+			if err := tidySets(env, game); err != nil { // last: the game is gone whatever becomes of a playlist
+				return err
+			}
+			return env.Print(gameRemoveOutput{game.Path, game.Kind, game.Base})
 		},
 	}
 }
@@ -138,11 +165,74 @@ func printForgotten(env *Env, err error, out gameRemoveOutput) error {
 	return env.Print(out)
 }
 
-// gameToTransfer recognises the file at path: a game, an update or DLC, all of which can be copied and removed.
+// gameToTransfer recognises the file at path: a game (a disc set too, by its .m3u), an update or DLC, all of which
+// can be copied and removed.
 func gameToTransfer(env *Env, path string) (systems.File, error) {
 	abs, err := paths.Resolve(path)
 	if err != nil {
 		return systems.File{}, err
 	}
-	return systems.Recognise(env.systems(), abs)
+	return systems.Resolve(env.systems(), abs)
+}
+
+// setFree refuses to copy or move a disc set whose .m3u is not written yet into a folder that has something of
+// its name, whatever its extension or case: the set would not be one there, or would be another file.
+func setFree(game systems.File, destdir string) error {
+	if len(game.Discs) == 0 || there(game.Path) {
+		return nil
+	}
+	key := strings.TrimSuffix(filepath.Base(game.Path), filepath.Ext(game.Path))
+	entries, err := os.ReadDir(destdir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if name := e.Name(); strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), key) {
+			dst := filepath.Join(destdir, name)
+			return errs.New(errs.CodeAlreadyExists, errs.Params{"path": dst}, dst+" already exists")
+		}
+	}
+	return nil
+}
+
+// setCopied writes the .m3u of a disc set where its discs were copied or moved, when it did not come with them
+// (its file was not written yet), and returns out with it as the copy's path, first of its files: a set copied
+// has its file from the start. The discs are named as they were copied, not looked for again.
+func setCopied(game systems.File, out games.Copied) (games.Copied, error) {
+	if len(game.Discs) == 0 || systems.IsSet(out.Path) {
+		return out, nil
+	}
+	dir := filepath.Dir(out.Path)
+	set := systems.File{Path: filepath.Join(dir, filepath.Base(game.Path)), Discs: make([]systems.File, len(game.Discs))}
+	for i, d := range game.Discs {
+		set.Discs[i].Path = filepath.Join(dir, filepath.Base(d.Path))
+	}
+	if err := systems.WriteSet(set); err != nil {
+		return games.Copied{}, err
+	}
+	out.Path, out.Files = set.Path, append([]string{set.Path}, out.Files...)
+	return out, nil
+}
+
+// tidySets brings the .m3u files armcade wrote in game's folder in line with the discs left there, after game, a
+// disc that may have been one of a set's, was removed or moved away.
+func tidySets(env *Env, game systems.File) error {
+	if len(game.Discs) > 0 || game.Kind != systems.KindGame || !systems.TakesSets(game.System) {
+		return nil
+	}
+	return systems.TidySets(env.systems(), filepath.Dir(game.Path))
+}
+
+// forgetHashes forgets the hashes cached for g and, a disc set's being its first disc's, for its files.
+func forgetHashes(env *Env, g games.Game) {
+	env.hashCache().Forget(g.Path)
+	for _, d := range g.Discs {
+		env.hashCache().Forget(d.Path)
+	}
+}
+
+// there reports whether path is there, a dangling link too.
+func there(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
 }

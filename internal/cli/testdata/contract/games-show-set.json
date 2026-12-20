@@ -1,0 +1,89 @@
+{
+  "ok": true,
+  "data": {
+    "path": "$SETS/Killer7 (Europe).m3u",
+    "system": "gc",
+    "systems": [
+      "gc",
+      "wii",
+      "ps2",
+      "psp",
+      "psx",
+      "ps3",
+      "xbox360",
+      "segacd",
+      "xbox"
+    ],
+    "title": "Killer7",
+    "kind": "game",
+    "identity": "gc:GK7P08",
+    "files": [
+      "$SETS/Killer7 (Europe) (Disc 1).iso",
+      "$SETS/Killer7 (Europe) (Disc 2).iso"
+    ],
+    "size": 2048,
+    "discs": [
+      {
+        "path": "$SETS/Killer7 (Europe) (Disc 1).iso",
+        "disc": 1,
+        "files": [
+          "$SETS/Killer7 (Europe) (Disc 1).iso"
+        ],
+        "size": 1024
+      },
+      {
+        "path": "$SETS/Killer7 (Europe) (Disc 2).iso",
+        "disc": 2,
+        "files": [
+          "$SETS/Killer7 (Europe) (Disc 2).iso"
+        ],
+        "size": 1024
+      }
+    ],
+    "emulator": "dolphin",
+    "emulator_choice": "default",
+    "extras": [],
+    "problems": [
+      {
+        "code": "emulator_missing",
+        "params": {
+          "emulator": "dolphin"
+        },
+        "message": "Dolphin is not installed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "render_scale",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "async_shaders",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "precompile_shaders",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "aspect_ratio",
+        "value": "",
+        "from": "emulator",
+        "stored": "4"
+      },
+      {
+        "key": "widescreen",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "language",
+        "value": "",
+        "from": "emulator"
+      }
+    ]
+  }
+}

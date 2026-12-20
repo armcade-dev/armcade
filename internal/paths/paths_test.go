@@ -53,7 +53,9 @@ func TestResolveFollowsSymlinks(t *testing.T) {
 		{filepath.Join(link, "a.iso"), filepath.Join(dir, "a.iso")},
 		{"a.iso", filepath.Join(dir, "a.iso")},
 		{link + "/./x/../a.iso", filepath.Join(dir, "a.iso")},
-		{filepath.Join(link, "missing.iso"), filepath.Join(link, "missing.iso")}, // kept for its caller to report
+		// Kept for its caller to report, in its folder's real path: a game that is gone has one path too.
+		{filepath.Join(link, "missing.iso"), filepath.Join(dir, "missing.iso")},
+		{filepath.Join(link, "gone", "missing.iso"), filepath.Join(link, "gone", "missing.iso")},
 	}
 	for _, tt := range tests {
 		if got, err := Resolve(tt.path); err != nil || got != tt.want {

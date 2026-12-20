@@ -27,11 +27,13 @@ const (
 type Header struct {
 	Console Console
 	GameID  string // 6 characters, game code and maker ("GALE01"); "" when the header holds none
+	Disc    int    // the disc's number in its game, from 1: every disc of a game has its game ID
 }
 
-// The disc header: the game ID at 0, a magic word at 0x18 (Wii) or 0x1C (GameCube).
+// The disc header: the game ID at 0, the disc number (from 0) at 6, a magic word at 0x18 (Wii) or 0x1C (GameCube).
 const (
 	headerSize    = 0x80
+	discAt        = 6
 	wiiMagicAt    = 0x18
 	wiiMagic      = 0x5D1C9EA3
 	gameCubeAt    = 0x1C
@@ -58,6 +60,7 @@ func Read(r io.ReaderAt, size int64) (Header, error) {
 	if id := string(raw[:6]); gameID.MatchString(id) {
 		h.GameID = id
 	}
+	h.Disc = int(raw[discAt]) + 1
 	return h, nil
 }
 

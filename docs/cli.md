@@ -37,10 +37,11 @@ armcade
 │                                                 runs may be lost: most rewrite their config when they exit
 │
 ├── games
-│   ├── list (ls) <path>... [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all]
+│   ├── list (ls) <path>... [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all] [--group-discs]
 │   │                                         v1  streamed: games by name (nothing opened); --long recognises each
 │   │                                             one: system, kind, identity, base, files, size, the
-│   │                                             file's own problems, own (its own emulator or settings)
+│   │                                             file's own problems, own (its own emulator or settings);
+│   │                                             --group-discs: a multi-disc game as one, its .m3u (disc sets)
 │   ├── use <path> <emulator> [--core <c>] | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing), and with a frontend's core (default: its system's);
@@ -106,11 +107,13 @@ armcade
 │   │                                             as its active build has them
 │   ├── logout                                v1  signs every emulator out (achievements off), forgets the account
 │   │                                             and its cached progress and unlocks
-│   ├── hash <path>... [--recursive]          v1  streamed, offline: each game's {path, system, console, hash,
+│   ├── hash <path>... [--recursive] [--group-discs]
+│   │                                         v1  streamed, offline: each game's {path, system, console, hash,
 │   │                                             problems: []}, as emulators compute it, or {path, system, problems:
 │   │                                             [ra_unsupported]}, or {path, system, console, problems:
 │   │                                             [ra_unhashable]}; cached per game (see below)
-│   ├── list (ls) <path>... [--recursive]     v1  streamed, read-only: hash's items + {game, progress (signed in)},
+│   ├── list (ls) <path>... [--recursive] [--group-discs]
+│   │                                         v1  streamed, read-only: hash's items + {game, progress (signed in)},
 │   │                                             looked up online per console (see below)
 │   └── show <path>                           v1  read-only, one game: hash's item + {game, progress, story,
 │                                                 achievements}, looked up online by its hash (see below)
@@ -245,13 +248,57 @@ recommended core (`emulators list` gives them). Its `problems` list what `run` w
 when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
 `install`: `appimage` (armcade, from its releases), `system` (the system's package manager) or `flatpak` (found by
 its deploy; see [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)).
+
+### Disc sets
+
+A multi-disc game is a set: its discs in one folder and a playlist `<name>.m3u` next to them, one disc's file name
+per line, which the emulator is given so it changes discs (Dolphin on its own, when the game asks). The set's path
+is that `.m3u`, **whether the file is there or not**: armcade works the set out from the discs' names and writes the
+file when the game first runs, or where it is copied or moved. So a library that has the discs needs nothing done,
+and a listing writes nothing.
+
+- Which discs: same folder, same system, names equal but for Redump's or TOSEC's disc tag (`(Disc 2)`,
+  `(Disc 1 of 4)`, `(Disk 1)`, `(CD 2)`, `(Disc B)`), compared without case; the `.m3u` is named after what is left
+  (`Killer7 (Europe) (Disc 1).rvz` → `Killer7 (Europe).m3u`). Region, revision and any other tag stay, so two
+  regions are two games and discs with a label of their own (`(Disc 1) (Arcade Mode)`) are games of their own. The
+  discs must be numbered 1 to N (N ≥ 2, and what `of N` says), each a regular file (not a link) and a game of that
+  system, a GameCube disc saying the same number and game in its header.
+- No set, each disc its own game, as before: a system whose emulator does not take a playlist (only GameCube does,
+  today); a folder that cannot be written and has no `.m3u`; another file named as the set would be, whatever its
+  extension (`Game (USA).iso` next to `Game (USA) (Disc 1).iso`: they would share saves); a disc name starting with `#`
+  or holding `|`.
+- A `.m3u` the user wrote (any without armcade's first line, `# armcade: …`) is the set as written, under its own name,
+  and is never changed: its lines are file names in its folder (no paths), games of one such system (GameCube discs: of
+  one game); `#` lines and blank ones are skipped. The discs it names join no other set. One that is not that is
+  `game_unknown`.
+- armcade's own `.m3u` is rewritten when the discs there change, and removed when they are a set no more: a disc
+  removed with `games remove` or moved away; discs deleted by hand, when the set is next run or removed.
+- **`games list --long --group-discs`** gives each set as one item, in place of its discs: `path` the `.m3u`, `files`
+  the `.m3u` when it is there, then every disc and its parts (so `path` is first of `files` only once the file is
+  written), `size` their sum, `system` and `identity` its first disc's, and `discs`, in order, each `{path, disc, files,
+  size}`: what tells a set from any other game. It comes after the other games of its folder and of what is under it,
+  which are read first. A disc given as a path lists its set, once, and so does the set's own path. Without the flag
+  nothing changes: discs are games and no `.m3u` is listed. `--group-discs` needs `--long`.
+- `games show`, `use`, `copy`, `move`, `remove`, `run`, `config --game` and `ra show` take a set by its `.m3u` path,
+  there or not; given a disc's path they take that disc alone, as before. `games show` gives its `discs` too. A set's
+  choice (`games use`) is its `.m3u` path's; its settings, by identity, are its first disc's.
+- `ra hash` and `ra list` take `--group-discs` too, with the same items; a set's hash is its first disc's, as
+  emulators send for a playlist.
+
+```json
+{"path": "/run/media/armada/SD/ROMs/gc/Killer7 (Europe).m3u", "system": "gc", "title": "Killer7", "kind": "game",
+ "identity": "gc:GK7P08", "size": 1630118324, "problems": [],
+ "files": ["/run/media/armada/SD/ROMs/gc/Killer7 (Europe) (Disc 1).rvz",
+           "/run/media/armada/SD/ROMs/gc/Killer7 (Europe) (Disc 2).rvz"]}
+```
+
 `games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
 lists the folder only for a system with updates and DLC as files (Switch); any other game is read alone.
 
 | Case | Result |
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
-| Multi-disc | Each disc is its own game (no `.m3u` support yet) |
+| Multi-disc | Each disc is its own game; with `--group-discs`, where the emulator changes discs (GameCube), the game is one item, its `.m3u`: see [disc sets](#disc-sets) |
 | Switch update / DLC | Items of their own, with `base` (title ID suffix `000` = base), whether their game is there or not; an XCI needs keys for its ID; under the game's `extras` in `games show` |
 | Region or revision duplicates | Each file is its own game |
 | Unrecognised file | With `--long`, not listed; `--all` lists it last as `{path, reason: "unknown"}` |
@@ -289,6 +336,9 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
   is `holds_games`, and a `<destdir>` inside the game is `usage`. A folder game reached through a symlink is not
   listed (links to folders are not followed), but copy, move and remove follow it to the real folder.
 - Progress: JSON-lines, step `copy`, `item` the source path, by bytes.
+- A [disc set](#disc-sets) goes whole, by its `.m3u` path: `copy` and `move` write the `.m3u` in `<destdir>` when
+  the set had none yet, and answer it as `path`, first of `files`; `already_exists` when `<destdir>` has anything
+  of that name, whatever its extension. `remove` deletes the `.m3u` and every disc.
 - Not handled: a track shared by two `.cue` files goes with the first one removed.
 
 ```json

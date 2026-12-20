@@ -111,7 +111,9 @@ A game is its file, or its folder when its system dumps games as files: `armcade
 on demand and stores nothing. The only thing armcade keeps about a game is
 the emulator (and a frontend's core) the user chose for it, in one file named after its path, like Claude Code's
 project folders (dashes doubled, then slashes made dashes), written by `games use` and removed by `games use --default`.
-A system's choice (`systems use`) is one file per system the same way:
+A system's choice (`systems use`) is one file per system the same way. A multi-disc game is the path of its
+playlist, `<name>.m3u` next to its discs, a file armcade writes when the game first runs: the one thing it writes in
+a games folder, and only there (see [disc sets](cli.md#disc-sets)).
 
 ```text
 /run/media/armada/SD/ROMs/switch/Mario-Kart.nsp

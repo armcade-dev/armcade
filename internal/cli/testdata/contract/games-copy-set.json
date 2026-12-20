@@ -1,0 +1,30 @@
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$SETS/Killer7 (Europe).m3u",
+  "progress": 0
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$SETS/Killer7 (Europe).m3u",
+  "progress": 0.5
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$SETS/Killer7 (Europe).m3u",
+  "progress": 1
+}
+{
+  "ok": true,
+  "data": {
+    "path": "$SETS/copy/Killer7 (Europe).m3u",
+    "kind": "game",
+    "files": [
+      "$SETS/copy/Killer7 (Europe).m3u",
+      "$SETS/copy/Killer7 (Europe) (Disc 1).iso",
+      "$SETS/copy/Killer7 (Europe) (Disc 2).iso"
+    ]
+  }
+}

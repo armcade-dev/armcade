@@ -35,7 +35,8 @@ func (Dolphin) Systems() []systems.ID { return []systems.ID{systems.GameCubeID, 
 // Command starts the game without Dolphin's window (-b), fullscreen, with no dialog over it that a pad cannot
 // answer, through overrides for this run only (-C, not saved in its config): its analytics prompt already answered
 // (analytics stay off, Dolphin's default), no confirmation to stop (Steam's exit closes the window), panic alerts
-// only logged (a warning would hold the game until closed), and no warning on NKit images.
+// only logged (a warning would hold the game until closed), no warning on NKit images, and the next disc of a
+// multi-disc game (a playlist, .m3u, as the game) put in when the game asks for it.
 func (Dolphin) Command(r LaunchRequest) Command {
 	args := []string{r.Executable, "-b"}
 	for _, o := range dolphinOverrides {
@@ -56,6 +57,7 @@ var dolphinOverrides = []string{
 	"Dolphin.Interface.ConfirmStop=False",
 	"Dolphin.Interface.UsePanicHandlers=False",
 	"Dolphin.Interface.SkipNKitWarning=True",
+	"Dolphin.Core.AutoDiscChange=True",
 }
 
 // dolphinSetting is a setting Dolphin keeps, for both its systems or one: where Dolphin's own config has it, and
