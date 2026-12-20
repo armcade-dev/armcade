@@ -40,8 +40,10 @@ func (Azahar) OpenCommand(r LaunchRequest) Command {
 	return Command{Args: []string{r.Executable}, Env: slices.Concat(Azahar{}.Command(r).Env, qtScale(r))}
 }
 
-// InstallDefaults renders at 3x, sharp and smooth on the Retroid Pocket Duo, unless the user chose a resolution:
-// Azahar rewrites its whole config on start, so a key at \default=true is its default, not a choice.
+// InstallDefaults renders at 3x, sharp and smooth on the Retroid Pocket Duo, and lays the two screens side by
+// side, both large enough to read and the bottom one to touch on a single panel (Azahar's own default, hybrid,
+// adds a third, small copy of the top screen), unless the user chose them: Azahar rewrites its whole config on
+// start, so a key at \default=true is its default, not a choice. On a second panel the bottom screen goes there.
 func (Azahar) InstallDefaults(home Home) (map[string]string, error) {
 	path, err := azaharFile(home.Config, "")
 	if err != nil {
@@ -52,11 +54,17 @@ func (Azahar) InstallDefaults(home Home) (map[string]string, error) {
 		return nil, err
 	}
 	f := ini.Parse(data)
-	_, stored := f.Get("Renderer", "resolution_factor")
-	if def, _ := f.Get("Renderer", `resolution_factor\default`); stored && def != "true" {
-		return map[string]string{}, nil
+	defaults := map[string]string{}
+	for _, d := range []struct{ setting, section, key, value string }{
+		{config.RenderScale, "Renderer", "resolution_factor", "3"},
+		{"screen_layout", "Layout", "layout_option", "side"},
+	} {
+		_, stored := f.Get(d.section, d.key)
+		if def, _ := f.Get(d.section, d.key+`\default`); !stored || def == "true" {
+			defaults[d.setting] = d.value
+		}
 	}
-	return map[string]string{config.RenderScale: "3"}, nil
+	return defaults, nil
 }
 
 // azaharUnattended are the qt-config.ini keys that keep Azahar's dialogs and pauses away from a game Steam runs:

@@ -13,6 +13,11 @@ All notable changes to this project are documented in this file. The format is b
   is copied; `games show` lists its `discs`. Dolphin gets the playlist and changes discs when the game asks. A
   `.m3u` the user wrote is used as it is. Without the flag nothing changes.
 
+### Changed
+
+- Azahar's first install lays the 3DS screens side by side (`screen_layout side`) unless one was chosen: both are
+  large enough to read and touch on one panel, where Azahar's own hybrid layout adds a small copy of the top screen.
+
 ### Fixed
 
 - Azahar's `screen_layout`, `region` and `graphics_api` take effect: they were written as plain numbers, which
