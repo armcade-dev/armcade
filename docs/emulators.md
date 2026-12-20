@@ -229,8 +229,9 @@ A build's first install (`emulators install`, or `run` installing a missing one)
 Steam launches see only its virtual pad, so they are playable before any settings screen. Later installs and updates
 leave it alone; another build of the same program (`eden-nightly` after `eden`) sets it again. An adapter may also
 bring defaults of armcade's choosing (`InstallDefaulter`): Azahar gets `render_scale 3`, sharp and smooth on the
-Retroid Pocket Duo. They are set unless the user chose a value: a key the emulator's config holds at its default
-(Azahar writes every key, `\default=true`, on start) is not a choice.
+Retroid Pocket Duo, and `screen_layout side`, both screens large enough to read and touch on one panel (its own
+hybrid adds a small copy of the top screen). They are set unless the user chose a value: a key the emulator's config
+holds at its default (Azahar writes every key, `\default=true`, on start) is not a choice.
 
 `emulators open <name>` opens a build with no game, for what has no setting here: its executable alone
 (`OpenCommand`; RetroArch on armcade's config files, Xenia on its storage root, Dolphin told its usage statistics
@@ -433,7 +434,9 @@ remote catalog stays readable.
   check_for_update_on_start=false`; `[Renderer] graphics_api` Vulkan only while the config has none, as the lease
   needs Vulkan and a later build may default to OpenGL: a user's choice of OpenGL is kept. It also creates
   `~/.local/share/azahar-emu/`, without which Azahar asks to migrate Citra's or Lime3DS's data.
-- Settings (Azahar's own values in `qt-config.ini`, `\default=false`):
+- Settings (Azahar's own values in `qt-config.ini`, `\default=false`). Azahar keeps its integer settings as Qt's
+  `@Variant(…)` (a `qint64` or `quint64`) and reads a plain number back as its default (a plain `layout_option=3`
+  gave its hybrid layout): `graphics_api`, `region_value` and `layout_option` are written so, and any is read so.
 
   | Setting | Key | Values | Layers |
   |---|---|---|---|
@@ -442,7 +445,7 @@ remote catalog stays readable.
   | `region` | `[System] region_value` | `japan` … `taiwan`; unset is Azahar's auto | Emulator, game |
   | `async_shaders` | `[Renderer] async_shader_compilation` | `on`, `off` | Emulator, game |
   | `graphics_api` (own) | `[Renderer] graphics_api` | `vulkan` (this build's default), `opengl` | Emulator |
-  | `screen_layout` (own) | `[Layout] layout_option` | `default`, `single`, `large`, `side`, `hybrid` | Emulator, game |
+  | `screen_layout` (own) | `[Layout] layout_option` | `default`, `single`, `large`, `side`, `hybrid`; set to `side` on the first install | Emulator, game |
 
   `screen_layout` places both screens on one panel; with a second panel the lease switches the game to separate
   windows and restores the value when it stops (separate windows and custom are not offered for that reason).

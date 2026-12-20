@@ -210,6 +210,9 @@ func readQtEnums(f *ini.File, enums []qtEnum, values map[string]string, perGame 
 			continue
 		}
 		if ok {
+			if n, isNumber := qtVariantNumber(raw); isNumber { // Azahar's integers (azaharVariants)
+				raw = n
+			}
 			readOption(values, e.setting, raw, e.values)
 		}
 	}
