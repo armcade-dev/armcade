@@ -47,12 +47,12 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 
 | | |
 |---|---|
-| **Library** | Recognises each game by its content, not its name or folder, and gives it a clean title. The plugin adds it to Steam, with artwork from [SteamGridDB](https://www.steamgriddb.com/) (an API key of your own). |
+| **Library** | Recognises each game by its content, not its name or folder, and gives it a clean title; a multi-disc game (GameCube, PlayStation, Mega-CD, Dreamcast) is one game, its discs a playlist the emulator swaps. The plugin adds it to Steam, with artwork from [SteamGridDB](https://www.steamgriddb.com/) (an API key of your own). |
 | **Launch** | Every game starts with `armcade run <path>`: it checks the game, its emulator and the system files, installs the emulator (and core) when missing, then hands over. Shortcuts keep working without the plugin. |
 | **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system or a Flatpak installed. |
 | **Defaults** | Player 1 on Steam's controller, fullscreen, no dialog a controller cannot answer. |
 | **Settings** | In plain words, per emulator and per game: resolution, aspect ratio, widescreen, language, region. |
-| **RetroAchievements** | Sign in once; every emulator that supports it uses the account. |
+| **RetroAchievements** | Sign in once; every emulator that supports it uses the account, and the plugin shows each game's progress in Steam. |
 
 ## Systems
 
@@ -64,19 +64,22 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | PlayStation 3 | [RPCS3](https://rpcs3.net/) |
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
 | Nintendo DS | [melonDS](https://melonds.kuribo64.net/) |
-| Nintendo 3DS | [Azahar](https://azahar-emu.org/) |
+| Nintendo 3DS | [Azahar RF](https://github.com/rfandango/azahar-rf), the Adreno-tuned build of [Azahar](https://azahar-emu.org/) |
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
+| Xbox | [hakuX-lr](https://github.com/portare-ch/hakuX-lr), a libretro core, in RetroArch |
 | Xbox 360 | [Xenia Edge](https://github.com/has207/xenia-edge) |
 | NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
 
-Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, with touch.
+Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, with touch. On x86_64, Armcade does not
+install a PlayStation 2, Nintendo DS or 3DS emulator yet.
 
 ## Devices
 
 | Device | OS | Status |
 |---|---|---|
-| AYN Thor | [ArmadaOS](https://armadaos.dev/) | Reference device |
+| AYN Odin 3 Portal | [ArmadaOS](https://armadaos.dev/) | Reference device |
 | AYN Odin 3 | [ArmadaOS](https://armadaos.dev/) | Tested |
+| AYN Thor | [ArmadaOS](https://armadaos.dev/) | Tested |
 | Retroid Pocket 6 | [ArmadaOS](https://armadaos.dev/) | Tested |
 | Retroid Pocket Nova | [ArmadaOS](https://armadaos.dev/) | Tested |
 | Retroid Pocket Duo | [ArmadaOS](https://armadaos.dev/) | Tested (dual screen) |
