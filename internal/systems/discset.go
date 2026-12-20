@@ -37,7 +37,7 @@ const (
 const setTemp = ".armcade-copy-"
 
 // setSystems are the systems whose emulators take a playlist and change discs on their own or from a pad.
-var setSystems = []ID{GameCubeID, PSXID}
+var setSystems = []ID{GameCubeID, PSXID, DreamcastID, SegaCDID}
 
 // TakesSets reports whether the discs of a system's multi-disc games form sets.
 func TakesSets(id ID) bool { return slices.Contains(setSystems, id) }

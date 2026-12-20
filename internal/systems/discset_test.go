@@ -341,3 +341,19 @@ func TestASetOfCueSheetsTakesTheirBinsAsParts(t *testing.T) {
 		t.Fatalf("got %+v, %v", set, err)
 	}
 }
+
+func TestSegaDiscsMakeSets(t *testing.T) {
+	_, boot := systemstest.DreamcastBoot("MK-51058", true), systemstest.DreamcastBoot("T-1204N", false)
+	dir := discFolder(t, map[string][]byte{
+		"Code Veronica (USA) (Disc 1).chd": systemstest.GDROM(boot),
+		"Code Veronica (USA) (Disc 2).chd": systemstest.GDROM(boot),
+		"Night Trap (USA) (Disc 1).iso":    systemstest.SegaCDTrack(),
+		"Night Trap (USA) (Disc 2).iso":    systemstest.SegaCDTrack(),
+	})
+	for name, system := range map[string]ID{"Code Veronica (USA).m3u": DreamcastID, "Night Trap (USA).m3u": SegaCDID} {
+		set, err := Resolve(All(), filepath.Join(dir, name))
+		if err != nil || set.System != system || len(set.Discs) != 2 {
+			t.Errorf("%s: got %+v, %v", name, set, err)
+		}
+	}
+}

@@ -420,6 +420,7 @@ func TestRetroArchCarriesASaveBetweenASetAndItsFirstDisc(t *testing.T) {
 	writeFile(t, disc("Beetle PSX"), "older")
 	writeFile(t, whole("Beetle PSX"), "the set's own")
 	writeFile(t, filepath.Join(saves, "SwanStation", "Chrono Cross (USA) (Disc 1).ldci"), "1")
+	writeFile(t, filepath.Join(saves, "Genesis Plus GX", "Chrono Cross (USA) (Disc 1).brm"), "backup ram")
 	if err := (RetroArch{}).CarrySave(home, set, first); err != nil {
 		t.Fatal(err)
 	}
@@ -431,6 +432,9 @@ func TestRetroArchCarriesASaveBetweenASetAndItsFirstDisc(t *testing.T) {
 		if got := readFile(t, path); got != want {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
+	}
+	if got := readFile(t, filepath.Join(saves, "Genesis Plus GX", "Chrono Cross (USA).brm")); got != "backup ram" {
+		t.Errorf("a Sega CD's backup RAM: %q", got)
 	}
 	if exists(filepath.Join(saves, "SwanStation", "Chrono Cross (USA).ldci")) {
 		t.Error("the disc a playlist was left at was carried")

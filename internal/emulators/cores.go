@@ -30,6 +30,8 @@ type Core struct {
 	// Origin is where its builds come from when not the buildbot: the releases of its own project (hakuX-lr), read
 	// as an emulator's. Its files name the arches it is built for.
 	Origin *catalog.Origin `json:"origin,omitempty"`
+	// NoPlaylists says it loads no .m3u (ClownMDEmu): a disc set runs as its first disc alone.
+	NoPlaylists bool `json:"no_playlists,omitempty"`
 }
 
 // BuiltFor says whether c is built for arch: by its own origin, else by the buildbot.

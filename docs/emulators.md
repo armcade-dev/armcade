@@ -669,7 +669,10 @@ remote catalog stays readable.
   save of what is launched is missing and the other's (the set's, or its first disc's) is there, it is copied, in
   every core's folder; the original stays, and neither is ever written over. So the card follows a game that
   becomes a set and one that stops being so; what is saved after that on one is not carried to the other.
-  Savestates and the disc a playlist was left at (`.ldci`) are not carried.
+  Savestates and the disc a playlist was left at (`.ldci`) are not carried. Carried: `.srm`, and `.brm`, the Sega CD
+  backup RAM Genesis Plus GX keeps per game when set to; a Dreamcast's VMUs are shared by every game (`system/dc`).
+  A core that loads no `.m3u` (ClownMDEmu, `no_playlists` in `retroarch_cores.json`) is given the first disc
+  alone.
 - Source: GitHub releases of `pkgforge-dev/RetroArch-AppImage-Enhanced` (aarch64, x86_64), the stable RetroArch
   with its own Mesa. Its tags carry a build date (`1.22.2@2026-12-02_…`), so versions are publication times.
 - Resources: the AppImage holds no menu assets, core info or shaders, and RetroArch's Online Updater cannot run
