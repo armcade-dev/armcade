@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
 ### Added
 
 - Multi-disc Dreamcast and Sega CD games as one game with `--group-discs`: RetroArch's cores get the playlist and
