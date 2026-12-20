@@ -155,7 +155,11 @@ func retroarchPinned(home Home) map[string]string {
 	return pinned
 }
 
-// CarrySave copies other's save (.srm) to game's name in every folder of saves that has the first and not the
+// retroarchSaves are the extensions of the saves cores name after the content: RetroArch's own .srm, and the
+// Sega CD backup RAM Genesis Plus GX keeps per game (.brm).
+var retroarchSaves = []string{".srm", ".brm"}
+
+// CarrySave copies other's save (retroarchSaves) to game's name in every folder of saves that has the first and not the
 // second: RetroArch names a save after the content's file, in a folder per core or in saves itself. Savestates
 // and the disc a playlist was left at (.ldci) are not carried.
 func (RetroArch) CarrySave(home Home, game, other string) error {
@@ -167,7 +171,7 @@ func (RetroArch) CarrySave(home Home, game, other string) error {
 	if err != nil {
 		return err
 	}
-	name := func(path string) string { return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) + ".srm" }
+	stem := func(path string) string { return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) }
 	dirs := []string{saves}
 	for _, e := range entries {
 		if e.IsDir() {
@@ -175,13 +179,15 @@ func (RetroArch) CarrySave(home Home, game, other string) error {
 		}
 	}
 	for _, dir := range dirs {
-		from, to := filepath.Join(dir, name(other)), filepath.Join(dir, name(game))
-		data, err := os.ReadFile(from)
-		if err != nil || exists(to) {
-			continue // no save to carry, or one already there: never written over
-		}
-		if err := state.WriteFile(to, data, 0o644); err != nil {
-			return err
+		for _, ext := range retroarchSaves {
+			from, to := filepath.Join(dir, stem(other)+ext), filepath.Join(dir, stem(game)+ext)
+			data, err := os.ReadFile(from)
+			if err != nil || exists(to) {
+				continue // no save to carry, or one already there: never written over
+			}
+			if err := state.WriteFile(to, data, 0o644); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

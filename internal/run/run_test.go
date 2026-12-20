@@ -648,3 +648,15 @@ func TestRunCarriesTheSaveBetweenASetAndItsFirstDisc(t *testing.T) {
 		t.Errorf("carried %v, want %v", carried, want)
 	}
 }
+
+func TestACoreWithoutPlaylistsIsToldSo(t *testing.T) {
+	retroarch := emulators.Build{ID: "retroarch", Emulator: emulators.RetroArch{}}
+	for core, want := range map[string]bool{"clownmdemu": true, "genesis_plus_gx": false, "": false} {
+		if got := noPlaylists(retroarch, core); got != want {
+			t.Errorf("%q: %v, want %v", core, got, want)
+		}
+	}
+	if noPlaylists(fake, "clownmdemu") {
+		t.Error("an emulator that is no frontend has cores")
+	}
+}

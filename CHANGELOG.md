@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Multi-disc Dreamcast and Sega CD games as one game with `--group-discs`: RetroArch's cores get the playlist and
+  the disc is changed in its Disc Control menu. ClownMDEmu, which loads no playlist, runs the first disc alone.
 - Multi-disc PlayStation games as one game with `--group-discs`, like GameCube's. DuckStation changes disc with
   Select+R3 (next) and Select+L3 (previous) on the pad; RetroArch's cores, in its Disc Control menu, and a save
   made from disc 1 alone is copied to the game's when it becomes one (and back).

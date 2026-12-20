@@ -257,23 +257,22 @@ is that `.m3u`, **whether the file is there or not**: armcade works the set out 
 file when the game first runs, or where it is copied or moved. So a library that has the discs needs nothing done,
 and a listing writes nothing.
 
-- Which discs: same folder, same system, names equal but for Redump's or TOSEC's disc tag (`(Disc 2)`,
-  `(Disc 1 of 4)`, `(Disk 1)`, `(CD 2)`, `(Disc B)`), compared without case; the `.m3u` is named after what is left
-  (`Killer7 (Europe) (Disc 1).rvz` → `Killer7 (Europe).m3u`). Region, revision and any other tag stay, so two
-  regions are two games and discs with a label of their own (`(Disc 1) (Arcade Mode)`) are games of their own. The
-  discs must be numbered 1 to N (N ≥ 2, and what `of N` says), each a regular file (not a link) and a game of that
-  system, a GameCube disc saying the same number and game in its header
-  (a PlayStation's discs have a serial each: the set's identity is its first disc's).
-- No set, each disc its own game, as before: a system whose emulators do not take a playlist (GameCube and PlayStation
-  do, today); a folder that cannot be written and has no `.m3u`; another file named as the set would be, whatever its
-  extension (`Game (USA).iso` next to `Game (USA) (Disc 1).iso`: they would share saves); a disc name starting with `#`
-  or holding `|`.
+- Which discs: same folder, same system, names equal but for Redump's or TOSEC's disc tag (`(Disc 2)`, `(Disc 1 of 4)`,
+  `(Disk 1)`, `(CD 2)`, `(Disc B)`), compared without case; the `.m3u` is named after what is left (`Killer7 (Europe)
+  (Disc 1).rvz` → `Killer7 (Europe).m3u`). Region, revision and any other tag stay, so two regions are two games and
+  discs with a label of their own (`(Disc 1) (Arcade Mode)`) are games of their own. The discs must be numbered 1 to N
+  (N ≥ 2, and what `of N` says), each a regular file (not a link) and a game of that system, a GameCube disc saying the
+  same number and game in its header (a PlayStation's discs have a serial each: the set's identity is its first disc's).
+- No set, each disc its own game, as before: a system whose emulators do not take a playlist (GameCube, PlayStation,
+  Dreamcast and Sega CD do); a folder that cannot be written and has no `.m3u`; another file named as the set would be,
+  whatever its extension (`Game (USA).iso` next to `Game (USA) (Disc 1).iso`: they would share saves); a disc name
+  starting with `#` or holding `|`.
 - A `.m3u` the user wrote (any without armcade's first line, `# armcade: …`) is the set as written, under its own name,
   and is never changed: its lines are file names in its folder (no paths), games of one such system (GameCube discs: of
   one game); `#` lines and blank ones are skipped. The discs it names join no other set. One that is not that is
   `game_unknown`.
-- armcade's own `.m3u` is rewritten when the discs there change, and removed when they are a set no more: a disc
-  removed with `games remove` or moved away; discs deleted by hand, when the set is next run or removed.
+- armcade's own `.m3u` is rewritten when the discs there change, and removed when they are a set no more: a disc removed
+  with `games remove` or moved away; discs deleted by hand, when the set is next run or removed.
 - **`games list --long --group-discs`** gives each set as one item, in place of its discs: `path` the `.m3u`, `files`
   the `.m3u` when it is there, then every disc and its parts (so `path` is first of `files` only once the file is
   written), `size` their sum, `system` and `identity` its first disc's, and `discs`, in order, each `{path, disc, files,
@@ -283,8 +282,8 @@ and a listing writes nothing.
 - `games show`, `use`, `copy`, `move`, `remove`, `run`, `config --game` and `ra show` take a set by its `.m3u` path,
   there or not; given a disc's path they take that disc alone, as before. `games show` gives its `discs` too. A set's
   choice (`games use`) is its `.m3u` path's; its settings, by identity, are its first disc's.
-- `ra hash` and `ra list` take `--group-discs` too, with the same items; a set's hash is its first disc's, as
-  emulators send for a playlist.
+- `ra hash` and `ra list` take `--group-discs` too, with the same items; a set's hash is its first disc's, as emulators
+  send for a playlist.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/gc/Killer7 (Europe).m3u", "system": "gc", "title": "Killer7", "kind": "game",
@@ -299,7 +298,7 @@ lists the folder only for a system with updates and DLC as files (Switch); any o
 | Case | Result |
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
-| Multi-disc | Each disc is its own game; with `--group-discs`, where the emulator changes discs (GameCube, PlayStation), the game is one item, its `.m3u`: see [disc sets](#disc-sets) |
+| Multi-disc | Each disc is its own game; with `--group-discs`, where the emulator changes discs (GameCube, PlayStation, Dreamcast, Sega CD), the game is one item, its `.m3u`: see [disc sets](#disc-sets) |
 | Switch update / DLC | Items of their own, with `base` (title ID suffix `000` = base), whether their game is there or not; an XCI needs keys for its ID; under the game's `extras` in `games show` |
 | Region or revision duplicates | Each file is its own game |
 | Unrecognised file | With `--long`, not listed; `--all` lists it last as `{path, reason: "unknown"}` |
