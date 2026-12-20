@@ -11,9 +11,12 @@ import (
 	"slices"
 	"sync"
 
+	"errors"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"io/fs"
+	"strings"
 )
 
 // RetroArch is the libretro frontend (https://www.retroarch.com). It runs no system itself: it loads a libretro
@@ -150,6 +153,38 @@ func retroarchPinned(home Home) map[string]string {
 		pinned[r.key] = filepath.Join(retroarchData(home), r.name)
 	}
 	return pinned
+}
+
+// CarrySave copies other's save (.srm) to game's name in every folder of saves that has the first and not the
+// second: RetroArch names a save after the content's file, in a folder per core or in saves itself. Savestates
+// and the disc a playlist was left at (.ldci) are not carried.
+func (RetroArch) CarrySave(home Home, game, other string) error {
+	saves := filepath.Join(retroarchRoot(home), retroarchFolders["savefile_directory"])
+	entries, err := os.ReadDir(saves)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	name := func(path string) string { return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) + ".srm" }
+	dirs := []string{saves}
+	for _, e := range entries {
+		if e.IsDir() {
+			dirs = append(dirs, filepath.Join(saves, e.Name()))
+		}
+	}
+	for _, dir := range dirs {
+		from, to := filepath.Join(dir, name(other)), filepath.Join(dir, name(game))
+		data, err := os.ReadFile(from)
+		if err != nil || exists(to) {
+			continue // no save to carry, or one already there: never written over
+		}
+		if err := state.WriteFile(to, data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Prepare creates RetroArch's folders and base.cfg when missing, gives it the .info of the cores that bring their

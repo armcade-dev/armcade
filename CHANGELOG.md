@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Multi-disc PlayStation games as one game with `--group-discs`, like GameCube's. DuckStation changes disc with
+  Select+R3 (next) and Select+L3 (previous) on the pad; RetroArch's cores, in its Disc Control menu, and a save
+  made from disc 1 alone is copied to the game's when it becomes one (and back).
 - Multi-disc GameCube games as one game: `games list --long --group-discs` (and `ra hash`, `ra list`) gives the
   discs of a game as one item, a playlist `<name>.m3u` next to them that armcade writes when the game first runs or
   is copied; `games show` lists its `discs`. Dolphin gets the playlist and changes discs when the game asks. A

@@ -78,8 +78,18 @@ var duckstationUnattended = map[[2]string]string{
 	{"AutoUpdater", "CheckAtStartup"}: "false",
 }
 
+// duckstationDiscs are the pad chords that change the disc of a multi-disc game (a playlist), on Steam's virtual
+// pad: Select with R3 for the next disc, with L3 for the one before (the next alone stops at the last). The game
+// runs without DuckStation's window, so there is no menu to do it from.
+var duckstationDiscs = map[string]string{
+	"SwitchToNextDisc":     "SDL-0/Back & SDL-0/RightStick",
+	"SwitchToPreviousDisc": "SDL-0/Back & SDL-0/LeftStick",
+}
+
 // Prepare writes duckstationUnattended into settings.ini, creating it when DuckStation never ran: it loads a file
-// with only these keys as is, taking its defaults for the rest.
+// with only these keys as is, taking its defaults for the rest. And duckstationDiscs, each unless the user bound
+// that hotkey to something: here and not with the pad (controller steam), which an install made before never
+// sets again.
 func (DuckStation) Prepare(home Home) error {
 	f, err := ini.Load(duckstationINI(home))
 	if err != nil {
@@ -89,6 +99,11 @@ func (DuckStation) Prepare(home Home) error {
 		return strings.Compare(a[0]+a[1], b[0]+b[1])
 	}) {
 		f.Set(k[0], k[1], duckstationUnattended[k])
+	}
+	for _, key := range slices.Sorted(maps.Keys(duckstationDiscs)) {
+		if _, bound := f.Get("Hotkeys", key); !bound {
+			f.Set("Hotkeys", key, duckstationDiscs[key])
+		}
 	}
 	return f.Save()
 }

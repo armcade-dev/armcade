@@ -545,8 +545,8 @@ remote catalog stays readable.
   Flatpak (`duckstation-flatpak`): it holds the official AppImage extracted, started by its `AppRun`, and runs as is.
 - Games: BIN/CUE (the `.cue`, package `cue`; its `.bin` is not listed), CHD and ISO, recognised by their
   `PLAYSTATION` volume whose `SYSTEM.CNF` boots with `BOOT` (PS2 discs say `BOOT2`), or a `PSX.EXE` for early
-  games without one; the identity is the serial (`psx:SCUS-94426`). Not yet: `.m3u` for multi-disc games, PBP,
-  ECM.
+  games without one; the identity is the serial (`psx:SCUS-94426`). A multi-disc game is a [disc set](cli.md#disc-sets),
+  its identity its first disc's serial. Not yet: PBP, ECM.
 - Data: `~/.local/share/duckstation` (`settings.ini`, `bios/`, `gamesettings/<serial>.ini`), or
   `$XDG_CONFIG_HOME/duckstation` when that is set: armcade launches it with `XDG_CONFIG_HOME` empty, so it is
   the former. Not in a Flatpak, whose sandbox sets that variable whatever `flatpak run` is given: there armcade
@@ -559,8 +559,14 @@ remote catalog stays readable.
   both for a game too, in `gamesettings/<serial>.ini`, which holds only what the game sets.
 - Before each run (`Preparer`): `[Main] SetupWizardIncomplete=false` (its first-run wizard), `NoDesktopFile=true`
   (its AppImage's offer to add a launcher), `ConfirmPowerOff=false`, `[AutoUpdater] CheckAtStartup=false`. No
-  settings version: a file armcade creates loads as is.
-- Launch: `-batch -nogui -fullscreen -- <game>`; `run --bios psx` with `-bios`: the PlayStation's own menu.
+  settings version: a file armcade creates loads as is. And the disc hotkeys, each unless already bound: `[Hotkeys]
+  SwitchToNextDisc = SDL-0/Back & SDL-0/RightStick`, `SwitchToPreviousDisc = SDL-0/Back & SDL-0/LeftStick` (Select
+  with R3 or L3 on Steam's pad). A game runs without DuckStation's window, so a chord is the only way to change
+  the disc of a disc set, and the next disc alone stops at the last one. Written here and not with `controller`,
+  which an install made before would never set.
+- Launch: `-batch -nogui -fullscreen -- <game>` (a disc set: its `.m3u`, booting disc 1; the memory card is the
+  same played from the `.m3u` or from disc 1, named after the game's title); `run --bios psx` with `-bios`: the
+  PlayStation's own menu.
 - RetroAchievements: `[Cheevos] Username`, `Enabled`, and `Token` encrypted (AES-128-CBC, keyed by SHA-256 of
   `/etc/machine-id` and the user, base64), as DuckStation stores it: a token it cannot decrypt makes it ask to sign
   in again. See [RetroAchievements](retroachievements.md).
@@ -654,6 +660,13 @@ remote catalog stays readable.
   catalog's like any other's (`retroarch`, `retroarch-system`); what it downloads from the libretro buildbot is the
   adapter's (`Frontend`), kept in `~/.local/share/retroarch/` and shared by all of them, so a build added or removed
   downloads nothing again. `emulators remove` leaves it, as saves.
+- Disc sets: the core is given the `.m3u`, and the disc is changed in RetroArch's menu (Start+Select → Quick Menu →
+  Disc Control). RetroArch names a save after the file it is given (`saves/<core>/<name>.srm`), so a game played
+  from disc 1 and then as its set would start with an empty memory card: before a run (`SaveCarrier`), when the
+  save of what is launched is missing and the other's (the set's, or its first disc's) is there, it is copied, in
+  every core's folder; the original stays, and neither is ever written over. So the card follows a game that
+  becomes a set and one that stops being so; what is saved after that on one is not carried to the other.
+  Savestates and the disc a playlist was left at (`.ldci`) are not carried.
 - Source: GitHub releases of `pkgforge-dev/RetroArch-AppImage-Enhanced` (aarch64, x86_64), the stable RetroArch
   with its own Mesa. Its tags carry a build date (`1.22.2@2026-12-02_…`), so versions are publication times.
 - Resources: the AppImage holds no menu assets, core info or shaders, and RetroArch's Online Updater cannot run
