@@ -87,7 +87,7 @@ func (Azahar) Prepare(home Home) error {
 		f.Set(k.section, k.key, k.value)
 	}
 	if _, ok := f.Get("Renderer", "graphics_api"); !ok {
-		setQt(f, azaharGraphicsAPI, "vulkan", false)
+		setAzahar(f, azaharGraphicsAPI, "vulkan", false)
 	}
 	return f.Save()
 }
@@ -99,6 +99,22 @@ var azaharGraphicsAPI = qtEnum{"graphics_api", "Renderer", "graphics_api",
 		Options: []string{"vulkan", "opengl"},
 		Help:    "Vulkan or OpenGL; Vulkan is needed to show the bottom screen on a second panel",
 	}}
+
+// azaharVariants are the keys Azahar keeps as a QVariant of an integer type, and reads plain as its default.
+var azaharVariants = map[string]byte{"graphics_api": qtLong, "region_value": qtLong, "layout_option": qtULong}
+
+// setAzahar writes one of Azahar's enums as setQt does, in the QVariant form Azahar reads for those that need it.
+func setAzahar(f *ini.File, e qtEnum, value string, perGame bool) {
+	setQt(f, e, value, perGame)
+	typ, ok := azaharVariants[e.key]
+	stored, set := f.Get(e.section, e.key)
+	if !ok || !set {
+		return
+	}
+	if n, err := strconv.ParseInt(stored, 10, 64); err == nil {
+		f.Set(e.section, e.key, qtVariantInt(typ, n))
+	}
+}
 
 // azaharEnums are Azahar's enums (src/common/settings.h, src/citra_qt/uisettings.h).
 var azaharEnums = []qtEnum{
@@ -199,7 +215,7 @@ func (Azahar) ApplySettings(home Home, at Place, values map[string]string) error
 	}
 	for _, e := range azaharEnums {
 		if value, ok := values[e.setting]; ok {
-			setQt(f, e, value, at.Game != "")
+			setAzahar(f, e, value, at.Game != "")
 		}
 	}
 	return f.Save()

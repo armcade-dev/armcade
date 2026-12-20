@@ -433,7 +433,9 @@ remote catalog stays readable.
   check_for_update_on_start=false`; `[Renderer] graphics_api` Vulkan only while the config has none, as the lease
   needs Vulkan and a later build may default to OpenGL: a user's choice of OpenGL is kept. It also creates
   `~/.local/share/azahar-emu/`, without which Azahar asks to migrate Citra's or Lime3DS's data.
-- Settings (Azahar's own values in `qt-config.ini`, `\default=false`):
+- Settings (Azahar's own values in `qt-config.ini`, `\default=false`). Azahar keeps its integer settings as Qt's
+  `@Variant(…)` (a `qint64` or `quint64`) and reads a plain number back as its default (a plain `layout_option=3`
+  gave its hybrid layout): `graphics_api`, `region_value` and `layout_option` are written so, and any is read so.
 
   | Setting | Key | Values | Layers |
   |---|---|---|---|

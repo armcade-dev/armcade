@@ -46,7 +46,7 @@ func TestAzaharPrepareOnAFreshHome(t *testing.T) {
 		"[UI]\n", "confirmClose\\default=false\nconfirmClose=false\n",
 		"pauseWhenInBackground\\default=false\npauseWhenInBackground=false\n",
 		"[Miscellaneous]\ncheck_for_update_on_start\\default=false\ncheck_for_update_on_start=false\n",
-		"[Renderer]\ngraphics_api\\default=false\ngraphics_api=2\n",
+		"[Renderer]\ngraphics_api\\default=false\ngraphics_api=@Variant(\\0\\0\\0\\x81\\0\\0\\0\\0\\0\\0\\0\\x2)\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("qt-config.ini lacks %q:\n%s", want, got)
@@ -87,14 +87,20 @@ func TestAzaharSettings(t *testing.T) {
 	}{
 		{config.RenderScale, "3", "Renderer", []string{`resolution_factor\default=false`, "resolution_factor=3"}},
 		{config.RenderScale, "16", "Renderer", []string{`resolution_factor\default=false`, "resolution_factor=16"}},
-		{config.Region, "europe", "System", []string{`region_value\default=false`, "region_value=2"}},
-		{config.Region, "taiwan", "System", []string{`region_value\default=false`, "region_value=6"}},
+		{config.Region, "europe", "System",
+			[]string{`region_value\default=false`, `region_value=@Variant(\0\0\0\x81\0\0\0\0\0\0\0\x2)`}},
+		{config.Region, "taiwan", "System",
+			[]string{`region_value\default=false`, `region_value=@Variant(\0\0\0\x81\0\0\0\0\0\0\0\x6)`}},
 		{config.AsyncShaders, "on", "Renderer",
 			[]string{`async_shader_compilation\default=false`, "async_shader_compilation=true"}},
-		{"graphics_api", "opengl", "Renderer", []string{`graphics_api\default=false`, "graphics_api=1"}},
-		{"graphics_api", "vulkan", "Renderer", []string{`graphics_api\default=false`, "graphics_api=2"}},
-		{"screen_layout", "side", "Layout", []string{`layout_option\default=false`, "layout_option=3"}},
-		{"screen_layout", "hybrid", "Layout", []string{`layout_option\default=false`, "layout_option=5"}},
+		{"graphics_api", "opengl", "Renderer",
+			[]string{`graphics_api\default=false`, `graphics_api=@Variant(\0\0\0\x81\0\0\0\0\0\0\0\x1)`}},
+		{"graphics_api", "vulkan", "Renderer",
+			[]string{`graphics_api\default=false`, `graphics_api=@Variant(\0\0\0\x81\0\0\0\0\0\0\0\x2)`}},
+		{"screen_layout", "side", "Layout",
+			[]string{`layout_option\default=false`, `layout_option=@Variant(\0\0\0\x84\0\0\0\0\0\0\0\x3)`}},
+		{"screen_layout", "hybrid", "Layout",
+			[]string{`layout_option\default=false`, `layout_option=@Variant(\0\0\0\x84\0\0\0\0\0\0\0\x5)`}},
 	}
 	for _, tt := range tests {
 		home := Home{Config: t.TempDir(), Data: t.TempDir()}
@@ -299,5 +305,19 @@ func TestAzaharControllerProfilePastTheSizeFallsBackToTheFirst(t *testing.T) {
 	}
 	if got, _ := (Azahar{}).ReadSettings(home, Place{}); got[config.Controller] != "steam" {
 		t.Errorf("read %v, want controller steam", got)
+	}
+}
+
+// Azahar keeps its integers as QVariants: they read as the values they hold, as Azahar wrote them.
+func TestAzaharReadsItsOwnVariants(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	writeFile(t, azaharConfigPath(home), "[Layout]\nlayout_option\\default=false\n"+
+		`layout_option=@Variant(\0\0\0\x84\0\0\0\0\0\0\0\x5)`+"\n\n[Renderer]\ngraphics_api\\default=false\n"+
+		`graphics_api=@Variant(\0\0\0\x81\0\0\0\0\0\0\0\x2)`+"\n\n[System]\nregion_value\\default=false\n"+
+		`region_value=@Variant(\0\0\0\x81\xff\xff\xff\xff\xff\xff\xff\xff)`+"\n")
+	got, err := (Azahar{}).ReadSettings(home, Place{})
+	want := map[string]string{"screen_layout": "hybrid", "graphics_api": "vulkan", config.StoredKey(config.Region): "-1"}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
 	}
 }

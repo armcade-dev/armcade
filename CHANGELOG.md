@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Azahar's `screen_layout`, `region` and `graphics_api` take effect: they were written as plain numbers, which
+  Azahar (Azahar RF at least) reads as its default; they are now written, and read, as the Qt variants it keeps.
 - `self uninstall` also deletes the installer's `~/.local/bin/armcade` link, which it left pointing at nothing.
 
 ## [0.6.0] - 2026-12-19
