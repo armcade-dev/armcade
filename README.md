@@ -77,6 +77,8 @@ Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, wi
 |---|---|---|
 | AYN Thor | [ArmadaOS](https://armadaos.dev/) | Reference device |
 | AYN Odin 3 | [ArmadaOS](https://armadaos.dev/) | Tested |
+| Retroid Pocket 6 | [ArmadaOS](https://armadaos.dev/) | Tested |
+| Retroid Pocket Nova | [ArmadaOS](https://armadaos.dev/) | Tested |
 | Retroid Pocket Duo | [ArmadaOS](https://armadaos.dev/) | Tested (dual screen) |
 
 Any SteamOS-like system with Decky Loader should work: device specifics (page size, controllers, screens) are
