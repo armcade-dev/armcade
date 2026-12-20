@@ -136,6 +136,11 @@ Every command takes `--json` for programs. The [CLI reference](https://armcade.d
 
 Armcade never downloads games, BIOS, firmware or keys. Bring dumps of games and consoles you own.
 
+## Support
+
+Armcade is a spare-time project. If it is useful to you, you can support it on [Ko-fi](https://ko-fi.com/armcade).
+Donations fund Armcade only; to support an emulator, donate to its project.
+
 ## Legal
 
 Armcade is licensed under the [GNU GPL v3 only](LICENSE) (SPDX: `GPL-3.0-only`). Emulators are downloaded from
