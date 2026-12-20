@@ -38,3 +38,29 @@ func PSPDisc(discID string) []byte {
 		"PSP_GAME/PARAM.SFO": string(ParamSFO(map[string]string{"DISC_ID": discID, "CATEGORY": "UG", "TITLE": "A game"})),
 	})
 }
+
+// PSPDLC returns a DLC's PARAM.PBP, as in its PSP/GAME/<ID> folder: a PBP of a PARAM.SFO whose DISC_ID is its game's
+// (none when discID is "") and of no executable.
+func PSPDLC(discID, title string) []byte {
+	values := map[string]string{"CATEGORY": "MG", "TITLE": title}
+	if discID != "" {
+		values["DISC_ID"] = discID
+	}
+	sfo := ParamSFO(values)
+	h := make([]byte, 40)
+	copy(h, "\x00PBP")
+	binary.LittleEndian.PutUint32(h[4:], 0x10000)
+	for i := range 8 { // PARAM.SFO, then the seven others, all empty
+		at := 40
+		if i > 0 {
+			at += len(sfo)
+		}
+		binary.LittleEndian.PutUint32(h[8+4*i:], uint32(at))
+	}
+	return slices.Concat(h, sfo)
+}
+
+// PSPDLCFiles returns a DLC folder's files: its PARAM.PBP and an EDAT of its content.
+func PSPDLCFiles(discID, title string) map[string]string {
+	return map[string]string{"PARAM.PBP": string(PSPDLC(discID, title)), "MUSIC/SONG/SONG.EDAT": "data"}
+}

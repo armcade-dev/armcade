@@ -1,0 +1,31 @@
+{
+  "path": "$PSP/Rock Band Unplugged (USA).iso",
+  "title": "Rock Band Unplugged",
+  "systems": [
+    "gc",
+    "wii",
+    "ps2",
+    "psp",
+    "psx",
+    "ps3",
+    "xbox360",
+    "segacd",
+    "xbox"
+  ],
+  "kind": "game"
+}
+{
+  "path": "$PSP/ULUS10418",
+  "title": "ULUS10418",
+  "systems": [
+    "psp"
+  ],
+  "kind": "dlc",
+  "base": "psp:ULUS10418"
+}
+{
+  "ok": true,
+  "data": {
+    "count": 2
+  }
+}

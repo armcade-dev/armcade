@@ -320,6 +320,10 @@ at it when the setting changes:
 | Emulator | How |
 |---|---|
 | Eden | `[UI] Paths\external_content_dirs` in `qt-config.ini`, as its only entry (Armcade owns the list). Eden scans it, subfolders included, when it boots a game (validated with updates on x86_64) |
+| PPSSPP | DLC only. PPSSPP reads it from its memory stick alone, `PSP/GAME/<ID>/`, so the folder is kept in `ppsspp.ini` under `[Armcade] UpdatesDir` (PPSSPP keeps a section it does not know) and each DLC folder in it, subfolders included, is linked into `PSP/GAME` under the name the game opens it by: when the setting changes, and before each run, as Eden scans its folder at boot. A name `PSP/GAME` holds already (a DLC copied there by hand) is left alone. Validated on the Thor with Rock Band Unplugged's 57 songs |
+
+The setting is per config, as each build reads its own: Eden's or PPSSPP's AppImage builds share it with the
+system's, while a Flatpak build has its own (`eden-flatpak`, `ppsspp-flatpak`), set apart.
 
 `games show` gives as `extras` only the updates and DLC found next to their game; the ones in `updates.dir` are
 the emulator's business. An emulator without `updates.dir` loads none, so a game it runs has no extras.
@@ -635,6 +639,12 @@ remote catalog stays readable.
   x86_64 since 1.20.2. No nightly build: its development builds are on its own build server, not on GitHub.
 - Games: UMD dumps as ISO, CSO (package `cso`) or CHD, recognised by their `PSP GAME` volume and identified by the
   `DISC_ID` of `PSP_GAME/PARAM.SFO` (`psp:ULUS10041`). Not yet: ZSO (LZ4) and PSN `EBOOT.PBP`.
+- DLC: a folder as the PSP keeps it on its memory stick, `<ID>/` with a `PARAM.PBP` (no executable) whose
+  `DISC_ID` is its game's, and its files (`.EDAT`, and whatever the game reads). A game's DLC packs share that
+  folder, so one folder holds all of them; dumps that ship each pack as its own folder are merged into one first.
+  Read from `updates.dir` (see [Game updates and DLC](#game-updates-and-dlc)). PSN packages (`.pkg`) and zips are
+  not read: they are unpacked first. Updates (`PBOOT.PBP`) are not offered: only PPSSPP's development builds load
+  them.
 - Config: its memory stick is `~/.config/ppsspp`: `PSP/SYSTEM/ppsspp.ini`, and a game's own settings
   `PSP/SYSTEM/<DISC_ID>_ppsspp.ini`, read over `ppsspp.ini` (a key it lacks keeps PPSSPP's value). When a game with
   its own file stops, PPSSPP rewrites that file with every per-game key at the value it ran with, so from then on

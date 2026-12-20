@@ -1,0 +1,54 @@
+{
+  "ok": true,
+  "data": {
+    "path": "$PSP/Rock Band Unplugged (USA).iso",
+    "system": "psp",
+    "systems": [
+      "gc",
+      "wii",
+      "ps2",
+      "psp",
+      "psx",
+      "ps3",
+      "xbox360",
+      "segacd",
+      "xbox"
+    ],
+    "title": "Rock Band Unplugged",
+    "kind": "game",
+    "identity": "psp:ULUS10418",
+    "files": [
+      "$PSP/Rock Band Unplugged (USA).iso"
+    ],
+    "size": 45056,
+    "emulator": "ppsspp",
+    "emulator_choice": "default",
+    "emulators": [
+      "ppsspp"
+    ],
+    "extras": [
+      "$PSP/ULUS10418"
+    ],
+    "problems": [
+      {
+        "code": "emulator_missing",
+        "params": {
+          "emulator": "ppsspp"
+        },
+        "message": "PPSSPP is not installed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "render_scale",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "language",
+        "value": "",
+        "from": "emulator"
+      }
+    ]
+  }
+}

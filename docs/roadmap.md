@@ -63,7 +63,8 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **Disc sets** (multi-disc games as one game, [cli.md](cli.md#disc-sets)): choosing the disc to boot; a core
   that takes no `.m3u` (ClownMDEmu) runs the first disc alone.
 - **DuckStation**: PBP, ECM.
-- **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`.
+- **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`. Game updates (`PBOOT.PBP` in `PSP/GAME/<ID>/`) once a release
+  loads them, which then share the DLC's folder; DLC packs as folders of their own, merged when copied.
 - **RPCS3**: x86_64 (another repository), PSN packages.
 - **melonDS** (DS)
   - [ ] DS BIOS and firmware as optional system files.

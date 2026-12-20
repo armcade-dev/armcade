@@ -43,3 +43,45 @@ func TestParamSFOReadsTextAndSkipsTheRest(t *testing.T) {
 		}
 	}
 }
+
+func TestPSPRecognisesADLCFolder(t *testing.T) {
+	tests := []struct {
+		name, folder string
+		files        map[string]string
+		ok           bool
+		base, title  string
+	}{
+		{"as on the memory stick", "ULUS10418", systemstest.PSPDLCFiles("ULUS10418", "Kryptonite: Rock Band Song"),
+			true, "psp:ULUS10418", "Kryptonite: Rock Band Song"},
+		{"renamed: its PARAM.SFO names the game", "Rock Band DLC", systemstest.PSPDLCFiles("ULUS10418", "Song"),
+			true, "psp:ULUS10418", "Song"},
+		{"no DISC_ID: its name does", "ULJS00354", systemstest.PSPDLCFiles("", "Railgun DLC"),
+			true, "psp:ULJS00354", "Railgun DLC"},
+		{"copied from exFAT: another case", "ULUS10418", map[string]string{
+			"param.pbp": string(systemstest.PSPDLC("ULUS10418", "Song"))}, true, "psp:ULUS10418", "Song"},
+		{"nothing names its game", "DLC", systemstest.PSPDLCFiles("", "Song"), false, "", ""},
+		{"no PBP", "ULUS10418", map[string]string{"PARAM.PBP": "not a pbp"}, false, "", ""},
+		{"a PBP out of bounds", "ULUS10418", map[string]string{"PARAM.PBP": "\x00PBP\x00\x00\x01\x00" +
+			"\x28\x00\x00\x00\xff\xff\x00\x00" + string(make([]byte, 24))}, false, "", ""},
+	}
+	for _, tt := range tests {
+		dir := jbFolder(t, tt.folder, tt.files)
+		f, err := Recognise([]System{PS3{}, PSP{}}, dir)
+		if ok := err == nil; ok != tt.ok || f.Base != tt.base || f.Title != tt.title ||
+			(ok && (f.Kind != KindDLC || f.System != PSPID || f.Path != dir || f.Identity != "")) {
+			t.Errorf("%s: got %+v, %v; want ok %v, base %q", tt.name, f, err, tt.ok, tt.base)
+		}
+	}
+}
+
+func TestPSPNameKindOfADLCFolder(t *testing.T) {
+	for path, base := range map[string]string{
+		"/roms/psp/ULUS10418":     "psp:ULUS10418",
+		"/roms/psp/ULUS10418_DLC": "psp:ULUS10418",
+		"/roms/psp/Rock Band DLC": "",
+	} {
+		if kind, got := PSPNameKind(path); kind != KindDLC || got != base {
+			t.Errorf("%s: got %s %q, want dlc %q", path, kind, got, base)
+		}
+	}
+}

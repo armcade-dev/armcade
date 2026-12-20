@@ -61,9 +61,12 @@ var ppssppSettings = []ppssppSetting{
 	}, "", "-1"},
 }
 
-// Settings: the internal resolution and the system language, for PPSSPP or a game.
+// Settings: the updates folder, whose DLC it reads from its memory stick (see linkPSPDLC); the internal
+// resolution and the system language, for PPSSPP or a game.
 func (PPSSPP) Settings() []config.Setting {
-	out := make([]config.Setting, 0, len(ppssppSettings))
+	out := make([]config.Setting, 0, 1+len(ppssppSettings))
+	out = append(out, config.Setting{Spec: vocabulary(config.UpdatesDir),
+		Native: "ppsspp.ini [" + ppssppArmcadeSection + "] " + ppssppUpdatesDir + ", linked into PSP/GAME"})
 	for _, s := range ppssppSettings {
 		spec := vocabulary(s.setting)
 		spec.Default = s.def
@@ -104,6 +107,9 @@ func (PPSSPP) ReadSettings(home Home, at Place) (map[string]string, error) {
 		return nil, err
 	}
 	values := map[string]string{}
+	if dir := readPPSSPPUpdatesDir(f); at.Game == "" && dir != "" {
+		values[config.UpdatesDir] = dir
+	}
 	for _, s := range ppssppSettings {
 		raw, ok := f.Get(s.section, s.key)
 		if !ok {
@@ -118,7 +124,8 @@ func (PPSSPP) ReadSettings(home Home, at Place) (map[string]string, error) {
 
 // ApplySettings writes values into ppsspp.ini, or a game's file; an empty value removes the key (PPSSPP's default
 // applies, or for a game ppsspp.ini's). PPSSPP reads them when it starts, and rewrites a game's file whole when the
-// game stops (every per-game key, at the value it ran with): from then on the game keeps its own copy of each.
+// game stops (every per-game key, at the value it ran with): from then on the game keeps its own copy of each. A new
+// updates folder has its DLC linked into the memory stick, and the old one's unlinked.
 func (PPSSPP) ApplySettings(home Home, at Place, values map[string]string) error {
 	path, err := ppssppFile(home.Config, at.Game)
 	if err != nil {
@@ -127,6 +134,16 @@ func (PPSSPP) ApplySettings(home Home, at Place, values map[string]string) error
 	f, err := ini.Load(path)
 	if err != nil {
 		return err
+	}
+	if dir, ok := values[config.UpdatesDir]; ok && at.Game == "" {
+		old := readPPSSPPUpdatesDir(f)
+		setPPSSPPUpdatesDir(f, dir)
+		if err := f.Save(); err != nil {
+			return err
+		}
+		if err := linkPSPDLC(ppssppGameDir(home.Config), old, dir); err != nil {
+			return err
+		}
 	}
 	for _, s := range ppssppSettings {
 		value, ok := values[s.setting]
@@ -139,6 +156,18 @@ func (PPSSPP) ApplySettings(home Home, at Place, values map[string]string) error
 		}
 	}
 	return f.Save()
+}
+
+// Prepare links the DLC in the updates folder into the memory stick, for DLC added to it since (games copy), and
+// unlinks what was removed from it.
+func (PPSSPP) Prepare(home Home) error {
+	path, _ := ppssppFile(home.Config, "")
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	dir := readPPSSPPUpdatesDir(f)
+	return linkPSPDLC(ppssppGameDir(home.Config), dir, dir)
 }
 
 // ppssppToken is where PPSSPP keeps its RetroAchievements token: the token alone, next to ppsspp.ini.
