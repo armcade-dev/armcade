@@ -135,8 +135,10 @@ armcade
 │                                                 than it; one that is no release (dev) is older than any
 └── self uninstall --yes                      v1  deletes ~/.config/armcade and ~/.local/share/armcade: choices,
                                                   installed emulators, logs, this binary (later: secrets and the
-                                                  accounts it wrote into emulators); emulators' own configs, saves
-                                                  and keys stay; shortcuts are removed by the plugin first
+                                                  accounts it wrote into emulators), and the installer's link to it
+                                                  in ~/.local/bin (a file there, or a link elsewhere, stays);
+                                                  emulators' own configs, saves and keys stay; shortcuts are
+                                                  removed by the plugin first
 ```
 
 Plus cobra's `help` and `completion`.

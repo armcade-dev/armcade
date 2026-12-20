@@ -15,6 +15,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/selfupdate"
 	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
@@ -40,7 +41,7 @@ func newSelfUninstallCmd(env *Env) *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{
 		Use:   "uninstall --yes",
-		Short: "Delete armcade's data: its choices, installed emulators, logs and this binary; emulators' configs, saves and keys stay",
+		Short: "Delete armcade's data: its choices, installed emulators, logs, this binary and its link in ~/.local/bin; emulators' configs, saves and keys stay",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			if !yes {
@@ -56,11 +57,35 @@ func newSelfUninstallCmd(env *Env) *cobra.Command {
 				}
 				out.Removed = append(out.Removed, dir)
 			}
+			if link, ok := ourLink(env.Dirs); ok {
+				if err := os.Remove(link); err != nil {
+					return err
+				}
+				out.Removed = append(out.Removed, link)
+			}
 			return env.Print(out)
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "confirm: there is no undo")
 	return cmd
+}
+
+// ourLink returns ~/.local/bin/armcade when it is the link the installer made: one into armcade's data folder. A
+// file there, or a link to anything else, is the user's and is not ours to delete.
+func ourLink(dirs paths.Dirs) (string, bool) {
+	if dirs.Home == "" {
+		return "", false
+	}
+	link := filepath.Join(dirs.Home, ".local", "bin", "armcade")
+	target, err := os.Readlink(link)
+	if err != nil {
+		return "", false
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(link), target)
+	}
+	rel, err := filepath.Rel(dirs.Data, target)
+	return link, err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // selfRepo is the GitHub repository armcade is released from.
