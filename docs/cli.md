@@ -190,9 +190,10 @@ Without `--long` only zips are opened, and only their directory: a zip holding o
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
 their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
 `kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`
-and the `version` in its name, anything else is a `game`, and so is any `.nup`, whose name says neither its kind nor
-its console (`systems`: `switch` and `switch2`). `--system <s>` keeps the ones `s` takes; `--kind` (below) works on
-the name's kind.
+and the `version` in its name, a PSP DLC folder (below) `dlc` with its game's `base` when its name starts with the
+game's ID, anything else is a `game`, and so is any `.nup`, whose name says neither its kind nor its console
+(`systems`: `switch` and `switch2`). `--system <s>` keeps the ones `s` takes; `--kind` (below) works on the name's
+kind.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
@@ -318,14 +319,16 @@ and a listing writes nothing.
 ```
 
 `games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
-lists the folder only for a system with updates and DLC as files (Switch) and an emulator that loads them (one with
-`updates.dir`: Eden). Any other game is read alone, with no extras: Banana Native reads a `.nup` and nothing else.
+lists the folder only for a system with updates and DLC of their own (Switch files, PSP DLC folders) and an emulator
+that loads them (one with `updates.dir`: Eden, PPSSPP). Any other game is read alone, with no extras: Banana Native
+reads a `.nup` and nothing else.
 
 | Case | Result |
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
 | Multi-disc | Each disc is its own game; with `--group-discs`, where the emulator changes discs (GameCube, PlayStation, Dreamcast, Sega CD), the game is one item, its `.m3u`: see [disc sets](#disc-sets) |
 | Switch update / DLC | Items of their own, with `base` (title ID suffix `000` = base), whether their game is there or not; an XCI needs keys for its ID; under the game's `extras` in `games show` |
+| PSP DLC | A folder game of kind `dlc`, as on the memory stick: `<ID>/PARAM.PBP` (its marker), `base` the `DISC_ID` in it (`psp:ULUS10418`), else the ID its name starts with; `title` its own, no `identity`. Copied, moved and removed whole; under the game's `extras` in `games show` |
 | Region or revision duplicates | Each file is its own game |
 | Unrecognised file | With `--long`, not listed; `--all` lists it last as `{path, reason: "unknown"}` |
 | Unreadable file | Listed last as `{path, reason: "unreadable"}`, with or without `--all` |

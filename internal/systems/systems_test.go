@@ -193,8 +193,8 @@ func TestMayTakeByNameAlone(t *testing.T) {
 	}
 }
 
-func TestOnlySwitchHasExtras(t *testing.T) {
-	if !HasExtras(SwitchID) || HasExtras(PSPID) {
-		t.Error("want extras for switch only")
+func TestSwitchAndPSPHaveExtras(t *testing.T) {
+	if !HasExtras(SwitchID) || !HasExtras(PSPID) || HasExtras(PS2ID) {
+		t.Error("want extras for switch and psp only")
 	}
 }

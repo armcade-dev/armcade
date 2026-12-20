@@ -42,6 +42,16 @@ func TestJSONContract(t *testing.T) {
 	write(t, filepath.Join(sets, "Baten Kaitos (Europe) (Disc 2).iso"), gcDisc("GKBPAF", 2))
 	write(t, filepath.Join(sets, "Baten Kaitos.m3u"),
 		"Baten Kaitos (Europe) (Disc 1).iso\nBaten Kaitos (Europe) (Disc 2).iso\n")
+	// A PSP game and its DLC, a folder as on the PSP's memory stick: an item of its own, under the game's extras.
+	psp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rockBand := filepath.Join(psp, "Rock Band Unplugged (USA).iso")
+	write(t, rockBand, string(systemstest.PSPDisc("ULUS10418")))
+	for rel, data := range systemstest.PSPDLCFiles("ULUS10418", "Kryptonite: Rock Band Unplugged Song") {
+		write(t, filepath.Join(psp, "ULUS10418", rel), data)
+	}
 	keys := filepath.Join(t.TempDir(), "prod.keys")
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
 	// Set in Dolphin's own menu to a value armcade has none for (Custom): it reads as native, not as the default.
@@ -50,7 +60,7 @@ func TestJSONContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", sets, "$SETS", filepath.Dir(keys), "$DUMPS",
+	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", sets, "$SETS", psp, "$PSP", filepath.Dir(keys), "$DUMPS",
 		`"`+string(platform.Current())+`"`, `"$ARCH"`, "-"+string(platform.Current())+"/", "-$ARCH/")
 
 	steps := []struct {
@@ -90,6 +100,11 @@ func TestJSONContract(t *testing.T) {
 		{"games-list-long-group-discs", []string{"games", "list", sets, "--long", "--group-discs"}},
 		{"games-show-set", []string{"games", "show", killer7}},
 		{"games-copy-set", []string{"games", "copy", killer7, filepath.Join(sets, "copy")}},
+		// A PSP DLC folder: DLC by its name already, its game's by content; copied whole into an updates folder.
+		{"games-list-psp", []string{"games", "list", psp}},
+		{"games-list-extras-psp", []string{"games", "list", psp, "--long", "--kind", "update,dlc"}},
+		{"games-show-psp", []string{"games", "show", rockBand}},
+		{"games-copy-dlc", []string{"games", "copy", filepath.Join(psp, "ULUS10418"), filepath.Join(psp, "updates")}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
 		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},
