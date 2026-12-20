@@ -306,3 +306,38 @@ func TestAUsersPlaylistOfSeveralGamesIsNoSet(t *testing.T) {
 		t.Errorf("got %v, want game_unknown", err)
 	}
 }
+
+func TestPlayStationDiscsWithASerialEachAreOneSet(t *testing.T) {
+	dir := discFolder(t, map[string][]byte{
+		"Chrono Cross (USA) (Disc 1).iso": systemstest.PSXDisc("SLUS_010.41"),
+		"Chrono Cross (USA) (Disc 2).iso": systemstest.PSXDisc("SLUS_010.80"),
+	})
+	set, err := Resolve(All(), filepath.Join(dir, "Chrono Cross (USA).m3u"))
+	if err != nil || set.System != PSXID || len(set.Discs) != 2 || set.Identity != set.Discs[0].Identity ||
+		set.Discs[0].Identity == set.Discs[1].Identity {
+		t.Fatalf("got %+v, %v", set, err)
+	}
+	if got := SetTwin(set); got != set.Discs[0].Path {
+		t.Errorf("the set's twin: %q", got)
+	}
+	if got := SetTwin(set.Discs[0]); got != set.Path {
+		t.Errorf("its first disc's twin: %q, want %q", got, set.Path)
+	}
+	if got := SetTwin(set.Discs[1]); got != "" {
+		t.Errorf("its second disc has a twin: %q", got)
+	}
+}
+
+func TestASetOfCueSheetsTakesTheirBinsAsParts(t *testing.T) {
+	files := map[string][]byte{}
+	for n, serial := range map[string]string{"1": "SLUS_010.41", "2": "SLUS_010.80"} {
+		name := "Chrono Cross (USA) (Disc " + n + ")"
+		files[name+".bin"] = systemstest.RawBin(systemstest.PSXDisc(serial))
+		files[name+".cue"] = []byte("FILE \"" + name + ".bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n")
+	}
+	dir := discFolder(t, files)
+	set, err := Resolve(All(), filepath.Join(dir, "Chrono Cross (USA).m3u"))
+	if err != nil || len(set.Discs) != 2 || filepath.Ext(set.Discs[0].Path) != ".cue" || len(set.Parts) != 4 {
+		t.Fatalf("got %+v, %v", set, err)
+	}
+}

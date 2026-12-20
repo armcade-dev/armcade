@@ -48,9 +48,8 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **Eden**: drop Super Mario Bros. Wonder's nightly choice once a release runs it (v0.2.1 aborts it at boot).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
   `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.
-- **Disc sets** (multi-disc games as one game, [cli.md](cli.md#disc-sets)): GameCube is done. Next PSX (DuckStation
-  with pad chords on its disc hotkeys, RetroArch's cores with the save of a game played from disc 1 carried to its
-  set), then Dreamcast and Sega CD; a core that takes no `.m3u` (ClownMDEmu); choosing the disc to boot.
+- **Disc sets** (multi-disc games as one game, [cli.md](cli.md#disc-sets)): GameCube and PSX are done. Next Dreamcast
+  and Sega CD; a core that takes no `.m3u` (ClownMDEmu); choosing the disc to boot.
 - **DuckStation**: PBP, ECM.
 - **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`.
 - **RPCS3**: x86_64 (another repository), PSN packages.

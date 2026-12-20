@@ -11,6 +11,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/ini"
 )
 
 func TestDuckStationRunsUnattendedInItsOwnDataFolder(t *testing.T) {
@@ -178,5 +179,37 @@ func TestDuckStationWidescreenIsItsHack(t *testing.T) {
 	}
 	if g, _ := (DuckStation{}).ReadSettings(home, Place{Game: crash}); g[config.Widescreen] != "on" {
 		t.Errorf("read back %v", g)
+	}
+}
+
+func TestDuckStationPrepareBindsTheDiscHotkeysTheUserLeftUnbound(t *testing.T) {
+	home := Home{Data: t.TempDir()}
+	path := filepath.Join(home.Data, "duckstation", "settings.ini")
+	writeFile(t, path, "[Hotkeys]\nSwitchToNextDisc = Keyboard/F8\nFastForward = Keyboard/Tab\n")
+	for range 2 { // again changes nothing
+		if err := (DuckStation{}).Prepare(home); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, err := ini.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		"SwitchToNextDisc":     "Keyboard/F8", // the user's
+		"SwitchToPreviousDisc": "SDL-0/Back & SDL-0/LeftStick",
+		"FastForward":          "Keyboard/Tab",
+	} {
+		if got, _ := f.Get("Hotkeys", key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	fresh := Home{Data: t.TempDir()}
+	if err := (DuckStation{}).Prepare(fresh); err != nil {
+		t.Fatal(err)
+	}
+	f, _ = ini.Load(filepath.Join(fresh.Data, "duckstation", "settings.ini"))
+	if got, _ := f.Get("Hotkeys", "SwitchToNextDisc"); got != "SDL-0/Back & SDL-0/RightStick" {
+		t.Errorf("never run: SwitchToNextDisc = %q", got)
 	}
 }

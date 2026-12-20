@@ -28,6 +28,14 @@ type Emulator interface {
 	OpenCommand(r LaunchRequest) Command
 }
 
+// SaveCarrier is an emulator that names a game's save after the file it is given, so a multi-disc game's has one
+// name played as its playlist and another as its first disc alone. CarrySave copies the save of other (the first
+// disc of the set game is, or the set of the first disc it is: systems.SetTwin) to game's name when game has none,
+// so the game keeps its memory card when it becomes one game and when it stops being so. The original stays.
+type SaveCarrier interface {
+	CarrySave(home Home, game, other string) error
+}
+
 // Preparer is an emulator whose config needs keys before it runs a game Steam launched: the ones that keep its
 // dialogs, which no pad can answer (a first-run wizard, a confirmation to quit), from popping up over the game.
 // Prepare writes them while the emulator is not running, and only what changed.
@@ -129,6 +137,7 @@ var (
 	_ CoreFilesUser    = RetroArch{}
 	_ Frontend         = RetroArch{}
 	_ Preparer         = RetroArch{}
+	_ SaveCarrier      = RetroArch{}
 	_ Configurable     = XeniaEdge{}
 	_ Preparer         = XeniaEdge{}
 )

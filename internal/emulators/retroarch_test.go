@@ -405,3 +405,45 @@ func TestRetroArchWritesHakuXsConsoleSettings(t *testing.T) {
 		t.Errorf("defaults read %v, %v; want %v", got, err, want)
 	}
 }
+
+func TestRetroArchCarriesASaveBetweenASetAndItsFirstDisc(t *testing.T) {
+	home := retroarchHome(t)
+	saves := filepath.Join(home.Config, "retroarch", "saves")
+	set, first := "/roms/psx/Chrono Cross (USA).m3u", "/roms/psx/Chrono Cross (USA) (Disc 1).chd"
+	if err := (RetroArch{}).CarrySave(home, set, first); err != nil { // no saves folder yet
+		t.Fatal(err)
+	}
+	disc := func(dir string) string { return filepath.Join(saves, dir, "Chrono Cross (USA) (Disc 1).srm") }
+	whole := func(dir string) string { return filepath.Join(saves, dir, "Chrono Cross (USA).srm") }
+	writeFile(t, disc("SwanStation"), "played from disc 1")
+	writeFile(t, disc(""), "unsorted saves")
+	writeFile(t, disc("Beetle PSX"), "older")
+	writeFile(t, whole("Beetle PSX"), "the set's own")
+	writeFile(t, filepath.Join(saves, "SwanStation", "Chrono Cross (USA) (Disc 1).ldci"), "1")
+	if err := (RetroArch{}).CarrySave(home, set, first); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		whole("SwanStation"): "played from disc 1", whole(""): "unsorted saves",
+		whole("Beetle PSX"): "the set's own",      // never written over
+		disc("SwanStation"): "played from disc 1", // the original stays
+	} {
+		if got := readFile(t, path); got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+	if exists(filepath.Join(saves, "SwanStation", "Chrono Cross (USA).ldci")) {
+		t.Error("the disc a playlist was left at was carried")
+	}
+	// The other way: the set is no more, its first disc gets the set's save where it has none.
+	writeFile(t, whole("PCSX-ReARMed"), "played as a set")
+	if err := (RetroArch{}).CarrySave(home, first, set); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, disc("PCSX-ReARMed")); got != "played as a set" {
+		t.Errorf("back to disc 1: %q", got)
+	}
+	if got := readFile(t, disc("Beetle PSX")); got != "older" {
+		t.Errorf("disc 1's own save was written over: %q", got)
+	}
+}

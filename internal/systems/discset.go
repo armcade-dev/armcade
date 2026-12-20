@@ -37,7 +37,7 @@ const (
 const setTemp = ".armcade-copy-"
 
 // setSystems are the systems whose emulators take a playlist and change discs on their own or from a pad.
-var setSystems = []ID{GameCubeID}
+var setSystems = []ID{GameCubeID, PSXID}
 
 // TakesSets reports whether the discs of a system's multi-disc games form sets.
 func TakesSets(id ID) bool { return slices.Contains(setSystems, id) }
@@ -149,6 +149,19 @@ func WriteSet(set File) error {
 		return err
 	}
 	return nil
+}
+
+// SetTwin returns the other path game's saves may be under, in an emulator that names them after the file it is
+// given: a set's first disc, or the set a first disc is named as one of (titles.Disc), there or not. "" for any
+// other game.
+func SetTwin(game File) string {
+	if len(game.Discs) > 0 {
+		return game.Discs[0].Path
+	}
+	if tag, ok := titles.Disc(game.Path); ok && tag.Number == 1 && game.Kind == KindGame && TakesSets(game.System) {
+		return filepath.Join(filepath.Dir(game.Path), tag.Key+setExt)
+	}
+	return ""
 }
 
 // DropSet removes the playlist at path when armcade wrote it: one left behind by discs that went without armcade
@@ -314,7 +327,7 @@ func (fo setFolder) userSet(pl playlist, lookup func(string) (File, error)) (Fil
 // There is none (ok false) unless they are numbered 1 to N, N at least 2 and what "of N" says when a name does;
 // nor when the user's playlists have that name or those discs, when another file is named key (the two games would
 // share their saves), when a name would break a playlist ("#" starts a comment, "|" a label), or when the folder
-// cannot be written and holds no playlist. GameCube discs say their number: it must be the name's.
+// cannot be written and holds no playlist. GameCube discs say their number and game: the name's, and one game.
 func (fo setFolder) autoSet(key string, lookup func(string) (File, error)) (File, bool, error) {
 	name := key + setExt
 	if pl, ok := fo.lists[strings.ToLower(name)]; ok {
@@ -343,6 +356,24 @@ func (fo setFolder) autoSet(key string, lookup func(string) (File, error)) (File
 			tagged = append(tagged, numbered{n, tag})
 		}
 	}
+	// A disc's own files are named as it is (the .bin of a .cue): they are its parts, not discs.
+	type read struct {
+		f  File
+		ok bool
+	}
+	found := make(map[string]read, len(tagged))
+	parts := map[string]bool{}
+	for _, t := range tagged {
+		f, ok, err := disc(filepath.Join(fo.dir, t.name), lookup)
+		if err != nil {
+			return File{}, false, err
+		}
+		found[t.name] = read{f, ok}
+		for _, part := range f.Parts {
+			parts[part] = true
+		}
+	}
+	tagged = slices.DeleteFunc(tagged, func(t numbered) bool { return parts[filepath.Join(fo.dir, t.name)] })
 	if len(tagged) < 2 {
 		return File{}, false, nil
 	}
@@ -352,9 +383,10 @@ func (fo setFolder) autoSet(key string, lookup func(string) (File, error)) (File
 		if t.tag.Number != i+1 || t.tag.Of != 0 && t.tag.Of != len(tagged) {
 			return File{}, false, nil
 		}
-		f, ok, err := disc(filepath.Join(fo.dir, t.name), lookup)
-		if err != nil || !ok || f.Disc != 0 && f.Disc != t.tag.Number || f.Identity != cmpOr(discs[0].Identity, f.Identity) {
-			return File{}, false, err
+		f, ok := found[t.name].f, found[t.name].ok
+		// A disc that says its number (GameCube's) says its game too; a PlayStation's discs have a serial each.
+		if !ok || f.Disc != 0 && (f.Disc != t.tag.Number || f.Identity != discs[0].Identity && i > 0) {
+			return File{}, false, nil
 		}
 		discs[i] = f
 	}
@@ -362,14 +394,6 @@ func (fo setFolder) autoSet(key string, lookup func(string) (File, error)) (File
 		name = tagged[0].tag.Key + setExt // as the discs spell it, whatever the path asked for
 	}
 	return setOf(filepath.Join(fo.dir, name), discs)
-}
-
-// cmpOr is cmp.Or of two strings.
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // disc returns the game at path when it can be a set's disc: a game of a system that takes sets. ok is false for

@@ -287,6 +287,13 @@ func (r Runner) start(plan Plan, path string) error {
 			return r.fail(result, err)
 		}
 	}
+	if c, ok := plan.Build.Emulator.(emulators.SaveCarrier); ok && r.HomeOf != nil {
+		if other := systems.SetTwin(plan.Game); other != "" {
+			if err := c.CarrySave(r.HomeOf(plan.Build), plan.Game.Path, other); err != nil {
+				return r.fail(result, err)
+			}
+		}
+	}
 	_ = r.record(result) // a diagnostic: a full disk or a read-only log folder must not stop the game
 	launch := r.Exec
 	if plan.Build.Entry.Mounted() {

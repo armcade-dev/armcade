@@ -611,3 +611,40 @@ func TestRunWrapsAFlatpakBuild(t *testing.T) {
 		t.Errorf("open: %q, want it to start %q, nothing exposed", plan.Args, open)
 	}
 }
+
+// carrier records what it is asked to carry a save between.
+type carrier struct {
+	emulators.Eden
+	carried *[][2]string
+}
+
+func (c carrier) CarrySave(_ emulators.Home, game, other string) error {
+	*c.carried = append(*c.carried, [2]string{game, other})
+	return nil
+}
+
+func TestRunCarriesTheSaveBetweenASetAndItsFirstDisc(t *testing.T) {
+	f := newFixture(t, false, nil)
+	self, _ := os.Executable()
+	var carried [][2]string
+	build := emulators.Build{ID: "fake", Name: "Fake", Emulator: carrier{carried: &carried}}
+	if _, err := f.runner.Emulators.Store.InstallFile(build, self, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) { return choices.Pick{Build: build}, true, nil }
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, set := filepath.Join(dir, "Chrono Cross (USA) (Disc 1).iso"), filepath.Join(dir, "Chrono Cross (USA).m3u")
+	write(t, first, systemstest.PSXDisc("SLUS_010.41"))
+	write(t, filepath.Join(dir, "Chrono Cross (USA) (Disc 2).iso"), systemstest.PSXDisc("SLUS_010.80"))
+	for _, path := range []string{set, first, f.game} { // the last is a game of one file: nothing to carry
+		if err := f.runner.Run(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := [][2]string{{set, first}, {first, set}}; !slices.Equal(carried, want) {
+		t.Errorf("carried %v, want %v", carried, want)
+	}
+}
