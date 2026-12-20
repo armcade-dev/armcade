@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +44,46 @@ func TestSelfUninstall(t *testing.T) {
 	}
 	if r := runIn(t, dirs, "self", "uninstall", "--yes"); r.code != ExitOK || r.stdout != "nothing to remove\n" {
 		t.Errorf("again: code %d, stdout %q", r.code, r.stdout)
+	}
+}
+
+// TestSelfUninstallLink: the installer's link to armcade in ~/.local/bin goes with it; anything else there stays.
+func TestSelfUninstallLink(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		make func(link, binary string) error
+		gone bool
+	}{
+		{"our link", func(link, binary string) error { return os.Symlink(binary, link) }, true},
+		{"a link elsewhere", func(link, _ string) error { return os.Symlink("/usr/bin/true", link) }, false},
+		{"a file of the user's", func(link, _ string) error { return os.WriteFile(link, nil, 0o755) }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dirs := testDirs(t)
+			dirs.Home = filepath.Join(filepath.Dir(dirs.UserConfig), "home")
+			binary := filepath.Join(dirs.Data, "bin", "armcade")
+			link := filepath.Join(dirs.Home, ".local", "bin", "armcade")
+			for _, err := range []error{os.MkdirAll(filepath.Dir(binary), 0o755), os.WriteFile(binary, nil, 0o755),
+				os.MkdirAll(filepath.Dir(link), 0o755), tc.make(link, binary)} {
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var out struct {
+				Removed []string `json:"removed"`
+			}
+			if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "self", "uninstall", "--yes").stdout).Data, &out); err != nil {
+				t.Fatal(err)
+			}
+			_, err := os.Lstat(link)
+			if gone := err != nil; gone != tc.gone {
+				t.Errorf("link gone: %v, want %v (lstat: %v)", gone, tc.gone, err)
+			}
+			if listed := slices.Contains(out.Removed, link); listed != tc.gone {
+				t.Errorf("link in removed: %v, want %v: %v", listed, tc.gone, out.Removed)
+			}
+		})
 	}
 }
 
