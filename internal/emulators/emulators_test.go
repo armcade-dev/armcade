@@ -159,7 +159,8 @@ func TestDolphinCommandRunsTheGameAloneFullscreen(t *testing.T) {
 	cmd := Dolphin{}.Command(LaunchRequest{Executable: "/data/dolphin.AppImage", Game: game})
 	want := []string{"/data/dolphin.AppImage", "-b", "-C", "Dolphin.Display.Fullscreen=True",
 		"-C", "Dolphin.Analytics.PermissionAsked=True", "-C", "Dolphin.Interface.ConfirmStop=False",
-		"-C", "Dolphin.Interface.UsePanicHandlers=False", "-C", "Dolphin.Interface.SkipNKitWarning=True", "-e", game}
+		"-C", "Dolphin.Interface.UsePanicHandlers=False", "-C", "Dolphin.Interface.SkipNKitWarning=True",
+		"-C", "Dolphin.Core.AutoDiscChange=True", "-e", game}
 	if !slices.Equal(cmd.Args, want) {
 		t.Errorf("got %v", cmd.Args)
 	}

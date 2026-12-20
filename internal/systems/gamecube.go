@@ -45,7 +45,7 @@ func matchDisc(r io.ReaderAt, size int64, path string, console gcdisc.Console, s
 	if err != nil {
 		return File{}, false, err
 	}
-	f := File{Path: path, System: system, Kind: KindGame}
+	f := File{Path: path, System: system, Kind: KindGame, Disc: h.Disc}
 	if h.GameID != "" {
 		f.Identity = identity(system, h.GameID)
 	}

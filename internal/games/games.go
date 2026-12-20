@@ -32,6 +32,17 @@ type Game struct {
 	Version  *int         `json:"version,omitempty"` // an update's or DLC's: its metadata's, else a "[v65536]" in its name
 	Files    []string     `json:"files"`             // every existing file of the game, Path first: a .cue's tracks, its .sbi
 	Size     int64        `json:"size"`              // bytes of Files
+	// Discs are a disc set's discs, in order: Path is then the set's .m3u, first of Files when the file is there
+	// (it need not be: systems.RecogniseSet). Nil for any other game. Not part of a listing's item.
+	Discs []Disc `json:"discs,omitempty"`
+}
+
+// Disc is one disc of a disc set.
+type Disc struct {
+	Path  string   `json:"path"`
+	Disc  int      `json:"disc"`  // its place in the set, from 1
+	Files []string `json:"files"` // the disc's own, Path first: a .cue's tracks
+	Size  int64    `json:"size"`  // bytes of Files
 }
 
 // Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
@@ -73,6 +84,9 @@ type Options struct {
 	Systems   []systems.System // the systems to recognise
 	Kinds     []systems.Kind   // the kinds listed; none means every kind
 	All       bool             // List also gives the files found that are of no system, last
+	// GroupDiscs makes List give the discs of a multi-disc game as one game, the set (systems.FolderSets), in
+	// place of each disc. Nothing is written: a set's .m3u may not exist.
+	GroupDiscs bool
 	// Scanning, when set, is told the folder the walk is in, as often as every entry it reads, from the walk's own
 	// goroutine: how a caller shows where a long walk is while no item comes.
 	Scanning func(dir string)
@@ -102,24 +116,27 @@ func (o Options) lists(kind systems.Kind) bool {
 // ones of no system too: a .bin may come before the .cue that names it, and only once every game is known are its
 // files told from the rest. Without opts.All a file of no system is left out, but one that may be a game is not.
 func List(roots []string, opts Options) iter.Seq[Listed[Game]] {
-	type result struct {
-		Listed[Game]
-		given bool // a root that could not be walked, rather than a file found
-	}
 	recognise := func(e entry) result {
 		if e.reason != "" {
-			return result{Listed[Game]{Skipped: &Skipped{e.path, e.reason}}, true}
+			return result{Skipped: &Skipped{e.path, e.reason}, given: true}
 		}
 		f, err := systems.Recognise(opts.Systems, e.path)
-		if err != nil {
-			return result{Listed[Game]{Skipped: &Skipped{e.path, reason(err)}}, false}
+		if e.set {
+			f, err = systems.Resolve(opts.Systems, e.path)
 		}
-		return result{Listed[Game]{Found: Of(f, opts.Systems)}, false}
+		if err != nil {
+			return result{Skipped: &Skipped{e.path, reason(err)}, given: e.set}
+		}
+		return result{Found: Of(f, opts.Systems), file: f}
+	}
+	results := ordered(files(roots, opts), workers(), recognise)
+	if opts.GroupDiscs {
+		results = grouped(results, opts.Systems)
 	}
 	return func(yield func(Listed[Game]) bool) {
 		claimed := map[string]bool{} // the files of every game recognised, listed or not
 		var held []Skipped
-		for r := range ordered(files(roots, opts), workers(), recognise) {
+		for r := range results {
 			switch {
 			case r.given:
 			case r.Skipped != nil:
@@ -144,6 +161,111 @@ func List(roots []string, opts Options) iter.Seq[Listed[Game]] {
 		}
 		for _, sk := range held {
 			if !claimed[sk.Path] && !yield(Listed[Game]{Skipped: &sk}) {
+				return
+			}
+		}
+	}
+}
+
+// result is one entry of the walk, recognised.
+type result struct {
+	Listed[Game]
+	given bool         // a root that could not be walked, rather than a file found
+	file  systems.File // what Found was made of
+}
+
+// grouped yields in's results with the discs of each set replaced by the set, once. A game that may be a set's
+// disc (of a system that takes sets, named as a disc or in a folder with playlists) is held until the walk has
+// left its folder and what is under it, as its set is known only with the folder's other discs; the set comes then, after the games
+// held with it that are of no set. A disc given alone (a root) brings its set, read from its folder.
+func grouped(in iter.Seq[result], among []systems.System) iter.Seq[result] {
+	return func(yield func(result) bool) {
+		held := map[string][]result{} // by folder
+		var folders []string          // those with games held, in the order they came
+		inSet := map[string]bool{}    // the sets given, and their discs
+		lists := map[string]bool{}    // whether a folder has playlists
+		mayBeDisc := func(r result) bool {
+			if r.Skipped != nil || r.given || r.file.Kind != systems.KindGame || !systems.TakesSets(r.file.System) {
+				return false
+			}
+			if _, ok := titles.Disc(r.file.Path); ok {
+				return true
+			}
+			dir := filepath.Dir(r.file.Path)
+			has, known := lists[dir]
+			if !known {
+				entries, _ := os.ReadDir(dir)
+				has = slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return systems.IsSet(e.Name()) })
+				lists[dir] = has
+			}
+			return has
+		}
+		flush := func(dir string) bool {
+			rs := held[dir]
+			delete(held, dir)
+			found := make([]systems.File, len(rs))
+			for i, r := range rs {
+				found[i] = r.file
+			}
+			sets := systems.FolderSets(among, dir, found)
+			var fresh []systems.File
+			for _, set := range sets {
+				if !inSet[set.Path] {
+					fresh = append(fresh, set)
+				}
+				inSet[set.Path] = true
+				for _, d := range set.Discs {
+					inSet[d.Path] = true
+				}
+			}
+			for _, r := range rs {
+				if !inSet[r.file.Path] && !yield(r) {
+					return false
+				}
+			}
+			for _, set := range fresh {
+				if !yield(result{Found: Of(set, among), file: set}) {
+					return false
+				}
+			}
+			return true
+		}
+		for r := range in {
+			path := r.Found.Path
+			if r.Skipped != nil {
+				path = r.Skipped.Path
+			}
+			left := func(dir string) bool { return !strings.HasPrefix(path, dir+string(filepath.Separator)) }
+			for _, dir := range slices.Clone(folders) {
+				if left(dir) && !flush(dir) {
+					return
+				}
+			}
+			folders = slices.DeleteFunc(folders, left)
+			switch {
+			case inSet[path]: // a disc of a set already given, or the set again
+			case len(r.file.Discs) > 0: // a set given by its own path
+				inSet[path] = true
+				for _, d := range r.file.Discs {
+					inSet[d.Path] = true
+				}
+				if !yield(r) {
+					return
+				}
+			case mayBeDisc(r):
+				dir := filepath.Dir(path)
+				if _, ok := held[dir]; !ok {
+					folders = append(folders, dir)
+				}
+				held[dir] = append(held[dir], r)
+			default:
+				if !yield(r) {
+					return
+				}
+			}
+		}
+		for _, dir := range folders {
+			if !flush(dir) {
 				return
 			}
 		}
@@ -185,12 +307,21 @@ func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
 // Of returns the game f is. among are the systems its name is checked against.
 func Of(f systems.File, among []systems.System) Game {
 	files, size := unit(f)
-	return Game{
+	g := Game{
 		Path: f.Path, System: f.System, Systems: nameSystems(among, f.Path),
 		Title: cmp.Or(f.Title, titles.Clean(f.Path)), Kind: f.Kind,
 		Identity: f.Identity, Base: f.Base, Version: cmp.Or(f.Version, version(f.Kind, f.Path)), Files: files,
 		Size: size,
 	}
+	if len(f.Discs) > 0 { // a set: no system takes its .m3u by name, its discs' they do
+		g.Systems = nameSystems(among, f.Discs[0].Path)
+		g.Discs = make([]Disc, len(f.Discs))
+		for i, d := range f.Discs {
+			files, size := unit(d)
+			g.Discs[i] = Disc{Path: d.Path, Disc: i + 1, Files: files, Size: size}
+		}
+	}
+	return g
 }
 
 // versionTag is the version dump tools put in a file's name: "Game [0100152000022800][v65536].nsp".
@@ -246,6 +377,7 @@ func reason(err error) SkipReason {
 type entry struct {
 	path   string
 	reason SkipReason
+	set    bool // a root that is a disc set's path, asked for with opts.GroupDiscs
 }
 
 // files yields, for each of roots in turn, the regular, non-hidden files in it (in its subfolders too when
@@ -279,10 +411,12 @@ func files(roots []string, opts Options) iter.Seq[entry] {
 			info, err := os.Stat(path)
 			var more bool
 			switch {
+			case opts.GroupDiscs && systems.IsSet(path): // a disc set, by its playlist, a file or not yet
+				more = emit(entry{path: path, set: true})
 			case errors.Is(err, fs.ErrNotExist):
-				more = emit(entry{path, SkipReasonMissing})
+				more = emit(entry{path: path, reason: SkipReasonMissing})
 			case err != nil:
-				more = emit(entry{path, SkipReasonUnreadable})
+				more = emit(entry{path: path, reason: SkipReasonUnreadable})
 			case info.IsDir():
 				more = walk(path, opts, emit)
 			default:
@@ -308,7 +442,7 @@ func walk(root string, opts Options, emit func(entry) bool) bool {
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return emit(entry{root, SkipReasonUnreadable})
+		return emit(entry{path: root, reason: SkipReasonUnreadable})
 	}
 	rootIsGame := isGame(root, entries)
 	if rootIsGame && !emit(entry{path: root}) {

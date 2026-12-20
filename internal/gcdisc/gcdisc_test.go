@@ -20,16 +20,22 @@ func TestReadEveryFormat(t *testing.T) {
 		data []byte
 		want gcdisc.Header
 	}{
-		"gamecube iso":   {melee, gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01"}},
-		"wii iso":        {galaxy, gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01"}},
-		"rvz":            {systemstest.RVZ("RVZ\x01", galaxy), gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01"}},
-		"wia":            {systemstest.RVZ("WIA\x01", melee), gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01"}},
-		"gcz":            {systemstest.GCZ(melee, false), gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01"}},
-		"gcz stored raw": {systemstest.GCZ(melee, true), gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01"}},
-		"wbfs":           {systemstest.WBFS(galaxy), gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01"}},
-		"ciso":           {systemstest.CISO(galaxy), gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01"}},
-		"no game id":     {systemstest.Disc("ga le!", false), gcdisc.Header{Console: gcdisc.GameCube}},
+		"gamecube iso":   {melee, gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01", Disc: 1}},
+		"wii iso":        {galaxy, gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01", Disc: 1}},
+		"rvz":            {systemstest.RVZ("RVZ\x01", galaxy), gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01", Disc: 1}},
+		"wia":            {systemstest.RVZ("WIA\x01", melee), gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01", Disc: 1}},
+		"gcz":            {systemstest.GCZ(melee, false), gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01", Disc: 1}},
+		"gcz stored raw": {systemstest.GCZ(melee, true), gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01", Disc: 1}},
+		"wbfs":           {systemstest.WBFS(galaxy), gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01", Disc: 1}},
+		"ciso":           {systemstest.CISO(galaxy), gcdisc.Header{Console: gcdisc.Wii, GameID: "RMGE01", Disc: 1}},
+		"no game id":     {systemstest.Disc("ga le!", false), gcdisc.Header{Console: gcdisc.GameCube, Disc: 1}},
 	}
+	second := systemstest.Disc("GALE01", false)
+	second[6] = 1 // the disc number, from 0
+	tests["second disc"] = struct {
+		data []byte
+		want gcdisc.Header
+	}{second, gcdisc.Header{Console: gcdisc.GameCube, GameID: "GALE01", Disc: 2}}
 	for name, tt := range tests {
 		if got, err := read(tt.data); err != nil || got != tt.want {
 			t.Errorf("%s: got %+v, %v; want %+v", name, got, err, tt.want)

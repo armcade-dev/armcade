@@ -497,6 +497,10 @@ func newRAShowCmd(env *Env) *cobra.Command {
 func raShow(ctx context.Context, cache retroachievements.HashCache, s *retroachievements.Session,
 	game systems.File) (raShowOutput, error) {
 	item := raHashed(cache, game.Path, game.System, game.Parts)
+	if len(game.Discs) > 0 { // a disc set is known by its first disc
+		item = raHashed(cache, game.Discs[0].Path, game.System, game.Discs[0].Parts)
+		item.Path = game.Path
+	}
 	if item.Hash == "" {
 		return raShowOutput{item}, nil
 	}
@@ -507,24 +511,25 @@ func raShow(ctx context.Context, cache retroachievements.HashCache, s *retroachi
 }
 
 func newRAHashCmd(env *Env) *cobra.Command {
-	var recursive bool
+	var recursive, groupDiscs bool
 	cmd := &cobra.Command{
 		Use:   "hash <path>...",
 		Short: "Compute the hash RetroAchievements knows each game in folders or files by, offline, and cache it",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return raStream(cmd.Context(), env, args, recursive, []string{"HASH", "CONSOLE", "SYSTEM", "PATH"},
+			return raStream(cmd.Context(), env, args, recursive, groupDiscs, []string{"HASH", "CONSOLE", "SYSTEM", "PATH"},
 				func(listed iter.Seq[games.Listed[games.Game]]) iter.Seq2[any, []string] {
 					return raHashItems(listed, env.hashCache())
 				})
 		},
 	}
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
+	cmd.Flags().BoolVar(&groupDiscs, "group-discs", false, groupDiscsHelp)
 	return cmd
 }
 
 func newRAListCmd(env *Env) *cobra.Command {
-	var recursive bool
+	var recursive, groupDiscs bool
 	cmd := &cobra.Command{
 		Use:     "list <path>...",
 		Aliases: []string{"ls"},
@@ -535,22 +540,23 @@ func newRAListCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return raStream(cmd.Context(), env, args, recursive, []string{"PROGRESS", "GAME", "SYSTEM", "PATH"},
+			return raStream(cmd.Context(), env, args, recursive, groupDiscs, []string{"PROGRESS", "GAME", "SYSTEM", "PATH"},
 				func(listed iter.Seq[games.Listed[games.Game]]) iter.Seq2[any, []string] {
 					return raListItems(cmd.Context(), listed, env.hashCache(), s)
 				})
 		},
 	}
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
+	cmd.Flags().BoolVar(&groupDiscs, "group-discs", false, groupDiscsHelp)
 	return cmd
 }
 
 // raStream lists the games in paths as games list does, with scan progress in JSON, and streams the items that
 // items makes of them under header.
-func raStream(ctx context.Context, env *Env, paths []string, recursive bool, header []string,
+func raStream(ctx context.Context, env *Env, paths []string, recursive, groupDiscs bool, header []string,
 	items func(iter.Seq[games.Listed[games.Game]]) iter.Seq2[any, []string]) error {
 	opts := games.Options{Recursive: recursive, Systems: env.systems(), Kinds: []systems.Kind{systems.KindGame},
-		Done: ctx.Done()}
+		GroupDiscs: groupDiscs, Done: ctx.Done()}
 	if env.JSON { // the walk reports where it is from its own goroutine, between the items
 		out := &syncWriter{w: env.Stdout}
 		opts.Scanning = scanProgress(out, env.clock())
@@ -610,6 +616,10 @@ func raItems(listed iter.Seq[games.Listed[games.Game]], cache retroachievements.
 				parts = g.Files[1:]
 			}
 			item := raHashed(cache, g.Path, g.System, parts)
+			if len(g.Discs) > 0 { // a disc set is known by its first disc
+				item = raHashed(cache, g.Discs[0].Path, g.System, g.Discs[0].Files[min(1, len(g.Discs[0].Files)):])
+				item.Path = g.Path
+			}
 			if more != nil {
 				if err := more(&item); err != nil {
 					yield(err, nil)

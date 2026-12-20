@@ -493,7 +493,9 @@ remote catalog stays readable.
   `Dolphin.Analytics.PermissionAsked=True` (no analytics prompt on the first run; analytics stay off, Dolphin's
   default); `Dolphin.Interface.ConfirmStop=False` (Steam's exit closes the window: no "stop the emulation?" dialog);
   `Dolphin.Interface.UsePanicHandlers=False` (warnings such as "Invalid read… enable MMU" are logged, not a dialog
-  holding the game; critical errors still show); `Dolphin.Interface.SkipNKitWarning=True`. With `-b` Dolphin quits
+  holding the game; critical errors still show); `Dolphin.Interface.SkipNKitWarning=True`;
+  `Dolphin.Core.AutoDiscChange=True` (a multi-disc game is given as its `.m3u`, and Dolphin puts the next disc in
+  when the game asks: see [disc sets](cli.md#disc-sets)). With `-b` Dolphin quits
   when the game stops. A boot failure ("Failed to init core") still shows a dialog and leaves Dolphin open.
 - Controller: `controller steam` binds player 1 to Steam's virtual pad through Dolphin's evdev backend, as the
   kernel names it (`evdev/0/Microsoft X-Box 360 pad 0`): the bundled SDL3 names it after Steam's

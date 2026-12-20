@@ -33,6 +33,13 @@ func TestJSONContract(t *testing.T) {
 		string(systemstest.SwitchGame("0100152000022800")))
 	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp"),
 		string(systemstest.SwitchGame("0100152000023001")))
+	// Two multi-disc games in a folder of their own: one armcade works out from its discs' names, whose .m3u is not
+	// written, and one whose .m3u the user wrote.
+	sets, killer7, _ := setDir(t)
+	write(t, filepath.Join(sets, "Baten Kaitos (Europe) (Disc 1).iso"), gcDisc("GKBPAF", 1))
+	write(t, filepath.Join(sets, "Baten Kaitos (Europe) (Disc 2).iso"), gcDisc("GKBPAF", 2))
+	write(t, filepath.Join(sets, "Baten Kaitos.m3u"),
+		"Baten Kaitos (Europe) (Disc 1).iso\nBaten Kaitos (Europe) (Disc 2).iso\n")
 	keys := filepath.Join(t.TempDir(), "prod.keys")
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
 	// Set in Dolphin's own menu to a value armcade has none for (Custom): it reads as native, not as the default.
@@ -41,7 +48,7 @@ func TestJSONContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", filepath.Dir(keys), "$DUMPS",
+	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", sets, "$SETS", filepath.Dir(keys), "$DUMPS",
 		`"`+string(platform.Current())+`"`, `"$ARCH"`, "-"+string(platform.Current())+"/", "-$ARCH/")
 
 	steps := []struct {
@@ -77,6 +84,10 @@ func TestJSONContract(t *testing.T) {
 		{"games-show", []string{"games", "show", mk8}},
 		{"games-copy", []string{"games", "copy", mk8, filepath.Join(roms, "copy")}},
 		{"games-remove", []string{"games", "remove", filepath.Join(roms, "copy", "Mario Kart 8 Deluxe (Europe).nsp")}},
+		// A disc set is one game, its path an .m3u: first of its files when written, else no file of it.
+		{"games-list-long-group-discs", []string{"games", "list", sets, "--long", "--group-discs"}},
+		{"games-show-set", []string{"games", "show", killer7}},
+		{"games-copy-set", []string{"games", "copy", killer7, filepath.Join(sets, "copy")}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
 		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},

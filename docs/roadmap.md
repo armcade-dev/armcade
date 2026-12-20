@@ -48,7 +48,10 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **Eden**: drop Super Mario Bros. Wonder's nightly choice once a release runs it (v0.2.1 aborts it at boot).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
   `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.
-- **DuckStation**: `.m3u` multi-disc games, PBP, ECM.
+- **Disc sets** (multi-disc games as one game, [cli.md](cli.md#disc-sets)): GameCube is done. Next PSX (DuckStation
+  with pad chords on its disc hotkeys, RetroArch's cores with the save of a game played from disc 1 carried to its
+  set), then Dreamcast and Sega CD; a core that takes no `.m3u` (ClownMDEmu); choosing the disc to boot.
+- **DuckStation**: PBP, ECM.
 - **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`.
 - **RPCS3**: x86_64 (another repository), PSN packages.
 - **melonDS** (DS)
@@ -79,7 +82,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Per game, in RetroArch's game options files; more cores and settings (`aspect_ratio`), their tables checked
     against each core's options dumped offline.
   - [ ] Shaders (a CRT filter) as a setting.
-  - [ ] Saturn, arcade and Neo Geo, PC Engine CD; `.m3u` multi-disc games.
+  - [ ] Saturn, arcade and Neo Geo, PC Engine CD.
   - [ ] Cores that ignore SIGTERM (melonDS DS hangs unloading itself) before they are recommended.
   - [ ] Try `retroarch-system` with a distribution's package; a nightly build (`retroarch-nightly`), which shares
     the cores and resources as any build does.

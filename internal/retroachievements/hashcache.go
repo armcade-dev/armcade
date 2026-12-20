@@ -24,7 +24,12 @@ func (c HashCache) file(path string) string {
 }
 
 // Hash returns the hash of f, from the cache while its data file is unchanged, else from HashGame, then cached.
+// A disc set's is its first disc's, hashed and cached as that disc: what emulators send for its playlist, which
+// may not be written yet.
 func (c HashCache) Hash(f systems.File) (string, error) {
+	if len(f.Discs) > 0 {
+		f = f.Discs[0]
+	}
 	file := c.file(f.Path)
 	mtime, known := dataMTime(f) // read before hashing: a file changed meanwhile is a miss next time
 	if known {

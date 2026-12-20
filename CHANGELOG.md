@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Multi-disc GameCube games as one game: `games list --long --group-discs` (and `ra hash`, `ra list`) gives the
+  discs of a game as one item, a playlist `<name>.m3u` next to them that armcade writes when the game first runs or
+  is copied; `games show` lists its `discs`. Dolphin gets the playlist and changes discs when the game asks. A
+  `.m3u` the user wrote is used as it is. Without the flag nothing changes.
+
 ### Fixed
 
 - `self uninstall` also deletes the installer's `~/.local/bin/armcade` link, which it left pointing at nothing.

@@ -43,6 +43,11 @@ type File struct {
 	// systems the one an emulator opens (an Xbox 360's default.xex). "" for a file.
 	Marker string
 	Title  string // the title the game itself gives, when it gives one; "" otherwise
+	// Disc is the number the disc itself gives of its place in a multi-disc game, from 1; 0 when it gives none.
+	Disc int
+	// Discs are a disc set's discs, in order (see RecogniseSet): Path is then the set's .m3u, which may not
+	// exist yet, and Parts every disc and its parts. Nil for any other game.
+	Discs []File
 }
 
 // identity is how a game is named across armcade: its system and the ID its content carries ("gc:GALE01").

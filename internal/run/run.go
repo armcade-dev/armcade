@@ -5,7 +5,6 @@ package run
 
 import (
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -110,11 +109,11 @@ const (
 // frontend's core, is installed, but only once nothing else stops the game: no download for a game that cannot run
 // anyway.
 func (r Runner) Plan(path string) (Plan, error) {
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return Plan{}, errs.New(errs.CodeGameMissing, errs.Params{"path": path}, "game file not found: "+path)
-	}
-	game, err := systems.Recognise(r.Systems, path)
+	game, err := systems.Resolve(r.Systems, path)
 	if err != nil {
+		if errs.CodeOf(err) == errs.CodeGameMissing && systems.IsSet(path) {
+			_ = systems.DropSet(path) // the playlist of discs that are a set no more: best effort
+		}
 		return Plan{}, err
 	}
 	if game.Kind != systems.KindGame {
@@ -174,6 +173,11 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	core, err := r.core(build, pick.Core)
 	if err != nil {
 		return Plan{}, err
+	}
+	if len(game.Discs) > 0 { // a disc set: its playlist, which the emulator is given, is written now
+		if err := systems.WriteSet(game); err != nil {
+			return Plan{}, err
+		}
 	}
 	cmd := command(emulators.LaunchRequest{Executable: exe, Game: game.Path, Arch: r.Arch, Core: core,
 		Marker: game.Marker, Home: r.HomeOf(build)})

@@ -4,6 +4,7 @@ package titles
 import (
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -39,4 +40,36 @@ func Clean(path string) string {
 		}
 	}
 	return strings.Join(parts, ": ")
+}
+
+// discTag is the tag Redump and TOSEC give a disc of a multi-disc game: "(Disc 2)", "(Disc 1 of 4)", "(Disk 1)",
+// "(CD 2)", "(Disc B)".
+var discTag = regexp.MustCompile(`\s*\((?:Disc|Disk|CD) (\d{1,2}|[A-Z])(?: of (\d{1,2}))?\)`)
+
+// DiscTag is the disc tag in a file's name.
+type DiscTag struct {
+	Key    string // the file's name without its extension and the tag: what the discs of one game share
+	Number int    // 1 for "(Disc 1)" and "(Disc A)"
+	Of     int    // the M of "(Disc N of M)"; 0 when the name does not say
+}
+
+// Disc returns the disc tag of the file at path; ok is false when its name has none, or more than one.
+func Disc(path string) (tag DiscTag, ok bool) {
+	base := filepath.Base(path)
+	name := strings.TrimSuffix(base, filepath.Ext(base))
+	found := discTag.FindAllStringSubmatchIndex(name, -1)
+	if len(found) != 1 {
+		return DiscTag{}, false
+	}
+	m := found[0]
+	tag.Key = name[:m[0]] + name[m[1]:]
+	if n := name[m[2]:m[3]]; n[0] >= 'A' {
+		tag.Number = int(n[0]-'A') + 1
+	} else {
+		tag.Number, _ = strconv.Atoi(n)
+	}
+	if m[4] >= 0 {
+		tag.Of, _ = strconv.Atoi(name[m[4]:m[5]])
+	}
+	return tag, tag.Number > 0
 }
