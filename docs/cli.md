@@ -53,7 +53,7 @@ armcade
 │   ├── prepare <path>                        job: makes a game its emulator runs only once prepared (Banana
 │   │                                             Native) ready, once; minutes: {path, emulator, pack}
 │   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, kind,
-│   │                                             base, files}
+│   │                                             base, files}; a 3DS CIA unpacked
 │   ├── move <path> <destdir>                 job: the same, then remove the source; its choice follows it
 │   └── remove <path>                         delete the game's files and forget its choice
 │
@@ -186,14 +186,16 @@ Without `--json`, nothing.
 {"type": "progress", "step": "scan", "item": "/run/media/armada/WD/ROMs/switch2/0100A3D008C5C000", "progress": 0}
 ```
 
-Without `--long` only zips are opened, and only their directory: a zip holding one file is listed with the systems
+Without `--long` the only files opened are 3DS folder markers and zips. For a zip, only the directory
+is read. A zip holding one file is listed with the systems
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
 their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
 `kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`
-and the `version` in its name, a PSP DLC folder (below) `dlc` with its game's `base` when its name starts with the
-game's ID, anything else is a `game`, and so is any `.nup`, whose name says neither its kind nor its console
-(`systems`: `switch` and `switch2`). `--system <s>` keeps the ones `s` takes; `--kind` (below) works on the name's
-kind.
+and the `version` in its name, a 3DS title ID (`0004000E00164800 Pokemon Sun.cia`) `update` or `dlc` with its game's
+`base`, and a PSP DLC folder (below) `dlc`, with its game's `base` when its name starts with the game's ID. An installed
+3DS title's folder without an ID in its name has its TMD read. Anything else is a `game`, and so is any `.nup`, whose
+name says neither its kind nor its console (`systems`: `switch` and `switch2`). `--system <s>` keeps the ones `s`
+takes; `--kind` (below) works on the name's kind.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
@@ -319,9 +321,9 @@ and a listing writes nothing.
 ```
 
 `games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
-lists the folder only for a system with updates and DLC of their own (Switch files, PSP DLC folders) and an emulator
-that loads them (one with `updates.dir`: Eden, PPSSPP). Any other game is read alone, with no extras: Banana Native
-reads a `.nup` and nothing else.
+lists the folder only for a system with updates and DLC of their own (Switch files, PSP DLC folders, 3DS CIAs and
+installed titles) and an emulator that loads them (one with `updates.dir`: Eden, PPSSPP, Azahar). Any other game is
+read alone, with no extras: Banana Native reads a `.nup` and nothing else.
 
 | Case | Result |
 |---|---|
@@ -329,6 +331,7 @@ reads a `.nup` and nothing else.
 | Multi-disc | Each disc is its own game; with `--group-discs`, where the emulator changes discs (GameCube, PlayStation, Dreamcast, Sega CD), the game is one item, its `.m3u`: see [disc sets](#disc-sets) |
 | Switch update / DLC | Items of their own, with `base` (title ID suffix `000` = base), whether their game is there or not; an XCI needs keys for its ID; under the game's `extras` in `games show` |
 | PSP DLC | A folder game of kind `dlc`, as on the memory stick: `<ID>/PARAM.PBP` (its marker), `base` the `DISC_ID` in it (`psp:ULUS10418`), else the ID its name starts with; `title` its own, no `identity`. Copied, moved and removed whole; under the game's `extras` in `games show` |
+| 3DS update / DLC | Its CIA, or the folder of the title installed as Azahar does (`content/00000000.tmd` its marker, and its `.app` contents), by its TMD: `identity` its title ID (`n3ds:0004000E00164800`), `base` its game's (`n3ds:0004000000164800`), `version` the TMD's (2112 = v2.4.0: 6 bits major, 6 minor, 4 micro). A game's CIA, and an update's or DLC's `.cxi`/`.app` alone, are not listed: Azahar runs neither. Encrypted, `game_encrypted`. Under the game's `extras` in `games show` |
 | Region or revision duplicates | Each file is its own game |
 | Unrecognised file | With `--long`, not listed; `--all` lists it last as `{path, reason: "unknown"}` |
 | Unreadable file | Listed last as `{path, reason: "unreadable"}`, with or without `--all` |
@@ -346,15 +349,18 @@ File operations that need to know what a game is, on paths the caller names: whe
 policy (the plugin installs into `<root>/ROMs/<system>/`). The path is recognised first, so only a game, an update or
 a DLC is copied or deleted, with every file of it (`files`, as `games list --long` gives them).
 
-- `copy` keeps the names. Each file goes to a hidden temporary name in `<destdir>` (`games list` skips hidden
-  names), and they are renamed at the end, the game's path last: a half copy is never listed. A folder game is
-  copied as its tree into one hidden folder, renamed once. A copy stopped by
-  SIGTERM removes what it wrote (`cancelled`); temporary files a killed one left are removed by the next copy into
-  that folder. It fails with `already_exists` before writing anything when a name is taken, and with `disk_low`
-  when the folder's volume has less free space than the game's `size`.
-- `move` renames on one file system. Across file systems it copies, checks each copy's size, and only then removes
-  the source: a move that fails or is cancelled leaves the game where it was. The emulator chosen for the game
-  (`games use`) follows it.
+- `copy` keeps the names, but for a 3DS update's or DLC's CIA: it is copied unpacked, as Azahar installs it, into a
+  folder of its name without `.cia` (`<name>/content/00000000.tmd` and its `.app` contents), the only form Azahar reads
+  outside its own SD card (see [emulators.md](emulators.md#game-updates-and-dlc)); an encrypted one is `game_encrypted`,
+  and nothing is written. Each file goes to a hidden temporary name in `<destdir>` (`games list` skips hidden names),
+  and they are renamed at the end, the game's path last: a half copy is never listed. A folder game is copied as its
+  tree into one hidden folder, renamed once. A copy stopped by SIGTERM removes what it wrote (`cancelled`); temporary
+  files a killed one left are removed by the next copy into that folder. It fails with `already_exists` before writing
+  anything when a name is taken, and with `disk_low` when the folder's volume has less free space than the game's
+  `size`.
+- `move` renames on one file system (a 3DS CIA is unpacked as `copy` does, then removed). Across file systems it copies,
+  checks each copy's size, and only then removes the source: a move that fails or is cancelled leaves the game where it
+  was. The emulator chosen for the game (`games use`) follows it.
 - `remove` deletes the files, the game's path first (a folder game with its tree, only once recognised as a game: a
   folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
@@ -555,7 +561,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `game_unknown` | `path` | The file is not a game of any supported system |
 | `already_exists` | `path` | The destination folder already has a file of that name (`games copy`, `games move`) |
 | `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games list --long` and `games show`; fails `run`) |
-| `game_encrypted` | `path` | A 3DS dump still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_encrypted` | `path` | A 3DS dump, CIA or installed title still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games list --long` and `games show`; fails `run`, and `games copy` of a CIA) |
 | `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
 | `game_unidentified` | `path`; from `games prepare` also `emulator` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own, and cannot be prepared |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |

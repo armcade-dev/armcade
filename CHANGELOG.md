@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- 3DS updates and DLC: `games list` recognises their CIAs (an update or DLC of its game's `base`, with its `version`)
+  and `games show` lists them under the game's `extras` for Azahar. `games copy` unpacks a CIA into `updates.dir`
+  as Azahar installs it. Armcade links each title into Azahar's SD card when the setting changes and before
+  each run. An encrypted CIA is `game_encrypted`. Decrypting it stays the user's.
 - Nintendo Switch 2 games (system `switch2`) and NUP files (`.nup`), told by content: a Switch 2 game, or a Switch
   game in one. A NUP game's `version` is the one its file holds, `0` for a base never updated.
 - Banana Native (`banana-native`, aarch64): runs NUP files, of both consoles, once prepared; `switch2`'s default.
@@ -37,7 +41,8 @@ All notable changes to this project are documented in this file. The format is b
   read a format the system's default reads (Banana Native for `switch`), both with `format_unsupported`.
 - `games list --long` also gives a game the problems of its own that its emulator finds (`game_not_prepared`,
   `game_unsupported`), and `format_unsupported` for a format no emulator on the device reads.
-- `games show` gives `extras` only for a game whose emulator loads updates and DLC from their files (Eden).
+- `games show` gives `extras` only for a game whose emulator loads updates and DLC from their files
+  (Eden and Azahar).
 - `emulator_unsupported` for a system no emulator runs on the device always carries `system` and `arch`.
 
 ### Fixed

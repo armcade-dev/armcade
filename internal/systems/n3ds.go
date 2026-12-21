@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/armcade-dev/armcade/internal/errs"
 )
 
 // N3DSID is the Nintendo 3DS (ES-DE's folder name).
@@ -15,13 +17,20 @@ const N3DSID ID = "n3ds"
 
 // N3DS recognises Nintendo 3DS games by their headers, not their names: a cartridge dump (NCSD, whose partition 0 is
 // the game's NCCH), an executable (NCCH), homebrew (3DSX) and Azahar's zstd-compressed forms (Z3DS). The identity is
-// the program ID ("n3ds:0004000000030800"); homebrew has none. A CIA is not a match: it is installed, not booted.
+// the program ID ("n3ds:0004000000030800"); homebrew has none.
+//
+// It recognises updates and DLC too (see n3ds_title.go): their CIA, and the folder of one installed, by its TMD
+// (N3DSTMDMarker). A game's CIA is no match: Azahar installs a CIA, it does not boot one. Nor is an update's or a
+// DLC's executable alone: it is part of a title, which neither runs nor is read without its TMD.
 type N3DS struct{}
 
 func (N3DS) ID() ID { return N3DSID }
 func (N3DS) Extensions() []string {
-	return []string{".3ds", ".cci", ".cxi", ".app", ".3dsx", ".zcci", ".zcxi", ".z3dsx"}
+	return []string{".3ds", ".cci", ".cxi", ".app", ".3dsx", ".zcci", ".zcxi", ".z3dsx", ".cia"}
 }
+
+// Markers: an installed update's or DLC's TMD.
+func (N3DS) Markers() []string { return []string{N3DSTMDMarker} }
 
 const (
 	n3dsUnit        = 0x200   // media unit: NCSD offsets and sizes count in it
@@ -30,10 +39,15 @@ const (
 )
 
 func (N3DS) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
+	if info, err := os.Stat(path); err == nil && info.IsDir() { // r is the folder's TMD, its marker
+		return matchN3DSTitleFolder(r, size, path)
+	}
 	var id uint64
 	var ok bool
 	var err error
 	switch strings.ToLower(filepath.Ext(path)) {
+	case ".cia":
+		return matchCIA(r, size, path)
 	case ".3ds", ".cci":
 		var h ncchHeader
 		h, ok = readNCSD(r, size)
@@ -47,7 +61,7 @@ func (N3DS) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
 	default: // .zcci, .zcxi, .z3dsx
 		id, ok, err = z3dsProgramID(r, size)
 	}
-	if err != nil || !ok {
+	if err != nil || !ok || id>>32 == n3dsHighUpdate || id>>32 == n3dsHighDLC {
 		return File{}, false, err
 	}
 	f := File{Path: path, System: N3DSID, Kind: KindGame}
@@ -149,21 +163,59 @@ func titleInfoProgramID(meta []byte) uint64 {
 	return 0
 }
 
-// N3DSEncrypted reports whether the file at path is an NCSD or NCCH whose NCCH is encrypted (NoCrypto unset): Azahar
-// stops on it with a dialog a pad cannot answer. Anything else, an unreadable file included, is false.
+// N3DSEncrypted reports whether the 3DS file at path holds encrypted content: an NCSD or NCCH whose NCCH is
+// (NoCrypto unset), on which Azahar stops with a dialog a pad cannot answer; a CIA with a content encrypted (Azahar
+// refuses to install it); an installed update's or DLC's folder with an encrypted content. Anything else, an
+// unreadable file included, is false.
 func N3DSEncrypted(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	if info.IsDir() {
+		return titleFolderEncrypted(path)
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return false
 	}
 	defer func() { _ = f.Close() }() // read only
-	info, err := f.Stat()
-	if err != nil {
-		return false
+	if t, ok, _ := readCIA(f, info.Size()); ok {
+		return t.encrypted(f)
 	}
 	h, ok := readNCCH(f, 0, info.Size())
 	if !ok {
 		h, ok = readNCSD(f, info.Size())
 	}
 	return ok && !h.decrypted
+}
+
+// titleFolderEncrypted reports whether a content of the installed title at dir is an encrypted NCCH.
+func titleFolderEncrypted(dir string) bool {
+	b, err := os.ReadFile(filepath.Join(dir, N3DSTMDMarker))
+	if err != nil {
+		return false
+	}
+	t, ok := parseTMD(b)
+	if !ok {
+		return false
+	}
+	for _, c := range t.contents {
+		f, err := os.Open(filepath.Join(dir, t.installedPath(c)))
+		if err != nil {
+			continue // a DLC need not have every content
+		}
+		enc := ncchEncrypted(f, 0)
+		_ = f.Close() // read only
+		if enc {
+			return true
+		}
+	}
+	return false
+}
+
+// N3DSEncryptedError is game_encrypted for the 3DS file at path.
+func N3DSEncryptedError(path string) *errs.Error {
+	return errs.New(errs.CodeGameEncrypted, errs.Params{"path": path},
+		"encrypted 3DS content: decrypt it (GodMode9) to play it with Azahar: "+path)
 }

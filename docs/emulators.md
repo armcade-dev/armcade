@@ -314,16 +314,18 @@ Never logged, never uploaded.
 ## Game updates and DLC
 
 Armcade never installs them into an emulator's NAND. The user keeps them in one folder (`armcade config set
---emulator <e> updates.dir <dir>`) and each emulator that can load them from a folder is pointed
-at it when the setting changes:
+--emulator <e> updates.dir <dir>`) and each emulator is pointed at it when the setting changes, or has them linked
+from it where it reads them from its own storage only:
 
 | Emulator | How |
 |---|---|
 | Eden | `[UI] Paths\external_content_dirs` in `qt-config.ini`, as its only entry (Armcade owns the list). Eden scans it, subfolders included, when it boots a game (validated with updates on x86_64) |
 | PPSSPP | DLC only. PPSSPP reads it from its memory stick alone, `PSP/GAME/<ID>/`, so the folder is kept in `ppsspp.ini` under `[Armcade] UpdatesDir` (PPSSPP keeps a section it does not know) and each DLC folder in it, subfolders included, is linked into `PSP/GAME` under the name the game opens it by: when the setting changes, and before each run, as Eden scans its folder at boot. A name `PSP/GAME` holds already (a DLC copied there by hand) is left alone. Validated on the Thor with Rock Band Unplugged's 57 songs |
+| Azahar | Installed titles: Azahar reads an update or DLC only from its SD card, `title/<high>/<low>/`, and boots no CIA, so `games copy` unpacks a CIA into the folder Azahar would install it as. The folder is kept in `qt-config.ini` under `[Armcade] UpdatesDir` (QSettings writes back a section it does not know) and each title in it, subfolders included, is linked as `title/0004000e/<low>` (update) or `title/0004008c/<low>` (DLC), the newest version of each: when the setting changes, and before each run. A title Azahar installed itself (a folder, not a link) is left alone and stays the one it reads. Validated on the AYN Thor (Azahar RF) with Pokémon Sun's and Moon's v2.4.0 updates, byte for byte what Azahar installs; DLC by the tests only |
 
-The setting is per config, as each build reads its own: Eden's or PPSSPP's AppImage builds share it with the
-system's, while a Flatpak build has its own (`eden-flatpak`, `ppsspp-flatpak`), set apart.
+The setting is per config, as each build reads its own: Eden's, PPSSPP's or Azahar's AppImage builds share it with the
+system's (`azahar` and `azahar-rf` one config, one SD card), while a Flatpak build has its own (`eden-flatpak`,
+`ppsspp-flatpak`, `azahar-flatpak`), set apart.
 
 `games show` gives as `extras` only the updates and DLC found next to their game; the ones in `updates.dir` are
 the emulator's business. An emulator without `updates.dir` loads none, so a game it runs has no extras.
@@ -432,7 +434,13 @@ remote catalog stays readable.
 - Games: `.3ds`/`.cci` (cartridge dump, NCSD), `.cxi`/`.app` (executable, NCCH), `.3dsx` (homebrew) and Azahar's
   zstd-compressed `.zcci`, `.zcxi`, `.z3dsx`, recognised by their headers. The identity is the program ID
   (`n3ds:0004000000030800`), read from the NCCH, or from a compressed file's `titleinfo` metadata (no zstd needed;
-  none when absent); homebrew has none. A `.cia` is not a game: Azahar installs it into its NAND (later).
+  none when absent); homebrew has none. A game's `.cia` is not one: Azahar installs it, it boots none (later).
+- Updates and DLC: their CIA (`0004000E…`, `0004008C…`), copied unpacked by `games copy` into `updates.dir` (see
+  [Game updates and DLC](#game-updates-and-dlc)), where an installed title's folder is read too. Armcade never
+  installs into Azahar's NAND or SD card itself: it links. Why not install the CIA (Azahar's `-i`) before each run:
+  a second copy of every update and DLC on internal storage, and the CIA in `updates.dir` read twice; nor
+  Azahar's bundles (`.bcci`, a game with its CIAs in one file): they rewrite the user's game. Its cost: a CIA copied
+  into `updates.dir` by hand is not read until `games copy`.
 - Encrypted dumps (as a cartridge is dumped, or downloaded): Azahar stops on them with a dialog no pad can close, so
   an NCCH without its NoCrypto flag is listed with the problem `game_encrypted` (`games show`) and `run` refuses it.
   Compressed forms are not checked: Azahar compresses decrypted content only. Decrypting (GodMode9) is the user's.
@@ -445,13 +453,15 @@ remote catalog stays readable.
   `pauseWhenInBackground=false` (Steam's overlay must not pause the game), `[Miscellaneous]
   check_for_update_on_start=false`; `[Renderer] graphics_api` Vulkan only while the config has none, as the lease
   needs Vulkan and a later build may default to OpenGL: a user's choice of OpenGL is kept. It also creates
-  `~/.local/share/azahar-emu/`, without which Azahar asks to migrate Citra's or Lime3DS's data.
+  `~/.local/share/azahar-emu/`, without which Azahar asks to migrate Citra's or Lime3DS's data. It links the titles
+  of `updates.dir` into the SD card (its own, or `[Data%20Storage] sdmc_directory` with `use_custom_storage`).
 - Settings (Azahar's own values in `qt-config.ini`, `\default=false`). Azahar keeps its integer settings as Qt's
   `@Variant(…)` (a `qint64` or `quint64`) and reads a plain number back as its default (a plain `layout_option=3`
   gave its hybrid layout): `graphics_api`, `region_value` and `layout_option` are written so, and any is read so.
 
   | Setting | Key | Values | Layers |
   |---|---|---|---|
+  | `updates.dir` | `[Armcade] UpdatesDir`, linked into the SD card | a folder | Emulator |
   | `controller` | `[Controls] profiles\<n>\*` | `steam` | Emulator |
   | `render_scale` | `[Renderer] resolution_factor` | 1–16 (its 0, auto, left out); set to 3 on the first install | Emulator, game |
   | `region` | `[System] region_value` | `japan` … `taiwan`; unset is Azahar's auto | Emulator, game |

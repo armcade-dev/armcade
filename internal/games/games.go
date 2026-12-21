@@ -50,7 +50,8 @@ type Disc struct {
 }
 
 // Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
-// directory alone). Its kind is what the name tells: a Switch title ID in brackets, a PSP DLC folder, else game.
+// directory alone). Its kind is what the name tells: a Switch title ID in brackets, a 3DS update's or DLC's title
+// ID, else game.
 type Candidate struct {
 	Path    string       `json:"path"`
 	Title   string       `json:"title"`
@@ -294,6 +295,8 @@ func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
 			c.Kind, c.Base = systems.SwitchNameKind(e.path)
 		case slices.Contains(c.Systems, systems.PSPID) && isDir(e.path): // a folder only by its DLC marker
 			c.Kind, c.Base = systems.PSPNameKind(e.path)
+		case slices.Contains(c.Systems, systems.N3DSID) && (isDir(e.path) || strings.EqualFold(filepath.Ext(e.path), ".cia")):
+			c.Kind, c.Base = systems.N3DSNameKind(e.path)
 		}
 		if !opts.lists(c.Kind) {
 			return nil

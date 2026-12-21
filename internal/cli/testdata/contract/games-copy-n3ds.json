@@ -1,0 +1,35 @@
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$N3DS/0004000E00164800 Pokemon Sun (v2.4.0).cia",
+  "progress": 0
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$N3DS/0004000E00164800 Pokemon Sun (v2.4.0).cia",
+  "progress": 0.18
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$N3DS/0004000E00164800 Pokemon Sun (v2.4.0).cia",
+  "progress": 0.21
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$N3DS/0004000E00164800 Pokemon Sun (v2.4.0).cia",
+  "progress": 0.27
+}
+{
+  "ok": true,
+  "data": {
+    "path": "$N3DS/updates/0004000E00164800 Pokemon Sun (v2.4.0)",
+    "kind": "update",
+    "base": "n3ds:0004000000164800",
+    "files": [
+      "$N3DS/updates/0004000E00164800 Pokemon Sun (v2.4.0)"
+    ]
+  }
+}

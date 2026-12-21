@@ -77,7 +77,8 @@ var azaharUnattended = []struct{ section, key, value string }{
 
 // Prepare writes azaharUnattended, and Vulkan while the config names no graphics API: only Vulkan puts the bottom
 // screen on a second panel, and a user's later choice of OpenGL is kept. It also creates Azahar's data folder, so
-// Azahar never asks to migrate Citra's or Lime3DS's data.
+// Azahar never asks to migrate Citra's or Lime3DS's data, and links the updates and DLC of the updates folder into
+// its SD card (linkN3DSTitles): those copied there since, and none of those removed.
 func (Azahar) Prepare(home Home) error {
 	if err := os.MkdirAll(filepath.Join(home.Data, "azahar-emu"), 0o755); err != nil {
 		return err
@@ -97,7 +98,11 @@ func (Azahar) Prepare(home Home) error {
 	if _, ok := f.Get("Renderer", "graphics_api"); !ok {
 		setAzahar(f, azaharGraphicsAPI, "vulkan", false)
 	}
-	return f.Save()
+	if err := f.Save(); err != nil {
+		return err
+	}
+	dir := readAzaharUpdatesDir(f)
+	return linkN3DSTitles(azaharTitleDir(home, f), dir, dir)
 }
 
 // azaharGraphicsAPI is Azahar's renderer (Settings::GraphicsAPI). This build defaults to Vulkan.
@@ -172,11 +177,14 @@ func azaharFile(userConfig, game string) (string, error) {
 	return filepath.Join(userConfig, "azahar-emu", "custom", id+".ini"), nil
 }
 
-// Settings: player 1's pad and Azahar's enums, graphics_api and screen_layout being its own.
+// Settings: the updates folder, whose titles it reads from its SD card (see linkN3DSTitles); player 1's pad and
+// Azahar's enums, graphics_api and screen_layout being its own.
 func (Azahar) Settings() []config.Setting {
-	out := make([]config.Setting, 0, 1+len(azaharEnums))
-	out = append(out, config.Setting{Spec: vocabulary(config.Controller),
-		Native: azaharConfig + ` [Controls] profiles\<n>\*`})
+	out := make([]config.Setting, 0, 2+len(azaharEnums))
+	out = append(out,
+		config.Setting{Spec: vocabulary(config.UpdatesDir),
+			Native: azaharConfig + " [" + azaharArmcadeSection + "] " + azaharUpdatesDir + ", linked into the SD card"},
+		config.Setting{Spec: vocabulary(config.Controller), Native: azaharConfig + ` [Controls] profiles\<n>\*`})
 	for _, e := range azaharEnums {
 		spec := e.spec()
 		spec.Options, spec.Default = e.options(), e.def
@@ -197,6 +205,9 @@ func (Azahar) ReadSettings(home Home, at Place) (map[string]string, error) {
 	}
 	values := map[string]string{}
 	if at.Game == "" {
+		if dir := readAzaharUpdatesDir(f); dir != "" {
+			values[config.UpdatesDir] = dir
+		}
 		prefix := azaharProfile(f)
 		a, _ := f.Get("Controls", prefix+"button_a")
 		if qtUnquote(a) == azaharSteamPad()["button_a"] {
@@ -208,7 +219,8 @@ func (Azahar) ReadSettings(home Home, at Place) (map[string]string, error) {
 }
 
 // ApplySettings writes values into Azahar's qt-config.ini, or a game's file. Azahar rewrites its config whole when
-// it exits, so a change made while it runs is lost.
+// it exits, so a change made while it runs is lost. A new updates folder has its titles linked into the SD card,
+// and the old one's unlinked.
 func (Azahar) ApplySettings(home Home, at Place, values map[string]string) error {
 	path, err := azaharFile(home.Config, at.Game)
 	if err != nil {
@@ -218,6 +230,12 @@ func (Azahar) ApplySettings(home Home, at Place, values map[string]string) error
 	if err != nil {
 		return err
 	}
+	dir, linking := values[config.UpdatesDir]
+	linking = linking && at.Game == ""
+	old := readAzaharUpdatesDir(f)
+	if linking {
+		setAzaharUpdatesDir(f, dir)
+	}
 	if pad, ok := values[config.Controller]; ok && at.Game == "" {
 		setAzaharPad(f, pad)
 	}
@@ -226,7 +244,13 @@ func (Azahar) ApplySettings(home Home, at Place, values map[string]string) error
 			setAzahar(f, e, value, at.Game != "")
 		}
 	}
-	return f.Save()
+	if err := f.Save(); err != nil {
+		return err
+	}
+	if !linking {
+		return nil
+	}
+	return linkN3DSTitles(azaharTitleDir(home, f), old, dir)
 }
 
 // azaharSteamPad maps Azahar's inputs to Steam's virtual pad through SDL's GameController API, which names a pad's

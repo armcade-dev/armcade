@@ -218,9 +218,7 @@ func takes(s System, path string) bool {
 	return slices.Contains(s.Extensions(), strings.ToLower(filepath.Ext(path)))
 }
 
-// HasExtras reports whether a system's games have updates and DLC of their own, found next to the game: files
-// (Switch), or folders (PSP DLC).
-func HasExtras(id ID) bool { return id == SwitchID || id == PSPID }
+func HasExtras(id ID) bool { return id == SwitchID || id == PSPID || id == N3DSID }
 
 // recogniseDir identifies the game folder at path: the first system among whose marker it holds and whose Match
 // accepts that marker.
