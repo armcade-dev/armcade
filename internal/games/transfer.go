@@ -1,6 +1,7 @@
 package games
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -46,6 +47,9 @@ const chunk = 4 << 20
 // Copy copies every file of g into destdir, created when missing, keeping their names. Each goes to a hidden
 // temporary name first; they are renamed only once all are copied, g's path last, so a game is listed whole or not
 // at all. A cancelled or failed copy leaves nothing behind.
+//
+// A 3DS update's or DLC's CIA is copied unpacked, as Azahar installs it: a folder of the CIA's name holding its TMD
+// and contents, which Azahar reads through a link (see the azahar adapter), where it reads no CIA.
 func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, error) {
 	if err := outside(g, destdir); err != nil {
 		return Copied{}, err
@@ -55,6 +59,9 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 	}
 	if err := removeStale(destdir); err != nil {
 		return Copied{}, err
+	}
+	if systems.N3DSUnpacksCIA(g.System, g.Kind, g.Path) {
+		return t.unpack(ctx, g, destdir)
 	}
 	out, err := targets(g, destdir)
 	if err != nil {
@@ -91,6 +98,66 @@ func (t Transfer) Copy(ctx context.Context, g Game, destdir string) (Copied, err
 	return out, nil
 }
 
+// unpack writes the title the CIA g installs into a folder of its name in destdir, through a hidden temporary
+// folder renamed once whole (as Copy). Each content is checked for its size as it is cut from the CIA.
+func (t Transfer) unpack(ctx context.Context, g Game, destdir string) (Copied, error) {
+	files, err := systems.N3DSUnpack(g.Path)
+	if err != nil {
+		return Copied{}, err
+	}
+	dst := filepath.Join(destdir, systems.N3DSTitleUnpacked(g.Path))
+	if _, err := os.Lstat(dst); err == nil {
+		return Copied{}, errs.New(errs.CodeAlreadyExists, errs.Params{"path": dst}, dst+" already exists")
+	}
+	var size int64
+	for _, f := range files {
+		size += f.Size + int64(len(f.Data))
+	}
+	if err := t.room(destdir, size); err != nil {
+		return Copied{}, err
+	}
+	tmp := filepath.Join(destdir, fmt.Sprintf("%s%d-0", tempPrefix, os.Getpid()))
+	if err := t.unpackTo(ctx, g.Path, files, tmp); err != nil {
+		_ = os.RemoveAll(tmp) // best effort: the next copy into destdir removes what is left
+		return Copied{}, err
+	}
+	if err := t.Rename(tmp, dst); err != nil {
+		_ = os.RemoveAll(tmp)
+		return Copied{}, err
+	}
+	return Copied{Path: dst, Kind: g.Kind, Base: g.Base, Files: []string{dst}}, nil
+}
+
+// unpackTo writes files, cut from the CIA at src, under dir.
+func (t Transfer) unpackTo(ctx context.Context, src string, files []systems.N3DSContentRange, dir string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }() // read only
+	var done int64
+	t.report(0)
+	for _, f := range files {
+		path := filepath.Join(dir, f.Path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		var r io.Reader = io.NewSectionReader(in, f.Offset, f.Size)
+		want := f.Size
+		if f.Data != nil {
+			r, want = bytes.NewReader(f.Data), int64(len(f.Data))
+		}
+		before := done
+		if err := t.copyFrom(ctx, r, path, &done); err != nil {
+			return err
+		}
+		if done-before != want { // the CIA shrank since it was read
+			return errs.New(errs.CodeIOFailed, errs.Params{"path": path, "op": "copy"}, src+" ends before its content")
+		}
+	}
+	return nil
+}
+
 // targets returns where g's files go in destdir, or already_exists for the first one that is there.
 func targets(g Game, destdir string) (Copied, error) {
 	out := Copied{Kind: g.Kind, Base: g.Base, Files: make([]string, len(g.Files))}
@@ -119,12 +186,17 @@ func (t Transfer) room(destdir string, needed int64) error {
 }
 
 // copyFile copies src to dst, synced to the disk, adding the bytes copied to done.
-func (t Transfer) copyFile(ctx context.Context, src, dst string, done *int64) (err error) {
+func (t Transfer) copyFile(ctx context.Context, src, dst string, done *int64) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = in.Close() }() // read only
+	return t.copyFrom(ctx, in, dst, done)
+}
+
+// copyFrom copies what in holds to dst, synced to the disk, adding the bytes copied to done.
+func (t Transfer) copyFrom(ctx context.Context, in io.Reader, dst string, done *int64) (err error) {
 	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return err
@@ -192,10 +264,18 @@ func isStale(name string) bool {
 
 // Move moves every file of g into destdir, created when missing, keeping their names. On one file system the files
 // are renamed, g's path last; across file systems they are copied (as Copy), checked by size, and only then removed
-// from where they were, so a move that fails or is cancelled leaves the game where it was.
+// from where they were, so a move that fails or is cancelled leaves the game where it was. A 3DS CIA is unpacked
+// (as Copy), then removed.
 func (t Transfer) Move(ctx context.Context, g Game, destdir string) (Copied, error) {
 	if err := outside(g, destdir); err != nil {
 		return Copied{}, err
+	}
+	if systems.N3DSUnpacksCIA(g.System, g.Kind, g.Path) {
+		out, err := t.Copy(ctx, g, destdir)
+		if err != nil {
+			return Copied{}, err
+		}
+		return out, Remove(g)
 	}
 	if err := os.MkdirAll(destdir, 0o755); err != nil {
 		return Copied{}, err
@@ -303,9 +383,10 @@ func entrySize(path string) (int64, error) {
 
 // CheckWhole refuses a folder game that holds other games: a dump unpacked straight into ROMs/ps3 next to other
 // dumps is a game by its marker, but copying, moving or removing it would take the others along. It looks for
-// another game folder (a marker of a system among) or a file a system takes by name, anywhere in the tree.
+// another game folder (a marker of a system among) or a file a system takes by name, anywhere in the tree. An
+// installed 3DS title is whole as it is: its contents are .app files, which N3DS takes by name.
 func CheckWhole(g Game, among []systems.System) error {
-	if !isFolderGame(g) {
+	if !isFolderGame(g) || g.System == systems.N3DSID { // an installed 3DS title: its own contents are .app files
 		return nil
 	}
 	holds := func(inner string) error {

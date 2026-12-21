@@ -129,7 +129,7 @@ func TestAzaharDeclaresItsSettings(t *testing.T) {
 	for _, s := range (Azahar{}).Settings() {
 		got[s.Key] = s
 	}
-	want := []string{"async_shaders", "controller", "graphics_api", "region", "render_scale", "screen_layout"}
+	want := []string{"async_shaders", "controller", "graphics_api", "region", "render_scale", "screen_layout", "updates.dir"}
 	if keys := slices.Sorted(maps.Keys(got)); !slices.Equal(keys, want) {
 		t.Fatalf("settings %v, want %v", keys, want)
 	}

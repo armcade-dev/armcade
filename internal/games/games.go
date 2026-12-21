@@ -46,7 +46,8 @@ type Disc struct {
 }
 
 // Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
-// directory alone). Its kind is what the name tells: a Switch title ID in brackets, else game.
+// directory alone). Its kind is what the name tells: a Switch title ID in brackets, a 3DS update's or DLC's title
+// ID, else game.
 type Candidate struct {
 	Path    string       `json:"path"`
 	Title   string       `json:"title"`
@@ -285,8 +286,11 @@ func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
 			return nil
 		}
 		c := Candidate{Path: e.path, Title: titles.Clean(e.path), Systems: ids, Kind: systems.KindGame}
-		if slices.Contains(c.Systems, systems.SwitchID) {
+		switch {
+		case slices.Contains(c.Systems, systems.SwitchID):
 			c.Kind, c.Base = systems.SwitchNameKind(e.path)
+		case slices.Contains(c.Systems, systems.N3DSID) && (isDir(e.path) || strings.EqualFold(filepath.Ext(e.path), ".cia")):
+			c.Kind, c.Base = systems.N3DSNameKind(e.path)
 		}
 		if !opts.lists(c.Kind) {
 			return nil
@@ -342,10 +346,15 @@ func version(kind systems.Kind, path string) *int {
 
 // nameSystems returns the systems among that path's name allows: a file's extension, a folder's markers.
 func nameSystems(among []systems.System, path string) []systems.ID {
-	if info, err := os.Stat(path); err == nil && info.IsDir() {
+	if isDir(path) {
 		return systems.FolderCandidates(among, path)
 	}
 	return systems.Candidates(among, path)
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // unit returns the existing files of game f, its path first, and their bytes: a folder game is the folder alone,

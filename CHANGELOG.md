@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- 3DS updates and DLC: `games list` recognises their CIAs (an update or DLC of its game's `base`, with its `version`)
+  and lists them under the game's `extras`; `games copy` unpacks one into `updates.dir` as Azahar installs it, and
+  Azahar now takes `updates.dir`: each title there is linked into its SD card when the setting changes and before
+  each run. An encrypted CIA is `game_encrypted`: decrypting it stays the user's.
+
 ### Changed
 
 - A title ID before a file's name (`0004000E00164800 Pokemon Sun.cia`, as 3DS sets name them) is left out of its

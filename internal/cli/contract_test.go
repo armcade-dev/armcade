@@ -40,6 +40,18 @@ func TestJSONContract(t *testing.T) {
 	write(t, filepath.Join(sets, "Baten Kaitos (Europe) (Disc 2).iso"), gcDisc("GKBPAF", 2))
 	write(t, filepath.Join(sets, "Baten Kaitos.m3u"),
 		"Baten Kaitos (Europe) (Disc 1).iso\nBaten Kaitos (Europe) (Disc 2).iso\n")
+	// A 3DS game, its update's CIA and a DLC's: items of their own; a CIA is copied unpacked, as Azahar installs it.
+	// (Its games show is not pinned: no 3DS emulator runs on x86_64, where the goldens are made.)
+	n3ds, n3dsErr := filepath.EvalSymlinks(t.TempDir())
+	if n3dsErr != nil {
+		t.Fatal(n3dsErr)
+	}
+	const sun = 0x0004000000164800
+	write(t, filepath.Join(n3ds, "Pokemon Sun.cxi"), string(systemstest.NCCH(sun, true)))
+	sunUpdate := filepath.Join(n3ds, "0004000E00164800 Pokemon Sun (v2.4.0).cia")
+	write(t, sunUpdate, string(systemstest.N3DSCIA(0x0004000E00164800, 2112, systemstest.N3DSUpdate(sun, true))))
+	write(t, filepath.Join(n3ds, "Pokemon Sun Festival Plaza.cia"),
+		string(systemstest.N3DSCIA(0x0004008C00164800, 16, systemstest.N3DSDLC(sun, 1))))
 	keys := filepath.Join(t.TempDir(), "prod.keys")
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
 	// Set in Dolphin's own menu to a value armcade has none for (Custom): it reads as native, not as the default.
@@ -48,7 +60,8 @@ func TestJSONContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", sets, "$SETS", filepath.Dir(keys), "$DUMPS",
+	replacer := strings.NewReplacer(filepath.Dir(dirs.UserData), "$HOME", roms, "$ROMS", sets, "$SETS", n3ds, "$N3DS",
+		filepath.Dir(keys), "$DUMPS",
 		`"`+string(platform.Current())+`"`, `"$ARCH"`, "-"+string(platform.Current())+"/", "-$ARCH/")
 
 	steps := []struct {
@@ -88,6 +101,10 @@ func TestJSONContract(t *testing.T) {
 		{"games-list-long-group-discs", []string{"games", "list", sets, "--long", "--group-discs"}},
 		{"games-show-set", []string{"games", "show", killer7}},
 		{"games-copy-set", []string{"games", "copy", killer7, filepath.Join(sets, "copy")}},
+		// 3DS updates and DLC: by the title ID in the name, else as games until read; by their CIA's TMD with --long.
+		{"games-list-n3ds", []string{"games", "list", n3ds}},
+		{"games-list-extras-n3ds", []string{"games", "list", n3ds, "--long", "--kind", "update,dlc"}},
+		{"games-copy-n3ds", []string{"games", "copy", sunUpdate, filepath.Join(n3ds, "updates")}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
 		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},

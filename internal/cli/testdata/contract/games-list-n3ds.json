@@ -1,0 +1,31 @@
+{
+  "path": "$N3DS/0004000E00164800 Pokemon Sun (v2.4.0).cia",
+  "title": "Pokemon Sun",
+  "systems": [
+    "n3ds"
+  ],
+  "kind": "update",
+  "base": "n3ds:0004000000164800"
+}
+{
+  "path": "$N3DS/Pokemon Sun Festival Plaza.cia",
+  "title": "Pokemon Sun Festival Plaza",
+  "systems": [
+    "n3ds"
+  ],
+  "kind": "game"
+}
+{
+  "path": "$N3DS/Pokemon Sun.cxi",
+  "title": "Pokemon Sun",
+  "systems": [
+    "n3ds"
+  ],
+  "kind": "game"
+}
+{
+  "ok": true,
+  "data": {
+    "count": 3
+  }
+}

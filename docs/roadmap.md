@@ -61,7 +61,9 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Titles from the ROM's banner.
 - **Azahar** (3DS)
   - [ ] `language`: in the console's binary config save, as Dolphin's `SYSCONF`.
-  - [ ] CIA install, with updates and DLC.
+  - [x] Updates and DLC: their CIAs unpacked into `updates.dir` and linked into the SD card.
+  - [ ] Games as CIAs: unpacked as updates are, booting their content 0 (an NCCH).
+  - [ ] Updates and DLC as `.zcia` (Azahar's compressed CIA), and CIAs copied into `updates.dir` by hand.
   - [ ] Identity of compressed dumps without `titleinfo` (inside the zstd content).
   - [ ] x86_64 (upstream's AppImage as a second origin).
   - [ ] Own build (current Azahar plus the lease patch) if the fork stalls; it also fixes `GHSA-h74v-5mw8-qg8r`.
