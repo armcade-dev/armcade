@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- A title ID before a file's name (`0004000E00164800 Pokemon Sun.cia`, as 3DS sets name them) is left out of its
+  `title`.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
