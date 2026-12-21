@@ -31,6 +31,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- A title ID before a file's name (`0004000E00164800 Pokemon Sun.cia`, as 3DS sets name them) is left out of its
+  `title`.
 - `games use` refuses an emulator that does not read the game's file format, and `systems use` one that does not
   read a format the system's default reads (Banana Native for `switch`), both with `format_unsupported`.
 - `games list --long` also gives a game the problems of its own that its emulator finds (`game_not_prepared`,
