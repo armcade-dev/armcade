@@ -3,7 +3,6 @@ package systems
 import (
 	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -62,15 +61,13 @@ func (PSX) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 		return File{}, false, err
 	}
 	f := File{Path: path, System: PSXID, Kind: KindGame, Parts: parts}
-	cnf, err := im.ReadFile("SYSTEM.CNF", 1<<16)
-	switch {
-	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, iso9660.ErrFormat):
-		if _, err := im.ReadFile("PSX.EXE", 4<<20); err != nil {
-			return File{}, false, nil //nolint:nilerr // neither a SYSTEM.CNF nor a PSX.EXE: not a game disc
-		}
-		return f, true, nil
-	case err != nil:
+	cnf, ok, err := readSmall(im, "SYSTEM.CNF", 1<<16)
+	if err != nil {
 		return File{}, false, err
+	}
+	if !ok {
+		_, ok, err := readSmall(im, "PSX.EXE", 4<<20)
+		return f, ok, err
 	}
 	m := boot.FindSubmatch(cnf)
 	if m == nil {

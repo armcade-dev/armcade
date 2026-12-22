@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,19 +45,13 @@ func (PS3) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
 	if err != nil {
 		return File{}, false, err
 	}
-	sfb, err := im.ReadFile("PS3_DISC.SFB", ps3SFOMax)
-	if notThere(err) || (err == nil && !bytes.HasPrefix(sfb, []byte(".SFB"))) {
-		return File{}, false, nil // another console's disc
+	sfb, ok, err := readSmall(im, "PS3_DISC.SFB", ps3SFOMax)
+	if err != nil || !ok || !bytes.HasPrefix(sfb, []byte(".SFB")) {
+		return File{}, false, err // another console's disc
 	}
-	if err != nil {
-		return File{}, false, err
-	}
-	sfo, err := im.ReadFile("PS3_GAME/PARAM.SFO", ps3SFOMax)
-	if notThere(err) {
-		return File{}, false, nil // a PS3 disc that is no game (a Blu-ray movie)
-	}
-	if err != nil {
-		return File{}, false, err
+	sfo, ok, err := readSmall(im, "PS3_GAME/PARAM.SFO", ps3SFOMax)
+	if err != nil || !ok {
+		return File{}, false, err // without one, a PS3 disc that is no game (a Blu-ray movie)
 	}
 	return ps3Game(path, sfo), true, nil
 }
@@ -77,11 +70,6 @@ func matchFolder(r io.ReaderAt, size int64, path string) (File, bool, error) {
 		return File{}, false, nil
 	}
 	return ps3Game(path, sfo), true, nil
-}
-
-// notThere reports a file missing from an image, or one that is not a file of the expected size.
-func notThere(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, iso9660.ErrFormat)
 }
 
 // ps3Game is the game at path whose PARAM.SFO is sfo. Its TITLE loses its marks ("LittleBigPlanet™") and its lines

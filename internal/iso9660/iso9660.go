@@ -1,5 +1,8 @@
-// Package iso9660 reads small files from an ISO 9660 image, the file system of CD and DVD games (PS2, PSP): enough
-// to find a disc's own metadata (SYSTEM.CNF, PARAM.SFO), never the game. It knows nothing of armcade.
+// Package iso9660 reads an ISO 9660 image, the file system of CD and DVD games (PlayStation, PS2, PSP, PS3), as an
+// fs.FS. It knows nothing of armcade.
+//
+// Names are the plain ones, without their version (";1"), and matched without case; package imagefs says how files
+// read. Joliet and Rock Ridge names are not read, and a file in several extents (over 4 GiB) is its first one.
 package iso9660
 
 import (
@@ -8,31 +11,24 @@ import (
 	"io"
 	"io/fs"
 	"strings"
+
+	"github.com/armcade-dev/armcade/internal/imagefs"
 )
 
 // ErrFormat is returned when the data is not an ISO 9660 image.
 var ErrFormat = errors.New("iso9660: not an ISO 9660 image")
 
 const (
-	sectorSize    = 2048
-	descriptorAt  = 16 * sectorSize // the primary volume descriptor
-	rootRecordAt  = 156             // in the descriptor
-	maxDirSize    = 1 << 20         // a sanity limit: a disc's root lists a few dozen files
-	maxPathLength = 8               // directories deep
+	sectorSize   = 2048
+	descriptorAt = 16 * sectorSize // the primary volume descriptor
+	rootRecordAt = 156             // in the descriptor
+	maxDirSize   = 1 << 20         // a sanity limit: a disc's directory lists a few dozen files
 )
 
-// Image is an ISO 9660 file system.
+// Image is an ISO 9660 file system, an fs.FS.
 type Image struct {
-	r        io.ReaderAt
 	SystemID string // "PLAYSTATION" for PlayStation discs
-	root     record
-}
-
-// record is a directory entry: where its data is, how long, and whether it is a directory.
-type record struct {
-	extent, size int64
-	dir          bool
-	name         string
+	fs       imagefs.FS
 }
 
 // Open reads the image's primary volume descriptor.
@@ -45,85 +41,66 @@ func Open(r io.ReaderAt) (*Image, error) {
 		return nil, ErrFormat
 	}
 	root, _, ok := parseRecord(pvd[rootRecordAt:])
-	if !ok || !root.dir {
+	if !ok || !root.Dir {
 		return nil, ErrFormat
 	}
-	return &Image{r: r, SystemID: strings.TrimRight(string(pvd[8:40]), " \x00"), root: root}, nil
+	im := &Image{SystemID: strings.TrimRight(string(pvd[8:40]), " \x00")}
+	im.fs = imagefs.FS{R: r, Root: root, List: im.list}
+	return im, nil
 }
 
-// ReadFile returns the file at path ("SYSTEM.CNF", "PSP_GAME/PARAM.SFO"), matched without case or version
-// (";1"). A file larger than limit is ErrFormat: the files read here are small, so a big one is not what is wanted.
-func (im *Image) ReadFile(path string, limit int64) ([]byte, error) {
-	parts := strings.Split(strings.Trim(path, "/"), "/")
-	if len(parts) > maxPathLength {
-		return nil, fs.ErrNotExist
-	}
-	cur := im.root
-	for _, name := range parts {
-		if !cur.dir {
-			return nil, fs.ErrNotExist
-		}
-		next, err := im.find(cur, name)
-		if err != nil {
-			return nil, err
-		}
-		cur = next
-	}
-	if cur.dir || cur.size > limit {
+// Open opens the file or directory at name ("SYSTEM.CNF", "PSP_GAME/PARAM.SFO"), matched without case.
+func (im *Image) Open(name string) (fs.File, error) { return im.fs.Open(name) }
+
+// list returns the entries of the directory dir, without itself and its parent.
+func (im *Image) list(dir imagefs.Entry) ([]imagefs.Entry, error) {
+	if dir.Size > maxDirSize {
 		return nil, ErrFormat
 	}
-	data := make([]byte, cur.size)
-	return data, readAt(im.r, data, cur.extent*sectorSize)
-}
-
-// find returns the entry of dir named name.
-func (im *Image) find(dir record, name string) (record, error) {
-	if dir.size > maxDirSize {
-		return record{}, ErrFormat
+	data := make([]byte, dir.Size)
+	if err := readAt(im.fs.R, data, dir.Offset); err != nil {
+		return nil, err
 	}
-	data := make([]byte, dir.size)
-	if err := readAt(im.r, data, dir.extent*sectorSize); err != nil {
-		return record{}, err
-	}
+	var entries []imagefs.Entry
 	for off := 0; off < len(data); {
 		if data[off] == 0 { // records do not cross sectors: the rest of this one is padding
 			off = (off/sectorSize + 1) * sectorSize
 			continue
 		}
-		rec, n, ok := parseRecord(data[off:])
+		e, n, ok := parseRecord(data[off:])
 		if !ok {
-			return record{}, ErrFormat
+			return entries, ErrFormat
 		}
-		if strings.EqualFold(rec.name, name) {
-			return rec, nil
+		if e.Name != "\x00" && e.Name != "\x01" { // the directory itself, and its parent
+			entries = append(entries, e)
 		}
 		off += n
 	}
-	return record{}, fs.ErrNotExist
+	return entries, nil
 }
 
 // parseRecord reads a directory record: its length, then its extent (LBA) and size (both-endian; the little-endian
 // half read), flags (bit 1: a directory), and name, without its ";1" version nor a trailing dot.
-func parseRecord(b []byte) (record, int, bool) {
+func parseRecord(b []byte) (imagefs.Entry, int, bool) {
 	if len(b) < 34 || int(b[0]) < 34 || int(b[0]) > len(b) || 33+int(b[32]) > int(b[0]) {
-		return record{}, 0, false
+		return imagefs.Entry{}, 0, false
 	}
 	name, _, _ := strings.Cut(string(b[33:33+int(b[32])]), ";")
-	return record{
-		extent: int64(binary.LittleEndian.Uint32(b[2:])),
-		size:   int64(binary.LittleEndian.Uint32(b[10:])),
-		dir:    b[25]&2 != 0,
-		name:   strings.TrimSuffix(name, "."),
+	return imagefs.Entry{
+		Offset: int64(binary.LittleEndian.Uint32(b[2:])) * sectorSize,
+		Size:   int64(binary.LittleEndian.Uint32(b[10:])),
+		Dir:    b[25]&2 != 0,
+		Name:   strings.TrimSuffix(name, "."),
 	}, int(b[0]), true
 }
 
 // readAt fills buf from r at off. A short read means the data is not what was expected (ErrFormat); any other
 // failure is an I/O error.
 func readAt(r io.ReaderAt, buf []byte, off int64) error {
-	if off < 0 {
-		return ErrFormat
+	n, err := r.ReadAt(buf, off)
+	if n == len(buf) { // with io.EOF or not, at the image's end
+		return nil
 	}
-	_, err := r.ReadAt(buf, off)
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return ErrFormat
 	}

@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"io/fs"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -54,12 +53,9 @@ func (PSP) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 	if err != nil {
 		return File{}, false, err
 	}
-	sfo, err := im.ReadFile("PSP_GAME/PARAM.SFO", 1<<16)
-	switch {
-	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, iso9660.ErrFormat):
-		return File{}, false, nil // a UMD that is not a game (a video one)
-	case err != nil:
-		return File{}, false, err
+	sfo, ok, err := readSmall(im, "PSP_GAME/PARAM.SFO", 1<<16)
+	if err != nil || !ok {
+		return File{}, false, err // without one, a UMD that is not a game (a video one)
 	}
 	f := File{Path: path, System: PSPID, Kind: KindGame}
 	if id := paramSFO(sfo)["DISC_ID"]; pspDiscID.MatchString(id) {

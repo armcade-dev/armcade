@@ -3,6 +3,7 @@ package chd_test
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -36,7 +37,7 @@ func TestReadsTheSectorsOfADVDAndOfACD(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: %v", track, err)
 		}
-		if cnf, err := im.ReadFile("SYSTEM.CNF", 4096); err != nil || !bytes.HasPrefix(cnf, []byte("BOOT2")) {
+		if cnf, err := fs.ReadFile(im, "SYSTEM.CNF"); err != nil || !bytes.HasPrefix(cnf, []byte("BOOT2")) {
 			t.Errorf("%q: SYSTEM.CNF %q, %v", track, cnf, err)
 		}
 		d.Close()

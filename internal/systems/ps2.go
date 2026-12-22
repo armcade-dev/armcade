@@ -3,7 +3,6 @@ package systems
 import (
 	"errors"
 	"io"
-	"io/fs"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -45,11 +44,8 @@ func (PS2) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 	if err != nil {
 		return File{}, false, err
 	}
-	cnf, err := im.ReadFile("SYSTEM.CNF", 1<<16)
-	switch {
-	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, iso9660.ErrFormat):
-		return File{}, false, nil
-	case err != nil:
+	cnf, ok, err := readSmall(im, "SYSTEM.CNF", 1<<16)
+	if err != nil || !ok {
 		return File{}, false, err
 	}
 	m := boot2.FindSubmatch(cnf)

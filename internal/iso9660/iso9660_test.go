@@ -3,29 +3,48 @@ package iso9660_test
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
 	"testing"
+	"testing/fstest"
 
 	"github.com/armcade-dev/armcade/internal/iso9660"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
-func TestReadFile(t *testing.T) {
-	img := systemstest.ISO("PLAYSTATION", map[string]string{"SYSTEM.CNF": "BOOT2 = cdrom0:\\SLUS_200.62;1\r\n"})
-	im, err := iso9660.Open(bytes.NewReader(img))
-	if err != nil || im.SystemID != "PLAYSTATION" {
+func TestImage(t *testing.T) {
+	im, err := iso9660.Open(bytes.NewReader(systemstest.ISO("PSP GAME", map[string]string{
+		"UMD_DATA.BIN": "ULUS-10041", "PSP_GAME/PARAM.SFO": "an sfo", "PSP_GAME/SYSDIR/EBOOT.BIN": ""})))
+	if err != nil || im.SystemID != "PSP GAME" {
 		t.Fatalf("got %+v, %v", im, err)
 	}
-	for _, name := range []string{"SYSTEM.CNF", "system.cnf", "/SYSTEM.CNF"} {
-		if data, err := im.ReadFile(name, 4096); err != nil || !bytes.HasPrefix(data, []byte("BOOT2")) {
-			t.Errorf("%s: got %q, %v", name, data, err)
-		}
+	if err := fstest.TestFS(im, "UMD_DATA.BIN", "PSP_GAME/PARAM.SFO", "PSP_GAME/SYSDIR/EBOOT.BIN"); err != nil {
+		t.Error(err)
 	}
-	if _, err := im.ReadFile("NOPE.TXT", 4096); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("a missing file: %v", err)
+	if data, err := fs.ReadFile(im, "psp_game/param.sfo"); err != nil || string(data) != "an sfo" {
+		t.Errorf("another case: got %q, %v", data, err)
 	}
-	if _, err := im.ReadFile("SYSTEM.CNF", 4); !errors.Is(err, iso9660.ErrFormat) {
-		t.Errorf("a file over the limit: %v", err)
+}
+
+// eager gives io.EOF with the image's last bytes, as an io.ReaderAt may.
+type eager struct{ *bytes.Reader }
+
+func (r eager) ReadAt(p []byte, off int64) (int, error) {
+	n, err := r.Reader.ReadAt(p, off)
+	if err == nil && off+int64(n) == r.Size() {
+		err = io.EOF
+	}
+	return n, err
+}
+
+func TestAReadThatEndsWithTheImage(t *testing.T) {
+	img := systemstest.ISO("PLAYSTATION", map[string]string{"EMPTY": ""})[:19*2048] // the root is its last sector
+	im, err := iso9660.Open(eager{bytes.NewReader(img)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := fs.ReadDir(im, "."); err != nil || len(entries) != 1 {
+		t.Errorf("got %v, %v", entries, err)
 	}
 }
 
@@ -38,15 +57,19 @@ func TestOpenRejectsWhatIsNotAnISO(t *testing.T) {
 	}
 }
 
-func FuzzReadFile(f *testing.F) {
+func FuzzImage(f *testing.F) {
 	f.Add(systemstest.PS2Disc("SLUS_200.62"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		im, err := iso9660.Open(bytes.NewReader(data))
 		if err != nil {
 			return
 		}
-		if _, err := im.ReadFile("SYSTEM.CNF", 1<<16); err != nil && !errors.Is(err, iso9660.ErrFormat) &&
-			!errors.Is(err, fs.ErrNotExist) {
+		file, err := im.Open("SYSTEM.CNF")
+		if err == nil {
+			_, err = file.Read(make([]byte, 1<<16))
+		}
+		var pathErr *fs.PathError // a directory read as a file, too
+		if err != nil && !errors.As(err, &pathErr) && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 			t.Errorf("an in-memory reader cannot fail: %v", err)
 		}
 	})
