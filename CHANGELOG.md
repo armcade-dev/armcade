@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `run` crashed on a game whose system no emulator runs on this machine; it now fails with
+  `emulator_unsupported`.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
