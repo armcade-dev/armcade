@@ -23,6 +23,7 @@ type File struct {
 	path   string      // where Load read it, and Save writes it
 	perm   fs.FileMode // the file's mode, kept by Save
 	data   []byte      // the content as loaded or last saved, so an unchanged file is never written
+	bom    bool        // it starts with a UTF-8 byte order mark, kept: PPSSPP writes one
 	head   []string    // the lines before the first section, which hold no key
 	blocks []*block    // the sections, in file order
 	index  map[string][]*block
@@ -58,9 +59,13 @@ func Load(path string) (*File, error) {
 	return f, nil
 }
 
+// bom is the UTF-8 byte order mark.
+const bom = "\xEF\xBB\xBF"
+
 // Parse reads data. Any text parses: lines that are neither sections nor keys are kept as they are.
 func Parse(data []byte) *File {
 	f := &File{}
+	data, f.bom = bytes.CutPrefix(data, []byte(bom))
 	if len(data) == 0 {
 		return f
 	}
@@ -100,11 +105,14 @@ func (f *File) Save() error {
 
 // Bytes returns the file's content.
 func (f *File) Bytes() []byte {
-	n := 0
+	n := len(bom)
 	for l := range f.lines() {
 		n += len(l) + 1
 	}
 	out := make([]byte, 0, n)
+	if f.bom {
+		out = append(out, bom...)
+	}
 	for l := range f.lines() {
 		out = append(append(out, l...), '\n')
 	}
