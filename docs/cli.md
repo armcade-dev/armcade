@@ -404,7 +404,8 @@ Progress, JSON-lines with `item` the game's path, one step after another:
   8 GiB free where packs go).
 - SIGTERM stops it (`cancelled`) with everything it started, and removes the pack it was writing; the game's
   previous pack, if any, stays. An armcade killed outright (SIGKILL) leaves the emulator's tools going: the next
-  prepare for that emulator stops them and removes what they were writing before it starts.
+  prepare for that emulator, or the next `run` of one of its games, stops them and removes what they were writing
+  before it starts.
 - The emulator's tools run in a group of processes (a scope of the user's systemd,
   `armcade-prepare-<emulator>.scope`, its description the game's path): where none can be made, `exec_failed`.
 - A failure of the emulator's own tools is `prepare_failed`, its `message` their last lines and `log` their log;

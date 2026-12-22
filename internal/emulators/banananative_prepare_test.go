@@ -76,9 +76,12 @@ func TestBananaNativePreparesBesideNoGameOfItsOwn(t *testing.T) {
 		"/emus/banana-native/v1/usr/bin/nxhost_0100000000010000": true,
 		"/tmp/.mount_BananaXYZ/usr/bin/nxhost_" + wonderID:       true,
 		"/usr/bin/nxhost_tool":                                   true,
-		"/emus/banana-native/v1/AppRun":                          false,
-		"/usr/bin/sh":                                            false,
-		"/emus/eden/v1/nxhost_0100000000010000":                  false,
+		// the AppImage's hosts are links to one program, which is the file a game is seen to run
+		"/emus/banana-native/v1/usr/bin/nxhost":  true,
+		"/emus/banana-native/v1/usr/bin/nxhosts": false,
+		"/emus/banana-native/v1/AppRun":          false,
+		"/usr/bin/sh":                            false,
+		"/emus/eden/v1/nxhost_0100000000010000":  false,
 	} {
 		if got := p.Conflicts(exe); got != want {
 			t.Errorf("%s: conflicts %v, want %v", exe, got, want)
@@ -146,6 +149,20 @@ func TestBananaNativeReadsItsPackersLog(t *testing.T) {
 			[]told{none, none, at(PrepareStepExtract, 0), none, none, at(PrepareStepExtract, 0),
 				at(PrepareStepExtract, 0.25), at(PrepareStepExtract, 1), none, at(PrepareStepShaders, 0),
 				at(PrepareStepShaders, 1), at(PrepareStepExtract, 1)}},
+		{"a game with a profile: only the files that hold its shaders are read", []string{
+			"stage: checking the shader library", "stage: listing the game's files", "progress: 1000/206202",
+			"stage: reading the 1,048 files that hold shaders", "progress: 262/1048", "progress: 524/1048 41%",
+			"progress: 1048/1048", "stage: sorting the shaders found", "progress: 1/2"},
+			[]told{at(PrepareStepExtract, 0), none, none, at(PrepareStepExtract, 0), at(PrepareStepExtract, 0.25),
+				at(PrepareStepExtract, 0.5), at(PrepareStepExtract, 1), none, none}},
+		{"a second reading starts over, and what was found stays", []string{
+			"stage: reading the 4 files that hold shaders", "progress: 3/4",
+			"stage: reading every file of the game (8)", "progress: 2/8", "progress: 8/8"},
+			[]told{at(PrepareStepExtract, 0), at(PrepareStepExtract, 0.75), at(PrepareStepExtract, 0.75),
+				at(PrepareStepExtract, 0.75), at(PrepareStepExtract, 1)}},
+		{"shaders kept from an older library are not the ones translated", []string{"progress 9000 9000 keep",
+			"progress 0 2603 translate", "progress 2603 2603 translate"},
+			[]told{none, at(PrepareStepShaders, 0), at(PrepareStepShaders, 1)}},
 		{"what is no count", []string{"progress", "progress: 1/0", "progress a b", "progress 1 0", "progressing 1 2",
 			"Traceback (most recent call last):", ""}, []told{none, none, none, none, none, none, none}},
 		{"a count past its ends", []string{"progress 9 4 translate", "progress -1 4 translate"},
@@ -255,6 +272,16 @@ func TestAFirstUseDownloadThatFailsIsADownloadFailure(t *testing.T) {
 	f := described(t)
 	f.write(f.packer("download.err"), "curl: (6) Could not resolve host\n", 0o600)
 	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Could not download this version's source.\n"})
+	if err == nil || err.Code != errs.CodeDownloadFailed || err.Params["path"] != f.game.Path {
+		t.Errorf("got %+v, want download_failed of the game", err)
+	}
+}
+
+// The setup downloads its tools itself, and tells a failure in its own log.
+func TestAFirstUseSetupThatCannotDownloadIsADownloadFailure(t *testing.T) {
+	f := described(t)
+	f.write(f.packer("setup.log"), "[RED] https://example.org/dotnet.tar.gz: download failed\n", 0o600)
+	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Setting up the pack tools failed.\n"})
 	if err == nil || err.Code != errs.CodeDownloadFailed || err.Params["path"] != f.game.Path {
 		t.Errorf("got %+v, want download_failed of the game", err)
 	}

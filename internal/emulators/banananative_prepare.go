@@ -115,43 +115,51 @@ func bananaUnsupported(path, id string) *errs.Error {
 }
 
 // bananaGame reports whether exe, the file a process runs, is a Banana Native game, of any build (the AppImage
-// refuses to prepare beside one: both would not fit in memory): a host, usr/bin/nxhost_<title ID>.
+// refuses to prepare beside one: both would not fit in memory): a host, usr/bin/nxhost_<title ID>, or usr/bin/nxhost,
+// the one program the AppImage's hosts are links to, which is the file a game is then seen to run.
 func bananaGame(exe string) bool {
-	return strings.HasPrefix(filepath.Base(exe), "nxhost_") && strings.HasSuffix(filepath.Dir(exe), filepath.Join("usr", "bin"))
+	name := filepath.Base(exe)
+	return (name == "nxhost" || strings.HasPrefix(name, "nxhost_")) &&
+		strings.HasSuffix(filepath.Dir(exe), filepath.Join("usr", "bin"))
 }
 
 // The packer's log lines that tell its steps apart.
 const (
+	bananaLogStage   = "stage: "
 	bananaLogShaders = "stage: checking the shader library" // the code is rewritten: the shaders come next
-	bananaLogReading = "stage: reading every file of the game"
+	bananaLogKept    = "keep"                               // shaders taken from an older library, before the count
 )
+
+// bananaLogReading finds the stages that read the game's files for its shaders: the ones a profile names, or all
+// of them. Their progress is the one that counts: listing the files, before, prints its own.
+var bananaLogReading = regexp.MustCompile(`^stage: reading (the [0-9,.]+ files that hold shaders|every file of the game)`)
 
 // bananaLog reads the lines of one run's packer log.
 type bananaLog struct {
-	reading bool    // it reads every file of the game, the pass whose progress counts
-	extract float64 // how far that pass is
+	reading bool    // it reads the game's files for their shaders
+	extract float64 // how far the looking for shaders is: it never goes back, though a second reading starts over
 }
 
 // line returns the progress a line of the packer's log tells. Its code is rewritten until bananaLogShaders
 // ("progress <done> <total> code" lines, from the packers that print them); then its shaders are looked for,
-// "progress: <done>/<total>" lines once it reads every file (an earlier pass prints them too, and starts over);
-// then translated, "progress <done> <total> <what>" lines.
+// "progress: <done>/<total>" lines (a percent after them, at times) while it reads the game's files; then
+// translated, "progress <done> <total> <what>" lines, but for the ones that count something else (bananaLogKept).
 func (l *bananaLog) line(line string) (PrepareProgress, bool) {
-	switch {
-	case strings.HasPrefix(line, bananaLogReading):
-		l.reading = true
-		fallthrough
-	case strings.HasPrefix(line, bananaLogShaders):
-		return PrepareProgress{Step: PrepareStepExtract, Fraction: l.extract}, true
+	if strings.HasPrefix(line, bananaLogStage) {
+		l.reading = bananaLogReading.MatchString(line)
+		if l.reading || strings.HasPrefix(line, bananaLogShaders) {
+			return PrepareProgress{Step: PrepareStepExtract, Fraction: l.extract}, true
+		}
+		return PrepareProgress{}, false
 	}
 	w := strings.Fields(line)
 	var step PrepareStep
 	var done, total string
 	switch {
-	case len(w) == 2 && w[0] == "progress:" && l.reading:
+	case len(w) >= 2 && w[0] == "progress:" && l.reading:
 		step = PrepareStepExtract
 		done, total, _ = strings.Cut(w[1], "/")
-	case len(w) >= 3 && w[0] == "progress":
+	case len(w) >= 3 && w[0] == "progress" && (len(w) == 3 || w[3] != bananaLogKept):
 		step, done, total = PrepareStepShaders, w[1], w[2]
 		if len(w) > 3 && w[3] == "code" {
 			step = PrepareStepCode
@@ -166,6 +174,7 @@ func (l *bananaLog) line(line string) (PrepareProgress, bool) {
 	}
 	fraction := min(max(d/t, 0), 1)
 	if step == PrepareStepExtract {
+		fraction = max(fraction, l.extract)
 		l.extract = fraction
 	}
 	return PrepareProgress{Step: step, Fraction: fraction}, true
@@ -183,8 +192,12 @@ type bananaRun struct {
 // bananaSaysBusy is what the launcher refuses with beside a packer, its own or one started outside armcade.
 const bananaSaysBusy = "A game is already being prepared."
 
+// bananaSaysDownload is what the first-use setup writes in its log for a download it could not make.
+const bananaSaysDownload = "download failed"
+
 // result is the error of a launcher that ended, nil when it left the game's pack. One that ended badly: a download
-// its first-use setup could not make (it leaves download.err); a packer it found running; else prepare_failed with
+// its first-use setup could not make (the launcher's own leaves download.err, the setup's are told in setup.log,
+// which only a setup of this run writes); a packer it found running; else prepare_failed with
 // the last lines of the packer's log, or the launcher's own words when the packer never ran.
 func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 	text := strings.TrimSpace(o.Stderr)
@@ -198,7 +211,8 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 			return r.failed(o, "it left no pack of the game in "+r.pack)
 		}
 		return nil
-	case !o.Logged && o.Printed && notEmpty(filepath.Join(r.packer, "download.err")):
+	case !o.Logged && o.Printed && (notEmpty(filepath.Join(r.packer, "download.err")) ||
+		fileSays(filepath.Join(r.packer, "setup.log"), bananaSaysDownload)):
 		return errs.New(errs.CodeDownloadFailed, errs.Params{"path": r.game},
 			"cannot download Banana Native's pack tools: "+text)
 	case !o.Logged && strings.Contains(text, bananaSaysBusy):
@@ -227,6 +241,12 @@ func (r bananaRun) failed(o PrepareOutcome, detail string) *errs.Error {
 		params["log"] = setup
 	}
 	return errs.New(errs.CodePrepareFailed, params, "preparing "+r.game+" failed: "+detail)
+}
+
+// fileSays reports whether the file at path holds words.
+func fileSays(path, words string) bool {
+	data, err := os.ReadFile(path)
+	return err == nil && strings.Contains(string(data), words)
 }
 
 func notEmpty(path string) bool {

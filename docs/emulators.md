@@ -848,9 +848,13 @@ remote catalog stays readable.
   the shaders of an older version it knows to look the same; armcade asks to prepare again, which is always right.
 - Preparing ([`games prepare`](cli.md#games-prepare)): the AppImage's own `--prepare <file>`, once per game. It
   finds the game by the `[<TITLE ID>]` in the file's name, so armcade asks for it first (`game_name_invalid`), and
-  refuses beside a running game, as the launcher would, with its code. Progress is read from
-  the packer's log (`~/.local/share/banananative/packer/prepare-<TITLE ID>.log`: its `progress <done> <total>
-  <what>` lines); output of the launcher before that log is its first-use setup, the `tools` step.
+  refuses beside a running game, as the launcher would, with its code: a process whose program is `usr/bin/nxhost`
+  (the one the hosts are links to) or a `usr/bin/nxhost_*`, of any build. Progress is read from the packer's log
+  (`~/.local/share/banananative/packer/prepare-<TITLE ID>.log`): `progress: <done>/<total>` while it reads the
+  game's files for their shaders (`extract`), then `progress <done> <total> <what>` (`shaders`), but for the `keep`
+  ones, which count the shaders taken from an older library. Output of the launcher before that log is its
+  first-use setup, the `tools` step; a download that setup could not make (`download.err`, or `download failed`
+  in its `setup.log`) is `download_failed`.
 - Environment of a prepare: the caller's without `DISPLAY` and `WAYLAND_DISPLAY`, since with no display the launcher
   shows no dialog and answers its own questions; `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders
   armcade then reads the pack and the log from.
