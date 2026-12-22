@@ -65,7 +65,8 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
 | Nintendo DS | [melonDS](https://melonds.kuribo64.net/) |
 | Nintendo 3DS | [Azahar RF](https://github.com/rfandango/azahar-rf), the Adreno-tuned build of [Azahar](https://azahar-emu.org/) |
-| Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden) |
+| Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden); `.nup` files, [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) |
+| Nintendo Switch 2 | [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative), `.nup` files, the games its build supports |
 | Xbox | [hakuX-lr](https://github.com/portare-ch/hakuX-lr), a libretro core, in RetroArch |
 | Xbox 360 | [Xenia Edge](https://github.com/has207/xenia-edge) |
 | NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |

@@ -19,6 +19,8 @@
     "$SETS/Luigi's Mansion (Europe).iso"
   ],
   "size": 1024,
+  "emulator": "dolphin",
+  "emulator_choice": "default",
   "problems": []
 }
 {
@@ -62,6 +64,8 @@
       "size": 1024
     }
   ],
+  "emulator": "dolphin",
+  "emulator_choice": "default",
   "problems": []
 }
 {
@@ -104,6 +108,8 @@
       "size": 1024
     }
   ],
+  "emulator": "dolphin",
+  "emulator_choice": "default",
   "problems": []
 }
 {

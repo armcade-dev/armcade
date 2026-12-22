@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -122,10 +123,18 @@ func newSystemsUseCmd(env *Env) *cobra.Command {
 	return cmd
 }
 
+// useForSystem records emulator id, and a frontend's core, as system's choice. One that does not read a format the
+// system's default reads is refused: it would run only some of the system's games, and the rest would not follow the
+// choice. Such an emulator still runs the files it reads, by default or as a game's own choice.
 func useForSystem(cmd *cobra.Command, env *Env, chosen choices.Store, system systems.ID, id, core string) error {
 	c, err := choiceFor(cmd.Context(), env, id, core, system)
 	if err != nil {
 		return err
+	}
+	if b, ok := chosen.Builds.Find(c.Emulator); ok {
+		if format, stranded := chosen.Builds.Stranded(b, system, env.Arch, chosen.Installed); stranded {
+			return check.SystemFormatUnsupported(system, format, env.Arch, b)
+		}
 	}
 	return chosen.UseForSystem(system, c)
 }

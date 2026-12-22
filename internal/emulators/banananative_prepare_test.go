@@ -1,0 +1,278 @@
+package emulators
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/armcade-dev/armcade/internal/errs"
+)
+
+// described is a bananaFixture with a game named as the AppImage wants and a host for it in the build.
+func described(t *testing.T) bananaFixture {
+	t.Helper()
+	f := newBananaFixture(t)
+	f.home.Data = filepath.Join(f.home.User, ".local", "share")
+	f.home.Config = filepath.Join(f.home.User, ".config")
+	f.game.Path = filepath.Join(t.TempDir(), "Wonder ["+wonderID+"][v0].nup")
+	f.host(wonderID, 0o700)
+	return f
+}
+
+func (f bananaFixture) request() PrepareRequest {
+	return PrepareRequest{Executable: f.exe, Game: f.game, Home: f.home,
+		Environ: []string{"PATH=/usr/bin", "DISPLAY=:0", "WAYLAND_DISPLAY=wayland-0", "HOME=/elsewhere", "APPDIR=/other"}}
+}
+
+// preparation is the fixture's game's, which the test wants described.
+func (f bananaFixture) preparation() Preparation {
+	f.t.Helper()
+	p, err := BananaNative{}.Preparation(f.request())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return p
+}
+
+func (f bananaFixture) packDir() string {
+	return filepath.Join(f.home.User, "Games", "BananaNative", "packs", wonderID)
+}
+
+func (f bananaFixture) packer(name string) string {
+	return filepath.Join(f.home.Data, "banananative", "packer", name)
+}
+
+func TestBananaNativeDescribesItsPreparation(t *testing.T) {
+	f := described(t)
+	p := f.preparation()
+	if want := []string{f.exe, "--prepare", f.game.Path}; !slices.Equal(p.Args, want) {
+		t.Errorf("args %q, want %q", p.Args, want)
+	}
+	// no display: the launcher would show dialogs; the folders armcade then reads the pack and the log from
+	wantEnv := []string{"PATH=/usr/bin", "APPDIR=" + filepath.Dir(f.exe), "APPIMAGE=" + f.exe, "HOME=" + f.home.User,
+		"XDG_CONFIG_HOME=" + f.home.Config, "XDG_DATA_HOME=" + f.home.Data}
+	if !slices.Equal(p.Env, wantEnv) {
+		t.Errorf("env %q, want %q", p.Env, wantEnv)
+	}
+	pack := f.packDir()
+	if want := (PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}); p.PrepareFiles != want {
+		t.Errorf("files %+v, want %+v", p.PrepareFiles, want)
+	}
+	if p.Log != f.packer("prepare-"+wonderID+".log") || p.Logged != PrepareStepCode || p.Unlogged != PrepareStepTools {
+		t.Errorf("log %s, steps %q and %q", p.Log, p.Logged, p.Unlogged)
+	}
+	if p.Room != 8<<30 || p.Home != f.home.User || p.Name != "Banana Native" {
+		t.Errorf("room %d in %s, name %q", p.Room, p.Home, p.Name)
+	}
+}
+
+// The AppImage refuses beside a game of any build: preparing needs the memory.
+func TestBananaNativePreparesBesideNoGameOfItsOwn(t *testing.T) {
+	p := described(t).preparation()
+	for exe, want := range map[string]bool{
+		"/emus/banana-native/v1/usr/bin/nxhost_0100000000010000": true,
+		"/tmp/.mount_BananaXYZ/usr/bin/nxhost_" + wonderID:       true,
+		"/usr/bin/nxhost_tool":                                   true,
+		"/emus/banana-native/v1/AppRun":                          false,
+		"/usr/bin/sh":                                            false,
+		"/emus/eden/v1/nxhost_0100000000010000":                  false,
+	} {
+		if got := p.Conflicts(exe); got != want {
+			t.Errorf("%s: conflicts %v, want %v", exe, got, want)
+		}
+	}
+}
+
+// The launcher names the pack by the ID in the file's name, so a file without it, or with another's, is refused.
+func TestAFileWithoutItsTitleIDInItsNameIsNotPrepared(t *testing.T) {
+	for _, name := range []string{"Wonder.nup", "Wonder [0100000000010000].nup", "Wonder [" + wonderID[:15] + "].nup"} {
+		f := described(t)
+		f.game.Path = filepath.Join(filepath.Dir(f.game.Path), name)
+		_, err := BananaNative{}.Preparation(f.request())
+		coded, _ := errors.AsType[*errs.Error](err)
+		if coded == nil || coded.Code != errs.CodeGameNameInvalid {
+			t.Fatalf("%s: got %v, want game_name_invalid", name, err)
+		}
+		if coded.Params["title_id"] != wonderID || coded.Params["path"] != f.game.Path {
+			t.Errorf("%s: params %v, want the title ID its name lacks and its path", name, coded.Params)
+		}
+	}
+}
+
+func TestAGameTheBuildHasNoHostForIsNotPrepared(t *testing.T) {
+	f := described(t)
+	if err := os.Remove(filepath.Join(filepath.Dir(f.exe), "usr", "bin", "nxhost_"+wonderID)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (BananaNative{}).Preparation(f.request()); errs.CodeOf(err) != errs.CodeGameUnsupported {
+		t.Errorf("got %v, want game_unsupported", err)
+	}
+}
+
+func TestAGameThatIsNotToldIsNotPrepared(t *testing.T) {
+	f := described(t)
+	f.game.Identity = ""
+	if _, err := (BananaNative{}).Preparation(f.request()); errs.CodeOf(err) != errs.CodeGameUnidentified {
+		t.Errorf("got %v, want game_unidentified", err)
+	}
+}
+
+// Lines of the released packer's log, in the order it writes them: no progress while the code is rewritten, a first
+// pass over the game's files whose count starts over, the pass that reads them all, then the translation.
+func TestBananaNativeReadsItsPackersLog(t *testing.T) {
+	type told struct {
+		at PrepareProgress
+		ok bool
+	}
+	none := told{}
+	at := func(step PrepareStep, fraction float64) told { return told{PrepareProgress{step, fraction}, true} }
+	tests := []struct {
+		name  string
+		lines []string
+		want  []told
+	}{
+		{"a packer that counts its code", []string{"stage: reading the game", "progress 0 1000 code",
+			"  main: rewriting main", "progress 500 1000 code", "progress 1 4 translate", "progress 4 4 translate"},
+			[]told{none, at(PrepareStepCode, 0), none, at(PrepareStepCode, 0.5), at(PrepareStepShaders, 0.25),
+				at(PrepareStepShaders, 1)}},
+		{"finding the shaders, then translating them", []string{"  main: rewriting main", "  main: done",
+			"stage: checking the shader library", "stage: looking for archives among 4 files", "progress: 3/4",
+			"stage: reading every file of the game (4)", "progress: 1/4", "progress: 4/4",
+			"stage: sorting the shaders found", "progress 0 8 translate", "progress 8 8 translate",
+			"stage: checking the shader library (8 shaders)"},
+			[]told{none, none, at(PrepareStepExtract, 0), none, none, at(PrepareStepExtract, 0),
+				at(PrepareStepExtract, 0.25), at(PrepareStepExtract, 1), none, at(PrepareStepShaders, 0),
+				at(PrepareStepShaders, 1), at(PrepareStepExtract, 1)}},
+		{"what is no count", []string{"progress", "progress: 1/0", "progress a b", "progress 1 0", "progressing 1 2",
+			"Traceback (most recent call last):", ""}, []told{none, none, none, none, none, none, none}},
+		{"a count past its ends", []string{"progress 9 4 translate", "progress -1 4 translate"},
+			[]told{at(PrepareStepShaders, 1), at(PrepareStepShaders, 0)}},
+	}
+	for _, tt := range tests {
+		read := described(t).preparation().Progress()
+		for i, line := range tt.lines {
+			got, ok := read(line)
+			if (told{got, ok}) != tt.want[i] {
+				t.Errorf("%s: %q: got %+v, %v; want %+v", tt.name, line, got, ok, tt.want[i])
+			}
+		}
+	}
+}
+
+// Each run reads its log from its start: what an earlier one read does not count.
+func TestEachRunReadsItsLogAnew(t *testing.T) {
+	p := described(t).preparation()
+	first := p.Progress()
+	first("stage: reading every file of the game (4)")
+	if _, ok := p.Progress()("progress: 1/4"); ok {
+		t.Error("a new run took a count of the pass the earlier one was in")
+	}
+}
+
+// result is how the fixture's preparation says a run ended.
+func (f bananaFixture) result(o PrepareOutcome) *errs.Error { return f.preparation().Result(o) }
+
+var errExit = errors.New("exit status 1")
+
+func TestAPreparedGameHasNoProblemLeft(t *testing.T) {
+	f := described(t)
+	f.prepare()
+	if err := f.result(PrepareOutcome{Logged: true}); err != nil {
+		t.Fatalf("got %+v", err)
+	}
+	problems, err := BananaNative{}.GameProblems(t.Context(), f.game, f.home, f.exe)
+	if err != nil || len(problems) != 0 {
+		t.Errorf("got %v, %v; want no problem", problems, err)
+	}
+	if got := (BananaNative{}).Prepared(f.home, f.game); got != f.packDir() {
+		t.Errorf("prepared in %s, want %s", got, f.packDir())
+	}
+}
+
+func TestALauncherThatLeavesNoPackFailed(t *testing.T) {
+	f := described(t)
+	if err := f.result(PrepareOutcome{}); err == nil || err.Code != errs.CodePrepareFailed {
+		t.Errorf("no pack: got %+v, want prepare_failed", err)
+	}
+	f.pack("title_id\t0100000000010000\n")
+	if err := f.result(PrepareOutcome{}); err == nil || err.Code != errs.CodePrepareFailed {
+		t.Errorf("another game's pack: got %+v, want prepare_failed", err)
+	}
+}
+
+// The launcher's own message leaves the progress out with grep -v '^progress': both kinds of count.
+func TestAFailedPrepareSaysWhereItsLogIsAndItsLastLines(t *testing.T) {
+	f := described(t)
+	log := f.packer("prepare-" + wonderID + ".log")
+	f.write(log, "stage: reading every file of the game (4)\nprogress: 1/4\nprogress 1 4 translate\nTraceback\n"+
+		"bad module main\nprogress: 2/4\n", 0o600)
+	err := f.result(PrepareOutcome{Exit: errExit, Logged: true, Stderr: "Preparing failed.\n"})
+	if err == nil || err.Code != errs.CodePrepareFailed {
+		t.Fatalf("got %+v, want prepare_failed", err)
+	}
+	if err.Params["log"] != log || err.Params["path"] != f.game.Path {
+		t.Errorf("params %v, want log %s and the game's path", err.Params, log)
+	}
+	want := "preparing " + f.game.Path + " failed: stage: reading every file of the game (4)\nTraceback\nbad module main"
+	if err.Message != want {
+		t.Errorf("message %q, want %q", err.Message, want)
+	}
+}
+
+func TestAFailureCarriesTheLastLinesOfALongLog(t *testing.T) {
+	f := described(t)
+	f.write(f.packer("prepare-"+wonderID+".log"), "1\n2\n3\n4\n5\n6\n7\n8\n", 0o600)
+	err := f.result(PrepareOutcome{Exit: errExit, Logged: true})
+	if !strings.HasSuffix(err.Message, "failed: 3\n4\n5\n6\n7\n8") {
+		t.Errorf("message %q, want the last six lines", err.Message)
+	}
+}
+
+// What the launcher refuses before its packer starts has no log: its own words are the detail.
+func TestAPrepareTheLauncherRefusesCarriesItsWords(t *testing.T) {
+	f := described(t)
+	err := f.result(PrepareOutcome{Exit: errExit, Stderr: "spirv-val (SPIRV-Tools) is missing\n"})
+	if err == nil || err.Code != errs.CodePrepareFailed {
+		t.Fatalf("got %+v, want prepare_failed", err)
+	}
+	if _, ok := err.Params["log"]; ok || !strings.HasSuffix(err.Message, "failed: spirv-val (SPIRV-Tools) is missing") {
+		t.Errorf("got %+v, want the launcher's words and no log", err)
+	}
+}
+
+// A launcher stopped from outside (the system short of memory) said nothing: how it ended is the detail.
+func TestALauncherThatSaidNothingFailedAsItEnded(t *testing.T) {
+	err := described(t).result(PrepareOutcome{Exit: errors.New("signal: terminated")})
+	if err == nil || err.Code != errs.CodePrepareFailed || !strings.HasSuffix(err.Message, "failed: signal: terminated") {
+		t.Errorf("got %+v, want prepare_failed with how it ended", err)
+	}
+}
+
+func TestAFirstUseDownloadThatFailsIsADownloadFailure(t *testing.T) {
+	f := described(t)
+	f.write(f.packer("download.err"), "curl: (6) Could not resolve host\n", 0o600)
+	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Could not download this version's source.\n"})
+	if err == nil || err.Code != errs.CodeDownloadFailed || err.Params["path"] != f.game.Path {
+		t.Errorf("got %+v, want download_failed of the game", err)
+	}
+}
+
+func TestAFirstUseSetupThatFailsSaysWhereItsLogIs(t *testing.T) {
+	f := described(t)
+	f.write(f.packer("setup.log"), "pip: no matching distribution\n", 0o600)
+	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Getting the pack tools failed.\n"})
+	if err == nil || err.Code != errs.CodePrepareFailed || err.Params["log"] != f.packer("setup.log") {
+		t.Errorf("got %+v, want prepare_failed with the setup's log", err)
+	}
+}
+
+// A packer started outside armcade (the AppImage's own picker) holds no lock of armcade's: the launcher refuses.
+func TestALauncherThatFindsAPackerRunningIsBusy(t *testing.T) {
+	err := described(t).result(PrepareOutcome{Exit: errExit, Stderr: "A game is already being prepared.\n"})
+	if err == nil || err.Code != errs.CodePrepareBusy {
+		t.Errorf("got %+v, want prepare_busy", err)
+	}
+}

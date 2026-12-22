@@ -135,6 +135,14 @@ What runs a game, the first that applies (`games show` says which in `emulator_c
 3. Without one (`ps2`, `nds`, `n3ds` on x86_64): a build armcade installed that runs it, by ID; else one installed
    outside armcade, the system's before a Flatpak, by ID; else the first available build that runs it, downloaded.
 
+Only an emulator that reads the game's file format counts, at every step: a system whose emulators differ in the
+containers they read (the Switch family) gives each file its `Format`, an adapter declares the ones it reads
+(`FormatReader`; none declared: all), and a choice or default that does not read the file is passed over. So a
+Switch `.nup` goes to Banana Native while Eden stays the system's default, and a file in a format no emulator on the
+device reads is `format_unsupported`. A system's choice must read every format its default reads (`systems use`
+refuses it otherwise, and one kept from before is ignored): it stands for the whole system, as `run --bios` and
+`systems list` take it.
+
 A program's active build: one armcade installed (a catalog default first, then by ID), else its system build, else
 its Flatpak. Installing armcade's build makes it the active one from then on; what was installed outside armcade
 runs only until then, nothing downloaded.
@@ -314,7 +322,7 @@ at it when the setting changes:
 | Eden | `[UI] Paths\external_content_dirs` in `qt-config.ini`, as its only entry (Armcade owns the list). Eden scans it, subfolders included, when it boots a game (validated with updates on x86_64) |
 
 `games show` gives as `extras` only the updates and DLC found next to their game; the ones in `updates.dir` are
-the emulator's business.
+the emulator's business. An emulator without `updates.dir` loads none, so a game it runs has no extras.
 
 ## Sources and versions
 
@@ -823,6 +831,37 @@ remote catalog stays readable.
   NAND are at the same paths in its own Home, `~/.var/app/dev.eden_emu.eden/config` and `data`.
   Games are identified with the first `prod.keys` found: armcade's Home's, then each Eden build's.
 - No RetroAchievements (no Switch sets).
+
+### Banana Native (Switch, Switch 2)
+
+- Not an emulator: the game's own ARM64 code runs on the device's CPU, so it is aarch64 only. Source: Forgejo
+  releases of `endSly/BananaNative-AppImage` at `git.eden-emu.dev`, a community AppImage of upstream's Linux host.
+- Games: NUP files alone (`Formats`), told by content, of `switch` and `switch2`; no keys or firmware. It is
+  `switch2`'s default on aarch64, and takes the Switch's `.nup` files by their format, Eden keeping the rest.
+- A build runs only the games it has a host for, `usr/bin/nxhost_<TITLE ID>` in its files: without one the game is
+  `game_unsupported`, told only once the build is installed.
+- Packs: a game runs from a pack made on the device, `~/Games/BananaNative/packs/<TITLE ID>/`, the one place armcade
+  looks. A game is prepared when that folder's `pack.tsv`, which the packer writes last, names its title ID
+  (`title_id`), a version of the game no older than the file's (`version`) and the shaders the installed build
+  plays (the `v-<version>` of `shaders` against the `chain` of the AppImage's `usr/share/banananative/source`); else
+  `game_not_prepared`: an updated game or an updated build needs its packs made again. The AppImage's launcher keeps
+  the shaders of an older version it knows to look the same; armcade asks to prepare again, which is always right.
+- Preparing ([`games prepare`](cli.md#games-prepare)): the AppImage's own `--prepare <file>`, once per game. It
+  finds the game by the `[<TITLE ID>]` in the file's name, so armcade asks for it first (`game_name_invalid`), and
+  refuses beside a running game, as the launcher would, with its code. Progress is read from
+  the packer's log (`~/.local/share/banananative/packer/prepare-<TITLE ID>.log`: its `progress <done> <total>
+  <what>` lines); output of the launcher before that log is its first-use setup, the `tools` step.
+- Environment of a prepare: the caller's without `DISPLAY` and `WAYLAND_DISPLAY`, since with no display the launcher
+  shows no dialog and answers its own questions; `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders
+  armcade then reads the pack and the log from.
+- Stopping: the launcher starts the packer with `setsid`, and the packer each of its rewriters in a session of its
+  own, so stopping the launcher's process group reaches neither. Armcade runs the launcher in a group
+  ([architecture](architecture.md#prepare)) and stops the group when the launcher ends, however it does (SIGTERM,
+  SIGKILL after 5 s), then removes `<pack>.new`. The launcher replaces a pack by moving it to `<pack>.old` first:
+  stopped between its two moves, armcade moves it back. A process of the group killed for lack of memory stops the
+  whole group (systemd's default for a scope): `prepare_failed`.
+- The launcher's own refusals are told before it runs where armcade can (a game running: `game_running`) and read
+  from its words where it cannot: a packer started outside armcade, from the AppImage's picker, is `prepare_busy`.
 
 ### Xenia Edge (Xbox 360)
 

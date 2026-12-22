@@ -9,6 +9,7 @@
       "switch"
     ],
     "installed": true,
+    "openable": true,
     "current": {
       "version": "v1",
       "installed_at": "$TIME",

@@ -42,6 +42,10 @@
     ],
     "emulator": "dolphin",
     "emulator_choice": "default",
+    "emulators": [
+      "dolphin",
+      "dolphin-dev"
+    ],
     "extras": [],
     "problems": [
       {

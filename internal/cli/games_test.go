@@ -419,10 +419,12 @@ func TestGamesListIsByNameUnlessLong(t *testing.T) {
 		files[0] != filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp") || size <= 0 {
 		t.Errorf("--long: got %v", long[0])
 	}
-	for _, key := range []string{"emulator", "emulator_choice", "own"} {
-		if long[0][key] != nil {
-			t.Errorf("--long gives %s: that is games show's, or a game's own choices", key)
-		}
+	if string(long[0]["emulator"]) != `"eden"` || string(long[0]["emulator_choice"]) != `"default"` {
+		t.Errorf("--long: got emulator %s (%s), want eden (default), as games show", long[0]["emulator"],
+			long[0]["emulator_choice"])
+	}
+	if long[0]["own"] != nil {
+		t.Errorf("--long gives own for a game without choices of its own")
 	}
 	if string(long[0]["problems"]) != "[]" {
 		t.Errorf("--long: got problems %s, want []: the system's are doctor's", long[0]["problems"])
@@ -508,8 +510,8 @@ func TestAnnotateReportsASystemWithoutAnEmulator(t *testing.T) {
 	dir := t.TempDir()
 	chosen := choices.Store{Games: dir, Systems: dir, Builds: emulators.NewBuilds(catalog.Catalog{}, emulators.Finder{}),
 		Arch: platform.Current()}
-	out, err := annotate(games.Game{Path: "/roms/Patapon.iso", System: systems.PSPID}, testEnv(testDirs(t)).checker(),
-		chosen)
+	game := systems.File{Path: "/roms/Patapon.iso", System: systems.PSPID, Kind: systems.KindGame}
+	out, err := annotate(t.Context(), games.Of(game, systems.All()), testEnv(testDirs(t)).checker(), chosen)
 	if err != nil || out.Emulator != "" || len(out.Problems) != 1 || out.Problems[0].Code != errs.CodeEmulatorUnsupported ||
 		out.Problems[0].Params["system"] != systems.PSPID {
 		t.Errorf("got %+v, %v; want emulator_unsupported for psp", out, err)

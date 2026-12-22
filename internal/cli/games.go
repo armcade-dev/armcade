@@ -23,9 +23,9 @@ import (
 )
 
 func newGamesCmd(env *Env) *cobra.Command {
-	return newGroupCmd("games", "Recognise games, inspect them, choose what runs them, and copy, move or remove them",
-		newGamesListCmd(env), newGamesShowCmd(env), logged(newGamesUseCmd(env)), logged(newGamesCopyCmd(env)),
-		logged(newGamesMoveCmd(env)), logged(newGamesRemoveCmd(env)))
+	return newGroupCmd("games", "Recognise games, inspect them, choose what runs them, prepare them, and copy, move or remove them",
+		newGamesListCmd(env), newGamesShowCmd(env), logged(newGamesUseCmd(env)), logged(newGamesPrepareCmd(env)),
+		logged(newGamesCopyCmd(env)), logged(newGamesMoveCmd(env)), logged(newGamesRemoveCmd(env)))
 }
 
 // groupDiscsHelp says what --group-discs does to a listing.
@@ -71,12 +71,12 @@ func newGamesListCmd(env *Env) *cobra.Command {
 				return env.stream(cmd.Context(), []string{"TITLE", "SYSTEMS", "KIND", "PATH"},
 					candidateItems(games.Candidates(args, opts), systems.ID(system)), "no games found")
 			}
-			own, err := newOwnership(cmd.Context(), env)
+			l, err := newListing(cmd.Context(), env)
 			if err != nil {
 				return err
 			}
 			return env.stream(cmd.Context(), []string{"TITLE", "SYSTEM", "KIND", "SIZE", "PATH"},
-				gameItems(games.List(args, opts), systems.ID(system), own), "no games found")
+				gameItems(cmd.Context(), games.List(args, opts), systems.ID(system), l), "no games found")
 		},
 	}
 	cmd.Flags().BoolVar(&recursive, "recursive", true, "include subfolders")
@@ -114,18 +114,23 @@ func candidateItems(listed iter.Seq[games.Listed[games.Candidate]], system syste
 	}
 }
 
-// gameItem is an item of games list --long: a game, update or DLC, what stops it from running whatever runs it
-// (its system's problems are doctor's), and whether a game has its own emulator or settings.
+// gameItem is an item of games list --long: a game, update or DLC, what stops it alone from running (what stops
+// every game of its emulator is doctor's), and whether a game has its own emulator or settings. A game also says
+// what runs it on this device and why, as games show does: its file's format may take it to another emulator than
+// its system's.
 type gameItem struct {
 	games.Game
-	Problems []*errs.Error `json:"problems"`
-	Own      bool          `json:"own,omitempty"`
+	Emulator       string         `json:"emulator,omitempty"`
+	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
+	Problems       []*errs.Error  `json:"problems"`
+	Own            bool           `json:"own,omitempty"`
 }
 
 // gameItems are the items of games list --long, of system alone when one is given; a file not recognised (--all)
 // or a path given that cannot be read comes all the same. Each game is checked on every core, in order, as it
 // reads the file again (a PS3 ISO's disc key) and its settings; an error ends the stream.
-func gameItems(listed iter.Seq[games.Listed[games.Game]], system systems.ID, own ownership) iter.Seq2[any, []string] {
+func gameItems(ctx context.Context, listed iter.Seq[games.Listed[games.Game]], system systems.ID,
+	l listing) iter.Seq2[any, []string] {
 	type item struct {
 		v   any
 		row []string
@@ -137,17 +142,17 @@ func gameItems(listed iter.Seq[games.Listed[games.Game]], system systems.ID, own
 			}
 		}
 	}
-	items := games.Ordered(filtered, func(l games.Listed[games.Game]) item {
-		if sk := l.Skipped; sk != nil {
+	items := games.Ordered(filtered, func(found games.Listed[games.Game]) item {
+		if sk := found.Skipped; sk != nil {
 			return item{sk, []string{"", string(sk.Reason), "", "", sk.Path}}
 		}
-		g := l.Found
-		owned, err := own.of(g)
+		g := found.Found
+		it, err := l.of(ctx, g)
 		if err != nil {
 			return item{v: err}
 		}
 		row := []string{g.Title, string(g.System), string(g.Kind), strconv.FormatInt(g.Size, 10), g.Path}
-		return item{gameItem{g, append([]*errs.Error{}, check.Game(g.System, g.Path)...), owned}, row}
+		return item{it, row}
 	})
 	return func(yield func(any, []string) bool) {
 		for it := range items {
@@ -158,55 +163,63 @@ func gameItems(listed iter.Seq[games.Listed[games.Game]], system systems.ID, own
 	}
 }
 
-// ownership tells whether a game has its own emulator choice or settings, from what is read once per listing.
-type ownership struct {
+// listing tells of each game of a listing what stops it alone and whether it has its own emulator choice or
+// settings, from what is read once per listing. Its games are asked for from several goroutines.
+type listing struct {
 	homeOf  func(emulators.Build) emulators.Home
-	choice  func(path string, system systems.ID) (bool, error)
-	systems map[systems.ID]choices.Pick // what runs each system's games without a choice of their own
+	pick    func(systems.File) (choices.Pick, bool, error)
+	checker *check.Checker
 }
 
-// newOwnership reads the choices once, for a listing.
-func newOwnership(ctx context.Context, env *Env) (ownership, error) {
+// newListing reads the choices once, for a listing.
+func newListing(ctx context.Context, env *Env) (listing, error) {
 	builds, err := env.builds(ctx)
 	if err != nil {
-		return ownership{}, err
+		return listing{}, err
 	}
 	chosen, err := env.choices(builds)
 	if err != nil {
-		return ownership{}, err
+		return listing{}, err
 	}
-	o := ownership{homeOf: env.homeOf, systems: map[systems.ID]choices.Pick{}}
-	if o.choice, err = chosen.OwnChoice(); err != nil {
-		return ownership{}, err
+	l := listing{homeOf: env.homeOf, checker: env.checker()}
+	if l.pick, err = chosen.Picker(); err != nil {
+		return listing{}, err
 	}
-	for _, s := range env.systems() {
-		p, ok, err := chosen.SystemPick(s.ID())
-		if err != nil {
-			return ownership{}, err
-		}
-		if ok {
-			o.systems[s.ID()] = p
-		}
-	}
-	return o, nil
+	return l, nil
 }
 
-// of reports whether g, a game (not an update or DLC), has its own emulator choice, or its own settings in the
-// config of the build its system runs it with; a game without identity can have none.
-func (o ownership) of(g games.Game) (bool, error) {
+// of returns g as a listing's item: what stops g alone from running (check.Checker.GameOnly, or UnrunnableOnly for
+// one nothing runs: a game's page gives the same and adds what stops every game of its emulator), what runs it when
+// it is a game, and whether it has its own emulator choice or settings (own). Only a game (not an update or DLC)
+// with an identity can have settings.
+func (l listing) of(ctx context.Context, g games.Game) (gameItem, error) {
+	it := gameItem{Game: g}
+	p, ok, err := l.pick(g.File)
+	if err != nil {
+		return gameItem{}, err
+	}
+	if !ok {
+		it.Problems = l.checker.UnrunnableOnly(g.File)
+		return it, nil
+	}
+	if it.Problems, err = l.checker.GameOnly(ctx, p.Build, g.File); err != nil {
+		return gameItem{}, err
+	}
 	if g.Kind != systems.KindGame {
-		return false, nil
+		return it, nil
 	}
-	if own, err := o.choice(g.Path, g.System); own || err != nil {
-		return own, err
-	}
-	p, ok := o.systems[g.System]
-	if !ok || g.Identity == "" {
-		return false, nil
+	it.Emulator, it.EmulatorChoice = p.Build.ID, p.Source
+	switch {
+	case p.Source == choices.SourceGame:
+		it.Own = true
+		return it, nil
+	case g.Identity == "":
+		return it, nil
 	}
 	t := config.GameTarget(p.Build.Emulator.ID(), g.Identity)
 	t.System = g.System
-	return settings.Own(o.homeOf(p.Build), t)
+	it.Own, err = settings.Own(l.homeOf(p.Build), t)
+	return it, err
 }
 
 // parseKinds reads --kind: kinds separated by commas, each game, update or dlc; none for "".
@@ -227,25 +240,26 @@ func parseKinds(s string) ([]systems.Kind, error) {
 	return kinds, nil
 }
 
-// annotate returns what games show says of game: the emulator chosen for it and what stops it from running. A
-// system with no emulator on the device is a problem, so the game never reads as ready.
-func annotate(game games.Game, checker *check.Checker, chosen choices.Store) (gameShowOutput, error) {
-	out := gameShowOutput{Game: game, Problems: append([]*errs.Error{}, check.Game(game.System, game.Path)...),
-		Settings: []config.Value{}}
-	pick, ok, err := chosen.Pick(game.Path, game.System)
+// annotate returns what games show says of game: the emulator chosen for it and everything that stops it from
+// running (check.Checker.Game). No emulator for it on the device is a problem, so the game never reads as ready.
+func annotate(ctx context.Context, game games.Game, checker *check.Checker, chosen choices.Store) (gameShowOutput, error) {
+	out := gameShowOutput{Game: game, Settings: []config.Value{}, Emulators: []string{}}
+	for _, b := range chosen.Builds.Available(chosen.Arch) {
+		if b.Runs(game.File.System) && b.Reads(game.File.Format) {
+			out.Emulators = append(out.Emulators, b.ID)
+		}
+	}
+	pick, ok, err := chosen.Pick(game.File)
 	if err != nil {
 		return gameShowOutput{}, err
 	}
 	if !ok {
-		out.Problems = append(out.Problems, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": game.System},
-			"no emulator runs "+string(game.System)+" games on this device"))
+		out.Problems = checker.Unrunnable(game.File)
 		return out, nil
 	}
-	problems, err := checker.Pick(pick.Build, pick.Core)
-	if err != nil {
+	if out.Problems, err = checker.Game(ctx, pick.Build, pick.Core, game.File); err != nil {
 		return gameShowOutput{}, err
 	}
-	out.Problems = append(problems, out.Problems...)
 	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
 	out.Core, out.CoreChoice = pick.Core, pick.CoreSource
 	return out, nil
@@ -307,7 +321,7 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			pick, _, err := chosen.Pick(game.Path, game.System)
+			pick, _, err := chosen.Pick(game)
 			if err != nil {
 				return err
 			}
@@ -341,6 +355,9 @@ func useForGame(ctx context.Context, env *Env, chosen choices.Store, game system
 	c, err := choiceFor(ctx, env, emulator, core, game.System)
 	if err != nil {
 		return err
+	}
+	if b, ok := chosen.Builds.Find(c.Emulator); ok && !b.Reads(game.Format) {
+		return check.FormatUnsupported(game, env.Arch, &b)
 	}
 	return chosen.UseForGame(game.Path, c)
 }
@@ -378,9 +395,11 @@ type gameShowOutput struct {
 	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
 	Core           string         `json:"core,omitempty"`            // the core a frontend loads
 	CoreChoice     choices.Source `json:"core_choice,omitempty"`     // game, system or default
-	Extras         []string       `json:"extras"`                    // its updates and DLC in its folder
-	Problems       []*errs.Error  `json:"problems"`
-	Settings       []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
+	// Emulators are the builds that can run the game on this device: those games use takes for it.
+	Emulators []string       `json:"emulators"`
+	Extras    []string       `json:"extras"` // its updates and DLC in its folder
+	Problems  []*errs.Error  `json:"problems"`
+	Settings  []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
 }
 
 func (o gameShowOutput) String() string {
@@ -431,12 +450,13 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out, err := annotate(g, env.checker(), chosen)
+			out, err := annotate(cmd.Context(), g, env.checker(), chosen)
 			if err != nil {
 				return err
 			}
-			out.Extras = extras(env, g)
+			out.Extras = []string{}
 			if b, ok := builds.Find(out.Emulator); ok {
+				out.Extras = extras(env, g, b)
 				if out.Settings, err = gameSettings(env, b, out.Identity, out.System); err != nil {
 					return err
 				}
@@ -446,11 +466,12 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 	}
 }
 
-// extras returns the updates and DLC of g in its folder. A game whose system has updates and DLC as files has its
-// folder listed to find them next to it; any other game is read alone, without opening the rest of its folder.
-func extras(env *Env, g games.Game) []string {
+// extras returns the updates and DLC of g in its folder, for b, the build that runs it. A game whose system has
+// updates and DLC as files, run by an emulator that loads them (emulators.Build.LoadsExtras), has its folder listed
+// to find them next to it; any other game is read alone, without opening the rest of its folder.
+func extras(env *Env, g games.Game, b emulators.Build) []string {
 	found := []string{}
-	if !systems.HasExtras(g.System) || g.Identity == "" {
+	if !systems.HasExtras(g.System) || !b.LoadsExtras() || g.Identity == "" {
 		return found
 	}
 	opts := games.Options{Systems: env.systems(), Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC}}

@@ -1,0 +1,294 @@
+package run
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/proc"
+)
+
+// Executor executes the preparation of a game that an emulator's adapter describes (emulators.GamePreparer): it
+// holds what that depends on, so tests can replace the operating system's part.
+type Executor struct {
+	Start   func(proc.Group, *exec.Cmd) error // proc.Start
+	Stop    func(name string) error           // proc.Stop
+	Active  func(name string) (bool, error)   // proc.Active
+	Running func(match func(exe string) bool) bool
+	// Free returns the bytes free on the file system of a folder, there or not; nil skips the check for room.
+	Free func(dir string) (uint64, error)
+}
+
+// NewExecutor returns the executor of this process: groups and processes as the operating system has them.
+func NewExecutor(free func(dir string) (uint64, error)) Executor {
+	return Executor{Start: proc.Start, Stop: proc.Stop, Active: proc.Active, Running: proc.Running, Free: free}
+}
+
+// prepareLogEvery is how often a preparation's log is read for its progress.
+const prepareLogEvery = 250 * time.Millisecond
+
+// Prepare executes p in group, reporting its progress: each step and fraction once, and never a step before the
+// one reported. It returns p.Result's error; when ctx is done it stops the group and returns cancelled. Whatever
+// way it ends, nothing of the group is left running, and unless the game is prepared, nothing half made
+// (Tidy).
+//
+// The group is why: an emulator's tool starts programs that leave its session and outlive it, and would go on for
+// minutes holding the memory. Stopping the group on every way out reaches them all, and closes what they inherited.
+func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Preparation,
+	report func(emulators.PrepareProgress)) error {
+	if p.Conflicts != nil && x.Running(p.Conflicts) {
+		return gameRunning(p)
+	}
+	if x.Free != nil {
+		free, err := x.Free(p.Output)
+		if err != nil {
+			return err
+		}
+		if free < uint64(p.Room) {
+			return errs.New(errs.CodeDiskLow, errs.Params{"path": p.Home, "free": free, "needed": p.Room},
+				fmt.Sprintf("%d MB free in %s, preparing a game needs %d MB", free>>20, p.Home, p.Room>>20))
+		}
+	}
+	if ctx.Err() != nil {
+		return cancelled()
+	}
+	// An earlier run's log goes: from here on, a log there is this run's.
+	if err := os.Remove(p.Log); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	// Pipes of our own, not exec's: Wait must return when the tool ends, whoever still holds them.
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = outR.Close() }()
+	errR, errW, err := os.Pipe()
+	if err != nil {
+		_ = outW.Close()
+		return err
+	}
+	defer func() { _ = errR.Close() }()
+	cmd := exec.Command(p.Args[0], p.Args[1:]...)
+	cmd.Env, cmd.Stdout, cmd.Stderr = p.Env, outW, errW
+	err = x.Start(group, cmd)
+	_, _ = outW.Close(), errW.Close()
+	switch {
+	case errors.Is(err, proc.ErrRunning): // started since the caller looked
+		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared")
+	case errors.Is(err, proc.ErrUnavailable):
+		return errs.New(errs.CodeExecFailed, errs.Params{"errno": 0},
+			"cannot start "+p.Name+" in a group of its own, which preparing a game needs: "+err.Error())
+	case err != nil:
+		return errs.New(errs.CodeExecFailed, errs.Params{"errno": errno(err)}, "cannot start "+p.Name+": "+err.Error())
+	}
+	printed, outDone := make(chan struct{}, 1), make(chan struct{})
+	go func() { // what it prints is not read, only that it does
+		defer close(outDone)
+		lines := bufio.NewReader(outR)
+		for {
+			if _, err := lines.ReadString('\n'); err != nil {
+				return
+			}
+			select {
+			case printed <- struct{}{}:
+			default:
+			}
+		}
+	}()
+	var stderr lastBytes
+	errDone := make(chan struct{})
+	go func() {
+		defer close(errDone)
+		_, _ = io.Copy(&stderr, errR)
+	}()
+	var ended error // how the tool ended, once exited is closed
+	exited := make(chan struct{})
+	go func() {
+		ended = cmd.Wait()
+		close(exited)
+	}()
+	following := following{p: p, log: logTail{path: p.Log}, line: p.Progress(), report: report}
+	tick := time.NewTicker(prepareLogEvery)
+	defer tick.Stop()
+	stopped := false // by a cancel
+	for running := true; running; {
+		select {
+		case <-ctx.Done():
+			stopped, running = true, false
+		case <-printed:
+			following.printed()
+		case <-tick.C:
+			following.read()
+		case <-exited:
+			running = false
+		}
+	}
+	// Every way out: nothing of the group goes on, so the pipes end by themselves.
+	if err := x.Stop(group.Name); err != nil {
+		_, _ = outR.Close(), errR.Close() // what could not be stopped may hold them for good
+		<-outDone
+		<-errDone
+		return err
+	}
+	<-exited
+	<-outDone
+	<-errDone
+	if stopped || (ended != nil && ctx.Err() != nil) { // the signal that cancels may reach the tool first
+		Tidy(p.PrepareFiles)
+		return cancelled()
+	}
+	select {
+	case <-printed:
+		following.printed()
+	default:
+		following.read()
+	}
+	outcome := emulators.PrepareOutcome{Exit: ended, Logged: following.logged, Printed: following.unlogged,
+		Stderr: stderr.String()}
+	// What the tool refuses is checked again, as it may have come up since.
+	if ended != nil && !outcome.Logged && p.Conflicts != nil && x.Running(p.Conflicts) {
+		return gameRunning(p)
+	}
+	if failure := p.Result(outcome); failure != nil {
+		Tidy(p.PrepareFiles)
+		return failure
+	}
+	return nil
+}
+
+// Reclaim ends what a preparation left behind when the armcade executing it died: the group it ran in, still
+// going with nobody waiting for it, and the files it had half made (left, as that armcade noted them; the zero
+// value for none). The caller holds the lock that says no armcade prepares now.
+func (x Executor) Reclaim(group string, left emulators.PrepareFiles) error {
+	if active, err := x.Active(group); err == nil && active { // an error: no groups here, so none to stop
+		if err := x.Stop(group); err != nil {
+			return err
+		}
+	}
+	Tidy(left)
+	return nil
+}
+
+// Tidy leaves the files of a preparation that did not finish as they were before it: what it was writing is
+// removed, and what it had set aside to replace, when the tool stopped between moving that away and moving the new
+// in, is put back. Best effort: the next preparation of the game removes its leftovers too.
+func Tidy(f emulators.PrepareFiles) {
+	if f.Output != "" {
+		_ = os.RemoveAll(f.Output)
+	}
+	if f.Final == "" || f.Aside == "" {
+		return
+	}
+	if _, err := os.Lstat(f.Final); errors.Is(err, fs.ErrNotExist) {
+		_ = os.Rename(f.Aside, f.Final) // nothing set aside: nothing to put back
+	}
+}
+
+func cancelled() *errs.Error { return errs.New(errs.CodeCancelled, nil, "cancelled") }
+
+func gameRunning(p emulators.Preparation) *errs.Error {
+	return errs.New(errs.CodeGameRunning, nil, "a "+p.Name+" game is running: close it first, preparing needs the memory")
+}
+
+// following turns what a preparation's tool writes into the progress reported.
+type following struct {
+	p      emulators.Preparation
+	log    logTail
+	line   func(string) (emulators.PrepareProgress, bool)
+	report func(emulators.PrepareProgress)
+	last   emulators.PrepareProgress
+	// logged: the tool wrote its log. unlogged: it printed before that.
+	logged, unlogged bool
+}
+
+// printed takes note that the tool printed a line: before its log starts, that is a step of its own.
+func (f *following) printed() {
+	if f.read(); !f.logged && f.p.Unlogged != "" {
+		f.unlogged = true
+		f.progress(emulators.PrepareProgress{Step: f.p.Unlogged})
+	}
+}
+
+// read reports what the log says since the last time.
+func (f *following) read() {
+	lines, there := f.log.next()
+	if there && !f.logged {
+		f.logged = true
+		f.progress(emulators.PrepareProgress{Step: f.p.Logged})
+	}
+	for _, line := range lines {
+		if at, ok := f.line(line); ok {
+			f.progress(at)
+		}
+	}
+}
+
+// progress reports a step and its fraction, once each, and never a step before the one reported.
+func (f *following) progress(at emulators.PrepareProgress) {
+	if at == f.last || at.Step.Before(f.last.Step) {
+		return
+	}
+	f.last = at
+	if f.report != nil {
+		f.report(at)
+	}
+}
+
+// lastBytes keeps the end of what is written to it: a tool's messages are short, its output may not be.
+type lastBytes struct{ data []byte }
+
+const lastBytesSize = 4 << 10
+
+func (l *lastBytes) Write(b []byte) (int, error) {
+	l.data = append(l.data, b...)
+	if len(l.data) > lastBytesSize {
+		l.data = l.data[len(l.data)-lastBytesSize:]
+	}
+	return len(b), nil
+}
+
+func (l *lastBytes) String() string { return string(l.data) }
+
+// logTail reads a log another process writes, as it grows. It only reads.
+type logTail struct {
+	path   string
+	offset int64
+	rest   string // a last line still without its end
+}
+
+// next returns the whole lines written since the last call, and whether the file is there.
+func (t *logTail) next() (lines []string, there bool) {
+	f, err := os.Open(t.path)
+	if err != nil {
+		return nil, false
+	}
+	defer func() { _ = f.Close() }() // read only
+	info, err := f.Stat()
+	if err != nil {
+		return nil, true
+	}
+	if info.Size() < t.offset { // the writer started it over
+		t.offset, t.rest = 0, ""
+	}
+	data, err := io.ReadAll(io.NewSectionReader(f, t.offset, info.Size()-t.offset))
+	if err != nil {
+		return nil, true
+	}
+	t.offset += int64(len(data))
+	text := t.rest + string(data)
+	end := strings.LastIndexByte(text, '\n') + 1
+	t.rest = text[end:]
+	if end == 0 {
+		return nil, true
+	}
+	return strings.Split(strings.TrimSuffix(text[:end], "\n"), "\n"), true
+}

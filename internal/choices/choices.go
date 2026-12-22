@@ -1,7 +1,9 @@
 // Package choices stores which emulator runs a game, and for a frontend (RetroArch) with which core, when the user
 // chose one: for the game itself, or for its whole system. One small file per choice under ~/.config/armcade:
 // games/<path>.json, named after the game's path (dashes doubled, slashes made dashes), and systems/<system>.json.
-// Without either, the system's default build runs the game (emulators.Builds.Default).
+// Without either, the default build runs the game (emulators.Builds.DefaultFor). A build that does not read the
+// game's file format (emulators.Build.Reads) is passed over at each step, and a system's choice never is one that
+// would leave to another emulator a format its default reads (emulators.Builds.Stranded).
 package choices
 
 import (
@@ -9,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/paths"
@@ -63,48 +66,131 @@ func (s Store) systemFile(system systems.ID) string {
 	return filepath.Join(s.Systems, string(system)+".json")
 }
 
-// Pick returns what runs the game at path, of system: its own choice, else its system's. A choice that no longer
-// fits (its emulator is gone, not built for the device, or does not run the system) is skipped. A frontend's core
-// is the game's own, else its system's when the system runs on the same frontend, else the system's default core.
-func (s Store) Pick(path string, system systems.ID) (Pick, bool, error) {
-	p, ok, err := s.read(s.gameFile(path), system, SourceGame)
+// Pick returns what runs game: its own choice, else its system's, else the default: the first whose build reads the
+// file's format. A choice that no longer fits (its emulator is gone, not built for the device, or does not run the
+// system) is skipped. A frontend's core is the game's own, else its system's when the system runs on the same
+// frontend, else the system's default core.
+func (s Store) Pick(game systems.File) (Pick, bool, error) {
+	sys, sysOK, err := s.systemPick(game)
 	if err != nil {
 		return Pick{}, false, err
 	}
-	sys, sysOK, err := s.SystemPick(system)
-	if err != nil || !ok {
+	return s.ownOr(game, sys, sysOK)
+}
+
+// ownOr returns game's own choice, else sys (sysOK: there is one), what runs it without one.
+func (s Store) ownOr(game systems.File, sys Pick, sysOK bool) (Pick, bool, error) {
+	p, ok, err := s.read(s.gameFile(game.Path), game.System, SourceGame)
+	if err != nil || !ok || !p.Build.Reads(game.Format) {
 		return sys, sysOK, err
 	}
 	if p.Core == "" && p.Build.LoadsCores() {
 		if sysOK && sys.Build.Emulator.ID() == p.Build.Emulator.ID() { // any build of the same frontend
 			p.Core, p.CoreSource = sys.Core, sys.CoreSource
 		} else {
-			p.Core, p.CoreSource = defaultCore(p.Build, system)
+			p.Core, p.CoreSource = defaultCore(p.Build, game.System)
 		}
 	}
 	return p, true, nil
 }
 
-// PickFor returns what runs a game, as a function of the game file.
-func (s Store) PickFor() func(systems.File) (Pick, bool, error) {
-	return func(g systems.File) (Pick, bool, error) { return s.Pick(g.Path, g.System) }
+// Picker returns Pick as a function for a listing, which asks for every file it walks: the folder of the games'
+// choices is read once, a game's choice only when it has one, and what runs the rest once per system and format, all
+// it depends on. The function may be called from several goroutines.
+func (s Store) Picker() (func(game systems.File) (Pick, bool, error), error) {
+	entries, err := os.ReadDir(s.Games)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	chosen := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		chosen[e.Name()] = true
+	}
+	type kind struct {
+		system systems.ID
+		format systems.Format
+	}
+	type found struct {
+		pick Pick
+		ok   bool
+	}
+	var mu sync.Mutex
+	rest := map[kind]found{}
+	withoutChoice := func(game systems.File) (found, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		k := kind{game.System, game.Format}
+		sys, known := rest[k]
+		if !known {
+			var err error
+			if sys.pick, sys.ok, err = s.systemPick(game); err != nil {
+				return found{}, err
+			}
+			rest[k] = sys
+		}
+		return sys, nil
+	}
+	return func(game systems.File) (Pick, bool, error) {
+		sys, err := withoutChoice(game)
+		if err != nil {
+			return Pick{}, false, err
+		}
+		if !chosen[filepath.Base(s.gameFile(game.Path))] {
+			return sys.pick, sys.ok, nil
+		}
+		return s.ownOr(game, sys.pick, sys.ok)
+	}, nil
 }
 
-// SystemPick returns what runs games of system that have no choice of their own: its choice, else the default; a
-// frontend's core is the system's choice, else its default.
+// SystemPick returns what runs games of system when no game in particular is meant (a BIOS, a listing of systems):
+// its choice, else the default (emulators.Builds.Default); a frontend's core is the system's choice, else its
+// default.
 func (s Store) SystemPick(system systems.ID) (Pick, bool, error) {
-	p, ok, err := s.read(s.systemFile(system), system, SourceSystem)
+	p, ok, err := s.systemChoice(system)
 	if err != nil {
 		return Pick{}, false, err
 	}
 	if !ok {
+		p = Pick{Source: SourceDefault}
 		p.Build, ok = s.Builds.Default(system, s.Arch, s.Installed)
-		p.Source = SourceDefault
 	}
+	return withCore(p, ok, system), ok, nil
+}
+
+// systemPick returns what runs game without a choice of its own: its system's choice when that build reads the
+// file's format, else the default that does.
+func (s Store) systemPick(game systems.File) (Pick, bool, error) {
+	p, ok, err := s.systemChoice(game.System)
+	if err != nil {
+		return Pick{}, false, err
+	}
+	if !ok || !p.Build.Reads(game.Format) {
+		p = Pick{Source: SourceDefault}
+		p.Build, ok = s.Builds.DefaultFor(game, s.Arch, s.Installed)
+	}
+	return withCore(p, ok, game.System), ok, nil
+}
+
+// systemChoice returns the choice kept for system when it still fits it and, for a system whose files come in
+// several formats, reads every one its default does: a choice for the whole system leaves none of those to another
+// emulator.
+func (s Store) systemChoice(system systems.ID) (Pick, bool, error) {
+	p, ok, err := s.read(s.systemFile(system), system, SourceSystem)
+	if err != nil || !ok {
+		return Pick{}, false, err
+	}
+	if _, stranded := s.Builds.Stranded(p.Build, system, s.Arch, s.Installed); stranded {
+		return Pick{}, false, nil
+	}
+	return p, true, nil
+}
+
+// withCore returns p (ok: there is one) with the core its build runs games of system with, when p names none.
+func withCore(p Pick, ok bool, system systems.ID) Pick {
 	if ok && p.Core == "" {
 		p.Core, p.CoreSource = defaultCore(p.Build, system)
 	}
-	return p, ok, nil
+	return p
 }
 
 // defaultCore is the core b runs games of system with when none is chosen.
@@ -115,6 +201,8 @@ func defaultCore(b emulators.Build, system systems.ID) (string, Source) {
 	return "", ""
 }
 
+// read returns the choice kept in file when it still fits system: its build exists, runs on the device and runs the
+// system's games.
 func (s Store) read(file string, system systems.ID, source Source) (Pick, bool, error) {
 	var c Choice
 	found, err := state.Read(file, &c)
@@ -130,26 +218,6 @@ func (s Store) read(file string, system systems.ID, source Source) (Pick, bool, 
 		p.Core, p.CoreSource = c.Core, source
 	}
 	return p, true, nil
-}
-
-// OwnChoice returns whether a game, by path and system, has a choice of its own that still fits (Pick's source is
-// game), as a function for a listing: the games folder is read once, and a game's choice only when it has one.
-func (s Store) OwnChoice() (func(path string, system systems.ID) (bool, error), error) {
-	entries, err := os.ReadDir(s.Games)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	names := make(map[string]bool, len(entries))
-	for _, e := range entries {
-		names[e.Name()] = true
-	}
-	return func(path string, system systems.ID) (bool, error) {
-		if !names[filepath.Base(s.gameFile(path))] {
-			return false, nil
-		}
-		_, ok, err := s.read(s.gameFile(path), system, SourceGame)
-		return ok, err
-	}, nil
 }
 
 // UseForGame makes c run the game at path.

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -86,14 +87,14 @@ func (b Builds) Available(arch platform.Arch) []Build {
 }
 
 // Home returns where x keeps its config and data: base, armcade's, for any build but a Flatpak, whose sandbox points
-// XDG_CONFIG_HOME and XDG_DATA_HOME at ~/.var/app/<app ID>/config and data, off userHome (the user's home, not XDG).
-func (x Build) Home(base Home, userHome string) Home {
+// XDG_CONFIG_HOME and XDG_DATA_HOME at ~/.var/app/<app ID>/config and data, off base.User (the user's home, not XDG).
+func (x Build) Home(base Home) Home {
 	if x.Entry.Install.Type != catalog.InstallTypeFlatpak {
 		return base
 	}
-	app := filepath.Join(userHome, ".var", "app", x.Entry.Install.AppID)
-	return Home{Config: filepath.Join(app, "config"), Data: filepath.Join(app, "data"), MachineID: base.MachineID,
-		Install: catalog.InstallTypeFlatpak}
+	app := filepath.Join(base.User, ".var", "app", x.Entry.Install.AppID)
+	return Home{Config: filepath.Join(app, "config"), Data: filepath.Join(app, "data"), User: base.User,
+		MachineID: base.MachineID, Install: catalog.InstallTypeFlatpak}
 }
 
 // Managed tells whether armcade installs, updates and removes the build itself: only its AppImages.
@@ -111,6 +112,29 @@ func (x Build) RunsOn(arch platform.Arch) bool {
 
 // Runs tells whether the build runs games of system.
 func (x Build) Runs(system systems.ID) bool { return slices.Contains(x.Systems(), system) }
+
+// Reads tells whether the build reads files of format f, of a system it runs: those its adapter declares
+// (FormatReader), or every one when it declares none. "" is the format of a file whose system gives none
+// (systems.File): any build that runs the system reads it. It never stands for "any format": with no file in mind,
+// ask Builds.Default.
+func (x Build) Reads(f systems.Format) bool {
+	r, ok := x.Emulator.(FormatReader)
+	return !ok || f == "" || slices.Contains(r.Formats(), f)
+}
+
+// Openable tells whether the build's own interface can be opened with no game: its adapter is Openable.
+func (x Build) Openable() bool {
+	_, ok := x.Emulator.(Openable)
+	return ok
+}
+
+// LoadsExtras tells whether the build loads a game's updates and DLC from their files: its adapter takes the folder
+// they are kept in (config.UpdatesDir), as Eden does. One that does not (Banana Native, whose NUP file holds the
+// game's updates) never reads them.
+func (x Build) LoadsExtras() bool {
+	c, ok := x.Emulator.(Configurable)
+	return ok && slices.ContainsFunc(c.Settings(), func(s config.Setting) bool { return s.Key == config.UpdatesDir })
+}
 
 // Systems returns the systems the build runs: its adapter's, and for a frontend those of the cores it recommends.
 func (x Build) Systems() []systems.ID {
@@ -148,13 +172,28 @@ func (x Build) DefaultCore(system systems.ID) string {
 	return ""
 }
 
-// Default returns the build that runs games of system on arch when nothing is chosen (docs/emulators.md). With a
-// catalog default, the active build of its adapter, else the default itself, downloaded: a frontend never takes a
-// system that has a default of another adapter. With none, one armcade installed that runs them, else one installed
-// outside armcade (the system's, then a Flatpak), else the first available that does, downloaded. installed holds
+// Default returns the build that runs system's games on arch when nothing is chosen and no game in particular is
+// meant (a BIOS, a listing of systems), whatever formats it reads: the one a system's choice replaces
+// (docs/emulators.md). With a catalog default, the active build of its adapter, else the default itself, downloaded:
+// a frontend never takes a system that has a default of another adapter. With none, one armcade installed, else one
+// installed outside armcade (the system's, then a Flatpak), else the first available, downloaded. installed holds
 // the IDs of the managed builds installed.
 func (b Builds) Default(system systems.ID, arch platform.Arch, installed map[string]bool) (Build, bool) {
-	if d, ok := b.Find(b.defaults[string(system)][arch]); ok && d.RunsOn(arch) && d.Runs(system) {
+	return b.defaultAmong(system, arch, installed, func(x Build) bool { return x.RunsOn(arch) && x.Runs(system) })
+}
+
+// DefaultFor is Default for the game file game: among the builds that read its format (Build.Reads), so a file the
+// system's default does not read goes to the first that does.
+func (b Builds) DefaultFor(game systems.File, arch platform.Arch, installed map[string]bool) (Build, bool) {
+	return b.defaultAmong(game.System, arch, installed, func(x Build) bool {
+		return x.RunsOn(arch) && x.Runs(game.System) && x.Reads(game.Format)
+	})
+}
+
+// defaultAmong returns the default of system among the builds that fit, in Default's order.
+func (b Builds) defaultAmong(system systems.ID, arch platform.Arch, installed map[string]bool,
+	fits func(Build) bool) (Build, bool) {
+	if d, ok := b.Find(b.defaults[string(system)][arch]); ok && fits(d) {
 		if x, ok := b.Active(d.Emulator.ID(), installed); ok {
 			return x, true
 		}
@@ -163,17 +202,33 @@ func (b Builds) Default(system systems.ID, arch platform.Arch, installed map[str
 	for _, t := range []catalog.InstallType{catalog.InstallTypeAppImage, catalog.InstallTypeSystem,
 		catalog.InstallTypeFlatpak} {
 		for _, x := range b.list {
-			if x.Entry.Install.Type == t && (!x.Managed() || installed[x.ID]) && x.RunsOn(arch) && x.Runs(system) {
+			if x.Entry.Install.Type == t && (!x.Managed() || installed[x.ID]) && fits(x) {
 				return x, true
 			}
 		}
 	}
-	for _, x := range b.Available(arch) {
-		if x.Runs(system) {
+	for _, x := range b.list {
+		if fits(x) {
 			return x, true
 		}
 	}
 	return Build{}, false
+}
+
+// Stranded returns a format of system's files that x does not read though the system's default on arch does (Default):
+// chosen for the whole system, x would leave those files to another emulator. ok is false when there is none, as for
+// the default itself and for any system that gives no format.
+func (b Builds) Stranded(x Build, system systems.ID, arch platform.Arch, installed map[string]bool) (f systems.Format, ok bool) {
+	d, found := b.Default(system, arch, installed)
+	if !found {
+		return "", false
+	}
+	for _, f := range systems.FormatsOf(system) {
+		if d.Reads(f) && !x.Reads(f) {
+			return f, true
+		}
+	}
+	return "", false
 }
 
 // Active returns the build of adapter that runs its games when none is chosen: one armcade installed (a catalog

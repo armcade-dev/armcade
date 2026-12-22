@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "error": {
+    "code": "format_unsupported",
+    "params": {
+      "arch": "$ARCH",
+      "emulator": "eden",
+      "format": "nup",
+      "system": "switch"
+    },
+    "message": "Eden does not read switch games in nup files"
+  }
+}
