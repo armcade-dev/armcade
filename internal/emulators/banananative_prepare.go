@@ -1,9 +1,7 @@
 package emulators
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,9 +50,7 @@ func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 		return Preparation{}, errs.New(errs.CodeGameNameInvalid, errs.Params{"path": game.Path, "title_id": id},
 			fmt.Sprintf("Banana Native prepares a game from a file with its title ID in its name ([%s]): %s", id, game.Path))
 	}
-	if ok, err := bananaHost(r.Executable, id); err != nil {
-		return Preparation{}, err
-	} else if !ok {
+	if !bananaHost(r.Executable, id) {
 		return Preparation{}, bananaUnsupported(game.Path, id)
 	}
 	run := bananaRun{game: game.Path, id: id, pack: pack, packer: bananaPacker(r.Home)}
@@ -97,16 +93,10 @@ func bananaPrepareEnv(r PrepareRequest) []string {
 }
 
 // bananaHost reports whether the build that exe belongs to has a host it can run for the title id, as the AppImage
-// asks ([ -x ]).
-func bananaHost(exe, id string) (bool, error) {
+// asks ([ -x ]): one out of reach is none.
+func bananaHost(exe, id string) bool {
 	host, err := os.Stat(filepath.Join(filepath.Dir(exe), "usr", "bin", "nxhost_"+id))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return host.Mode()&0o111 != 0, nil
+	return err == nil && host.Mode()&0o111 != 0
 }
 
 func bananaUnsupported(path, id string) *errs.Error {
@@ -203,10 +193,7 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 	text := strings.TrimSpace(o.Stderr)
 	switch {
 	case o.Exit == nil:
-		rows, found, err := bananaRows(filepath.Join(r.pack, "pack.tsv"), "\t")
-		if err != nil {
-			return r.failed(o, err.Error())
-		}
+		rows, found := bananaRows(filepath.Join(r.pack, "pack.tsv"), "\t")
 		if !found || !strings.EqualFold(rows["title_id"], r.id) {
 			return r.failed(o, "it left no pack of the game in "+r.pack)
 		}

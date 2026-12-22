@@ -274,6 +274,16 @@ func TestBananaNativeReportsAPackOfShadersTheBuildDoesNotPlay(t *testing.T) {
 	}
 }
 
+// A pack that cannot be read is no pack: its game's problem, and no error that would end a listing of many.
+func TestBananaNativeReportsAPackOutOfReachAsNotPrepared(t *testing.T) {
+	f := newBananaFixture(t)
+	f.host(wonderID, 0o700)
+	f.write(filepath.Join(f.home.User, "Games", "BananaNative", "packs", wonderID), "a file where the pack goes", 0o600)
+	if got := f.codes(true); !slices.Equal(got, []errs.Code{errs.CodeGameNotPrepared}) {
+		t.Errorf("got %v, want game_not_prepared", got)
+	}
+}
+
 // The host is asked for under the title as the pack writes it, which is the name the AppImage runs.
 func TestBananaNativeAsksForTheHostOfTheTitleThePackNames(t *testing.T) {
 	f := newBananaFixture(t)

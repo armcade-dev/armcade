@@ -2,9 +2,7 @@ package emulators
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -63,10 +61,7 @@ func (BananaNative) Command(r LaunchRequest) Command {
 // build that cannot run it is no use.
 func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
 	pack, id := bananaPack(home, game.Identity)
-	rows, found, err := bananaRows(filepath.Join(pack, "pack.tsv"), "\t")
-	if err != nil {
-		return nil, err
-	}
+	rows, found := bananaRows(filepath.Join(pack, "pack.tsv"), "\t")
 	notPrepared := func(why string) *errs.Error {
 		return errs.New(errs.CodeGameNotPrepared, errs.Params{"path": game.Path, "pack": pack}, why+": "+game.Path)
 	}
@@ -80,22 +75,14 @@ func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home
 			notPrepared(fmt.Sprintf("the pack in %s is not this game's (its pack.tsv names title_id %q)", pack, packed)))
 	default:
 		id = packed // as the pack writes it: the host's name is taken from there
-		stale, err := bananaStale(rows, game, exe)
-		if err != nil {
-			return nil, err
-		}
-		if stale != "" {
+		if stale := bananaStale(rows, game, exe); stale != "" {
 			problems = append(problems, notPrepared("the pack in "+pack+" is out of date ("+stale+")"))
 		}
 	}
 	if exe == "" || id == "" {
 		return problems, nil
 	}
-	ok, err := bananaHost(exe, id)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
+	if !bananaHost(exe, id) {
 		problems = append(problems, bananaUnsupported(game.Path, id))
 	}
 	return problems, nil
@@ -112,33 +99,28 @@ var bananaShaders = regexp.MustCompile(`(?:^|/)v-([0-9a-f]+)/`)
 // sides name is compared, and a pack of a newer version than the file's is none out of date: the packer also takes
 // the updates in the files beside the game's. The AppImage's launcher also keeps a library of an older version it knows to look the
 // same; armcade asks to prepare again instead, which costs minutes and is always right.
-func bananaStale(pack map[string]string, game systems.File, exe string) (string, error) {
+func bananaStale(pack map[string]string, game systems.File, exe string) string {
 	if made, err := strconv.Atoi(pack["version"]); err == nil && game.Version != nil && made < *game.Version {
-		return fmt.Sprintf("made from version %d of the game, the file holds %d", made, *game.Version), nil
+		return fmt.Sprintf("made from version %d of the game, the file holds %d", made, *game.Version)
 	}
 	shaders := bananaShaders.FindStringSubmatch(pack["shaders"])
 	if exe == "" || shaders == nil {
-		return "", nil
+		return ""
 	}
-	source, _, err := bananaRows(filepath.Join(filepath.Dir(exe), "usr", "share", "banananative", "source"), " ")
-	if err != nil {
-		return "", err
-	}
+	source, _ := bananaRows(filepath.Join(filepath.Dir(exe), "usr", "share", "banananative", "source"), " ")
 	if chain := source["chain"]; chain != "" && chain != shaders[1] {
-		return "its shaders are version " + shaders[1] + ", the installed Banana Native plays " + chain, nil
+		return "its shaders are version " + shaders[1] + ", the installed Banana Native plays " + chain
 	}
-	return "", nil
+	return ""
 }
 
 // bananaRows reads a file of rows of a key, sep and a value (a pack's pack.tsv, an AppImage's source): each key's
-// first value. found is false when there is no such file.
-func bananaRows(path, sep string) (rows map[string]string, found bool, err error) {
+// first value. found is false when the file cannot be read, there or not: a pack whose pack.tsv is out of reach is
+// no pack to run, and that is a problem of its game alone, never an error that ends the listing it is asked in.
+func bananaRows(path, sep string) (rows map[string]string, found bool) {
 	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, false, nil
-	}
 	if err != nil {
-		return nil, false, err
+		return nil, false
 	}
 	rows = map[string]string{}
 	for line := range strings.Lines(string(data)) {
@@ -147,5 +129,5 @@ func bananaRows(path, sep string) (rows map[string]string, found bool, err error
 			rows[key] = value
 		}
 	}
-	return rows, true, nil
+	return rows, true
 }

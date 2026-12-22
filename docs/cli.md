@@ -205,10 +205,10 @@ their game, and `version`), its `files` (every existing file of the game, `path`
 PlayStation game's `.sbi`) and their `size` in bytes. A caller groups updates and DLC under their game by `base`
 (`games show` lists them as the game's `extras`).
 
-A NUP file (`.nup`, told by its content) holding a base, or an update that carries the whole game, is a `game` of
-`switch`, or of `switch2` when its title ID starts with `04`. Its `version` is always there: the highest of the
-game's base and updates in the file, `0` for a base alone. One holding only add-ons, or updates of a base it lacks,
-is no game yet.
+A NUP file (told by its content; a Switch 2 game's must be named `.nup`) holding a base, or an update that carries the
+whole game, is a `game` of `switch`, or of `switch2` when its title ID starts with `04`. Its `version` is always
+there: the highest of the game's base and updates in the file, `0` for a base alone. One holding only add-ons, or
+updates of a base it lacks, is no game yet.
 
 A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
 see `games use` and `systems use`): its file's format can take it to another emulator than its system's (a Switch
@@ -554,7 +554,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_encrypted` | `path` | A 3DS dump still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games list --long` and `games show`; fails `run`) |
 | `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
-| `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
+| `game_unidentified` | `path`; from `games prepare` also `emulator` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own, and cannot be prepared |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
 | `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |

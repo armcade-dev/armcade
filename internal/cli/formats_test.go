@@ -316,3 +316,14 @@ func TestAFormatNoEmulatorReadsIsToldOfASystemWithoutAnEmulatorToo(t *testing.T)
 	f := newFormatFixture(t, platform.AMD64)
 	noReader(t, f, f.nup("Bananza.nup", bananzaID), errs.Params{"system": "switch2", "format": "nup", "arch": "x86_64"})
 }
+
+// Forgetting a game's choice leaves it to its system's emulator: where none runs it, that is said, not hidden.
+func TestGamesUseDefaultSaysWhenNothingRunsTheGame(t *testing.T) {
+	f := newFormatFixture(t, platform.AMD64)
+	r, d := f.run("games", "use", f.nup("Wonder.nup", wonderID), "--default")
+	if r.code != ExitError {
+		t.Errorf("code %d, want an error: %s", r.code, r.stdout)
+	}
+	wantFormatUnsupported(t, "games use --default", d.Error,
+		errs.Params{"system": "switch", "format": "nup", "arch": "x86_64"})
+}

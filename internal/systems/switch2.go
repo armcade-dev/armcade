@@ -45,18 +45,24 @@ func matchNUP(system ID, r io.ReaderAt, size int64, path string) (File, bool, er
 		return File{}, false, nil
 	}
 	version := nupVersion(packages, game)
+	id := game.TitleID
+	if game.Kind == nup.KindUpdate && system == SwitchID {
+		id &^= switchUpdateBit // the game's, as its base, its pack and its settings name it
+	}
 	return File{Path: path, System: system, Kind: KindGame, Format: FormatNUP,
-		Identity: identity(system, fmt.Sprintf("%016X", game.TitleID)), Version: &version}, true, nil
+		Identity: identity(system, fmt.Sprintf("%016X", id)), Version: &version}, true, nil
 }
+
+// switchUpdateBit is what a Switch update's title ID adds to its game's.
+const switchUpdateBit = 0x800
 
 // nupVersion returns the version a NUP file holds of game: the highest among the base and update packages of game's
 // application, the updates that need the base included. An update's title ID is its game's, with or without the
 // update bit (0x800) a Switch update's has.
 func nupVersion(packages []nup.Package, game nup.Package) int {
-	const updateBit = 0x800
 	version := game.Version
 	for _, p := range packages {
-		if (p.Kind == nup.KindBase || p.Kind == nup.KindUpdate) && p.TitleID&^updateBit == game.TitleID&^updateBit {
+		if (p.Kind == nup.KindBase || p.Kind == nup.KindUpdate) && p.TitleID&^switchUpdateBit == game.TitleID&^switchUpdateBit {
 			version = max(version, p.Version)
 		}
 	}

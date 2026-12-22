@@ -321,9 +321,12 @@ func newGamesUseCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			pick, _, err := chosen.Pick(game)
+			pick, ok, err := chosen.Pick(game)
 			if err != nil {
 				return err
+			}
+			if !ok { // the choice is forgotten, and nothing on this device runs the game
+				return check.NoRunner(game, env.Arch)
 			}
 			return env.Print(gameUseOutput{game.Path, pick.Build.ID, pick.Source, pick.Core, pick.CoreSource})
 		},
