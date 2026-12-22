@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "data": {
+    "path": "$SWITCH/Super Mario Bros. Wonder [010015100B514000][v0].nup",
+    "system": "switch",
+    "systems": [
+      "switch",
+      "switch2"
+    ],
+    "title": "Super Mario Bros. Wonder",
+    "kind": "game",
+    "identity": "switch:010015100B514000",
+    "version": 0,
+    "files": [
+      "$SWITCH/Super Mario Bros. Wonder [010015100B514000][v0].nup"
+    ],
+    "size": 240,
+    "emulators": [],
+    "extras": [],
+    "problems": [
+      {
+        "code": "format_unsupported",
+        "params": {
+          "arch": "$ARCH",
+          "format": "nup",
+          "system": "switch"
+        },
+        "message": "no emulator reads switch games in nup files on x86_64"
+      }
+    ],
+    "settings": []
+  }
+}

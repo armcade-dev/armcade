@@ -18,7 +18,8 @@ import (
 // SwitchID is the Nintendo Switch.
 const SwitchID ID = "switch"
 
-// Switch recognises Nintendo Switch NSP and XCI files, and their compressed NSZ and XCZ forms.
+// Switch recognises Nintendo Switch NSP and XCI files, their compressed NSZ and XCZ forms, and NUP files holding a
+// Switch game (see matchNUP).
 //
 // Title IDs tell games, updates and DLC apart: a game ends in 000, its update is the game's ID | 0x800, its DLC
 // are the game's ID + 0x1000 + n.
@@ -34,13 +35,15 @@ var bracketTitleID = regexp.MustCompile(`\[(0100[0-9A-Fa-f]{12})\]`)
 
 func (Switch) ID() ID { return SwitchID }
 
-func (Switch) Extensions() []string { return []string{".nsp", ".nsz", ".xci", ".xcz"} }
+func (Switch) Extensions() []string { return []string{".nsp", ".nsz", ".xci", ".xcz", nupExt} }
 
-func (Switch) Formats() []Format { return []Format{FormatNSP, FormatNSZ, FormatXCI, FormatXCZ} }
+func (Switch) Formats() []Format {
+	return []Format{FormatNSP, FormatNSZ, FormatXCI, FormatXCZ, FormatNUP}
+}
 
-// Match tells the container by its content, whatever the file is named (a PFS0, an XCI's header), and reads the
-// title ID from, in order: a ticket's name, the plain content metadata (.cnmt.xml), the encrypted header of the
-// metadata NCA (with HeaderKey), the file name.
+// Match tells the container by its content, whatever the file is named (a PFS0, an XCI's header, a NUP file), and
+// reads the title ID from, in order: a ticket's name, the plain content metadata (.cnmt.xml), the encrypted header
+// of the metadata NCA (with HeaderKey), the file name.
 func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
 	entries, format, err := switchContainer(r, size)
 	if err != nil {
@@ -48,6 +51,9 @@ func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error
 	}
 	if format == "" {
 		return File{}, false, nil
+	}
+	if format == FormatNUP {
+		return matchNUP(SwitchID, r, size, path)
 	}
 
 	titleID, known := ticketTitleID(entries)
@@ -80,9 +86,9 @@ func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error
 }
 
 // switchContainer tells which container r is by its magic, and returns the files it holds: "" for none of them, a
-// cut-off PFS0 included; no files for an XCI whose partitions cannot be read, which only costs the title ID. A
-// container holding compressed content (an entry named .ncz) is the compressed format: one whose index cannot be
-// read is taken for the plain one.
+// cut-off PFS0 included; no files for a NUP file, read by matchNUP, nor for an XCI whose partitions cannot be read,
+// which only costs the title ID. A container holding compressed content (an entry named .ncz) is the compressed
+// format: one whose index cannot be read is taken for the plain one.
 func switchContainer(r io.ReaderAt, size int64) ([]switchfs.Entry, Format, error) {
 	magic := make([]byte, 4)
 	if ok, err := readAt(r, magic, 0); err != nil {
@@ -93,6 +99,8 @@ func switchContainer(r io.ReaderAt, size int64) ([]switchfs.Entry, Format, error
 			return nil, "", ignoreFormat(err)
 		}
 		return entries, compressedOr(entries, FormatNSZ, FormatNSP), nil
+	} else if ok && string(magic[:3]) == "NUP" {
+		return nil, FormatNUP, nil
 	}
 	if ok, err := readAt(r, magic, xciMagicOffset); !ok || string(magic) != "HEAD" {
 		return nil, "", err
@@ -285,10 +293,11 @@ func fileNameTitleID(path string) (uint64, bool) {
 }
 
 // SwitchNameKind returns the kind, and an update's or DLC's base identity, that a Switch file's name tells by its
-// bracketed title ID, for listings that open nothing; KindGame when the name tells none.
+// bracketed title ID, for listings that open nothing; KindGame when the name tells none, and for a NUP file, whose
+// packages alone tell.
 func SwitchNameKind(path string) (kind Kind, base string) {
 	id, ok := fileNameTitleID(path)
-	if !ok {
+	if !ok || strings.EqualFold(filepath.Ext(path), nupExt) {
 		return KindGame, ""
 	}
 	if kind, baseID := titleKind(id); kind != KindGame {

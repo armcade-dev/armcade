@@ -166,6 +166,10 @@ func TestGameOnlyReportsAnEncryptedN3DSDump(t *testing.T) {
 	}
 }
 
+// wonder is a Switch game in a NUP file.
+var wonder = systems.File{Path: "/roms/Wonder.nup", System: systems.SwitchID, Kind: systems.KindGame,
+	Format: systems.FormatNUP, Identity: "switch:010015100B514000"}
+
 // gameProblems are the problems Game finds, with the home of the fixture's user.
 func gameProblems(t *testing.T, f fixture, b emulators.Build, game systems.File) []*errs.Error {
 	t.Helper()
@@ -175,6 +179,26 @@ func gameProblems(t *testing.T, f fixture, b emulators.Build, game systems.File)
 		t.Fatal(err)
 	}
 	return got
+}
+
+func codesOf(problems []*errs.Error) []errs.Code {
+	out := make([]errs.Code, len(problems))
+	for i, p := range problems {
+		out[i] = p.Code
+	}
+	return out
+}
+
+func TestGameReportsAFormatTheBuildDoesNotRead(t *testing.T) {
+	f := newFixture(t)
+	f.installEden(t)
+	f.installFiles(t)
+	got := gameProblems(t, f, eden, wonder)
+	want := errs.Params{"emulator": eden.ID, "system": systems.SwitchID, "format": systems.FormatNUP,
+		"arch": platform.Current()}
+	if len(got) != 1 || got[0].Code != errs.CodeFormatUnsupported || !maps.Equal(got[0].Params, want) {
+		t.Errorf("got %+v, want format_unsupported with %v", got, want)
+	}
 }
 
 func TestGameOfAReadyBuildIsAnEmptyList(t *testing.T) {
@@ -187,11 +211,27 @@ func TestGameOfAReadyBuildIsAnEmptyList(t *testing.T) {
 	}
 }
 
+func TestNoRunnerOfAFileWithAFormatIsItsFormat(t *testing.T) {
+	got := NoRunner(wonder, platform.AMD64)
+	want := errs.Params{"system": systems.SwitchID, "format": systems.FormatNUP, "arch": platform.AMD64}
+	if got.Code != errs.CodeFormatUnsupported || !maps.Equal(got.Params, want) {
+		t.Errorf("got %+v, want format_unsupported with %v", got, want)
+	}
+}
+
 func TestNoRunnerOfASystemThatGivesNoFormatIsItsSystem(t *testing.T) {
 	got := NoRunner(systems.File{Path: "/roms/GT4.iso", System: systems.PS2ID}, platform.AMD64)
 	want := errs.Params{"system": systems.PS2ID, "arch": platform.AMD64}
 	if got.Code != errs.CodeEmulatorUnsupported || !maps.Equal(got.Params, want) {
 		t.Errorf("got %+v, want emulator_unsupported with %v", got, want)
+	}
+}
+
+// A format no emulator reads is the game's own problem: a listing says it of each game.
+func TestUnrunnableOnlyKeepsAFormatNoEmulatorReads(t *testing.T) {
+	c := New(emulators.NewInstallations(newFixture(t).store), nil)
+	if got := codesOf(c.UnrunnableOnly(wonder)); !slices.Equal(got, []errs.Code{errs.CodeFormatUnsupported}) {
+		t.Errorf("got %v, want format_unsupported", got)
 	}
 }
 

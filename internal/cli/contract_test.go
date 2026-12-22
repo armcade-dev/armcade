@@ -104,6 +104,20 @@ func TestJSONContract(t *testing.T) {
 	args := []string{"emulators", "list"}
 	r := runEnv(t, env, nil, append([]string{"--json"}, args...)...)
 	golden(t, "emulators-list-flatpak", args, timestamp.ReplaceAllLiteralString(replacer.Replace(r.stdout), `"$TIME"`))
+
+	contractNUP(t)
+}
+
+// contractNUP pins what the commands print of a NUP file, which no emulator reads: the game's version and the
+// problem of its format.
+func contractNUP(t *testing.T) {
+	t.Helper()
+	wonder := filepath.Join(t.TempDir(), "Super Mario Bros. Wonder [010015100B514000][v0].nup")
+	write(t, wonder, string(systemstest.NUP(systemstest.NUPPackage{TitleID: 0x010015100B514000})))
+	replacer := strings.NewReplacer(filepath.Dir(wonder), "$SWITCH", `"`+string(platform.Current())+`"`, `"$ARCH"`)
+	args := []string{"games", "show", wonder}
+	r := runEnv(t, testEnv(testDirs(t)), nil, append([]string{"--json"}, args...)...)
+	golden(t, "games-show-format-unsupported", args, replacer.Replace(r.stdout))
 }
 
 // golden checks out, what args printed, against testdata/contract/<name>.json, or rewrites it with -update.

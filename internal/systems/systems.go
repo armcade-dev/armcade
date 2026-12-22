@@ -38,6 +38,7 @@ const (
 	FormatNSZ Format = "nsz" // an NSP holding compressed content (.ncz)
 	FormatXCI Format = "xci"
 	FormatXCZ Format = "xcz" // an XCI holding compressed content (.ncz)
+	FormatNUP Format = "nup"
 )
 
 // File is a recognised game file.
@@ -50,7 +51,9 @@ type File struct {
 	Format   Format
 	Identity string // content identity ("switch:0100152000022000"); "" when unreadable
 	Base     string // for updates and DLC: identity of the game they belong to
-	// Version is an update's or DLC's, as its content metadata gives it; nil when the file does not carry it.
+	// Version is an update's or DLC's, as its content metadata gives it, or the one a NUP file holds of its game: the
+	// highest among the game's base and update packages, 0 for a base never updated. Nil when the file does not carry
+	// it.
 	Version *int
 	// Parts are the unit's other paths, besides Path: a .cue's tracks, a sidecar next to the game. Some may be
 	// missing.
@@ -115,8 +118,8 @@ func With(keys Keys) []System { return slices.Concat(modern(keys), classic()) }
 
 // modern returns the consoles of standalone emulators.
 func modern(keys Keys) []System {
-	return []System{Switch{HeaderKey: keys.SwitchHeader}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{}, N3DS{},
-		Xbox360{}}
+	return []System{Switch{HeaderKey: keys.SwitchHeader}, Switch2{}, GameCube{}, Wii{}, PS2{}, PSP{}, PSX{}, PS3{}, NDS{},
+		N3DS{}, Xbox360{}}
 }
 
 // classic returns the cartridge and disc consoles libretro cores run. They come last: their discs share extensions

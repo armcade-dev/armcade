@@ -8,7 +8,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// consoles are rcheevos' console ids (rc_consoles.h) by system. Switch, 3DS, PS3, Xbox and Xbox 360 have none:
+// consoles are rcheevos' console ids (rc_consoles.h) by system. Switch, Switch 2, 3DS, PS3, Xbox and Xbox 360 have none:
 // RetroAchievements has no sets for them.
 var consoles = map[systems.ID]uint32{
 	systems.NESID: 7, systems.SNESID: 3, systems.GBID: 4, systems.GBCID: 6, systems.GBAID: 5, systems.N64ID: 2,

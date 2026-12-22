@@ -26,7 +26,7 @@ func TestEverySystemWithSetsHasAConsole(t *testing.T) {
 			t.Errorf("%s: console %d, %v; want %d", id, got, ok, console)
 		}
 	}
-	for _, id := range []systems.ID{"switch", "n3ds", "ps3", "xbox", "xbox360"} {
+	for _, id := range []systems.ID{"switch", "switch2", "n3ds", "ps3", "xbox", "xbox360"} {
 		if _, ok := retroachievements.ConsoleOf(id); ok {
 			t.Errorf("%s has a console", id)
 		}

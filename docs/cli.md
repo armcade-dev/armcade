@@ -186,8 +186,9 @@ Without `--long` only zips are opened, and only their directory: a zip holding o
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
 their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
 `kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`
-and the `version` in its name, anything else is a `game`. `--system <s>` keeps the ones `s` takes; `--kind` (below)
-works on the name's kind.
+and the `version` in its name, anything else is a `game`, and so is any `.nup`, whose name says neither its kind nor
+its console (`systems`: `switch` and `switch2`). `--system <s>` keeps the ones `s` takes; `--kind` (below) works on
+the name's kind.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
@@ -199,6 +200,11 @@ or PSP). Each file is an item of its own with its `kind` (`game`; `update` or `d
 their game, and `version`), its `files` (every existing file of the game, `path` first: a `.cue`'s tracks, a
 PlayStation game's `.sbi`) and their `size` in bytes. A caller groups updates and DLC under their game by `base`
 (`games show` lists them as the game's `extras`).
+
+A NUP file (`.nup`, told by its content) holding a base, or an update that carries the whole game, is a `game` of
+`switch`, or of `switch2` when its title ID starts with `04`. Its `version` is always there: the highest of the
+game's base and updates in the file, `0` for a base alone. One holding only add-ons, or updates of a base it lacks,
+is no game yet.
 
 A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
 see `games use` and `systems use`): its file's format can take it to another emulator than its system's (see
@@ -508,7 +514,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
-| `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
+| `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |

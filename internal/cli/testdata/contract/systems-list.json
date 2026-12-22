@@ -8,6 +8,10 @@
         "choice": "system"
       },
       {
+        "system": "switch2",
+        "choice": "default"
+      },
+      {
         "system": "gc",
         "emulator": "dolphin",
         "choice": "default"

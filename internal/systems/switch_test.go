@@ -88,6 +88,8 @@ func TestSwitchTellsTheFormatByContent(t *testing.T) {
 		{"compressed, named plain.xci", systemstest.XCI(ncz), FormatXCZ},
 		{"a card named as a package.nsp", systemstest.XCI(), FormatXCI},
 		{"a package named as a card.xci", systemstest.NSP("abc.nca"), FormatNSP},
+		{"a package named as a NUP file.nup", systemstest.NSP("abc.nca"), FormatNSP},
+		{"a NUP file named as a package.nsp", systemstest.NUP(systemstest.NUPPackage{TitleID: 0x0100152000022000}), FormatNUP},
 	}
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
@@ -155,6 +157,7 @@ func TestRecogniseRejectsJunk(t *testing.T) {
 		"truncated.nsp":  systemstest.NSP("abc.nca")[:20],
 		"huge count.nsp": append([]byte("PFS0"), 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 0),
 		"short.xci":      []byte("HEAD"),
+		"not a nup.nup":  []byte("definitely not a NUP file"),
 		"notes.txt":      []byte("hello"),
 	}
 	for name, data := range tests {

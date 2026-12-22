@@ -28,10 +28,12 @@ type Game struct {
 	Title    string       `json:"title"`
 	Kind     systems.Kind `json:"kind"`
 	Identity string       `json:"identity,omitempty"`
-	Base     string       `json:"base,omitempty"`    // an update's or DLC's game identity
-	Version  *int         `json:"version,omitempty"` // an update's or DLC's: its metadata's, else a "[v65536]" in its name
-	Files    []string     `json:"files"`             // every existing file of the game, Path first: a .cue's tracks, its .sbi
-	Size     int64        `json:"size"`              // bytes of Files
+	Base     string       `json:"base,omitempty"` // an update's or DLC's game identity
+	// Version is an update's or DLC's: its metadata's, else a "[v65536]" in its name. A NUP game's too, always: the
+	// one its file holds (systems.File).
+	Version *int     `json:"version,omitempty"`
+	Files   []string `json:"files"` // every existing file of the game, Path first: a .cue's tracks, its .sbi
+	Size    int64    `json:"size"`  // bytes of Files
 	// Discs are a disc set's discs, in order: Path is then the set's .m3u, first of Files when the file is there
 	// (it need not be: systems.RecogniseSet). Nil for any other game. Not part of a listing's item.
 	Discs []Disc `json:"discs,omitempty"`

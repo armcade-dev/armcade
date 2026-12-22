@@ -54,7 +54,9 @@ func TestASystemGivesAFormatForEveryFileOrForNone(t *testing.T) {
 	all := maps.Clone(samples)
 	all[SwitchID] = append(slices.Clone(all[SwitchID]),
 		sample{"game.nsz", systemstest.NSPOf(systemstest.Entry{Name: "abc.ncz"})},
-		sample{"game.xcz", systemstest.XCI(systemstest.Entry{Name: "abc.ncz"})})
+		sample{"game.xcz", systemstest.XCI(systemstest.Entry{Name: "abc.ncz"})},
+		sample{"game.nup", systemstest.NUP(systemstest.NUPPackage{TitleID: 0x0100152000022000})})
+	all[Switch2ID] = []sample{{"game.nup", systemstest.NUP(systemstest.NUPPackage{TitleID: 0x0400AB0012345000})}}
 	all[PSPID] = []sample{{"patapon.iso", systemstest.PSPDisc("UCES00995")}}
 	all[PSXID] = []sample{{"crash.iso", systemstest.PSXDisc("SCES_003.44")}}
 	all[NDSID] = []sample{{"kart.nds", systemstest.NDSHeader("AMCP", "MARIOKARTDS", 0)}}

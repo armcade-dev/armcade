@@ -24,17 +24,22 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 	}
 }
 
-// x86Pending are the systems, and the adapters, with no x86_64 build yet: PS2 waits for PCSX2, PS3 for RPCS3's
-// x86_64 builds, published in another repository than its arm64 ones, DS for an x86_64 melonDS build with the
-// bottom-screen lease, the 3DS for upstream Azahar's AppImage.
-var x86Pending = map[string]bool{
-	string(systems.PS2ID): true, "armsx2": true,
-	string(systems.PS3ID): true, "rpcs3": true,
-	string(systems.NDSID): true, "melonds": true,
-	string(systems.N3DSID): true, "azahar": true,
+// aarch64Only are the adapters with no x86_64 build yet, and why. A system, or a file format, all of whose adapters
+// are here has no emulator on x86_64: nothing else is exempt.
+var aarch64Only = map[string]string{
+	"armsx2":  "PS2 waits for PCSX2",
+	"melonds": "waits for an x86_64 build with the bottom-screen lease",
+	"azahar":  "waits for upstream Azahar's AppImage",
 }
 
-func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
+// builtFor tells whether adapter e is meant to have a build for arch.
+func builtFor(e Emulator, arch platform.Arch) bool {
+	_, pending := aarch64Only[e.ID()]
+	return arch != platform.AMD64 || !pending
+}
+
+// Every system has an emulator on each arch one of its adapters is built for.
+func TestEverySystemHasAnEmulatorWhereOneIsBuilt(t *testing.T) {
 	c, err := catalog.Embedded{}.Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -42,9 +47,10 @@ func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	builds := NewBuilds(c, Finder{})
 	for _, arch := range platform.Supported() {
 		for _, s := range systems.All() {
-			pending := arch == platform.AMD64 && x86Pending[string(s.ID())]
-			if _, ok := builds.Default(s.ID(), arch, nil); !ok && !pending {
-				t.Errorf("no emulator for system %q on %s", s.ID(), arch)
+			runners := slices.DeleteFunc(All(), func(e Emulator) bool { return !Build{Emulator: e}.Runs(s.ID()) })
+			want := slices.ContainsFunc(runners, func(e Emulator) bool { return builtFor(e, arch) })
+			if _, ok := builds.Default(s.ID(), arch, nil); ok != want {
+				t.Errorf("system %q on %s: an emulator %v, want %v", s.ID(), arch, ok, want)
 			}
 		}
 	}
@@ -77,7 +83,7 @@ func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 			t.Errorf("%d builds of %d catalog entries: one names an unknown adapter", len(builds.All()), len(c.Emulators))
 		}
 		for _, e := range All() {
-			if arch == platform.AMD64 && x86Pending[e.ID()] {
+			if !builtFor(e, arch) {
 				continue
 			}
 			if !slices.ContainsFunc(builds.Available(arch), func(b Build) bool { return b.Emulator.ID() == e.ID() }) {

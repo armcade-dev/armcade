@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Nintendo Switch 2 games (system `switch2`) and NUP files (`.nup`), told by content: a Switch 2 game, or a Switch
+  game in one. A NUP game's `version` is the one its file holds, `0` for a base never updated.
 - `games list --long` says what runs each game on the device (`emulator`, `emulator_choice`); `games show`, the
   emulators that can (`emulators`: what `games use` takes for it).
 
