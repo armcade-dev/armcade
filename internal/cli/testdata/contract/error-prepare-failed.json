@@ -1,0 +1,24 @@
+{
+  "type": "progress",
+  "step": "code",
+  "item": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+  "progress": 0
+}
+{
+  "type": "progress",
+  "step": "shaders",
+  "item": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+  "progress": 0.25
+}
+{
+  "ok": false,
+  "error": {
+    "code": "prepare_failed",
+    "params": {
+      "emulator": "banana-native",
+      "log": "$HOME/data/banananative/packer/prepare-040074A01BF12000.log",
+      "path": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup"
+    },
+    "message": "preparing $ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup failed: stage: reading the game\nbad module main"
+  }
+}

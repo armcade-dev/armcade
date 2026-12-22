@@ -1,0 +1,10 @@
+{
+  "ok": false,
+  "error": {
+    "code": "prepare_busy",
+    "params": {
+      "emulator": "banana-native"
+    },
+    "message": "a game is already being prepared"
+  }
+}

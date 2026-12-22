@@ -844,6 +844,22 @@ remote catalog stays readable.
   looks. A game is prepared when that folder's `pack.tsv`, which the packer writes last, names its title ID
   (`title_id`); else `game_not_prepared`. Nothing else is checked: a pack made from another version of the game, or
   for another build's shader chain, reads as prepared: that is left to the host.
+- Preparing ([`games prepare`](cli.md#games-prepare)): the AppImage's own `--prepare <file>`, once per game. It
+  finds the game by the `[<TITLE ID>]` in the file's name, so armcade asks for it first (`game_name_invalid`), and
+  refuses beside a running game, as the launcher would, with its code. Progress is read from
+  the packer's log (`~/.local/share/banananative/packer/prepare-<TITLE ID>.log`: its `progress <done> <total>
+  <what>` lines); output of the launcher before that log is its first-use setup, the `tools` step.
+- Environment of a prepare: the caller's without `DISPLAY` and `WAYLAND_DISPLAY`, since with no display the launcher
+  shows no dialog and answers its own questions; `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders
+  armcade then reads the pack and the log from.
+- Stopping: the launcher starts the packer with `setsid`, and the packer each of its rewriters in a session of its
+  own, so stopping the launcher's process group reaches neither. Armcade runs the launcher in a group
+  ([architecture](architecture.md#prepare)) and stops the group when the launcher ends, however it does (SIGTERM,
+  SIGKILL after 5 s), then removes `<pack>.new`. The launcher replaces a pack by moving it to `<pack>.old` first:
+  stopped between its two moves, armcade moves it back. A process of the group killed for lack of memory stops the
+  whole group (systemd's default for a scope): `prepare_failed`.
+- The launcher's own refusals are told before it runs where armcade can (a game running: `game_running`) and read
+  from its words where it cannot: a packer started outside armcade, from the AppImage's picker, is `prepare_busy`.
 
 ### Xenia Edge (Xbox 360)
 

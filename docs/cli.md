@@ -50,6 +50,8 @@ armcade
 │   ├── show <path>                           v1  one game: what --long says, plus extras, the emulators that can
 │   │                                             run it, effective settings, everything missing to run (a
 │   │                                             library: games list --long and doctor)
+│   ├── prepare <path>                        job: makes a game its emulator runs only once prepared (Banana
+│   │                                             Native) ready, once; minutes: {path, emulator, pack}
 │   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, kind,
 │   │                                             base, files}
 │   ├── move <path> <destdir>                 job: the same, then remove the source; its choice follows it
@@ -372,6 +374,42 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
                                 "/run/media/armada/SD/ROMs/psx/CTR (Europe).sbi"]}}
 ```
 
+### `games prepare`
+
+Some emulators run a game only once it is prepared for them on the device (`game_not_prepared` until then): Banana
+Native, which rewrites the game's code and translates its shaders into a pack (see
+[Banana Native](emulators.md#banana-native-switch-switch-2)). `games prepare <path>` does it, with the emulator that
+runs the game, installed first when missing, as `run` does. It takes minutes; once done, the game stays prepared.
+
+Progress, JSON-lines with `item` the game's path, one step after another:
+
+| Step | What | `progress` |
+|---|---|---|
+| `tools` | The emulator fetching what preparing needs, on its first use only (a download) | Stays 0 |
+| `code` | Rewriting the game's code | 0 to 1, or stays 0 |
+| `extract` | Finding the shaders among the game's files | 0 to 1 |
+| `shaders` | Translating them: most of the time | 0 to 1 |
+
+```json
+{"type": "progress", "step": "shaders", "item": "/run/media/armada/SD/ROMs/switch2/Game [0400…].nup", "progress": 0.5}
+{"ok": true, "data": {"path": "/run/media/armada/SD/ROMs/switch2/Game [0400…].nup", "emulator": "banana-native",
+                      "pack": "/home/armada/Games/BananaNative/packs/0400…"}}
+```
+
+- One prepare at a time per emulator, and no game of it meanwhile, as both do not fit in memory: a second prepare,
+  or a `run` of one of its games, fails with `prepare_busy`, and a prepare while one of its games runs with
+  `game_running`. Other emulators' games run.
+- Refused before the emulator's tools start: `prepare_unsupported` (the game's emulator runs it as it is, checked
+  before installing anything), `game_unidentified`, `game_name_invalid`, `game_unsupported`, `disk_low` (less than
+  8 GiB free where packs go).
+- SIGTERM stops it (`cancelled`) with everything it started, and removes the pack it was writing; the game's
+  previous pack, if any, stays. An armcade killed outright (SIGKILL) leaves the emulator's tools going: the next
+  prepare for that emulator stops them and removes what they were writing before it starts.
+- The emulator's tools run in a group of processes (a scope of the user's systemd,
+  `armcade-prepare-<emulator>.scope`, its description the game's path): where none can be made, `exec_failed`.
+- A failure of the emulator's own tools is `prepare_failed`, its `message` their last lines and `log` their log;
+  one of the first-use download, `download_failed`.
+
 ### `ra hash`
 
 Lists games as `games list --long` does (items, `scan` progress, `{"count": N}`; games only, not updates or DLC) and
@@ -470,8 +508,8 @@ Most commands print the envelope alone. Before it, a command may print progress 
 and items, one per line, with no `type`. A client tells the lines apart by `ok` (the envelope), then `type`
 (progress); any other line is an item.
 
-- Jobs (`emulators install|update`, `games copy|move`, and `run` or `emulators files add` when they install an
-  emulator) print progress lines, and so do `games list`, `ra hash` and `ra list` while they walk (step `scan`).
+- Jobs (`emulators install|update`, `games copy|move|prepare`, and `run` or `emulators files add` when they install
+  an emulator) print progress lines, and so do `games list`, `ra hash` and `ra list` while they walk (step `scan`).
 - Listings that can be long or slow (`games list`, `ra hash`, `ra list`) stream their items, each as soon as it is
   known, and end with `{"ok": true, "data": {"count": N}}`. A listing that fails midway ends with the error envelope
   instead, so a client knows it is incomplete; on SIGTERM it stops at once, the items printed staying, and ends
@@ -484,12 +522,13 @@ and items, one per line, with no `type`. A client tells the lines apart by `ok` 
 ```
 
 `item` is the emulator, or what is downloaded for its program: `retroarch/assets`, a resource; `retroarch/snes9x`, a
-core.
+core; a game's path for `copy` and for [`games prepare`](#games-prepare)'s steps.
 
 - One line per whole percent; `progress` stays 0 when the size is unknown. The plugin backend adds its own job ID
   and sequence when relaying them to the frontend (one process per job).
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
-  `run` that installs a missing emulator shows it too. Steps today: `download`, `copy`, `scan` (`--json` only).
+  `run` that installs a missing emulator shows it too. Steps today: `download`, `copy`, `scan` (`--json` only),
+  and a prepare's `tools`, `code`, `extract`, `shaders`.
 
 Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 
@@ -521,8 +560,13 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
-| `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete pack of its own in `pack`, the folder its emulator runs it from (a problem of `games list --long` and `games show`; fails `run`) |
-| `game_unsupported` | `path`, `title_id`, `emulator` | The installed build of the emulator runs no game with that title ID (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete pack of its own in `pack`, the folder its emulator runs it from: `games prepare` makes it (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_unsupported` | `path`, `title_id`, `emulator` | The installed build of the emulator runs no game with that title ID (a problem of `games list --long` and `games show`; fails `run` and `games prepare`) |
+| `game_name_invalid` | `path`, `title_id`, `emulator` | `games prepare` of a file without its title ID in its name (`[<title_id>]`), which the emulator names the pack by |
+| `game_running` | `emulator` | `games prepare` while a game of the emulator runs: close it first |
+| `prepare_unsupported` | `path`, `emulator` | `games prepare` of a game whose emulator runs it as it is |
+| `prepare_busy` | `emulator` | A game is being prepared for the emulator: no other prepare, and no `run` of its games, until it ends |
+| `prepare_failed` | `path`, `emulator`; `log` | The emulator's own tools could not prepare the game: `message` carries their last lines, `log` the file with the rest (absent when they wrote none) |
 | `open_unsupported` | `emulator` | `emulators open` of an emulator with no interface a controller can drive (`openable` false in `emulators list`) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
@@ -533,10 +577,10 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `setting_differs` | `key`, `values` (by system) | A setting the emulator's systems hold differently, read without `--system` |
 | `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
 | `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game) |
-| `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
+| `download_failed` | `url`, `status`; or `path`, `emulator` | Network or HTTP error (`status` only for HTTP errors); with `path`, an emulator's first-use download in `games prepare` of that game |
 | `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
 | `vulkan_missing` | — | No Vulkan driver installed (doctor) |
-| `disk_low` | `path`, `free`, `needed` | Less free space than armcade needs for its data (doctor) |
+| `disk_low` | `path`, `free`, `needed`; `emulator` | Less free space than armcade needs for its data (doctor), a game's copy (`games copy`, `games move`) or, with `emulator`, preparing a game (`path`: the home folder) |
 | `build_unavailable` | `emulator`, `version`, `arch`; `core` for a core | The release has no build for the device's architecture (`emulator` is `armcade` for `self update`); with `core`, the newest release of a core's own project has none, or not yet its checksum (`emulator` is the frontend) |
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
@@ -544,5 +588,5 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.wbfs`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_dump_unknown` | `hash` | RetroAchievements links no game with achievements to the dump's hash: the game has none, or another dump of it has them (a problem of `ra list` and `ra show`) |
-| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
+| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator, or `games prepare` start it (`errno` 0: in a group of its own, which needs the user's systemd) |
 | `internal` | — | Bug; details in the log |

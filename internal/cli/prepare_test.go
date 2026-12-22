@@ -3,22 +3,28 @@ package cli
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/emulators/emulatorstest"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/proc"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 // bananaDevice is a device Banana Native is built for, whatever the test's arch, so the build can be installed from
-// the test binary.
+// the test binary; its launcher is then a script of the test's.
 type bananaDevice struct {
 	t   *testing.T
 	env *Env
@@ -75,9 +81,32 @@ func (d bananaDevice) install(hosts ...string) string {
 	return filepath.Dir(exe)
 }
 
+// launcher makes body what the installed build's --prepare does (emulatorstest.BananaLauncher).
+func (d bananaDevice) launcher(app, body string) {
+	d.t.Helper()
+	if runtime.GOOS != "linux" {
+		d.t.Skip("the launcher is a Linux AppImage's")
+	}
+	if err := os.WriteFile(filepath.Join(app, "AppRun"), []byte(emulatorstest.BananaLauncher(body)), 0o700); err != nil {
+		d.t.Fatal(err)
+	}
+}
+
+// lock holds the lock of a prepare for Banana Native until the test ends, as another armcade preparing would.
+func (d bananaDevice) lock() {
+	d.t.Helper()
+	lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	d.t.Cleanup(lock.unlock)
+}
+
 const (
-	wonderName = "Super Mario Bros. Wonder [010015100B514000][v0].nup"
-	wonderHost = "010015100B514000"
+	wonderName   = "Super Mario Bros. Wonder [010015100B514000][v0].nup"
+	wonderHost   = "010015100B514000"
+	preparedBody = "printf 'progress 0 1000 code\\nprogress 1000 1000 code\\nprogress 1 2 translate\\nprogress 2 2 translate\\n' > \"$LOGF\"\n" +
+		emulatorstest.BananaPacked
 )
 
 // wonderDevice is a device with Banana Native installed, with a host for Wonder, and Wonder's file.
@@ -89,6 +118,142 @@ func wonderDevice(t *testing.T) (d bananaDevice, app, game string) {
 	game = filepath.Join(t.TempDir(), wonderName)
 	write(t, game, string(systemstest.NUP(systemstest.NUPPackage{TitleID: wonderID})))
 	return d, d.install(wonderHost), game
+}
+
+func TestGamesPrepareMakesTheGameReady(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	r, out := d.run("games", "prepare", game)
+	if r.code != ExitOK || !out.OK {
+		t.Fatalf("prepare: %s", r.stdout)
+	}
+	var data prepareOutput
+	if err := json.Unmarshal(out.Data, &data); err != nil {
+		t.Fatal(err)
+	}
+	pack := filepath.Join(d.env.Dirs.Home, "Games", "BananaNative", "packs", wonderHost)
+	if want := (prepareOutput{game, "banana-native", pack}); data != want {
+		t.Errorf("got %+v, want %+v", data, want)
+	}
+	_, shown := d.run("games", "show", game)
+	var g gameShowOutput
+	if err := json.Unmarshal(shown.Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Problems) != 0 {
+		t.Errorf("games show still gives %v", codesOf(g.Problems))
+	}
+}
+
+func TestGamesPrepareReportsEachStepAsProgress(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	r, _ := d.run("games", "prepare", game)
+	var got []progressLine
+	for line := range strings.Lines(r.stdout) {
+		var p progressLine
+		if err := json.Unmarshal([]byte(line), &p); err == nil && p.Type == "progress" {
+			got = append(got, p)
+		}
+	}
+	want := []progressLine{{"progress", "code", game, 0}, {"progress", "code", game, 1},
+		{"progress", "shaders", game, 0.5}, {"progress", "shaders", game, 1}}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestGamesPrepareRefusesAGameItsEmulatorRunsAsItIs(t *testing.T) {
+	d := newBananaDevice(t, testDirs(t))
+	game := filepath.Join(gameDir(t), "Mario Kart 8 Deluxe (Europe).nsp")
+	r, out := d.run("games", "prepare", game)
+	if r.code != ExitError || out.Error == nil || out.Error.Code != errs.CodePrepareUnsupported ||
+		out.Error.Params["emulator"] != "eden" || out.Error.Params["path"] != game {
+		t.Errorf("got %s, want prepare_unsupported of eden", r.stdout)
+	}
+}
+
+func TestGamesPrepareRefusesWhileAnotherPrepares(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	d.lock()
+	r, out := d.run("games", "prepare", game)
+	if out.Error == nil || out.Error.Code != errs.CodePrepareBusy || out.Error.Params["emulator"] != "banana-native" {
+		t.Fatalf("got %s, want prepare_busy", r.stdout)
+	}
+	if _, err := os.Stat(filepath.Join(d.env.Dirs.Home, "started")); err == nil {
+		t.Error("the launcher ran")
+	}
+}
+
+// An armcade killed while preparing leaves its launcher going in the group, and in the lock's file what it was
+// making: the next prepare, of any game, ends the first and removes the second before its own.
+func TestGamesPrepareEndsWhatAKilledArmcadeLeft(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	const group = "armcade-prepare-banana-native"
+	never := filepath.Join(t.TempDir(), "never")
+	if err := syscall.Mkfifo(never, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orphan := exec.Command("sh", "-c", `read _ < "$0"`, never)
+	if err := d.env.Executor.Start(proc.Group{Name: group}, orphan); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.env.Executor.Stop(group) })
+	other := filepath.Join(d.env.Dirs.Home, "Games", "BananaNative", "packs", "0100000000010000")
+	write(t, filepath.Join(other+".new", "shaders.bin"), "half")
+	lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lock.note(emulators.PrepareFiles{Output: other + ".new", Final: other, Aside: other + ".old"}); err != nil {
+		t.Fatal(err)
+	}
+	lock.unlock() // as the kernel does for a process that ends
+
+	if r, out := d.run("games", "prepare", game); !out.OK {
+		t.Fatalf("prepare: %s", r.stdout)
+	}
+	if active, err := d.env.Executor.Active(group); err != nil || active {
+		t.Errorf("the group still runs: %v, %v", active, err)
+	}
+	_ = orphan.Wait()
+	if _, err := os.Stat(other + ".new"); err == nil {
+		t.Errorf("%s.new is still there", other)
+	}
+	lock, err = lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.unlock()
+	if left := lock.left(); left != (emulators.PrepareFiles{}) {
+		t.Errorf("a prepare that ended left %+v noted", left)
+	}
+}
+
+// Both would not fit in memory: a game of the emulator does not start while one is prepared for it.
+func TestRunRefusesAGameWhileOneIsPrepared(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	if _, out := d.run("games", "prepare", game); !out.OK {
+		t.Fatalf("prepare: %+v", out.Error)
+	}
+	d.lock()
+	r, out := d.run("run", game)
+	if r.code != ExitError || out.Error == nil || out.Error.Code != errs.CodePrepareBusy ||
+		out.Error.Params["emulator"] != "banana-native" {
+		t.Errorf("got %s, want prepare_busy", r.stdout)
+	}
+}
+
+func TestAPrepareOfOneEmulatorStopsNoGameOfAnother(t *testing.T) {
+	d, _, _ := wonderDevice(t)
+	d.lock()
+	game := filepath.Join(gameDir(t), "Mario Kart 8 Deluxe (Europe).nsp")
+	if _, out := d.run("run", game); out.Error == nil || out.Error.Code == errs.CodePrepareBusy {
+		t.Errorf("got %+v, want what stops Eden, not prepare_busy", out.Error)
+	}
 }
 
 func TestRunSaysWhichEmulatorHasNoHostForTheGame(t *testing.T) {
@@ -184,4 +349,33 @@ func TestGamesShowGivesTheEmulatorsThatCanRunTheGame(t *testing.T) {
 	if got := shown(nsp); len(got) == 0 || slices.Contains(got, "banana-native") || !slices.Contains(got, "eden") {
 		t.Errorf("a package: got %v, want Eden's builds and no banana-native", got)
 	}
+}
+
+// startHost runs a host of the build in app until the test ends: a game of it running.
+func startHost(t *testing.T, app string) {
+	t.Helper()
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip(err)
+	}
+	shell, err := os.ReadFile(sh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := filepath.Join(app, "usr", "bin", "nxhost_0100000000010000")
+	if err := os.WriteFile(host, shell, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(host, "-c", "read _")
+	stdin, err := cmd.StdinPipe() // what it waits on
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = stdin.Close()
+		_ = cmd.Wait()
+	})
 }

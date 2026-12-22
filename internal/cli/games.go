@@ -23,9 +23,9 @@ import (
 )
 
 func newGamesCmd(env *Env) *cobra.Command {
-	return newGroupCmd("games", "Recognise games, inspect them, choose what runs them, and copy, move or remove them",
-		newGamesListCmd(env), newGamesShowCmd(env), logged(newGamesUseCmd(env)), logged(newGamesCopyCmd(env)),
-		logged(newGamesMoveCmd(env)), logged(newGamesRemoveCmd(env)))
+	return newGroupCmd("games", "Recognise games, inspect them, choose what runs them, prepare them, and copy, move or remove them",
+		newGamesListCmd(env), newGamesShowCmd(env), logged(newGamesUseCmd(env)), logged(newGamesPrepareCmd(env)),
+		logged(newGamesCopyCmd(env)), logged(newGamesMoveCmd(env)), logged(newGamesRemoveCmd(env)))
 }
 
 // groupDiscsHelp says what --group-discs does to a listing.

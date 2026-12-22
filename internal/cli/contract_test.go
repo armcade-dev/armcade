@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -126,6 +127,11 @@ func contractNUP(t *testing.T) {
 	// A Switch game, outside the folder listed: Eden runs the Switch's games, but reads no NUP file.
 	wonder := filepath.Join(t.TempDir(), "Super Mario Bros. Wonder [010015100B514000][v0].nup")
 	write(t, wonder, string(systemstest.NUP(systemstest.NUPPackage{TitleID: 0x010015100B514000})))
+	// Eden runs a package as it is; and a NUP file named without its title ID, which Banana Native's launcher needs.
+	mk8 := filepath.Join(filepath.Dir(wonder), "Mario Kart 8 Deluxe (Europe).nsp")
+	write(t, mk8, string(systemstest.SwitchGame("0100152000022000")))
+	unnamed := filepath.Join(filepath.Dir(wonder), "Donkey Kong Bananza.nup")
+	write(t, unnamed, string(systemstest.NUP(systemstest.NUPPackage{TitleID: 0x040074A01BF12000})))
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +150,9 @@ func contractNUP(t *testing.T) {
 		{"games-show-nup-unsupported", []string{"games", "show", bananza}},
 		{"error-format-unsupported", []string{"games", "use", wonder, "eden"}},
 		{"error-format-unsupported-system", []string{"systems", "use", "switch", "banana-native"}},
+		// Preparing: what stops it, each with its code, then the job and the game it leaves ready.
+		{"error-prepare-unsupported", []string{"games", "prepare", mk8}},
+		{"error-game-name-invalid", []string{"games", "prepare", unnamed}},
 		// Its own interface is dialogs a controller cannot answer: it is not opened.
 		{"error-open-unsupported", []string{"emulators", "open", "banana-native"}},
 	}
@@ -157,6 +166,7 @@ func contractNUP(t *testing.T) {
 	for _, s := range steps {
 		run(s.name, s.args...)
 	}
+	contractPrepare(t, device, bananza, roms, run)
 
 	// On a device no emulator reads NUP files for: the catalog without Banana Native.
 	without, err := catalog.Embedded{}.Load(t.Context())
@@ -169,6 +179,32 @@ func contractNUP(t *testing.T) {
 	args := []string{"games", "show", wonder}
 	r := runEnv(t, env, nil, append([]string{"--json"}, args...)...)
 	golden(t, "games-show-format-unsupported", args, replacer.Replace(r.stdout))
+}
+
+// contractPrepare pins the job that prepares game, in roms, on device, where Banana Native is installed: its errors
+// that need the launcher or something running, its progress and result, and what the game then shows. run runs a
+// command and checks its golden.
+func contractPrepare(t *testing.T, device bananaDevice, game, roms string, run func(name string, args ...string)) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		return // the launcher is a Linux AppImage's
+	}
+	app := device.install("040074A01BF12000")
+	prepare := []string{"games", "prepare", game}
+	t.Run("busy", func(t *testing.T) { // the lock is held until this subtest ends
+		bananaDevice{t, device.env}.lock()
+		run("error-prepare-busy", prepare...)
+	})
+	t.Run("running", func(t *testing.T) { // so is the game
+		startHost(t, app)
+		run("error-game-running", prepare...)
+	})
+	device.launcher(app, "printf 'stage: reading the game\\nprogress 1 4 translate\\nbad module main\\n' > \"$LOGF\"\nexit 1\n")
+	run("error-prepare-failed", prepare...)
+	device.launcher(app, preparedBody)
+	run("games-prepare", prepare...)
+	run("games-show-nup-prepared", "games", "show", game)
+	run("games-list-long-nup-prepared", "games", "list", roms, "--long")
 }
 
 // golden checks out, what args printed, against testdata/contract/<name>.json, or rewrites it with -update.

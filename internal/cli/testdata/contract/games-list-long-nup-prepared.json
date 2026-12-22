@@ -1,0 +1,25 @@
+{
+  "path": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+  "system": "switch2",
+  "systems": [
+    "switch",
+    "switch2"
+  ],
+  "title": "Donkey Kong Bananza",
+  "kind": "game",
+  "identity": "switch2:040074A01BF12000",
+  "version": 458752,
+  "files": [
+    "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup"
+  ],
+  "size": 304,
+  "emulator": "banana-native",
+  "emulator_choice": "default",
+  "problems": []
+}
+{
+  "ok": true,
+  "data": {
+    "count": 1
+  }
+}

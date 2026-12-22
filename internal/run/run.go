@@ -1,6 +1,6 @@
 // Package run starts a game: it checks what the game needs, installs its emulator when missing, builds the
 // emulator command and replaces the process with the emulator (or, for a build that runs from its AppImage, stays
-// as its parent: see supervise).
+// as its parent: see supervise). It also executes the preparation of a game whose emulator needs one (Executor).
 package run
 
 import (

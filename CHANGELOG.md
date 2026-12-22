@@ -13,6 +13,11 @@ All notable changes to this project are documented in this file. The format is b
 - Banana Native (`banana-native`, aarch64): runs NUP files, of both consoles, once prepared; `switch2`'s default.
   Eden stays the Switch's and keeps reading its packages and cards: a game's file format now picks among its
   system's emulators.
+- `games prepare <path>`: the job that prepares a game for Banana Native, once, in minutes, with progress by step
+  (`tools`, `code`, `extract`, `shaders`); it installs the emulator when missing and stops everything it started
+  when cancelled. Until then the game's problem is `game_not_prepared`; a build with no host for it,
+  `game_unsupported`.
+  One prepare at a time, and no game of that emulator meanwhile (`prepare_busy`, `game_running`).
 - `games list --long` says what runs each game on the device (`emulator`, `emulator_choice`); `games show`, the
   emulators that can (`emulators`: what `games use` takes for it).
 - `emulators list` and `emulators show`: `openable`, whether `emulators open` shows an interface a controller

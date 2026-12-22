@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "error": {
+    "code": "prepare_unsupported",
+    "params": {
+      "emulator": "eden",
+      "path": "$SWITCH/Mario Kart 8 Deluxe (Europe).nsp"
+    },
+    "message": "Eden runs games as they are, there is nothing to prepare: $SWITCH/Mario Kart 8 Deluxe (Europe).nsp"
+  }
+}

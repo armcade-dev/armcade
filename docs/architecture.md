@@ -42,7 +42,7 @@ Related docs: [CLI](cli.md) · [Emulators, settings and system files](emulators.
 | RetroAchievements | Sign in, write the token into every emulator | Login form |
 | System files | Recognise the files the user picks, install copies where each emulator reads them, check before running | File browser |
 | Game updates, DLC | Point emulators at `updates.dir` | UI |
-| Games | `games list <path>…`: candidates by name, streamed; `--long`: recognised, with their files and size; `games show`: what runs them | Which folders; shortcut per game (add, rename, remove) |
+| Games | `games list <path>…`: candidates by name, streamed; `--long`: recognised, with their files and size; `games show`: what runs them; `games prepare`: makes one ready for an emulator that needs it | Which folders; shortcut per game (add, rename, remove); when to prepare, and its progress |
 | Run | `run <path>`: check, clean environment, `exec` | Put `run <path>` in the shortcut |
 | Artwork | — | SteamGridDB search, resize, `SetCustomArtworkForApp` |
 | Launch errors | `run --last` | Listen for the game stopping, toast the translated error |
@@ -88,7 +88,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
 | `internal/retroachievements` | Login, token storage; a dump's hash as `rcheevos` computes it, cached per game; the web API's reads (a console's games, the account's progress, a game's achievements and unlocks), cached; the session that serves an invocation from those caches and stops asking after a failure; a set's story progress |
 | `internal/check` | What stops an emulator, and a game, from running: read-only, as coded problems |
-| `internal/run` | `armcade run <path>` |
+| `internal/run` | `armcade run <path>`; executes a game's preparation |
 | `internal/proc` | All that differs per operating system about running programs: groups of processes that stop as one (Linux: scopes of the user's systemd), and what runs. Knows nothing of emulators |
 
 ## CPU architecture
@@ -175,7 +175,8 @@ game (quit confirmations, first-run wizards, update checks) are written, by adap
 Known limitation: Armcade does not check whether the emulator is running. ARMSX2, Dolphin and Eden rewrite their
 config on exit, so a change made while the game is open can be lost.
 
-**Concurrent armcade runs are out of scope.** Armcade assumes one invocation at a time: the plugin runs one command
+**Concurrent armcade runs are out of scope**, but for [preparing a game](#prepare), which takes minutes and has a
+lock. Armcade assumes one invocation at a time: the plugin runs one command
 after another and a game is launched from Steam, not while settings change. Two commands at once can still race
 (a lost key in an emulator INI, the same build downloaded twice, `run` launching the version a concurrent install
 was switching), and no protection against that is or will be implemented: it is a minor problem that should not
@@ -226,7 +227,8 @@ emulator:
    system's, else the default on the device's arch → none: `format_unsupported` or `emulator_unsupported`.
 4. Ask what stops the game (`check.Checker.Game`, the one question `run` and `games show` share): the emulator's and
    its core's problems (`system_files_missing`), the dump's own (`disc_key_missing`), and what the adapter needs of
-   this game (`GameChecker`: Banana Native's `game_not_prepared`).
+   this game (`GameChecker`: Banana Native's `game_not_prepared`). A game of an emulator that is
+   [preparing](#prepare) one is `prepare_busy`.
 5. Emulator installed? → else its latest release is installed first, so a game runs on first use; a failed
    download is `download_failed`; a frontend's missing core likewise. Only once nothing else stops the game: nothing
    is downloaded for one that cannot run. The question is then asked again, as some answers need the installed build
@@ -246,6 +248,42 @@ stopping. Any failure, at any step including `exec`, is recorded and exits non-z
 process the caller tracks (for Steam: focus, playtime, quit from Steam's menu). The one exception is a build that
 runs from its AppImage (DuckStation): `run` stays as its parent until it exits, to unmount it after (see
 [sources and versions](emulators.md#sources-and-versions)).
+
+### Prepare
+
+`armcade games prepare <path>` is the job for an emulator whose games run only once prepared on the device
+(`GamePreparer`: Banana Native), with the emulator's own tool. Three parts, so that each knows one thing:
+
+- The adapter describes (`Preparation`): the tool's command, the log it writes, the files it makes, what it cannot
+  run beside, how a line of the log reads as progress and what the way it ended means. It starts nothing.
+- `run.Executor` executes any such description: checks, start, the log followed into ordered progress, cancel,
+  tidying up.
+- `internal/proc` runs the tool in a group.
+
+1. Recognise the game and pick its emulator as `run` does → one that prepares nothing: `prepare_unsupported`.
+2. Take the lock, `~/.local/share/armcade/prepare-<adapter>.lock`, a `flock` → held: `prepare_busy`. The kernel
+   drops it with the process, however it ends, so no stale lock stops the next prepare. `run` tries the same lock
+   before a game of that adapter: a prepare and a game do not fit in memory together.
+3. Reclaim what an armcade that died left: its group, when it still runs, is stopped, and the files it noted in the
+   lock's file are tidied.
+4. Install the emulator when missing, ask the adapter for the `Preparation` (its refusals of the game come here)
+   and execute it in the group `armcade-prepare-<adapter>`: progress by step (`tools`, `code`, `extract`,
+   `shaders`).
+5. However it ends (done, failed, SIGTERM: `cancelled`), the group is stopped; unless the game is prepared, what
+   the tool was writing is removed, and a pack it had moved aside to replace is put back.
+
+Why a group: the tool starts programs in sessions of their own, which outlive it, armcade and a signal to its
+process group, and would go on for minutes holding the memory and writing a pack nobody waits for. A group (a
+control group) is what no process leaves by detaching, so stopping it reaches them all with no search for them.
+
+Why a lock and a group: they answer two questions. The lock says an armcade is preparing (it dies with it); the
+group says what that armcade started still runs (it outlives it). `run` asks only the first, on every launch, as
+it costs no process; a prepare that takes the lock asks the second.
+
+A device whose user has no systemd to make groups prepares no game (`exec_failed`): without a group nothing could
+promise to stop what was started.
+
+`games show` then reads the game as ready through the same `GameChecker`: nothing records that a game was prepared.
 
 ### Emulators
 
@@ -286,6 +324,7 @@ Decky's plugin store is out of scope (see [Out of scope](#out-of-scope-for-now))
 │   ├── <name>-<version>-<arch>.AppImage   # instead, for a build that only starts from its AppImage (DuckStation)
 │   ├── adopted                            # instead, for a system emulator: its first-run settings are set
 │   └── current-<arch> -> <name>-<version>-<arch>
+├── prepare-<adapter>.lock          # locked while a game is prepared for that emulator; holds what it is making
 └── logs/                           # run results and job logs: the only trace when the plugin is absent
 ~/.local/share/retroarch/           # what RetroArch's builds share, from the libretro buildbot
 ├── assets/  info/  shaders/        # its resources
@@ -328,7 +367,8 @@ RetroAchievements checks: see [RetroAchievements](retroachievements.md#validated
 
 ## Out of scope for now
 
-- Detecting whether an emulator is running; stopping or killing emulators.
+- Detecting whether an emulator is running; stopping or killing emulators. (`games prepare` does both for what it
+  must: it refuses beside a running Banana Native game, and stops the group it started its tool in.)
 - Mounting external disks (`run` only reports the file missing).
 - Shortcut icons (`SetShortcutIcon` reliability unclear).
 - zsync / delta updates (full AppImage download).

@@ -11,8 +11,8 @@ import (
 // progressLine is one progress report of a job with --json, printed before its envelope (docs/cli.md#output).
 type progressLine struct {
 	Type     string  `json:"type"`     // always "progress": tells it from the envelope
-	Step     string  `json:"step"`     // "download", "copy", "scan"
-	Item     string  `json:"item"`     // what the step works on: an emulator ID
+	Step     string  `json:"step"`     // "download", "copy", "scan"; a prepare's "tools", "code", "shaders"
+	Item     string  `json:"item"`     // what the step works on: an emulator ID, a game's path
 	Progress float64 `json:"progress"` // 0..1; stays 0 when the total is unknown
 }
 

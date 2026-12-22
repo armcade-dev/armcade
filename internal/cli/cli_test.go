@@ -17,6 +17,9 @@ import (
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
+	"github.com/armcade-dev/armcade/internal/proc"
+	"github.com/armcade-dev/armcade/internal/proc/proctest"
+	"github.com/armcade-dev/armcade/internal/run"
 	"github.com/spf13/cobra"
 )
 
@@ -56,8 +59,14 @@ func runWith(t *testing.T, dirs paths.Dirs, extra func(env *Env) *cobra.Command,
 // testEnv returns an environment on dirs with the embedded catalog and no network.
 func testEnv(dirs paths.Dirs) *Env {
 	return &Env{Dirs: dirs, Arch: platform.Current(), Catalog: catalog.Embedded{}, HTTP: &http.Client{Transport: offline{}},
-		Device: fakeDevice, FreeSpace: func(string) (uint64, error) { return 64 << 30, nil },
+		Executor: testExecutor(), Device: fakeDevice, FreeSpace: func(string) (uint64, error) { return 64 << 30, nil },
 		Now: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }} // frozen: outputs stay the same
+}
+
+// testExecutor executes a prepare's tool in a plain process group, as the tests' machine may make no other.
+func testExecutor() run.Executor {
+	groups := &proctest.Groups{}
+	return run.Executor{Start: groups.Start, Stop: groups.Stop, Active: groups.Active, Running: proc.Running}
 }
 
 // fakeDevice is a handheld with Steam's virtual pad and one screen, in Spanish.

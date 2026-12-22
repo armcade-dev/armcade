@@ -1,0 +1,12 @@
+{
+  "ok": false,
+  "error": {
+    "code": "game_name_invalid",
+    "params": {
+      "emulator": "banana-native",
+      "path": "$SWITCH/Donkey Kong Bananza.nup",
+      "title_id": "040074A01BF12000"
+    },
+    "message": "Banana Native prepares a game from a file with its title ID in its name ([040074A01BF12000]): $SWITCH/Donkey Kong Bananza.nup"
+  }
+}
