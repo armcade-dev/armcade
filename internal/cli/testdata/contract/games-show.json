@@ -15,6 +15,12 @@
     "size": 113,
     "emulator": "eden",
     "emulator_choice": "game",
+    "emulators": [
+      "eden",
+      "eden-gcc",
+      "eden-nightly",
+      "eden-nightly-gcc"
+    ],
     "extras": [
       "$ROMS/Mario Kart 8 Deluxe Booster Course Pass [0100152000023001][v0].nsp",
       "$ROMS/Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"

@@ -139,19 +139,58 @@ func TestSystemFilesAreReadFromTheBuildsHome(t *testing.T) {
 	}
 }
 
-func TestGameReportsAnEncryptedN3DSDump(t *testing.T) {
+func TestGameOnlyReportsAnEncryptedN3DSDump(t *testing.T) {
 	dir := t.TempDir()
 	encrypted := filepath.Join(dir, "Encrypted.3ds")
 	write(t, encrypted, string(systemstest.NCSD(0x0004000000123400, false)))
 	decrypted := filepath.Join(dir, "Decrypted.3ds")
 	write(t, decrypted, string(systemstest.NCSD(0x0004000000123400, true)))
+	f := newFixture(t)
+	only := func(path string) []*errs.Error {
+		t.Helper()
+		got, err := New(emulators.NewInstallations(f.store), f.home).
+			GameOnly(t.Context(), emulators.Build{}, systems.File{Path: path, System: systems.N3DSID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
 
-	got := Game(systems.N3DSID, encrypted)
+	got := only(encrypted)
 	if len(got) != 1 || got[0].Code != errs.CodeGameEncrypted || got[0].Params["path"] != encrypted {
 		t.Errorf("encrypted dump: problems %+v, want one game_encrypted for %s", got, encrypted)
 	}
-	if got := Game(systems.N3DSID, decrypted); len(got) != 0 {
-		t.Errorf("decrypted dump: problems %+v, want none", got)
+	if got := only(decrypted); got == nil || len(got) != 0 {
+		t.Errorf("decrypted dump: problems %#v, want an empty list", got)
+	}
+}
+
+// gameProblems are the problems Game finds, with the home of the fixture's user.
+func gameProblems(t *testing.T, f fixture, b emulators.Build, game systems.File) []*errs.Error {
+	t.Helper()
+	home := func(emulators.Build) emulators.Home { return emulators.Home{Data: f.userData, User: f.userData} }
+	got, err := New(emulators.NewInstallations(f.store), home).Game(t.Context(), b, "", game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestGameOfAReadyBuildIsAnEmptyList(t *testing.T) {
+	f := newFixture(t)
+	f.installEden(t)
+	f.installFiles(t)
+	nsp := systems.File{Path: "/roms/Celeste.nsp", System: systems.SwitchID}
+	if got := gameProblems(t, f, eden, nsp); got == nil || len(got) != 0 {
+		t.Errorf("got %#v, want an empty list", got)
+	}
+}
+
+// A system without any emulator is doctor's to say, once.
+func TestUnrunnableOnlyLeavesOutASystemWithoutAnEmulator(t *testing.T) {
+	c := New(emulators.NewInstallations(newFixture(t).store), nil)
+	if got := c.UnrunnableOnly(systems.File{Path: "/roms/GT4.iso", System: systems.PS2ID}); got == nil || len(got) != 0 {
+		t.Errorf("got %#v, want an empty list", got)
 	}
 }
 

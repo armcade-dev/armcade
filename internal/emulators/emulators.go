@@ -28,6 +28,14 @@ type Emulator interface {
 	OpenCommand(r LaunchRequest) Command
 }
 
+// GameChecker is an emulator a game needs something of its own for, besides its system's files.
+type GameChecker interface {
+	// GameProblems returns what stops game from running, reading home and the installed build exe is of; empty when
+	// nothing does. exe is "" while the build is not installed: only what does not need it is reported. It only
+	// reads.
+	GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error)
+}
+
 // SaveCarrier is an emulator that names a game's save after the file it is given, so a multi-disc game's has one
 // name played as its playlist and another as its first disc alone. CarrySave copies the save of other (the first
 // disc of the set game is, or the set of the first disc it is: systems.SetTwin) to game's name when game has none,

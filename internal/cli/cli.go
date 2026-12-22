@@ -151,7 +151,7 @@ func (e *Env) target(ctx context.Context, emulator string, game systems.File) (e
 	if game.Path == "" {
 		return named, nil
 	}
-	pick, ok, err := chosen.Pick(game.Path, game.System)
+	pick, ok, err := chosen.Pick(game)
 	switch {
 	case err != nil:
 		return emulators.Build{}, err

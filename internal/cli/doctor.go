@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/choices"
 	"github.com/armcade-dev/armcade/internal/device"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -72,9 +73,7 @@ func newDoctorCmd(env *Env) *cobra.Command {
 				case err != nil:
 					return err
 				case !ok:
-					c.Problems = append(c.Problems, errs.New(errs.CodeEmulatorUnsupported,
-						errs.Params{"system": s.ID(), "arch": env.Arch},
-						fmt.Sprintf("no emulator runs %s games on %s", s.ID(), env.Arch)))
+					c.Problems = append(c.Problems, check.NoEmulator(s.ID(), env.Arch))
 				default:
 					c.Emulator, c.Choice, c.Core, c.CoreChoice = pick.Build.ID, pick.Source, pick.Core, pick.CoreSource
 					if c.Problems, err = checker.Pick(pick.Build, pick.Core); err != nil {

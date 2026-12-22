@@ -7,6 +7,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/run"
+	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
 
@@ -82,8 +83,13 @@ func newRunner(cmd *cobra.Command, env *Env) (run.Runner, error) {
 	if err != nil {
 		return run.Runner{}, err
 	}
-	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.homeOf, chosen,
-		env.checker().Pick, install, installCore, prepare, env.Dirs.Logs()), nil
+	// A checker per question: it caches what it reads, and a run asks again once it installed a build.
+	check := func(b emulators.Build, core string) ([]*errs.Error, error) { return env.checker().Pick(b, core) }
+	checkGame := func(b emulators.Build, core string, game systems.File) ([]*errs.Error, error) {
+		return env.checker().Game(cmd.Context(), b, core, game)
+	}
+	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.homeOf, chosen, check, checkGame,
+		install, installCore, prepare, env.Dirs.Logs()), nil
 }
 
 type lastRunOutput run.Result

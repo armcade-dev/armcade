@@ -87,6 +87,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/platform` | CPU architecture of the device and of executables |
 | `internal/device` | Kernel page size, controller naming per bundled SDL, screens, language |
 | `internal/retroachievements` | Login, token storage; a dump's hash as `rcheevos` computes it, cached per game; the web API's reads (a console's games, the account's progress, a game's achievements and unlocks), cached; the session that serves an invocation from those caches and stops asking after a failure; a set's story progress |
+| `internal/check` | What stops an emulator, and a game, from running: read-only, as coded problems |
 | `internal/run` | `armcade run <path>` |
 | `internal/proc` | All that differs per operating system about running programs: what runs. Knows nothing of emulators |
 
@@ -211,11 +212,13 @@ emulator:
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
 3. Pick the emulator: the one chosen for the game, else the system's first emulator available on the device's arch.
-4. System files the emulator, or the core it loads, requires for this game? → else `system_files_missing`.
+4. Ask what stops the game (`check.Checker.Game`, the one question `run` and `games show` share): the emulator's and
+   its core's problems (`system_files_missing`), the dump's own (`disc_key_missing`), and what the adapter needs of
+   this game (`GameChecker`).
 5. Emulator installed? → else its latest release is installed first, so a game runs on first use; a failed
-   download is `download_failed`; a frontend's missing core likewise. Checked after the system files: nothing is
-   downloaded for a game that cannot run. A version outside the adapter's known range or installed with `--from` is
-   logged, not blocked.
+   download is `download_failed`; a frontend's missing core likewise. Only once nothing else stops the game: nothing
+   is downloaded for one that cannot run. The question is then asked again, as some answers need the installed
+   build. A version outside the adapter's known range or installed with `--from` is logged, not blocked.
 6. Build the command (arguments + extra environment) from the adapter.
 7. Drop `LD_PRELOAD` / `LD_LIBRARY_PATH` injected by the caller (Steam injects both); add the adapter's environment.
 8. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which

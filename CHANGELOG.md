@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `games list --long` says what runs each game on the device (`emulator`, `emulator_choice`); `games show`, the
+  emulators that can (`emulators`: what `games use` takes for it).
+
+### Changed
+
+- `games list --long` also gives a game the problems of its own that its emulator finds.
+- `emulator_unsupported` for a system no emulator runs on the device always carries `system` and `arch`.
+
 ### Fixed
 
 - `run` crashed on a game whose system no emulator runs on this machine; it now fails with

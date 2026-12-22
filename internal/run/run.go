@@ -31,8 +31,11 @@ type Runner struct {
 	Pick    func(game systems.File) (choices.Pick, bool, error) // what runs the game (package choices)
 	// PickSystem is what runs games of a system with no choice of their own: what boots its BIOS.
 	PickSystem func(system systems.ID) (choices.Pick, bool, error)
-	// Check is what stops a build, with the core it loads ("" for none), from running (package check).
+	// Check is what stops a build, with the core it loads ("" for none), from booting a BIOS (check.Checker.Pick).
 	Check func(b emulators.Build, core string) ([]*errs.Error, error)
+	// CheckGame is everything that stops a game from running with a build and its core (check.Checker.Game). It is
+	// asked again once a run installed something, so each call must read the device anew.
+	CheckGame func(b emulators.Build, core string, game systems.File) ([]*errs.Error, error)
 	// Install installs a missing emulator (its latest release); nil reports it instead.
 	Install func(b emulators.Build) error
 	// InstallCore installs what b's frontend lacks to load core, each only when missing: its resources, the core
@@ -55,16 +58,18 @@ type Runner struct {
 }
 
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
-// emulators chosen for them, the real environment and exec.
+// emulators chosen for them, the real environment and exec. check and checkGame are Runner's Check and CheckGame.
 func New(among []systems.System, store emulators.Store, homeOf func(emulators.Build) emulators.Home,
-	chosen choices.Store, check func(emulators.Build, string) ([]*errs.Error, error), install func(emulators.Build) error,
+	chosen choices.Store, check func(emulators.Build, string) ([]*errs.Error, error),
+	checkGame func(emulators.Build, string, systems.File) ([]*errs.Error, error), install func(emulators.Build) error,
 	installCore func(emulators.Build, string) error, prepare func(emulators.Build) error, logs string) Runner {
 	return Runner{
 		Prepare:     prepare,
 		Systems:     among,
-		Pick:        chosen.PickFor(),
+		Pick:        chosen.Pick,
 		PickSystem:  chosen.SystemPick,
 		Check:       check,
+		CheckGame:   checkGame,
 		Install:     install,
 		InstallCore: installCore,
 		Emulators:   emulators.NewInstallations(store),
@@ -107,7 +112,7 @@ const (
 
 // Plan checks everything the game at path (absolute) needs and builds its command. A missing emulator, or a
 // frontend's core, is installed, but only once nothing else stops the game: no download for a game that cannot run
-// anyway.
+// anyway. What only the installed build tells (whether it runs this game) is checked once it is there.
 func (r Runner) Plan(path string) (Plan, error) {
 	game, err := systems.Resolve(r.Systems, path)
 	if err != nil {
@@ -128,7 +133,9 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if ok { // with no emulator, plan says so
 		command = pick.Build.Emulator.Command
 	}
-	return r.plan(game, pick, ok, command)
+	return r.plan(game, pick, ok, command, func() ([]*errs.Error, error) {
+		return r.CheckGame(pick.Build, pick.Core, game)
+	})
 }
 
 // PlanBIOS checks everything booting system's BIOS needs, with the emulator that runs its games, and builds its
@@ -147,28 +154,29 @@ func (r Runner) PlanBIOS(system systems.ID) (Plan, error) {
 	if boots {
 		command = booter.BIOSCommand
 	}
-	return r.plan(systems.File{System: system}, pick, ok, command)
+	return r.plan(systems.File{System: system}, pick, ok, command, func() ([]*errs.Error, error) {
+		return r.Check(pick.Build, pick.Core)
+	})
 }
 
-// plan checks what game needs to run with pick (ok: there is one) and builds its emulator's command.
+// plan checks what game needs to run with pick (ok: there is one), asking problems for what stops it, and builds
+// its emulator's command.
 func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
-	command func(emulators.LaunchRequest) emulators.Command) (Plan, error) {
+	command func(emulators.LaunchRequest) emulators.Command, problems func() ([]*errs.Error, error)) (Plan, error) {
 	if !ok {
-		return Plan{}, errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": game.System, "arch": r.Arch},
-			"no emulator runs "+string(game.System)+" games on "+string(r.Arch))
+		return Plan{}, check.NoEmulator(game.System, r.Arch)
 	}
 	build := pick.Build
-	problems, err := r.Check(build, pick.Core)
+	found, err := problems()
 	if err != nil {
 		return Plan{}, err
 	}
-	problems = slices.Concat(problems, check.Game(game.System, game.Path))           // r.Check's slice may be cached
-	blocking := slices.DeleteFunc(slices.Clone(problems), func(p *errs.Error) bool { // what a run installs itself
+	installable := func(p *errs.Error) bool { // what a run installs itself
 		return (p.Code == errs.CodeEmulatorMissing && r.Install != nil) ||
 			(p.Code == errs.CodeCoreMissing && r.InstallCore != nil)
-	})
-	if len(blocking) > 0 {
-		return Plan{}, blocking[0]
+	}
+	if i := slices.IndexFunc(found, func(p *errs.Error) bool { return !installable(p) }); i >= 0 {
+		return Plan{}, found[i]
 	}
 	exe, err := r.installed(build)
 	if err != nil {
@@ -177,6 +185,14 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	core, err := r.core(build, pick.Core)
 	if err != nil {
 		return Plan{}, err
+	}
+	if len(found) > 0 { // something was installed: what could not be told without it is checked now
+		if found, err = problems(); err != nil {
+			return Plan{}, err
+		}
+		if len(found) > 0 {
+			return Plan{}, found[0]
+		}
 	}
 	launched := game.Path
 	switch {

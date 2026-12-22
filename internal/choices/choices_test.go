@@ -14,6 +14,11 @@ import (
 
 const celeste = "/run/media/armada/SD/ROMs/switch/Celeste.nsp"
 
+// nsp is the Switch game at path, as recognised: a package.
+func nsp(path string) systems.File {
+	return systems.File{Path: path, System: systems.SwitchID, Kind: systems.KindGame}
+}
+
 func testStore(t *testing.T) Store {
 	t.Helper()
 	everywhere := []catalog.Origin{{Type: "forgejo", Files: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}}}
@@ -55,7 +60,7 @@ func TestPick(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		p, ok, err := s.Pick(celeste, systems.SwitchID)
+		p, ok, err := s.Pick(nsp(celeste))
 		if err != nil || !ok || p.Build.ID != st.emulator || p.Source != st.source {
 			t.Errorf("step %d: got %+v, %v, %v; want %s (%s)", i, p, ok, err, st.emulator, st.source)
 		}
@@ -95,7 +100,7 @@ func TestAVersionAnOlderArmcadeChoseIsIgnored(t *testing.T) {
 	if err := os.WriteFile(s.gameFile(celeste), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if p, ok, err := s.Pick(celeste, systems.SwitchID); err != nil || !ok || p.Build.ID != "eden-nightly" {
+	if p, ok, err := s.Pick(nsp(celeste)); err != nil || !ok || p.Build.ID != "eden-nightly" {
 		t.Errorf("got %+v, %v, %v; want eden-nightly", p, ok, err)
 	}
 }
@@ -126,10 +131,10 @@ func TestMoveGameCarriesItsChoice(t *testing.T) {
 	if err := s.MoveGame(celeste, moved); err != nil {
 		t.Fatal(err)
 	}
-	if p, _, _ := s.Pick(moved, systems.SwitchID); p.Source != SourceGame || p.Build.ID != "eden-nightly" {
+	if p, _, _ := s.Pick(nsp(moved)); p.Source != SourceGame || p.Build.ID != "eden-nightly" {
 		t.Errorf("the moved game: got %+v, want its own choice", p)
 	}
-	if p, _, _ := s.Pick(celeste, systems.SwitchID); p.Source == SourceGame {
+	if p, _, _ := s.Pick(nsp(celeste)); p.Source == SourceGame {
 		t.Errorf("the old path still has a choice: %+v", p)
 	}
 }
@@ -166,7 +171,7 @@ func TestPickACore(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		p, ok, err := s.Pick(smw, "snes")
+		p, ok, err := s.Pick(systems.File{Path: smw, System: "snes"})
 		if err != nil || !ok || p.Build.ID != st.emulator || p.Core != st.core || p.Source != st.source ||
 			p.CoreSource != st.coreSource {
 			t.Errorf("step %d: got %+v, %v, %v; want %s (%s) with %s (%s)", i, p, ok, err, st.emulator, st.source,
@@ -176,7 +181,7 @@ func TestPickACore(t *testing.T) {
 	if err := s.UseForGame(celeste, Choice{Emulator: "eden", Core: "snes9x"}); err != nil {
 		t.Fatal(err)
 	}
-	if p, _, _ := s.Pick(celeste, systems.SwitchID); p.Core != "" || p.CoreSource != "" {
+	if p, _, _ := s.Pick(nsp(celeste)); p.Core != "" || p.CoreSource != "" {
 		t.Errorf("a build loading no core: got %+v", p)
 	}
 }
