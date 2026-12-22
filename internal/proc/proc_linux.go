@@ -67,7 +67,8 @@ func Start(g Group, cmd *exec.Cmd) error {
 		"--expand-environment=no", // the program's arguments as they are (systemd 254 on; 262 expands them without)
 		"--unit=" + g.Name}
 	if g.Description != "" {
-		args = append(args, "--description="+g.Description) // systemd expands nothing in it (checked: 259, 262)
+		// systemd expands nothing in it (checked: 259, 262), and takes no text that is not UTF-8, as a path may be
+		args = append(args, "--description="+strings.ToValidUTF8(g.Description, "?"))
 	}
 	if g.Grace > 0 {
 		args = append(args, "--property=TimeoutStopSec="+strconv.FormatInt(max(g.Grace.Milliseconds(), 1), 10)+"ms")

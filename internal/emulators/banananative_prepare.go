@@ -202,7 +202,7 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 		fileSays(filepath.Join(r.packer, "setup.log"), bananaSaysDownload)):
 		return errs.New(errs.CodeDownloadFailed, errs.Params{"path": r.game},
 			"cannot download Banana Native's pack tools: "+text)
-	case !o.Logged && strings.Contains(text, bananaSaysBusy):
+	case strings.Contains(text, bananaSaysBusy): // whatever log there is then is the other packer's
 		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared for Banana Native")
 	}
 	if o.Logged {

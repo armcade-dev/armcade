@@ -161,8 +161,23 @@ func open(t *testing.T, gate string) func() {
 			return
 		}
 		opened = true
-		if err := os.WriteFile(gate, []byte("\n"), 0o600); err != nil { // returns once the launcher reads
-			t.Error(err)
+		// It waits for the launcher to read, but not for one that is gone: that would be for ever.
+		for {
+			w, err := os.OpenFile(gate, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+			if errors.Is(err, syscall.ENXIO) { // no reader yet
+				runtime.Gosched()
+				if t.Context().Err() != nil {
+					return
+				}
+				continue
+			}
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_, _ = w.WriteString("\n")
+			_ = w.Close()
+			return
 		}
 	}
 }
@@ -530,4 +545,25 @@ func TestAPrepareCancelledWhileItStartsIsCancelled(t *testing.T) {
 	}
 	p.wantCode(p.prepare(ctx, nil), errs.CodeCancelled, false)
 	p.wantNothingLeft()
+}
+
+// A packer started outside armcade, from the AppImage's own picker, writes the same files: the launcher refuses
+// beside it, and nothing of its work is touched.
+func TestAPrepareRefusedBesideAnotherPackerLeavesItsWorkAlone(t *testing.T) {
+	p := newPreparing(t, `echo "A game is already being prepared." >&2
+exit 1
+`)
+	p.write(filepath.Join(p.packDir()+".new", "shaders.bin"), "the other packer's", 0o600)
+	p.write(p.logFile(), "progress 1 4 translate\n", 0o600)
+	err := p.prepare(t.Context(), nil)
+	p.wantCode(err, errs.CodePrepareBusy, true)
+	if _, err := os.Stat(filepath.Join(p.packDir()+".new", "shaders.bin")); err != nil {
+		t.Errorf("the other packer's output is gone: %v", err)
+	}
+	if data, _ := os.ReadFile(p.logFile()); string(data) != "progress 1 4 translate\n" {
+		t.Errorf("the other packer's log is now %q", data)
+	}
+	if len(p.steps) != 0 {
+		t.Errorf("got progress %v from a log that is not this run's", p.steps)
+	}
 }

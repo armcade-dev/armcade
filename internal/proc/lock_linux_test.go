@@ -55,6 +55,12 @@ func TestALockEndsWithItsHolderAndNotWithWhatItStarted(t *testing.T) {
 	// The holder is this test's own binary, run again to take the lock, start a child that stays, and die.
 	holder := exec.Command(os.Args[0], "-test.run=^TestHoldALock$")
 	holder.Env = append(os.Environ(), "ARMCADE_TEST_LOCK="+path, "ARMCADE_TEST_NEVER="+never)
+	t.Cleanup(func() { // the child ends even when the test fails before it lets it go
+		if w, err := os.OpenFile(never, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+			_, _ = w.WriteString("\n")
+			_ = w.Close()
+		}
+	})
 	out, err := holder.Output()
 	if err != nil {
 		t.Fatalf("the holder: %v\n%s", err, out)
@@ -123,8 +129,22 @@ func TestStartEndsWithItsCommandsContext(t *testing.T) {
 	go func() {
 		result <- proc.Start(proc.Group{Name: "armcade-test-never-started"}, exec.CommandContext(ctx, "true"))
 	}()
-	if _, err := os.ReadFile(started); err != nil { // returns once the stand-in runs
-		t.Fatal(err)
+	running := make(chan error, 1)
+	go func() {
+		_, err := os.ReadFile(started) // returns once the stand-in runs
+		running <- err
+	}()
+	select {
+	case err := <-running:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case err := <-result:
+		// nobody writes the pipe now: the read is let go, so the test ends
+		if w, openErr := os.OpenFile(started, os.O_WRONLY|syscall.O_NONBLOCK, 0); openErr == nil {
+			_ = w.Close()
+		}
+		t.Fatalf("the start ended before its stand-in ran: %v", err)
 	}
 	cancel()
 	if err := <-result; err == nil {

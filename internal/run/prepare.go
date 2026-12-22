@@ -65,10 +65,10 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	if ctx.Err() != nil {
 		return cancelled()
 	}
-	// An earlier run's log goes: from here on, a log there is this run's.
-	if err := os.Remove(p.Log); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
+	// A log there now is an earlier run's, or one being written by a tool started outside armcade: it is left as
+	// it is, and is this run's only once it changes.
+	log := logTail{path: p.Log}
+	log.before, _ = os.Stat(p.Log)
 	// Pipes of our own, not exec's: Wait must return when the tool ends, whoever still holds them.
 	outR, outW, err := os.Pipe()
 	if err != nil {
@@ -128,7 +128,7 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		ended = cmd.Wait()
 		close(exited)
 	}()
-	follow := following{p: p, log: logTail{path: p.Log}, line: p.Progress(), report: report}
+	follow := following{p: p, log: log, line: p.Progress(), report: report}
 	tick := time.NewTicker(prepareLogEvery)
 	defer tick.Stop()
 	stopped := false // by a cancel
@@ -154,7 +154,9 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	<-exited
 	<-outDone
 	<-errDone
-	if stopped || (ended != nil && ctx.Err() != nil) { // the signal that cancels may reach the tool first
+	// The signal that cancels may reach the tool first. A tool that ended well by itself as the cancel came did
+	// its work: that is not undone, and is told as it is.
+	if ended != nil && (stopped || ctx.Err() != nil) {
 		Tidy(p.PrepareFiles)
 		return cancelled()
 	}
@@ -171,7 +173,10 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		return gameRunning(p)
 	}
 	if failure := p.Result(outcome); failure != nil {
-		Tidy(p.PrepareFiles)
+		// A tool that refused beside another's work made nothing: the files of that name are the other's.
+		if failure.Code != errs.CodePrepareBusy {
+			Tidy(p.PrepareFiles)
+		}
 		return failure
 	}
 	return nil
@@ -280,6 +285,7 @@ func (l *lastBytes) String() string { return string(l.data) }
 // logTail reads a log another process writes, as it grows. It only reads.
 type logTail struct {
 	path   string
+	before fs.FileInfo // the log as it was before the tool started, nil for none: as long as it is that, it is not there
 	offset int64
 	rest   string // a last line still without its end
 }
@@ -294,6 +300,12 @@ func (t *logTail) next() (lines []string, there bool) {
 	info, err := f.Stat()
 	if err != nil {
 		return nil, true
+	}
+	if t.before != nil {
+		if info.Size() == t.before.Size() && info.ModTime().Equal(t.before.ModTime()) {
+			return nil, false
+		}
+		t.before = nil
 	}
 	if info.Size() < t.offset { // the writer started it over
 		t.offset, t.rest = 0, ""

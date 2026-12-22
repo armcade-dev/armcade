@@ -180,3 +180,16 @@ func TestRunningFindsAProcessByTheFileItRuns(t *testing.T) {
 		t.Error("found once it ended")
 	}
 }
+
+// A game's path, which describes its group, may be no valid text: the group is made all the same.
+func TestAGroupsDescriptionNeedNotBeValidText(t *testing.T) {
+	g := testGroup(t)
+	g.Description = "/roms/Pok\xe9mon.nup"
+	cmd := exec.Command("true")
+	if err := proc.Start(g, cmd); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("the program ended with %v", err)
+	}
+}

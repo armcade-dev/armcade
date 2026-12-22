@@ -866,6 +866,8 @@ remote catalog stays readable.
   whole group (systemd's default for a scope): `prepare_failed`.
 - The launcher's own refusals are told before it runs where armcade can (a game running: `game_running`) and read
   from its words where it cannot: a packer started outside armcade, from the AppImage's picker, is `prepare_busy`.
+  That packer writes the same log and the same `<pack>.new`: armcade removes neither, and takes a log for its own
+  run's only once it changes.
 
 ### Xenia Edge (Xbox 360)
 

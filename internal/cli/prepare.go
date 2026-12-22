@@ -207,10 +207,11 @@ func (l heldLock) note(files emulators.PrepareFiles) error {
 func prepareGroup(b emulators.Build) string { return "armcade-prepare-" + b.Emulator.ID() }
 
 // preparing reports whether a game is being prepared for b's emulator: an armcade holds the lock, which is asked
-// for and not taken, so that a launch never makes a prepare starting at that instant fail. With the lock free but
-// files still noted in it, the armcade that prepared died: what it started may still run, beside the game about to
-// start, so it is ended first, as the next prepare would (run.Executor.Reclaim). A prepare that ended leaves
-// nothing noted, so a launch after one asks for no group.
+// for and not taken, so that a launch makes no prepare starting at that instant fail. With the lock free but files
+// still noted in it, the armcade that prepared died: what it started may still run, beside the game about to
+// start, so it is ended first, as the next prepare would (run.Executor.Reclaim), with the lock held meanwhile: a
+// prepare then finds it busy, and so it is. A prepare that ended leaves nothing noted, so a launch after one asks
+// for no group.
 func (e *Env) preparing(b emulators.Build) (bool, error) {
 	path := e.prepareLock(b)
 	if held, err := proc.Locked(path); err != nil || held {
