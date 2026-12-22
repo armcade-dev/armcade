@@ -50,7 +50,6 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] `.nx` archives, which it reads too.
   - [ ] Switch 2 Editions: a Switch game whose update is one keeps its Switch title ID, so it reads as `switch`.
   - [ ] NUP files holding only updates of a base they lack, or add-ons: not games yet.
-  - [ ] A pack made from another version of the game, or for another build's shader chain, reads as prepared.
   - [ ] A prepare whose packer's shell dies alone, without writing `<log>.rc`, never ends: the launcher waits for
     that file for good, until cancelled. Left as it is: the likely cause, a kill for lack of memory, stops the whole
     group; telling the rest apart means reading the group's processes, more than a hand-made kill is worth.

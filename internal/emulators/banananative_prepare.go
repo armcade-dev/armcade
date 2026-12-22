@@ -190,11 +190,11 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 	text := strings.TrimSpace(o.Stderr)
 	switch {
 	case o.Exit == nil:
-		packed, found, err := bananaPackTitle(filepath.Join(r.pack, "pack.tsv"))
+		rows, found, err := bananaRows(filepath.Join(r.pack, "pack.tsv"), "\t")
 		if err != nil {
 			return r.failed(o, err.Error())
 		}
-		if !found || !strings.EqualFold(packed, r.id) {
+		if !found || !strings.EqualFold(rows["title_id"], r.id) {
 			return r.failed(o, "it left no pack of the game in "+r.pack)
 		}
 		return nil

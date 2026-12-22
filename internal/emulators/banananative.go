@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -53,26 +55,38 @@ func (BananaNative) Command(r LaunchRequest) Command {
 // Banana Native is not Openable: with no game its launcher asks for one, and for the folders of its packs, with
 // zenity dialogs no pad answers.
 
-// GameProblems: game_not_prepared for a game whose pack (bananaPack) is not complete (pack.tsv is written last) or
-// is not this game's (its title_id is missing or another's); game_unsupported when the installed build has no host
-// it can run for the title the pack names, which is how the AppImage picks one, not by the folder's name. Without
-// a pack of its own, the host asked for is the game's: preparing it for a build that cannot run it is no use.
+// GameProblems: game_not_prepared for a game whose pack (bananaPack) is not complete (pack.tsv is written last),
+// is not this game's (its title_id is missing or another's), was made from another version of the game than the
+// file holds, or holds shaders of another version than the installed build plays (bananaStale); game_unsupported
+// when the installed build has no host it can run for the title the pack names, which is how the AppImage picks
+// one, not by the folder's name. Without a pack of its own, the host asked for is the game's: preparing it for a
+// build that cannot run it is no use.
 func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
 	pack, id := bananaPack(home, game.Identity)
-	packed, found, err := bananaPackTitle(filepath.Join(pack, "pack.tsv"))
+	rows, found, err := bananaRows(filepath.Join(pack, "pack.tsv"), "\t")
 	if err != nil {
 		return nil, err
 	}
+	notPrepared := func(why string) *errs.Error {
+		return errs.New(errs.CodeGameNotPrepared, errs.Params{"path": game.Path, "pack": pack}, why+": "+game.Path)
+	}
 	var problems []*errs.Error
+	packed := rows["title_id"]
 	switch {
 	case !found:
-		problems = append(problems, errs.New(errs.CodeGameNotPrepared, errs.Params{"path": game.Path, "pack": pack},
-			"the game is not prepared for Banana Native (no pack.tsv in "+pack+"): "+game.Path))
+		problems = append(problems, notPrepared("the game is not prepared for Banana Native (no pack.tsv in "+pack+")"))
 	case id == "" || !strings.EqualFold(packed, id):
-		problems = append(problems, errs.New(errs.CodeGameNotPrepared, errs.Params{"path": game.Path, "pack": pack},
-			fmt.Sprintf("the pack in %s is not this game's (its pack.tsv names title_id %q): %s", pack, packed, game.Path)))
+		problems = append(problems,
+			notPrepared(fmt.Sprintf("the pack in %s is not this game's (its pack.tsv names title_id %q)", pack, packed)))
 	default:
 		id = packed // as the pack writes it: the host's name is taken from there
+		stale, err := bananaStale(rows, game, exe)
+		if err != nil {
+			return nil, err
+		}
+		if stale != "" {
+			problems = append(problems, notPrepared("the pack in "+pack+" is out of date ("+stale+")"))
+		}
 	}
 	if exe == "" || id == "" {
 		return problems, nil
@@ -87,20 +101,51 @@ func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home
 	return problems, nil
 }
 
-// bananaPackTitle returns the title ID the pack.tsv at path names: the value of its first title_id row, of rows of
-// a key, a tab and a value. found is false when there is no such file; a file without the row names "".
-func bananaPackTitle(path string) (titleID string, found bool, err error) {
+// bananaShaders finds the version of the shader library a pack holds in its pack.tsv's shaders row
+// ("shaders/v-20511c5d0b50/dmsh_vk.lib").
+var bananaShaders = regexp.MustCompile(`(?:^|/)v-([0-9a-f]+)/`)
+
+// bananaStale says why a pack, by its pack.tsv's rows, is out of date for the game and for the build installed at
+// exe ("" for none, which is not judged), or "" when it is not. A pack is made from one version of the game (its
+// version row, the one a NUP file holds) and with the shaders of one version of the translator (its shaders row),
+// which a build plays only when it is its own (the chain row of its usr/share/banananative/source). Only what both
+// sides name is compared, and a pack of a newer version than the file's is none out of date: the packer also takes
+// the updates in the files beside the game's. The AppImage's launcher also keeps a library of an older version it knows to look the
+// same; armcade asks to prepare again instead, which costs minutes and is always right.
+func bananaStale(pack map[string]string, game systems.File, exe string) (string, error) {
+	if made, err := strconv.Atoi(pack["version"]); err == nil && game.Version != nil && made < *game.Version {
+		return fmt.Sprintf("made from version %d of the game, the file holds %d", made, *game.Version), nil
+	}
+	shaders := bananaShaders.FindStringSubmatch(pack["shaders"])
+	if exe == "" || shaders == nil {
+		return "", nil
+	}
+	source, _, err := bananaRows(filepath.Join(filepath.Dir(exe), "usr", "share", "banananative", "source"), " ")
+	if err != nil {
+		return "", err
+	}
+	if chain := source["chain"]; chain != "" && chain != shaders[1] {
+		return "its shaders are version " + shaders[1] + ", the installed Banana Native plays " + chain, nil
+	}
+	return "", nil
+}
+
+// bananaRows reads a file of rows of a key, sep and a value (a pack's pack.tsv, an AppImage's source): each key's
+// first value. found is false when there is no such file.
+func bananaRows(path, sep string) (rows map[string]string, found bool, err error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return nil, false, err
 	}
+	rows = map[string]string{}
 	for line := range strings.Lines(string(data)) {
-		if key, value, ok := strings.Cut(strings.TrimRight(line, "\r\n"), "\t"); ok && key == "title_id" {
-			return value, true, nil
+		key, value, ok := strings.Cut(strings.TrimRight(line, "\r\n"), sep)
+		if _, seen := rows[key]; ok && !seen {
+			rows[key] = value
 		}
 	}
-	return "", true, nil
+	return rows, true, nil
 }

@@ -560,7 +560,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
-| `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete pack of its own in `pack`, the folder its emulator runs it from: `games prepare` makes it (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete, up to date pack of its own in `pack`, the folder its emulator runs it from: `games prepare` makes it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_unsupported` | `path`, `title_id`, `emulator` | The installed build of the emulator runs no game with that title ID (a problem of `games list --long` and `games show`; fails `run` and `games prepare`) |
 | `game_name_invalid` | `path`, `title_id`, `emulator` | `games prepare` of a file without its title ID in its name (`[<title_id>]`), which the emulator names the pack by |
 | `game_running` | `emulator` | `games prepare` while a game of the emulator runs: close it first |

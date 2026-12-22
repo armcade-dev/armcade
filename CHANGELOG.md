@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file. The format is b
   when cancelled. Until then the game's problem is `game_not_prepared`; a build with no host for it,
   `game_unsupported`.
   One prepare at a time, and no game of that emulator meanwhile (`prepare_busy`, `game_running`).
+  A game is `game_not_prepared` again once its file is updated, or the emulator is updated to a build that plays
+  other shaders.
 - `games list --long` says what runs each game on the device (`emulator`, `emulator_choice`); `games show`, the
   emulators that can (`emulators`: what `games use` takes for it).
 - `emulators list` and `emulators show`: `openable`, whether `emulators open` shows an interface a controller

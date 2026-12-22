@@ -218,6 +218,62 @@ func TestBananaNativeReportsAPackThatNamesNoTitle(t *testing.T) {
 	}
 }
 
+// source writes what the build says of itself: the version of the shaders it plays.
+func (f bananaFixture) source(chain string) {
+	f.write(filepath.Join(filepath.Dir(f.exe), "usr", "share", "banananative", "source"),
+		"commit 3b3805f\nversion r0.4.0-preview\nchain "+chain+"\nabi 33cfc5a2bc13\n", 0o600)
+}
+
+const wonderPack = "format\t1\ntitle_id\t" + wonderID + "\nversion\t0\nshaders\tshaders/v-20511c5d0b50/dmsh_vk.lib\n"
+
+// An updated game file needs its pack made again: the pack holds the code of the version it was made from.
+func TestBananaNativeReportsAPackOfAnotherVersionOfTheGame(t *testing.T) {
+	f := newBananaFixture(t)
+	f.pack(wonderPack)
+	f.host(wonderID, 0o700)
+	updated := 65536
+	f.game.Version = &updated
+	if got := f.codes(false); !slices.Equal(got, []errs.Code{errs.CodeGameNotPrepared}) {
+		t.Errorf("got %v, want game_not_prepared", got)
+	}
+	same := 0
+	f.game.Version = &same
+	if got := f.codes(true); len(got) != 0 {
+		t.Errorf("the version the pack was made from: got %v, want none", got)
+	}
+}
+
+// The packer also takes the updates in the files beside the game's: such a pack is of a newer version than the
+// file, and preparing again would make the same one.
+func TestBananaNativeRunsAPackOfANewerVersionThanTheFile(t *testing.T) {
+	f := newBananaFixture(t)
+	f.pack(strings.Replace(wonderPack, "version\t0", "version\t65536", 1))
+	f.host(wonderID, 0o700)
+	base := 0
+	f.game.Version = &base
+	if got := f.codes(true); len(got) != 0 {
+		t.Errorf("got %v, want none", got)
+	}
+}
+
+// An updated build plays the shaders of its own version only.
+func TestBananaNativeReportsAPackOfShadersTheBuildDoesNotPlay(t *testing.T) {
+	f := newBananaFixture(t)
+	f.pack(wonderPack)
+	f.host(wonderID, 0o700)
+	f.source("20511c5d0b50")
+	if got := f.codes(true); len(got) != 0 {
+		t.Errorf("the build's own shaders: got %v, want none", got)
+	}
+	f.source("0123456789ab")
+	if got := f.codes(true); !slices.Equal(got, []errs.Code{errs.CodeGameNotPrepared}) {
+		t.Errorf("got %v, want game_not_prepared", got)
+	}
+	if got := f.codes(false); len(got) != 0 {
+		t.Errorf("no build installed to compare with: got %v, want none", got)
+	}
+}
+
 // The host is asked for under the title as the pack writes it, which is the name the AppImage runs.
 func TestBananaNativeAsksForTheHostOfTheTitleThePackNames(t *testing.T) {
 	f := newBananaFixture(t)

@@ -842,8 +842,10 @@ remote catalog stays readable.
   `game_unsupported`, told only once the build is installed.
 - Packs: a game runs from a pack made on the device, `~/Games/BananaNative/packs/<TITLE ID>/`, the one place armcade
   looks. A game is prepared when that folder's `pack.tsv`, which the packer writes last, names its title ID
-  (`title_id`); else `game_not_prepared`. Nothing else is checked: a pack made from another version of the game, or
-  for another build's shader chain, reads as prepared: that is left to the host.
+  (`title_id`), a version of the game no older than the file's (`version`) and the shaders the installed build
+  plays (the `v-<version>` of `shaders` against the `chain` of the AppImage's `usr/share/banananative/source`); else
+  `game_not_prepared`: an updated game or an updated build needs its packs made again. The AppImage's launcher keeps
+  the shaders of an older version it knows to look the same; armcade asks to prepare again, which is always right.
 - Preparing ([`games prepare`](cli.md#games-prepare)): the AppImage's own `--prepare <file>`, once per game. It
   finds the game by the `[<TITLE ID>]` in the file's name, so armcade asks for it first (`game_name_invalid`), and
   refuses beside a running game, as the launcher would, with its code. Progress is read from
