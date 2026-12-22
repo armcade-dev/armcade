@@ -3,13 +3,11 @@ package systems
 import (
 	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
-	"github.com/armcade-dev/armcade/internal/chd"
 	"github.com/armcade-dev/armcade/internal/cue"
 	"github.com/armcade-dev/armcade/internal/iso9660"
 )
@@ -28,28 +26,11 @@ func (PSX) Extensions() []string { return []string{".cue", ".chd", ".iso"} }
 var boot = regexp.MustCompile(`(?m)^\s*BOOT\s*=\s*(\S+)`)
 
 func (PSX) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".cue":
-		d, err := cue.Open(path)
-		if errors.Is(err, cue.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		defer d.Close()
-		r = d
-	case ".chd":
-		d, err := chd.Open(path)
-		if errors.Is(err, chd.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		defer d.Close()
-		r = d
-	}
+	return matchImage(r, path, matchPSX)
+}
+
+// matchPSX is Match of the disc r, the image at path.
+func matchPSX(r io.ReaderAt, path string) (File, bool, error) {
 	im, err := iso9660.Open(r)
 	if errors.Is(err, iso9660.ErrFormat) || (err == nil && im.SystemID != "PLAYSTATION") {
 		return File{}, false, nil
@@ -62,15 +43,13 @@ func (PSX) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 		return File{}, false, err
 	}
 	f := File{Path: path, System: PSXID, Kind: KindGame, Parts: parts}
-	cnf, err := im.ReadFile("SYSTEM.CNF", 1<<16)
-	switch {
-	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, iso9660.ErrFormat):
-		if _, err := im.ReadFile("PSX.EXE", 4<<20); err != nil {
-			return File{}, false, nil //nolint:nilerr // neither a SYSTEM.CNF nor a PSX.EXE: not a game disc
-		}
-		return f, true, nil
-	case err != nil:
+	cnf, ok, err := readSmall(im, "SYSTEM.CNF", 1<<16)
+	if err != nil {
 		return File{}, false, err
+	}
+	if !ok {
+		_, ok, err := readSmall(im, "PSX.EXE", 4<<20)
+		return f, ok, err
 	}
 	m := boot.FindSubmatch(cnf)
 	if m == nil {

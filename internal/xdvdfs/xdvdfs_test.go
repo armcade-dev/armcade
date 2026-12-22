@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"testing"
+	"testing/fstest"
 
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
@@ -39,19 +40,54 @@ func TestFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		f, err := im.File("DEFAULT.XBE")
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
+		if err := fstest.TestFS(im, "default.xbe", "Media"); err != nil {
+			t.Errorf("%s: %v", name, err)
 		}
-		if got, err := io.ReadAll(f); err != nil || string(got) != "an executable" {
+		if got, err := fs.ReadFile(im, "DEFAULT.XBE"); err != nil || string(got) != "an executable" {
 			t.Errorf("%s: read %q, %v", name, got, err)
 		}
-		if _, err := im.File("Media"); !errors.Is(err, fs.ErrNotExist) {
-			t.Errorf("%s: a folder read as a file: %v", name, err)
-		}
-		if _, err := im.File("missing.txt"); !errors.Is(err, fs.ErrNotExist) {
+		if _, err := im.Open("missing.txt"); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s: a missing file: %v", name, err)
 		}
+	}
+}
+
+// eager gives io.EOF with the image's last bytes, as an io.ReaderAt may.
+type eager struct{ *bytes.Reader }
+
+func (r eager) ReadAt(p []byte, off int64) (int, error) {
+	n, err := r.Reader.ReadAt(p, off)
+	if err == nil && off+int64(n) == r.Size() {
+		err = io.EOF
+	}
+	return n, err
+}
+
+func TestAReadThatEndsWithTheImage(t *testing.T) {
+	img := systemstest.XISO("default.xbe", nil) // the root is its last sector
+	if _, err := Open(eager{bytes.NewReader(img)}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestFileInAFolder(t *testing.T) {
+	img := systemstest.XISO("default.xbe", []byte("an executable"))
+	// Media's data is a directory of one file, which holds the start of the executable.
+	media := make([]byte, 2048)
+	binary.LittleEndian.PutUint32(media[4:], 34)
+	binary.LittleEndian.PutUint32(media[8:], 2)
+	media[13] = byte(copy(media[14:], "intro.xmv"))
+	binary.LittleEndian.PutUint32(img[33*2048+4:], uint32(len(img)/2048))
+	binary.LittleEndian.PutUint32(img[33*2048+8:], 2048)
+	im, err := Open(bytes.NewReader(append(img, media...)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fstest.TestFS(im, "default.xbe", "Media/intro.xmv"); err != nil {
+		t.Error(err)
+	}
+	if got, err := fs.ReadFile(im, "media/INTRO.XMV"); err != nil || string(got) != "an" {
+		t.Errorf("read %q, %v", got, err)
 	}
 }
 
@@ -74,7 +110,7 @@ func TestFileIsFoundPastEntriesThatDoNotFit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if _, err := im.File("default.xbe"); err != nil {
+		if _, err := im.Open("default.xbe"); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -99,7 +135,7 @@ func TestOpenRefusesWhatIsNoImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := im.File("missing.txt"); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := im.Open("missing.txt"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a tree that loops: %v", err)
 	}
 }
@@ -140,11 +176,7 @@ func TestFileIsFoundPastAPaddedSector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := im.File("default.xbe")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := io.ReadAll(f); err != nil || string(got) != "an executable" {
+	if got, err := fs.ReadFile(im, "default.xbe"); err != nil || string(got) != "an executable" {
 		t.Errorf("read %q, %v", got, err)
 	}
 }

@@ -3,13 +3,10 @@ package systems
 import (
 	"errors"
 	"io"
-	"io/fs"
 	"path"
-	"path/filepath"
 	"regexp"
 	"strings"
 
-	"github.com/armcade-dev/armcade/internal/chd"
 	"github.com/armcade-dev/armcade/internal/iso9660"
 )
 
@@ -27,17 +24,11 @@ func (PS2) Extensions() []string { return []string{".iso", ".chd"} }
 var boot2 = regexp.MustCompile(`(?m)^\s*BOOT2\s*=\s*(\S+)`)
 
 func (PS2) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
-	if strings.EqualFold(filepath.Ext(path), ".chd") {
-		d, err := chd.Open(path)
-		if errors.Is(err, chd.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		defer d.Close()
-		r = d
-	}
+	return matchImage(r, path, matchPS2)
+}
+
+// matchPS2 is Match of the disc r, the image at path.
+func matchPS2(r io.ReaderAt, path string) (File, bool, error) {
 	im, err := iso9660.Open(r)
 	if errors.Is(err, iso9660.ErrFormat) || (err == nil && im.SystemID != "PLAYSTATION") {
 		return File{}, false, nil
@@ -45,11 +36,8 @@ func (PS2) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 	if err != nil {
 		return File{}, false, err
 	}
-	cnf, err := im.ReadFile("SYSTEM.CNF", 1<<16)
-	switch {
-	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, iso9660.ErrFormat):
-		return File{}, false, nil
-	case err != nil:
+	cnf, ok, err := readSmall(im, "SYSTEM.CNF", 1<<16)
+	if err != nil || !ok {
 		return File{}, false, err
 	}
 	m := boot2.FindSubmatch(cnf)

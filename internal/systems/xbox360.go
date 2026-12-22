@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -46,13 +45,11 @@ func (Xbox360) Match(r io.ReaderAt, size int64, path string) (File, bool, error)
 	if err != nil {
 		return File{}, false, err
 	}
-	xex, err := im.File(xexBoot)
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, xdvdfs.ErrFormat) {
-		return File{}, false, nil // an Xbox disc, or one that starts nothing
+	xex, ok, err := openFile(im, xexBoot)
+	if err != nil || !ok {
+		return File{}, false, err // without one, an Xbox disc, or one that starts nothing
 	}
-	if err != nil {
-		return File{}, false, err
-	}
+	defer func() { _ = xex.Close() }() // read only
 	id, _, err := xexTitleID(xex)
 	if err != nil {
 		return File{}, false, err

@@ -2,6 +2,7 @@ package systemstest_test
 
 import (
 	"bytes"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,7 @@ func TestAnISOHoldsFilesInNestedFolders(t *testing.T) {
 	for path, want := range map[string]string{
 		"UMD_DATA.BIN": "umd", "PSP_GAME/PARAM.SFO": "sfo", "PSP_GAME/SYSDIR/EBOOT.BIN": big,
 	} {
-		got, err := im.ReadFile(path, 1<<20)
+		got, err := fs.ReadFile(im, path)
 		if err != nil || string(got) != want {
 			t.Errorf("%s: %.20q, %v; want %.20q", path, got, err, want)
 		}

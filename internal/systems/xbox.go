@@ -5,12 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"path/filepath"
 	"strings"
 	"unicode/utf16"
 
-	"github.com/armcade-dev/armcade/internal/chd"
 	"github.com/armcade-dev/armcade/internal/xdvdfs"
 )
 
@@ -41,17 +38,11 @@ const (
 )
 
 func (Xbox) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
-	if strings.EqualFold(filepath.Ext(path), ".chd") {
-		d, err := chd.Open(path)
-		if errors.Is(err, chd.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		defer d.Close()
-		r = d
-	}
+	return matchImage(r, path, matchXbox)
+}
+
+// matchXbox is Match of the disc r, the image at path.
+func matchXbox(r io.ReaderAt, path string) (File, bool, error) {
 	im, err := xdvdfs.Open(r)
 	if errors.Is(err, xdvdfs.ErrFormat) {
 		return File{}, false, nil
@@ -59,13 +50,11 @@ func (Xbox) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 	if err != nil {
 		return File{}, false, err
 	}
-	xbe, err := im.File("default.xbe")
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, xdvdfs.ErrFormat) {
-		return File{}, false, nil // an Xbox 360 disc, or one that starts nothing
+	xbe, ok, err := openFile(im, "default.xbe")
+	if err != nil || !ok {
+		return File{}, false, err // without one, an Xbox 360 disc, or one that starts nothing
 	}
-	if err != nil {
-		return File{}, false, err
-	}
+	defer func() { _ = xbe.Close() }() // read only
 	f := File{Path: path, System: XboxID, Kind: KindGame}
 	id, title, ok, err := xbeCertificate(xbe)
 	if err != nil {
