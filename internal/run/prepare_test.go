@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -565,5 +566,65 @@ exit 1
 	}
 	if len(p.steps) != 0 {
 		t.Errorf("got progress %v from a log that is not this run's", p.steps)
+	}
+}
+
+// A packer already running was started outside armcade (the caller ended armcade's own): nothing is started
+// beside it, and its files, of the same names, are left as they are.
+func TestNothingIsPreparedBesideAPackerArmcadeDidNotStart(t *testing.T) {
+	p := newPreparing(t, packBody)
+	p.executor.Commands = func(match func([]string) bool) bool {
+		return match([]string{"python3", "/tmp/.mount_x/usr/share/banananative/src/scripts/pack_android.py", "a.nup"})
+	}
+	p.write(filepath.Join(p.packDir()+".new", "shaders.bin"), "the other packer's", 0o600)
+	p.write(p.logFile(), "progress 1 4 translate\n", 0o600)
+	p.wantCode(p.prepare(t.Context(), nil), errs.CodePrepareBusy, false)
+	if _, err := os.Stat(filepath.Join(p.packDir()+".new", "shaders.bin")); err != nil {
+		t.Errorf("the other packer's output is gone: %v", err)
+	}
+	if len(p.steps) != 0 {
+		t.Errorf("got progress %v", p.steps)
+	}
+}
+
+// One that starts as armcade's launcher does: a cancel then removes nothing of it either.
+func TestACancelRemovesNothingOfAPackerThatStartedSince(t *testing.T) {
+	p := newPreparing(t, `echo "Downloading the source..."
+read _ < "$HOME/never"
+`)
+	p.fifo("never")
+	asked := 0
+	p.executor.Commands = func(func([]string) bool) bool { asked++; return asked > 1 }
+	p.write(filepath.Join(p.packDir()+".new", "shaders.bin"), "the other packer's", 0o600)
+	p.wantCode(p.cancelAt(emulators.PrepareStepTools), errs.CodeCancelled, true)
+	if _, err := os.Stat(filepath.Join(p.packDir()+".new", "shaders.bin")); err != nil {
+		t.Errorf("the other packer's output is gone: %v", err)
+	}
+}
+
+// A tool that ends well as the cancel reaches it prepared the game: that is what is told.
+func TestAToolThatEndsWellAsItIsCancelledPreparedTheGame(t *testing.T) {
+	// A shell cannot trap a signal it was started ignoring, and a test before this one may have left it ignored
+	// in this process (Supervise): taking it here is what gives it back to what is started.
+	taken := make(chan os.Signal, 1)
+	signal.Notify(taken, syscall.SIGTERM)
+	defer signal.Stop(taken)
+	p := newPreparing(t, `trap 'exec 3>"$HOME/gone"; exit 0' TERM
+`+packBody+`echo "Downloading the source..."
+read _ < "$HOME/never" &
+wait $! # a shell runs a trap while it waits for a program, not while it opens a pipe
+`)
+	p.fifo("never")
+	// The group is stopped once the tool ended by itself: the pipe it opens as it goes is closed by its end.
+	gone, stop := p.fifo("gone"), p.executor.Stop
+	p.executor.Stop = func(name string) error {
+		_, _ = os.ReadFile(gone)
+		return stop(name)
+	}
+	if err := p.cancelAt(emulators.PrepareStepTools); err != nil {
+		t.Fatalf("got %+v, want the game prepared", err)
+	}
+	if _, err := os.Stat(filepath.Join(p.packDir(), "pack.tsv")); err != nil {
+		t.Errorf("the pack is gone: %v", err)
 	}
 }

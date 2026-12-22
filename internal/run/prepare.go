@@ -25,6 +25,8 @@ type Executor struct {
 	Stop    func(name string) error           // proc.Stop
 	Active  func(name string) (bool, error)   // proc.Active
 	Running func(match func(exe string) bool) bool
+	// Commands tells whether another process's command line matches (proc.Commands); nil finds none.
+	Commands func(match func(args []string) bool) bool
 	// Free returns the bytes free on the file system of a folder, there or not; nil skips the check for room.
 	Free func(dir string) (uint64, error)
 }
@@ -34,7 +36,8 @@ var ErrStillRunning = errors.New("the preparation could not be stopped")
 
 // NewExecutor returns the executor of this process: groups and processes as the operating system has them.
 func NewExecutor(free func(dir string) (uint64, error)) Executor {
-	return Executor{Start: proc.Start, Stop: proc.Stop, Active: proc.Active, Running: proc.Running, Free: free}
+	return Executor{Start: proc.Start, Stop: proc.Stop, Active: proc.Active, Running: proc.Running,
+		Commands: proc.Commands, Free: free}
 }
 
 // prepareLogEvery is how often a preparation's log is read for its progress.
@@ -51,6 +54,11 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	report func(emulators.PrepareProgress)) error {
 	if p.Conflicts != nil && x.Running(p.Conflicts) {
 		return gameRunning(p)
+	}
+	// The caller holds the lock and ended what an armcade left: a run of the tool now is one started outside
+	// armcade. Its files have the same names: nothing is started, read or removed beside it.
+	if x.rival(p) {
+		return prepareBusy(p)
 	}
 	if x.Free != nil {
 		free, err := x.Free(p.Output)
@@ -92,10 +100,10 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		if err := x.Stop(group.Name); err != nil {
 			return fmt.Errorf("%w: %w", ErrStillRunning, err)
 		}
-		Tidy(p.PrepareFiles)
+		x.tidy(p)
 		return cancelled()
 	case errors.Is(err, proc.ErrRunning): // started since the caller looked
-		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared")
+		return prepareBusy(p)
 	case errors.Is(err, proc.ErrUnavailable):
 		return errs.New(errs.CodeExecFailed, errs.Params{"errno": 0},
 			"cannot start "+p.Name+" in a group of its own, which preparing a game needs: "+err.Error())
@@ -154,10 +162,13 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	<-exited
 	<-outDone
 	<-errDone
-	// The signal that cancels may reach the tool first. A tool that ended well by itself as the cancel came did
-	// its work: that is not undone, and is told as it is.
-	if ended != nil && (stopped || ctx.Err() != nil) {
-		Tidy(p.PrepareFiles)
+	// A tool that ended well by itself as the cancel came did its work: that is not undone, and is told as it is.
+	// How it ended is asked of the process: Wait says "cancelled" of one that had ended and was not yet waited for.
+	if cmd.ProcessState != nil && cmd.ProcessState.Success() {
+		ended = nil
+	}
+	if ended != nil && (stopped || ctx.Err() != nil) { // the signal that cancels may reach the tool first
+		x.tidy(p)
 		return cancelled()
 	}
 	select {
@@ -175,7 +186,7 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	if failure := p.Result(outcome); failure != nil {
 		// A tool that refused beside another's work made nothing: the files of that name are the other's.
 		if failure.Code != errs.CodePrepareBusy {
-			Tidy(p.PrepareFiles)
+			x.tidy(p)
 		}
 		return failure
 	}
@@ -215,6 +226,23 @@ func Tidy(f emulators.PrepareFiles) {
 	if _, err := os.Lstat(f.Final); errors.Is(err, fs.ErrNotExist) {
 		_ = os.Rename(f.Aside, f.Final) // nothing set aside: nothing to put back
 	}
+}
+
+// rival reports whether a run of p's tool that armcade did not start is going. The group is stopped, or not yet
+// started, when it is asked: none of what it finds is this preparation's.
+func (x Executor) rival(p emulators.Preparation) bool {
+	return p.Rival != nil && x.Commands != nil && x.Commands(p.Rival)
+}
+
+// tidy is Tidy for a preparation whose group is stopped, unless a rival runs: the files are then its own.
+func (x Executor) tidy(p emulators.Preparation) {
+	if !x.rival(p) {
+		Tidy(p.PrepareFiles)
+	}
+}
+
+func prepareBusy(p emulators.Preparation) *errs.Error {
+	return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared for "+p.Name)
 }
 
 func cancelled() *errs.Error { return errs.New(errs.CodeCancelled, nil, "cancelled") }

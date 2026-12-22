@@ -293,16 +293,30 @@ func TestAPrepareThatCouldNotBeStoppedStaysNoted(t *testing.T) {
 	stop := d.env.Executor.Stop
 	d.env.Executor.Stop = func(string) error { return errors.New("it does not stop") }
 	t.Cleanup(func() { _ = stop("armcade-prepare-banana-native") })
-	if r, out := d.run("games", "prepare", game); out.OK {
-		t.Fatalf("got %s, want a failure", r.stdout)
+	if r, out := d.run("games", "prepare", game); out.Error == nil || out.Error.Code != errs.CodeExecFailed {
+		t.Fatalf("got %s, want exec_failed", r.stdout)
 	}
-	lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
-	if err != nil {
-		t.Fatal(err)
+	noted := func() emulators.PrepareFiles {
+		lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lock.Unlock()
+		return lock.leftover()
 	}
-	defer lock.Unlock()
-	if left := lock.leftover(); left.Output == "" {
+	if noted().Output == "" {
 		t.Error("nothing is noted of a prepare that may still run")
+	}
+	// Nor is a game started beside it, or another prepared, while it cannot be stopped.
+	d.env.Executor.Active = func(string) (bool, error) { return true, nil }
+	for _, args := range [][]string{{"run", game}, {"games", "prepare", game}} {
+		if r, out := d.run(args...); out.Error == nil || out.Error.Code != errs.CodeExecFailed ||
+			out.Error.Params["emulator"] != "banana-native" {
+			t.Errorf("%v: got %s, want exec_failed", args, r.stdout)
+		}
+	}
+	if noted().Output == "" {
+		t.Error("the note is gone though nothing was stopped")
 	}
 }
 

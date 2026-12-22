@@ -2,6 +2,7 @@ package emulators
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -54,6 +55,7 @@ func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 		return Preparation{}, bananaUnsupported(game.Path, id)
 	}
 	run := bananaRun{game: game.Path, id: id, pack: pack, packer: bananaPacker(r.Home)}
+	run.setup, _ = os.Stat(run.setupLog())
 	run.log = filepath.Join(run.packer, "prepare-"+strings.ToUpper(id)+".log")
 	return Preparation{
 		Args:      []string{r.Executable, "--prepare", game.Path},
@@ -68,6 +70,7 @@ func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 		Room:      bananaPrepareRoom,
 		Home:      r.Home.User,
 		Conflicts: bananaGame,
+		Rival:     bananaPacking,
 		Progress:  func() func(string) (PrepareProgress, bool) { return new(bananaLog).line },
 		Result:    run.result,
 	}, nil
@@ -108,9 +111,18 @@ func bananaUnsupported(path, id string) *errs.Error {
 // refuses to prepare beside one: both would not fit in memory): a host, usr/bin/nxhost_<title ID>, or usr/bin/nxhost,
 // the one program the AppImage's hosts are links to, which is the file a game is then seen to run.
 func bananaGame(exe string) bool {
+	exe = strings.TrimSuffix(exe, " (deleted)") // a build replaced under its game: the kernel's mark
 	name := filepath.Base(exe)
 	return (name == "nxhost" || strings.HasPrefix(name, "nxhost_")) &&
 		strings.HasSuffix(filepath.Dir(exe), filepath.Join("usr", "bin"))
+}
+
+// bananaPackerScript is the packer, as the launcher looks for one running (pgrep -f) before it starts another.
+const bananaPackerScript = "scripts/pack_android.py"
+
+// bananaPacking reports whether a command line is a packer's, of any build.
+func bananaPacking(args []string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(arg, bananaPackerScript) })
 }
 
 // The packer's log lines that tell its steps apart.
@@ -127,7 +139,7 @@ var bananaLogReading = regexp.MustCompile(`^stage: reading (the [0-9,.]+ files t
 // bananaLog reads the lines of one run's packer log.
 type bananaLog struct {
 	reading bool    // it reads the game's files for their shaders
-	extract float64 // how far the looking for shaders is: it never goes back, though a second reading starts over
+	extract float64 // how far this reading is: it does not go back, as the packer's workers tell out of order
 }
 
 // line returns the progress a line of the packer's log tells. Its code is rewritten until bananaLogShaders
@@ -137,6 +149,9 @@ type bananaLog struct {
 func (l *bananaLog) line(line string) (PrepareProgress, bool) {
 	if strings.HasPrefix(line, bananaLogStage) {
 		l.reading = bananaLogReading.MatchString(line)
+		if l.reading {
+			l.extract = 0 // a second reading, of every file after the ones a profile named, starts over
+		}
 		if l.reading || strings.HasPrefix(line, bananaLogShaders) {
 			return PrepareProgress{Step: PrepareStepExtract, Fraction: l.extract}, true
 		}
@@ -172,11 +187,24 @@ func (l *bananaLog) line(line string) (PrepareProgress, bool) {
 
 // bananaRun is one run of the AppImage's --prepare, for telling how it ended.
 type bananaRun struct {
-	game   string // the game file
-	id     string // its title ID
-	pack   string // the pack's folder
-	packer string // bananaPacker
-	log    string // the packer's log
+	game   string      // the game file
+	id     string      // its title ID
+	pack   string      // the pack's folder
+	packer string      // bananaPacker
+	log    string      // the packer's log
+	setup  fs.FileInfo // the first-use setup's log as it was before the run, nil for none
+}
+
+func (r bananaRun) setupLog() string { return filepath.Join(r.packer, "setup.log") }
+
+// setupSays reports whether this run's first-use setup wrote text in its log: the launcher writes that log only
+// late in a setup, so one that failed before leaves an earlier run's, which says nothing of this one.
+func (r bananaRun) setupSays(text string) bool {
+	now, err := os.Stat(r.setupLog())
+	if err != nil || (r.setup != nil && now.Size() == r.setup.Size() && now.ModTime().Equal(r.setup.ModTime())) {
+		return false
+	}
+	return fileSays(r.setupLog(), text)
 }
 
 // bananaSaysBusy is what the launcher refuses with beside a packer, its own or one started outside armcade.
@@ -187,7 +215,7 @@ const bananaSaysDownload = "download failed"
 
 // result is the error of a launcher that ended, nil when it left the game's pack. One that ended badly: a download
 // its first-use setup could not make (the launcher's own leaves download.err, the setup's are told in setup.log,
-// which only a setup of this run writes); a packer it found running; else prepare_failed with
+// when this run wrote it); a packer it found running; else prepare_failed with
 // the last lines of the packer's log, or the launcher's own words when the packer never ran.
 func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 	text := strings.TrimSpace(o.Stderr)
@@ -199,7 +227,7 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 		}
 		return nil
 	case !o.Logged && o.Printed && (notEmpty(filepath.Join(r.packer, "download.err")) ||
-		fileSays(filepath.Join(r.packer, "setup.log"), bananaSaysDownload)):
+		r.setupSays(bananaSaysDownload)):
 		return errs.New(errs.CodeDownloadFailed, errs.Params{"path": r.game},
 			"cannot download Banana Native's pack tools: "+text)
 	case strings.Contains(text, bananaSaysBusy): // whatever log there is then is the other packer's

@@ -74,11 +74,7 @@ func newGamesPrepareCmd(env *Env) *cobra.Command {
 			// The lock is ours, so no armcade prepares: what still runs in the group, or lies half made, is of one
 			// that died. Where that cannot be told, nothing is started beside what may run.
 			if err := executor.Reclaim(group.Name, lock.leftover()); err != nil {
-				if errors.Is(err, proc.ErrUnavailable) {
-					err = errs.New(errs.CodeExecFailed, errs.Params{"errno": 0},
-						"cannot tell what runs in groups, which preparing a game needs: "+err.Error())
-				}
-				return ofEmulator(err, b)
+				return ofEmulator(groupFailure(err), b)
 			}
 			if err := lock.note(emulators.PrepareFiles{}); err != nil {
 				return err
@@ -113,12 +109,28 @@ func newGamesPrepareCmd(env *Env) *cobra.Command {
 			if !errors.Is(err, run.ErrStillRunning) {
 				_ = lock.note(emulators.PrepareFiles{}) // nothing runs and nothing is half made
 			}
+			if errors.Is(err, run.ErrStillRunning) {
+				err = groupFailure(err)
+			}
 			if err != nil {
 				return ofEmulator(err, b)
 			}
 			return env.Print(prepareOutput{game.Path, b.ID, preparer.Prepared(home, game)})
 		},
 	}
+}
+
+// groupFailure is the error of a preparation's group that could not be asked about or stopped: exec_failed with
+// no errno, as nothing was executed. What it started may still run, so nothing is started beside it.
+func groupFailure(err error) error {
+	if errs.CodeOf(err) != "" {
+		return err
+	}
+	what := "cannot stop what an earlier preparation left running: "
+	if errors.Is(err, proc.ErrUnavailable) {
+		what = "cannot tell what runs in groups, which preparing a game needs: "
+	}
+	return errs.New(errs.CodeExecFailed, errs.Params{"errno": 0}, what+err.Error())
 }
 
 // prepareUnits is what a step's fraction is counted in, for progress, which reports whole percents.
@@ -161,7 +173,7 @@ func installedExecutable(ctx context.Context, env *Env, b emulators.Build) (stri
 const prepareGrace = 5 * time.Second
 
 // prepareLock is the file a prepare of a game for b's emulator holds locked while it runs: one at a time, and no
-// game of it meanwhile (run), as both would not fit in memory. The lock is the kernel's (flock), so it goes with
+// game of it meanwhile (run), as both would not fit in memory. The lock is the kernel's (proc.Lock), so it goes with
 // the process, however it ends: it says an armcade is preparing. What that armcade started is another matter: it
 // runs in a group (proc.Group), which outlives an armcade that dies and is stopped by the next to take the lock.
 func (e *Env) prepareLock(b emulators.Build) string {
@@ -234,7 +246,7 @@ func (e *Env) preparing(b emulators.Build) (bool, error) {
 		return false, nil // no telling what runs: nothing is tidied, and the next asks again
 	}
 	if err != nil {
-		return false, err
+		return false, ofEmulator(groupFailure(err), b)
 	}
 	return false, lock.note(emulators.PrepareFiles{})
 }

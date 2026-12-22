@@ -94,6 +94,9 @@ type Preparation struct {
 	Home string // the user's folder, which disk_low names
 	// Conflicts tells a running executable the tool cannot run beside (game_running); nil for none.
 	Conflicts func(exe string) bool
+	// Rival tells, by its command line, a run of the tool that armcade did not start, which writes the same files
+	// (prepare_busy, and none of them touched); nil for none.
+	Rival func(args []string) bool
 	// Progress returns a reader of the log's lines for this run: each line gives the progress it tells, if any.
 	Progress func() func(line string) (PrepareProgress, bool)
 	// Result is the error of the run that ended, nil for a game prepared: it may read the tool's files.

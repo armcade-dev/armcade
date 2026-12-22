@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"testing"
 
@@ -68,12 +69,22 @@ func TestALockEndsWithItsHolderAndNotWithWhatItStarted(t *testing.T) {
 	if locked, err := proc.Locked(path); err != nil || locked {
 		t.Errorf("after its holder died, its child still running: got %v, %v, want not locked", locked, err)
 	}
-	w, err := os.OpenFile(never, os.O_WRONLY|syscall.O_NONBLOCK, 0) // fails unless the child still reads it
-	if err != nil {
-		t.Fatalf("the holder's child is gone, so it proves nothing: %v", err)
+	// The holder's child outlived it, which is what makes the above a proof: it opens the pipe to read, sooner or
+	// later, and until it does there is no reader (ENXIO). A child that is gone never does: the test's own
+	// deadline ends that.
+	for {
+		w, err := os.OpenFile(never, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+		if errors.Is(err, syscall.ENXIO) && t.Context().Err() == nil {
+			runtime.Gosched()
+			continue
+		}
+		if err != nil {
+			t.Fatalf("the holder's child is gone, so it proves nothing: %v", err)
+		}
+		_, _ = w.WriteString("\n") // ends the child
+		_ = w.Close()
+		return
 	}
-	_, _ = w.WriteString("\n") // ends the child
-	_ = w.Close()
 }
 
 // TestHoldALock is the holder of TestALockEndsWithItsHolderAndNotWithWhatItStarted, and nothing as a test.

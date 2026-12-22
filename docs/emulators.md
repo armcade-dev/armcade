@@ -851,10 +851,12 @@ remote catalog stays readable.
   refuses beside a running game, as the launcher would, with its code: a process whose program is `usr/bin/nxhost`
   (the one the hosts are links to) or a `usr/bin/nxhost_*`, of any build. Progress is read from the packer's log
   (`~/.local/share/banananative/packer/prepare-<TITLE ID>.log`): `progress: <done>/<total>` while it reads the
-  game's files for their shaders (`extract`), then `progress <done> <total> <what>` (`shaders`), but for the `keep`
+  game's files for their shaders (`extract`; a second reading, of every file when the ones a profile names do not
+  hold what it expects, starts over), then `progress <done> <total> <what>` (`shaders`), but for the `keep`
   ones, which count the shaders taken from an older library. Output of the launcher before that log is its
   first-use setup, the `tools` step; a download that setup could not make (`download.err`, or `download failed`
-  in its `setup.log`) is `download_failed`.
+  in a `setup.log` this run wrote: the launcher writes it late, so an earlier run's may be there) is
+  `download_failed`.
 - Environment of a prepare: the caller's without `DISPLAY` and `WAYLAND_DISPLAY`, since with no display the launcher
   shows no dialog and answers its own questions; `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders
   armcade then reads the pack and the log from.
@@ -864,10 +866,12 @@ remote catalog stays readable.
   SIGKILL after 5 s), then removes `<pack>.new`. The launcher replaces a pack by moving it to `<pack>.old` first:
   stopped between its two moves, armcade moves it back. A process of the group killed for lack of memory stops the
   whole group (systemd's default for a scope): `prepare_failed`.
-- The launcher's own refusals are told before it runs where armcade can (a game running: `game_running`) and read
-  from its words where it cannot: a packer started outside armcade, from the AppImage's picker, is `prepare_busy`.
-  That packer writes the same log and the same `<pack>.new`: armcade removes neither, and takes a log for its own
-  run's only once it changes.
+- The launcher's own refusals are told before it runs, with their codes: a game running (`game_running`), and a
+  packer started outside armcade, from the AppImage's picker (`prepare_busy`): a process with
+  `scripts/pack_android.py` in its command line, as the launcher looks for one, once armcade's own group is
+  stopped. That packer writes the same log and the same `<pack>.new`: armcade removes neither while one runs, on
+  any way out, and takes a log for its own run's only once it changes. One that starts in between is read from the
+  launcher's words.
 
 ### Xenia Edge (Xbox 360)
 

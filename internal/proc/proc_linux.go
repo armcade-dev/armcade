@@ -173,6 +173,23 @@ func Running(match func(exe string) bool) bool {
 	return found
 }
 
+// Commands reports whether another live process's command line, argument by argument, satisfies match: what tells
+// apart the programs an interpreter runs, which all run the same file.
+func Commands(match func(args []string) bool) bool {
+	found := false
+	others(func(pid int, _ string) {
+		if found {
+			return
+		}
+		line, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
+		if err != nil || len(line) == 0 {
+			return
+		}
+		found = match(strings.Split(strings.TrimSuffix(string(line), "\x00"), "\x00"))
+	})
+	return found
+}
+
 // HangUp sends SIGHUP to every other process that runs the file at exe with variable ("KEY=value") in its
 // environment.
 func HangUp(exe, variable string) {
