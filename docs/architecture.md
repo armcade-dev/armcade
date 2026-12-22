@@ -282,7 +282,8 @@ Why a lock and a group: they answer two questions. The lock says an armcade is p
 group says what that armcade started still runs (it outlives it). A prepare that takes the lock asks the second.
 `run` asks the first on every launch, as it costs no process, and the second only when the lock's file still
 names what a prepare was making: its armcade died, so `run` ends the group and tidies up before the game starts
-(a group that does not stop: `exec_failed`, and the game is not started beside it). Where groups cannot be asked
+(a group that does not stop: `exec_failed`, and the game is not started beside it; a packer started outside
+armcade since: `prepare_busy`, and its files stay). Where groups cannot be asked
 about, the note stays and each launch asks again.
 
 A device whose user has no systemd to make groups prepares no game (`exec_failed`): without a group nothing could

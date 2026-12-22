@@ -387,7 +387,7 @@ Progress, JSON-lines with `item` the game's path, one step after another:
 |---|---|---|
 | `tools` | The emulator fetching what preparing needs, on its first use only (a download) | Stays 0 |
 | `code` | Rewriting the game's code | 0 to 1, or stays 0 |
-| `extract` | Finding the shaders among the game's files | 0 to 1 |
+| `extract` | Finding the shaders among the game's files | 0 to 1; may start over once (a second reading) |
 | `shaders` | Translating them: most of the time | 0 to 1 |
 
 ```json

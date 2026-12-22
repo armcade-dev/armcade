@@ -450,7 +450,7 @@ func TestWhatADeadArmcadeLeftIsReclaimed(t *testing.T) {
 	left := emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}
 	p.write(filepath.Join(left.Output, "shaders.bin"), "half", 0o600)
 	p.write(filepath.Join(left.Aside, "pack.tsv"), "the pack there was\n", 0o600)
-	if err := p.executor.Reclaim(p.group.Name, left); err != nil {
+	if err := p.executor.Reclaim(p.group.Name, left, nil); err != nil {
 		t.Fatal(err)
 	}
 	p.wantNothingLeft()
@@ -467,10 +467,10 @@ func TestReclaimingLeavesAFinishedPackAlone(t *testing.T) {
 	p := newPreparing(t, packBody)
 	pack := p.packDir()
 	p.write(filepath.Join(pack, "pack.tsv"), "the new pack\n", 0o600)
-	if err := p.executor.Reclaim(p.group.Name, emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}); err != nil {
+	if err := p.executor.Reclaim(p.group.Name, emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.executor.Reclaim(p.group.Name, emulators.PrepareFiles{}); err != nil {
+	if err := p.executor.Reclaim(p.group.Name, emulators.PrepareFiles{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(pack, "pack.tsv")); string(data) != "the new pack\n" {
@@ -490,6 +490,7 @@ wait
 	p.group.Grace = 50 * time.Millisecond
 	p.executor = NewExecutor(nil)
 	p.executor.Running = func(func(string) bool) bool { return false } // whatever runs on this machine
+	p.executor.Commands = nil
 	p.fifo("never")
 	p.wantCode(p.cancelAt(emulators.PrepareStepShaders), errs.CodeCancelled, true)
 	p.wantNothingLeft()
@@ -505,12 +506,12 @@ func TestNothingIsTidiedUnderWhatMayStillRun(t *testing.T) {
 	left := emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}
 	p.write(filepath.Join(left.Output, "shaders.bin"), "half", 0o600)
 	p.executor.Active = func(string) (bool, error) { return false, proc.ErrUnavailable }
-	if err := p.executor.Reclaim(p.group.Name, left); !errors.Is(err, proc.ErrUnavailable) {
+	if err := p.executor.Reclaim(p.group.Name, left, nil); !errors.Is(err, proc.ErrUnavailable) {
 		t.Errorf("got %v, want proc.ErrUnavailable", err)
 	}
 	p.executor.Active = func(string) (bool, error) { return true, nil }
 	p.executor.Stop = func(string) error { return errors.New("it does not stop") }
-	if err := p.executor.Reclaim(p.group.Name, left); err == nil {
+	if err := p.executor.Reclaim(p.group.Name, left, nil); err == nil {
 		t.Error("a group that does not stop: got no error")
 	}
 	if _, err := os.Stat(filepath.Join(left.Output, "shaders.bin")); err != nil {
@@ -626,5 +627,58 @@ wait $! # a shell runs a trap while it waits for a program, not while it opens a
 	}
 	if _, err := os.Stat(filepath.Join(p.packDir(), "pack.tsv")); err != nil {
 		t.Errorf("the pack is gone: %v", err)
+	}
+}
+
+// What a dead armcade noted may since be the files of a packer started outside armcade: they are its own.
+func TestNothingIsTidiedUnderAPackerArmcadeDidNotStart(t *testing.T) {
+	p := newPreparing(t, packBody)
+	pack := p.packDir()
+	left := emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}
+	p.write(filepath.Join(left.Output, "shaders.bin"), "the other packer's", 0o600)
+	packing := true
+	p.executor.Commands = func(match func([]string) bool) bool {
+		return packing && match([]string{"python3", "/x/scripts/pack_android.py"})
+	}
+	rival := emulators.BananaNative{}.Rival
+	if err := p.executor.Reclaim(p.group.Name, left, rival); errs.CodeOf(err) != errs.CodePrepareBusy {
+		t.Errorf("got %v, want prepare_busy", err)
+	}
+	if _, err := os.Stat(filepath.Join(left.Output, "shaders.bin")); err != nil {
+		t.Fatalf("the other packer's output is gone: %v", err)
+	}
+	packing = false
+	if err := p.executor.Reclaim(p.group.Name, left, rival); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(left.Output); err == nil {
+		t.Error("with no packer left, what was half made is still there")
+	}
+}
+
+// A tool that ends well as it is stopped, its work not done, was cancelled: that is no failure of its own.
+func TestAToolStoppedBeforeItsWorkIsDoneWasCancelled(t *testing.T) {
+	taken := make(chan os.Signal, 1) // see TestAToolThatEndsWellAsItIsCancelledPreparedTheGame
+	signal.Notify(taken, syscall.SIGTERM)
+	defer signal.Stop(taken)
+	p := newPreparing(t, `trap 'exec 3>"$HOME/gone"; exit 0' TERM
+mkdir -p "$OUT.new"
+echo "Downloading the source..."
+read _ < "$HOME/never" &
+wait $!
+`)
+	p.fifo("never")
+	gone, stop := p.fifo("gone"), p.executor.Stop
+	p.executor.Stop = func(name string) error {
+		_, _ = os.ReadFile(gone)
+		return stop(name)
+	}
+	p.wantCode(p.cancelAt(emulators.PrepareStepTools), errs.CodeCancelled, true)
+	p.wantNothingLeft()
+}
+
+func TestTheExecutorOfThisProcessLooksForRivals(t *testing.T) {
+	if NewExecutor(nil).Commands == nil {
+		t.Error("no way to find a packer started outside armcade")
 	}
 }

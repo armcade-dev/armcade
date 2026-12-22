@@ -183,7 +183,12 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	if ended != nil && !outcome.Logged && p.Conflicts != nil && x.Running(p.Conflicts) {
 		return gameRunning(p)
 	}
-	if failure := p.Result(outcome); failure != nil {
+	failure := p.Result(outcome)
+	if failure != nil && stopped { // it ended well as it was stopped, without its work done
+		x.tidy(p)
+		return cancelled()
+	}
+	if failure != nil {
 		// A tool that refused beside another's work made nothing: the files of that name are the other's.
 		if failure.Code != errs.CodePrepareBusy {
 			x.tidy(p)
@@ -199,7 +204,10 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 //
 // It fails, tidying nothing, when the group cannot be asked about (proc.ErrUnavailable) or stopped: files are
 // never removed under what may still write them.
-func (x Executor) Reclaim(group string, left emulators.PrepareFiles) error {
+//
+// Nor under a rival, a run of the tool started outside armcade since (emulators.GamePreparer.Rival): the files of
+// those names are then its own, and it is prepare_busy.
+func (x Executor) Reclaim(group string, left emulators.PrepareFiles, rival func(args []string) bool) error {
 	active, err := x.Active(group)
 	if err != nil {
 		return err
@@ -208,6 +216,9 @@ func (x Executor) Reclaim(group string, left emulators.PrepareFiles) error {
 		if err := x.Stop(group); err != nil {
 			return err
 		}
+	}
+	if rival != nil && x.Commands != nil && x.Commands(rival) {
+		return errs.New(errs.CodePrepareBusy, nil, "a game is being prepared outside armcade")
 	}
 	Tidy(left)
 	return nil

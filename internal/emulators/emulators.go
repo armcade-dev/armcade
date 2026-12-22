@@ -72,6 +72,9 @@ type GamePreparer interface {
 	Preparation(r PrepareRequest) (Preparation, error)
 	// Prepared returns where game is once prepared: its pack's folder.
 	Prepared(home Home, game systems.File) string
+	// Rival reports whether a command line is a run of the tool that prepares, of any build: with armcade's own
+	// stopped, one started outside armcade, which makes the same files (Preparation.Rival).
+	Rival(args []string) bool
 }
 
 // PrepareRequest is everything an adapter may need to describe a game's preparation.

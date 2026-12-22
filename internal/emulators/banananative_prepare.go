@@ -70,7 +70,7 @@ func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 		Room:      bananaPrepareRoom,
 		Home:      r.Home.User,
 		Conflicts: bananaGame,
-		Rival:     bananaPacking,
+		Rival:     BananaNative{}.Rival,
 		Progress:  func() func(string) (PrepareProgress, bool) { return new(bananaLog).line },
 		Result:    run.result,
 	}, nil
@@ -120,8 +120,8 @@ func bananaGame(exe string) bool {
 // bananaPackerScript is the packer, as the launcher looks for one running (pgrep -f) before it starts another.
 const bananaPackerScript = "scripts/pack_android.py"
 
-// bananaPacking reports whether a command line is a packer's, of any build.
-func bananaPacking(args []string) bool {
+// Rival reports whether a command line is a packer's, of any build.
+func (BananaNative) Rival(args []string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(arg, bananaPackerScript) })
 }
 
@@ -197,14 +197,16 @@ type bananaRun struct {
 
 func (r bananaRun) setupLog() string { return filepath.Join(r.packer, "setup.log") }
 
-// setupSays reports whether this run's first-use setup wrote text in its log: the launcher writes that log only
-// late in a setup, so one that failed before leaves an earlier run's, which says nothing of this one.
-func (r bananaRun) setupSays(text string) bool {
+// setupWritten reports whether this run's first-use setup wrote its log: the launcher writes it only late in a
+// setup, so one that failed before leaves an earlier run's, which says nothing of this one.
+func (r bananaRun) setupWritten() bool {
 	now, err := os.Stat(r.setupLog())
-	if err != nil || (r.setup != nil && now.Size() == r.setup.Size() && now.ModTime().Equal(r.setup.ModTime())) {
-		return false
-	}
-	return fileSays(r.setupLog(), text)
+	return err == nil && (r.setup == nil || now.Size() != r.setup.Size() || !now.ModTime().Equal(r.setup.ModTime()))
+}
+
+// setupSays reports whether this run's first-use setup wrote text in its log.
+func (r bananaRun) setupSays(text string) bool {
+	return r.setupWritten() && fileSays(r.setupLog(), text)
 }
 
 // bananaSaysBusy is what the launcher refuses with beside a packer, its own or one started outside armcade.
@@ -248,12 +250,11 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 // what failed, and none when neither did.
 func (r bananaRun) failed(o PrepareOutcome, detail string) *errs.Error {
 	params := errs.Params{"path": r.game}
-	setup := filepath.Join(r.packer, "setup.log")
 	switch {
 	case o.Logged:
 		params["log"] = r.log
-	case o.Printed && notEmpty(setup):
-		params["log"] = setup
+	case o.Printed && r.setupWritten() && notEmpty(r.setupLog()):
+		params["log"] = r.setupLog()
 	}
 	return errs.New(errs.CodePrepareFailed, params, "preparing "+r.game+" failed: "+detail)
 }

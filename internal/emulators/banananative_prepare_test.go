@@ -291,8 +291,9 @@ func TestAFirstUseSetupThatCannotDownloadIsADownloadFailure(t *testing.T) {
 
 func TestAFirstUseSetupThatFailsSaysWhereItsLogIs(t *testing.T) {
 	f := described(t)
+	result := f.preparation().Result // before the setup runs
 	f.write(f.packer("setup.log"), "pip: no matching distribution\n", 0o600)
-	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Getting the pack tools failed.\n"})
+	err := result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Getting the pack tools failed.\n"})
 	if err == nil || err.Code != errs.CodePrepareFailed || err.Params["log"] != f.packer("setup.log") {
 		t.Errorf("got %+v, want prepare_failed with the setup's log", err)
 	}
@@ -320,8 +321,8 @@ func TestAnEarlierSetupsLogDoesNotNameThisRunsFailure(t *testing.T) {
 	}
 	r.setup, _ = os.Stat(r.setupLog())
 	failed := PrepareOutcome{Exit: errors.New("exit status 1"), Printed: true, Stderr: "tar: Unexpected EOF in archive\n"}
-	if got := r.result(failed); got.Code != errs.CodePrepareFailed {
-		t.Errorf("an earlier setup's log: got %s, want prepare_failed", got.Code)
+	if got := r.result(failed); got.Code != errs.CodePrepareFailed || got.Params["log"] != nil {
+		t.Errorf("an earlier setup's log: got %s with log %v, want prepare_failed and no log", got.Code, got.Params["log"])
 	}
 	if err := os.WriteFile(r.setupLog(), []byte("https://x/dotnet-9.tgz: download failed\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -360,7 +361,18 @@ func TestBananaNativeTellsItsGamesAndItsPackers(t *testing.T) {
 			t.Errorf("bananaGame(%q) = %v, want %v", exe, got, want)
 		}
 	}
-	if !bananaPacking([]string{"python3", "/x/src/scripts/pack_android.py", "a.nup"}) || bananaPacking([]string{"python3", "/x/dm/tools/patch_nso.py"}) {
+	rival := BananaNative{}.Rival
+	if !rival([]string{"python3", "/x/src/scripts/pack_android.py", "a.nup"}) || rival([]string{"python3", "/x/dm/tools/patch_nso.py"}) {
 		t.Error("a packer is told by its script, and nothing else is one")
+	}
+}
+
+// The adapter itself takes note of the setup's log as it describes the preparation, before anything runs.
+func TestAPreparationDescribedAfterAnEarlierSetupDoesNotReadItsLog(t *testing.T) {
+	f := described(t)
+	f.write(f.packer("setup.log"), "https://example.org/dotnet.tar.gz: download failed\n", 0o600)
+	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "tar: Unexpected EOF in archive\n"})
+	if err == nil || err.Code != errs.CodePrepareFailed {
+		t.Errorf("got %+v, want prepare_failed", err)
 	}
 }

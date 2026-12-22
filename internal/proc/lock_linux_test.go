@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/armcade-dev/armcade/internal/proc"
 )
@@ -70,11 +71,11 @@ func TestALockEndsWithItsHolderAndNotWithWhatItStarted(t *testing.T) {
 		t.Errorf("after its holder died, its child still running: got %v, %v, want not locked", locked, err)
 	}
 	// The holder's child outlived it, which is what makes the above a proof: it opens the pipe to read, sooner or
-	// later, and until it does there is no reader (ENXIO). A child that is gone never does: the test's own
-	// deadline ends that.
+	// later, and until it does there is no reader (ENXIO). A child that is gone never does.
+	giveUp := time.Now().Add(10 * time.Second) // only a failure waits that long
 	for {
 		w, err := os.OpenFile(never, os.O_WRONLY|syscall.O_NONBLOCK, 0)
-		if errors.Is(err, syscall.ENXIO) && t.Context().Err() == nil {
+		if errors.Is(err, syscall.ENXIO) && time.Now().Before(giveUp) {
 			runtime.Gosched()
 			continue
 		}

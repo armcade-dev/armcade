@@ -73,7 +73,7 @@ func newGamesPrepareCmd(env *Env) *cobra.Command {
 			executor.Free = func(dir string) (uint64, error) { return env.FreeSpace(existing(dir)) }
 			// The lock is ours, so no armcade prepares: what still runs in the group, or lies half made, is of one
 			// that died. Where that cannot be told, nothing is started beside what may run.
-			if err := executor.Reclaim(group.Name, lock.leftover()); err != nil {
+			if err := executor.Reclaim(group.Name, lock.leftover(), preparer.Rival); err != nil {
 				return ofEmulator(groupFailure(err), b)
 			}
 			if err := lock.note(emulators.PrepareFiles{}); err != nil {
@@ -241,9 +241,16 @@ func (e *Env) preparing(b emulators.Build) (bool, error) {
 	if left == (emulators.PrepareFiles{}) {
 		return false, nil // tidied since
 	}
-	err = e.Executor.Reclaim(prepareGroup(b), left)
+	var rival func([]string) bool
+	if preparer, ok := b.Emulator.(emulators.GamePreparer); ok {
+		rival = preparer.Rival
+	}
+	err = e.Executor.Reclaim(prepareGroup(b), left, rival)
 	if errors.Is(err, proc.ErrUnavailable) {
 		return false, nil // no telling what runs: nothing is tidied, and the next asks again
+	}
+	if errs.CodeOf(err) == errs.CodePrepareBusy {
+		return true, nil // one started outside armcade: its files stay, and the note for when it ends
 	}
 	if err != nil {
 		return false, ofEmulator(groupFailure(err), b)

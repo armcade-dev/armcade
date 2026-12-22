@@ -467,3 +467,60 @@ func startHost(t *testing.T, app string) {
 		_ = cmd.Wait()
 	})
 }
+
+// noted leaves the lock's file as an armcade that died preparing another game would: its files noted, and one of
+// them half made. It returns that file and the lock's path.
+func (d bananaDevice) noted(t *testing.T) (half, lockPath string) {
+	t.Helper()
+	other := filepath.Join(d.env.Dirs.Home, "Games", "BananaNative", "packs", "0100000000010000")
+	half = filepath.Join(other+".new", "shaders.bin")
+	write(t, half, "half")
+	lockPath = d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}})
+	lock, err := lockPrepare(lockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Unlock()
+	if err := lock.note(emulators.PrepareFiles{Output: other + ".new", Final: other, Aside: other + ".old"}); err != nil {
+		t.Fatal(err)
+	}
+	return half, lockPath
+}
+
+// The files a dead armcade noted may since be those of a packer started outside armcade: neither a prepare nor a
+// launch removes them, and both are refused beside it.
+func TestWhatADeadPrepareNotedIsLeftToAPackerStartedOutsideArmcade(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	half, lockPath := d.noted(t)
+	d.env.Executor.Commands = func(match func([]string) bool) bool {
+		return match([]string{"python3", "/x/scripts/pack_android.py"})
+	}
+	for _, args := range [][]string{{"games", "prepare", game}, {"run", game}} {
+		if r, out := d.run(args...); out.Error == nil || out.Error.Code != errs.CodePrepareBusy {
+			t.Errorf("%v: got %s, want prepare_busy", args, r.stdout)
+		}
+		if _, err := os.Stat(half); err != nil {
+			t.Fatalf("%v: the other packer's output is gone: %v", args, err)
+		}
+	}
+	if note, _ := os.ReadFile(lockPath); prepareFiles(note) == (emulators.PrepareFiles{}) {
+		t.Error("the note is gone, with its files still there")
+	}
+}
+
+// Where groups cannot be asked about, a launch goes on: nothing is tidied, and the note stays for the next.
+func TestRunGoesOnWhereGroupsCannotBeAskedAbout(t *testing.T) {
+	d, _, game := wonderDevice(t)
+	half, lockPath := d.noted(t)
+	d.env.Executor.Active = func(string) (bool, error) { return false, proc.ErrUnavailable }
+	if r, out := d.run("run", game); out.Error == nil || out.Error.Code != errs.CodeGameNotPrepared {
+		t.Errorf("got %s, want what stops the game itself (game_not_prepared)", r.stdout)
+	}
+	if _, err := os.Stat(half); err != nil {
+		t.Errorf("what may still be written is gone: %v", err)
+	}
+	if note, _ := os.ReadFile(lockPath); prepareFiles(note) == (emulators.PrepareFiles{}) {
+		t.Error("the note is gone")
+	}
+}
