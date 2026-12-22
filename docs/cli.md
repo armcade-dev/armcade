@@ -588,5 +588,5 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.wbfs`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_dump_unknown` | `hash` | RetroAchievements links no game with achievements to the dump's hash: the game has none, or another dump of it has them (a problem of `ra list` and `ra show`) |
-| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator, or `games prepare` start it (`errno` 0: in a group of its own, which needs the user's systemd) |
+| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator, or `games prepare` start it (`errno` 0: in a group of its own, which needs the user's systemd to make it and to answer for it) |
 | `internal` | — | Bug; details in the log |

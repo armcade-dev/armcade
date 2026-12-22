@@ -5,16 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/check"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/proc"
+	"github.com/armcade-dev/armcade/internal/run"
 	"github.com/spf13/cobra"
 )
 
@@ -68,16 +67,22 @@ func newGamesPrepareCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return ofEmulator(err, b)
 			}
-			defer lock.unlock()
-			group := proc.Group{Name: "armcade-prepare-" + b.Emulator.ID(), Description: game.Path, Grace: prepareGrace}
+			defer lock.Unlock()
+			group := proc.Group{Name: prepareGroup(b), Description: game.Path, Grace: prepareGrace}
 			executor := env.Executor
 			executor.Free = func(dir string) (uint64, error) { return env.FreeSpace(existing(dir)) }
 			// The lock is ours, so no armcade prepares: what still runs in the group, or lies half made, is of one
-			// that died.
-			if err := executor.Reclaim(group.Name, lock.left()); err != nil {
+			// that died. Where that cannot be told, nothing is started beside what may run.
+			if err := executor.Reclaim(group.Name, lock.leftover()); err != nil {
+				if errors.Is(err, proc.ErrUnavailable) {
+					err = errs.New(errs.CodeExecFailed, errs.Params{"errno": 0},
+						"cannot tell what runs in groups, which preparing a game needs: "+err.Error())
+				}
+				return ofEmulator(err, b)
+			}
+			if err := lock.note(emulators.PrepareFiles{}); err != nil {
 				return err
 			}
-			defer func() { _ = lock.note(emulators.PrepareFiles{}) }() // tidied: Reclaim did, and Prepare does
 			exe, err := installedExecutable(ctx, env, b)
 			if err != nil {
 				return err
@@ -104,7 +109,11 @@ func newGamesPrepareCmd(env *Env) *cobra.Command {
 			if err := lock.note(p.PrepareFiles); err != nil {
 				return err
 			}
-			if err := executor.Prepare(ctx, group, p, report); err != nil {
+			err = executor.Prepare(ctx, group, p, report)
+			if !errors.Is(err, run.ErrStillRunning) {
+				_ = lock.note(emulators.PrepareFiles{}) // nothing runs and nothing is half made
+			}
+			if err != nil {
 				return ofEmulator(err, b)
 			}
 			return env.Print(prepareOutput{game.Path, b.ID, preparer.Prepared(home, game)})
@@ -161,61 +170,78 @@ func (e *Env) prepareLock(b emulators.Build) string {
 
 // heldLock is a prepare's lock, held. Its file holds the files the prepare makes (emulators.PrepareFiles, as JSON)
 // while it runs, for the next holder to tidy up when this one dies.
-type heldLock struct{ f *os.File }
+type heldLock struct{ *proc.FileLock }
 
 // lockPrepare takes the lock at path, or fails with prepare_busy when a prepare holds it.
-func lockPrepare(path string) (*heldLock, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
+func lockPrepare(path string) (heldLock, error) {
+	lock, err := proc.Lock(path)
+	if errors.Is(err, proc.ErrLocked) {
+		return heldLock{}, errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared")
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600) // close-on-exec: what the prepare starts never holds it
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		_ = f.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared")
-		}
-		return nil, &os.PathError{Op: "flock", Path: path, Err: err}
-	}
-	return &heldLock{f}, nil
+	return heldLock{lock}, err
 }
 
-// unlock gives the lock back, with what is noted in it.
-func (l *heldLock) unlock() { _ = l.f.Close() } // closing unlocks
+// leftover returns the files the last holder noted and never cleared, as it died; the zero value for none.
+func (l heldLock) leftover() emulators.PrepareFiles {
+	data, _ := l.Note()
+	return prepareFiles(data)
+}
 
-// left returns the files the last holder noted and never cleared, as it died; the zero value for none.
-func (l *heldLock) left() emulators.PrepareFiles {
+// prepareFiles reads a lock's note; what no holder writes is none.
+func prepareFiles(note []byte) emulators.PrepareFiles {
 	var files emulators.PrepareFiles
-	if data, err := io.ReadAll(io.NewSectionReader(l.f, 0, 1<<20)); err == nil {
-		_ = json.Unmarshal(data, &files) // not what a holder writes: nothing noted
-	}
+	_ = json.Unmarshal(note, &files)
 	return files
 }
 
-// note writes the files this holder's prepare makes.
-func (l *heldLock) note(files emulators.PrepareFiles) error {
+// note writes the files this holder's prepare makes; the zero value for none.
+func (l heldLock) note(files emulators.PrepareFiles) error {
 	data, err := json.Marshal(files)
 	if err != nil {
 		return err
 	}
-	if err := l.f.Truncate(0); err != nil {
-		return err
-	}
-	_, err = l.f.WriteAt(data, 0)
-	return err
+	return l.SetNote(data)
 }
 
-// preparing reports whether a prepare holds the lock at path.
-func preparing(path string) bool {
-	if _, err := os.Stat(path); err != nil {
-		return false
+// prepareGroup names the group a prepare of a game for b's emulator executes in.
+func prepareGroup(b emulators.Build) string { return "armcade-prepare-" + b.Emulator.ID() }
+
+// preparing reports whether a game is being prepared for b's emulator: an armcade holds the lock, which is asked
+// for and not taken, so that a launch never makes a prepare starting at that instant fail. With the lock free but
+// files still noted in it, the armcade that prepared died: what it started may still run, beside the game about to
+// start, so it is ended first, as the next prepare would (run.Executor.Reclaim). A prepare that ended leaves
+// nothing noted, so a launch after one asks for no group.
+func (e *Env) preparing(b emulators.Build) (bool, error) {
+	path := e.prepareLock(b)
+	if held, err := proc.Locked(path); err != nil || held {
+		return held, err
+	}
+	if note, err := os.ReadFile(path); err != nil || prepareFiles(note) == (emulators.PrepareFiles{}) {
+		return false, nil // no lock was ever taken, or its last holder left nothing
 	}
 	lock, err := lockPrepare(path)
-	if err != nil {
-		return errs.CodeOf(err) == errs.CodePrepareBusy
+	if err != nil { // a prepare took it since, or another launch tidies up
+		return errs.CodeOf(err) == errs.CodePrepareBusy, ignoreBusy(err)
 	}
-	lock.unlock()
-	return false
+	defer lock.Unlock()
+	left := lock.leftover()
+	if left == (emulators.PrepareFiles{}) {
+		return false, nil // tidied since
+	}
+	err = e.Executor.Reclaim(prepareGroup(b), left)
+	if errors.Is(err, proc.ErrUnavailable) {
+		return false, nil // no telling what runs: nothing is tidied, and the next asks again
+	}
+	if err != nil {
+		return false, err
+	}
+	return false, lock.note(emulators.PrepareFiles{})
+}
+
+// ignoreBusy returns err unless it is prepare_busy.
+func ignoreBusy(err error) error {
+	if errs.CodeOf(err) == errs.CodePrepareBusy {
+		return nil
+	}
+	return err
 }

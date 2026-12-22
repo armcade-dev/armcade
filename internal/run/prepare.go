@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -27,6 +28,9 @@ type Executor struct {
 	// Free returns the bytes free on the file system of a folder, there or not; nil skips the check for room.
 	Free func(dir string) (uint64, error)
 }
+
+// ErrStillRunning: a preparation's group could not be stopped, so what it started may go on, writing its files.
+var ErrStillRunning = errors.New("the preparation could not be stopped")
 
 // NewExecutor returns the executor of this process: groups and processes as the operating system has them.
 func NewExecutor(free func(dir string) (uint64, error)) Executor {
@@ -77,11 +81,19 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		return err
 	}
 	defer func() { _ = errR.Close() }()
-	cmd := exec.Command(p.Args[0], p.Args[1:]...)
+	// The context reaches the tool while it starts too: a start that never ends would outlive a cancel.
+	cmd := exec.CommandContext(ctx, p.Args[0], p.Args[1:]...)
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) } // as stopping its group does
 	cmd.Env, cmd.Stdout, cmd.Stderr = p.Env, outW, errW
 	err = x.Start(group, cmd)
 	_, _ = outW.Close(), errW.Close()
 	switch {
+	case err != nil && ctx.Err() != nil: // cancelled while it started: whatever came of it goes
+		if err := x.Stop(group.Name); err != nil {
+			return fmt.Errorf("%w: %w", ErrStillRunning, err)
+		}
+		Tidy(p.PrepareFiles)
+		return cancelled()
 	case errors.Is(err, proc.ErrRunning): // started since the caller looked
 		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared")
 	case errors.Is(err, proc.ErrUnavailable):
@@ -116,7 +128,7 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		ended = cmd.Wait()
 		close(exited)
 	}()
-	following := following{p: p, log: logTail{path: p.Log}, line: p.Progress(), report: report}
+	follow := following{p: p, log: logTail{path: p.Log}, line: p.Progress(), report: report}
 	tick := time.NewTicker(prepareLogEvery)
 	defer tick.Stop()
 	stopped := false // by a cancel
@@ -125,9 +137,9 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		case <-ctx.Done():
 			stopped, running = true, false
 		case <-printed:
-			following.printed()
+			follow.printed()
 		case <-tick.C:
-			following.read()
+			follow.read()
 		case <-exited:
 			running = false
 		}
@@ -137,7 +149,7 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		_, _ = outR.Close(), errR.Close() // what could not be stopped may hold them for good
 		<-outDone
 		<-errDone
-		return err
+		return fmt.Errorf("%w: %w", ErrStillRunning, err) // nor is the tool waited for: it may never end
 	}
 	<-exited
 	<-outDone
@@ -148,11 +160,11 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	}
 	select {
 	case <-printed:
-		following.printed()
+		follow.printed()
 	default:
-		following.read()
+		follow.read()
 	}
-	outcome := emulators.PrepareOutcome{Exit: ended, Logged: following.logged, Printed: following.unlogged,
+	outcome := emulators.PrepareOutcome{Exit: ended, Logged: follow.logged, Printed: follow.unlogged,
 		Stderr: stderr.String()}
 	// What the tool refuses is checked again, as it may have come up since.
 	if ended != nil && !outcome.Logged && p.Conflicts != nil && x.Running(p.Conflicts) {
@@ -168,8 +180,15 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 // Reclaim ends what a preparation left behind when the armcade executing it died: the group it ran in, still
 // going with nobody waiting for it, and the files it had half made (left, as that armcade noted them; the zero
 // value for none). The caller holds the lock that says no armcade prepares now.
+//
+// It fails, tidying nothing, when the group cannot be asked about (proc.ErrUnavailable) or stopped: files are
+// never removed under what may still write them.
 func (x Executor) Reclaim(group string, left emulators.PrepareFiles) error {
-	if active, err := x.Active(group); err == nil && active { // an error: no groups here, so none to stop
+	active, err := x.Active(group)
+	if err != nil {
+		return err
+	}
+	if active {
 		if err := x.Stop(group); err != nil {
 			return err
 		}

@@ -3,6 +3,7 @@ package run
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -479,4 +480,54 @@ wait
 	if _, err := os.Stat(filepath.Join(p.home.User, "rewriter.pid")); err != nil {
 		t.Errorf("the rewriter never ran: %v", err)
 	}
+}
+
+// Where no group can be asked about, what a dead armcade left may still run: nothing of it is removed.
+func TestNothingIsTidiedUnderWhatMayStillRun(t *testing.T) {
+	p := newPreparing(t, packBody)
+	pack := p.packDir()
+	left := emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}
+	p.write(filepath.Join(left.Output, "shaders.bin"), "half", 0o600)
+	p.executor.Active = func(string) (bool, error) { return false, proc.ErrUnavailable }
+	if err := p.executor.Reclaim(p.group.Name, left); !errors.Is(err, proc.ErrUnavailable) {
+		t.Errorf("got %v, want proc.ErrUnavailable", err)
+	}
+	p.executor.Active = func(string) (bool, error) { return true, nil }
+	p.executor.Stop = func(string) error { return errors.New("it does not stop") }
+	if err := p.executor.Reclaim(p.group.Name, left); err == nil {
+		t.Error("a group that does not stop: got no error")
+	}
+	if _, err := os.Stat(filepath.Join(left.Output, "shaders.bin")); err != nil {
+		t.Errorf("what was being written is gone: %v", err)
+	}
+}
+
+// A preparation whose group does not stop says so, for its caller to keep what it noted of it.
+func TestAPreparationThatDoesNotStopIsToldApart(t *testing.T) {
+	p := newPreparing(t, packBody)
+	stop := p.executor.Stop
+	p.executor.Stop = func(string) error { return errors.New("it does not stop") }
+	t.Cleanup(func() { _ = stop(p.group.Name) })
+	described, err := emulators.BananaNative{}.Preparation(emulators.PrepareRequest{Executable: p.exe, Game: p.game,
+		Home: p.home, Environ: []string{"PATH=" + os.Getenv("PATH")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = p.executor.Prepare(t.Context(), p.group, described, func(emulators.PrepareProgress) {})
+	if !errors.Is(err, ErrStillRunning) {
+		t.Errorf("got %v, want ErrStillRunning", err)
+	}
+}
+
+// A cancel while the tool is still being started ends the start, and is a cancel like any other.
+func TestAPrepareCancelledWhileItStartsIsCancelled(t *testing.T) {
+	p := newPreparing(t, packBody)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p.executor.Start = func(_ proc.Group, cmd *exec.Cmd) error {
+		cancel()
+		return fmt.Errorf("%w: the start was ended", proc.ErrUnavailable)
+	}
+	p.wantCode(p.prepare(ctx, nil), errs.CodeCancelled, false)
+	p.wantNothingLeft()
 }

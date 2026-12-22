@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,7 +100,7 @@ func (d bananaDevice) lock() {
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	d.t.Cleanup(lock.unlock)
+	d.t.Cleanup(lock.Unlock)
 }
 
 const (
@@ -210,13 +211,13 @@ func TestGamesPrepareEndsWhatAKilledArmcadeLeft(t *testing.T) {
 	if err := lock.note(emulators.PrepareFiles{Output: other + ".new", Final: other, Aside: other + ".old"}); err != nil {
 		t.Fatal(err)
 	}
-	lock.unlock() // as the kernel does for a process that ends
+	lock.Unlock() // as the kernel does for a process that ends
 
 	if r, out := d.run("games", "prepare", game); !out.OK {
 		t.Fatalf("prepare: %s", r.stdout)
 	}
 	if active, err := d.env.Executor.Active(group); err != nil || active {
-		t.Errorf("the group still runs: %v, %v", active, err)
+		t.Fatalf("the group still runs: %v, %v", active, err)
 	}
 	_ = orphan.Wait()
 	if _, err := os.Stat(other + ".new"); err == nil {
@@ -226,8 +227,8 @@ func TestGamesPrepareEndsWhatAKilledArmcadeLeft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer lock.unlock()
-	if left := lock.left(); left != (emulators.PrepareFiles{}) {
+	defer lock.Unlock()
+	if left := lock.leftover(); left != (emulators.PrepareFiles{}) {
 		t.Errorf("a prepare that ended left %+v noted", left)
 	}
 }
@@ -244,6 +245,79 @@ func TestRunRefusesAGameWhileOneIsPrepared(t *testing.T) {
 	if r.code != ExitError || out.Error == nil || out.Error.Code != errs.CodePrepareBusy ||
 		out.Error.Params["emulator"] != "banana-native" {
 		t.Errorf("got %s, want prepare_busy", r.stdout)
+	}
+}
+
+// An armcade killed while preparing holds no lock, but what it started goes on: a game started then would run
+// beside it, so run ends it first.
+func TestRunEndsWhatAKilledArmcadeLeftPreparing(t *testing.T) {
+	d, _, game := wonderDevice(t)
+	const group = "armcade-prepare-banana-native"
+	never := filepath.Join(t.TempDir(), "never")
+	if err := syscall.Mkfifo(never, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	orphan := exec.Command("sh", "-c", `read _ < "$0"`, never)
+	if err := d.env.Executor.Start(proc.Group{Name: group}, orphan); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.env.Executor.Stop(group) })
+	other := filepath.Join(d.env.Dirs.Home, "Games", "BananaNative", "packs", "0100000000010000")
+	write(t, filepath.Join(other+".new", "shaders.bin"), "half")
+	lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lock.note(emulators.PrepareFiles{Output: other + ".new", Final: other, Aside: other + ".old"}); err != nil {
+		t.Fatal(err)
+	}
+	lock.Unlock() // as the kernel does for a process that ends
+
+	// The game was never prepared, which keeps run from starting it in place of this test.
+	if r, out := d.run("run", game); out.Error == nil || out.Error.Code != errs.CodeGameNotPrepared {
+		t.Fatalf("got %s, want game_not_prepared: nothing prepares", r.stdout)
+	}
+	if active, err := d.env.Executor.Active(group); err != nil || active {
+		t.Fatalf("the group still runs: %v, %v", active, err)
+	}
+	_ = orphan.Wait()
+	if _, err := os.Stat(other + ".new"); err == nil {
+		t.Errorf("%s.new is still there", other)
+	}
+}
+
+// What could not be stopped stays noted, for the next prepare or launch to end: clearing it would forget it.
+func TestAPrepareThatCouldNotBeStoppedStaysNoted(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	stop := d.env.Executor.Stop
+	d.env.Executor.Stop = func(string) error { return errors.New("it does not stop") }
+	t.Cleanup(func() { _ = stop("armcade-prepare-banana-native") })
+	if r, out := d.run("games", "prepare", game); out.OK {
+		t.Fatalf("got %s, want a failure", r.stdout)
+	}
+	lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Unlock()
+	if left := lock.leftover(); left.Output == "" {
+		t.Error("nothing is noted of a prepare that may still run")
+	}
+}
+
+// Without a way to tell what runs in groups, nothing is prepared beside what a dead armcade may have left.
+func TestGamesPrepareRefusesWhereGroupsCannotBeAskedAbout(t *testing.T) {
+	d, app, game := wonderDevice(t)
+	d.launcher(app, preparedBody)
+	d.env.Executor.Active = func(string) (bool, error) { return false, proc.ErrUnavailable }
+	r, out := d.run("games", "prepare", game)
+	if r.code != ExitError || out.Error == nil || out.Error.Code != errs.CodeExecFailed ||
+		out.Error.Params["emulator"] != "banana-native" {
+		t.Errorf("got %s, want exec_failed", r.stdout)
+	}
+	if _, err := os.Stat(filepath.Join(d.env.Dirs.Home, "started")); err == nil {
+		t.Error("the launcher ran")
 	}
 }
 

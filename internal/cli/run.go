@@ -86,10 +86,15 @@ func newRunner(cmd *cobra.Command, env *Env) (run.Runner, error) {
 	// A checker per question: it caches what it reads, and a run asks again once it installed a build.
 	check := func(b emulators.Build, core string) ([]*errs.Error, error) { return env.checker().Pick(b, core) }
 	checkGame := func(b emulators.Build, core string, game systems.File) ([]*errs.Error, error) {
-		if _, ok := b.Emulator.(emulators.GamePreparer); ok && preparing(env.prepareLock(b)) {
-			// a game being prepared for it: both would not fit in memory
-			return []*errs.Error{errs.New(errs.CodePrepareBusy, errs.Params{"emulator": b.ID},
-				"a game is being prepared for "+b.Name+": it runs no game meanwhile")}, nil
+		if _, ok := b.Emulator.(emulators.GamePreparer); ok {
+			busy, err := env.preparing(b)
+			if err != nil {
+				return nil, err
+			}
+			if busy { // a game being prepared for it: both would not fit in memory
+				return []*errs.Error{errs.New(errs.CodePrepareBusy, errs.Params{"emulator": b.ID},
+					"a game is being prepared for "+b.Name+": it runs no game meanwhile")}, nil
+			}
 		}
 		return env.checker().Game(cmd.Context(), b, core, game)
 	}
