@@ -116,7 +116,8 @@ func candidateItems(listed iter.Seq[games.Listed[games.Candidate]], system syste
 
 // gameItem is an item of games list --long: a game, update or DLC, what stops it alone from running (what stops
 // every game of its emulator is doctor's), and whether a game has its own emulator or settings. A game also says
-// what runs it on this device and why, as games show does.
+// what runs it on this device and why, as games show does: its file's format may take it to another emulator than
+// its system's.
 type gameItem struct {
 	games.Game
 	Emulator       string         `json:"emulator,omitempty"`
@@ -244,7 +245,7 @@ func parseKinds(s string) ([]systems.Kind, error) {
 func annotate(ctx context.Context, game games.Game, checker *check.Checker, chosen choices.Store) (gameShowOutput, error) {
 	out := gameShowOutput{Game: game, Settings: []config.Value{}, Emulators: []string{}}
 	for _, b := range chosen.Builds.Available(chosen.Arch) {
-		if b.Runs(game.File.System) {
+		if b.Runs(game.File.System) && b.Reads(game.File.Format) {
 			out.Emulators = append(out.Emulators, b.ID)
 		}
 	}
@@ -354,6 +355,9 @@ func useForGame(ctx context.Context, env *Env, chosen choices.Store, game system
 	c, err := choiceFor(ctx, env, emulator, core, game.System)
 	if err != nil {
 		return err
+	}
+	if b, ok := chosen.Builds.Find(c.Emulator); ok && !b.Reads(game.Format) {
+		return check.FormatUnsupported(game, env.Arch, &b)
 	}
 	return chosen.UseForGame(game.Path, c)
 }

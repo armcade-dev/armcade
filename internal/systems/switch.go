@@ -36,25 +36,17 @@ func (Switch) ID() ID { return SwitchID }
 
 func (Switch) Extensions() []string { return []string{".nsp", ".nsz", ".xci", ".xcz"} }
 
-// Match reads the title ID from, in order: a ticket's name, the plain content metadata (.cnmt.xml), the encrypted
-// header of the metadata NCA (with HeaderKey), the file name.
+func (Switch) Formats() []Format { return []Format{FormatNSP, FormatNSZ, FormatXCI, FormatXCZ} }
+
+// Match tells the container by its content, whatever the file is named (a PFS0, an XCI's header), and reads the
+// title ID from, in order: a ticket's name, the plain content metadata (.cnmt.xml), the encrypted header of the
+// metadata NCA (with HeaderKey), the file name.
 func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
-	var entries []switchfs.Entry
-	var err error
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".nsp", ".nsz":
-		if entries, err = switchfs.ReadPFS0(r, size); err != nil {
-			return File{}, false, notFormat(err)
-		}
-	case ".xci", ".xcz":
-		magic := make([]byte, 4)
-		if ok, err := readAt(r, magic, xciMagicOffset); !ok || string(magic) != "HEAD" {
-			return File{}, false, err
-		}
-		if entries, err = switchfs.ReadXCI(r, size); err != nil && !errors.Is(err, switchfs.ErrFormat) {
-			return File{}, false, err // an unreadable partition only costs the title ID
-		}
-	default:
+	entries, format, err := switchContainer(r, size)
+	if err != nil {
+		return File{}, false, err
+	}
+	if format == "" {
 		return File{}, false, nil
 	}
 
@@ -73,7 +65,7 @@ func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error
 		titleID, known = fileNameTitleID(path)
 	}
 
-	f := File{Path: path, System: SwitchID, Kind: KindGame}
+	f := File{Path: path, System: SwitchID, Kind: KindGame, Format: format}
 	if known {
 		kind, base := titleKind(titleID)
 		f.Kind, f.Identity = kind, switchIdentity(titleID)
@@ -87,8 +79,43 @@ func (s Switch) Match(r io.ReaderAt, size int64, path string) (File, bool, error
 	return f, true, nil
 }
 
-// notFormat turns a format mismatch into "not this system's file"; I/O errors stay errors.
-func notFormat(err error) error {
+// switchContainer tells which container r is by its magic, and returns the files it holds: "" for none of them, a
+// cut-off PFS0 included; no files for an XCI whose partitions cannot be read, which only costs the title ID. A
+// container holding compressed content (an entry named .ncz) is the compressed format: one whose index cannot be
+// read is taken for the plain one.
+func switchContainer(r io.ReaderAt, size int64) ([]switchfs.Entry, Format, error) {
+	magic := make([]byte, 4)
+	if ok, err := readAt(r, magic, 0); err != nil {
+		return nil, "", err
+	} else if ok && string(magic) == "PFS0" {
+		entries, err := switchfs.ReadPFS0(r, size)
+		if err != nil {
+			return nil, "", ignoreFormat(err)
+		}
+		return entries, compressedOr(entries, FormatNSZ, FormatNSP), nil
+	}
+	if ok, err := readAt(r, magic, xciMagicOffset); !ok || string(magic) != "HEAD" {
+		return nil, "", err
+	}
+	entries, err := switchfs.ReadXCI(r, size)
+	if err != nil && !errors.Is(err, switchfs.ErrFormat) {
+		return nil, "", err
+	}
+	return entries, compressedOr(entries, FormatXCZ, FormatXCI), nil
+}
+
+// compressedOr returns compressed when entries hold compressed content (.ncz), else plain.
+func compressedOr(entries []switchfs.Entry, compressed, plain Format) Format {
+	for _, e := range entries {
+		if strings.HasSuffix(strings.ToLower(e.Name), ".ncz") {
+			return compressed
+		}
+	}
+	return plain
+}
+
+// ignoreFormat turns a format mismatch into "not this system's file"; I/O errors stay errors.
+func ignoreFormat(err error) error {
 	if errors.Is(err, switchfs.ErrFormat) {
 		return nil
 	}

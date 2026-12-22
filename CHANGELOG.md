@@ -13,7 +13,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- `games list --long` also gives a game the problems of its own that its emulator finds.
+- `games use` refuses an emulator that does not read the game's file format, and `systems use` one that does not
+  read a format the system's default reads, both with `format_unsupported`.
+- `games list --long` also gives a game the problems of its own that its emulator finds, and `format_unsupported`
+  for a format no emulator on the device reads.
 - `emulator_unsupported` for a system no emulator runs on the device always carries `system` and `arch`.
 
 ### Fixed

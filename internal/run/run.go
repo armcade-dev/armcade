@@ -164,7 +164,7 @@ func (r Runner) PlanBIOS(system systems.ID) (Plan, error) {
 func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 	command func(emulators.LaunchRequest) emulators.Command, problems func() ([]*errs.Error, error)) (Plan, error) {
 	if !ok {
-		return Plan{}, check.NoEmulator(game.System, r.Arch)
+		return Plan{}, check.NoRunner(game, r.Arch)
 	}
 	build := pick.Build
 	found, err := problems()

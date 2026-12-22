@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,20 +16,21 @@ import (
 
 // TestEachSystemMatchesOnlyItsOwnFiles runs every system against every other's files: as systems share extensions
 // (.iso will be GameCube, Wii, PS2, PSP and Xbox), the first match wins, so each must check content strictly.
+var samples = map[ID][]struct {
+	name string
+	data []byte
+}{
+	SwitchID: {{"game.nsp", systemstest.SwitchGame("0100152000022000")}, {"game.xci", systemstest.XCI()}},
+	GameCubeID: {{"melee.iso", systemstest.Disc("GALE01", false)},
+		{"melee.gcz", systemstest.GCZ(systemstest.Disc("GALE01", false), false)}},
+	WiiID: {{"galaxy.iso", systemstest.Disc("RMGE01", true)},
+		{"galaxy.wbfs", systemstest.WBFS(systemstest.Disc("RMGE01", true))}},
+	PS2ID:  {{"gt4.iso", systemstest.PS2Disc("SCES_515.78")}},
+	PS3ID:  {{"lbp.iso", systemstest.PS3Disc("BCES00611", "LittleBigPlanet")}},
+	XboxID: {{"halo.iso", systemstest.XboxDisc(0x4D530004, "Halo")}},
+}
+
 func TestEachSystemMatchesOnlyItsOwnFiles(t *testing.T) {
-	samples := map[ID][]struct {
-		name string
-		data []byte
-	}{
-		SwitchID: {{"game.nsp", systemstest.SwitchGame("0100152000022000")}, {"game.xci", systemstest.XCI()}},
-		GameCubeID: {{"melee.iso", systemstest.Disc("GALE01", false)},
-			{"melee.gcz", systemstest.GCZ(systemstest.Disc("GALE01", false), false)}},
-		WiiID: {{"galaxy.iso", systemstest.Disc("RMGE01", true)},
-			{"galaxy.wbfs", systemstest.WBFS(systemstest.Disc("RMGE01", true))}},
-		PS2ID:  {{"gt4.iso", systemstest.PS2Disc("SCES_515.78")}},
-		PS3ID:  {{"lbp.iso", systemstest.PS3Disc("BCES00611", "LittleBigPlanet")}},
-		XboxID: {{"halo.iso", systemstest.XboxDisc(0x4D530004, "Halo")}},
-	}
 	for _, s := range []System{Switch{}, GameCube{}, Wii{}, PS2{}, PS3{}, Xbox{}} {
 		for owner, files := range samples {
 			for _, f := range files {
@@ -36,6 +38,44 @@ func TestEachSystemMatchesOnlyItsOwnFiles(t *testing.T) {
 				if err != nil || ok != (owner == s.ID()) {
 					t.Errorf("%s on %s's %s: match %v, %v", s.ID(), owner, f.name, ok, err)
 				}
+			}
+		}
+	}
+}
+
+// A system gives the format of every file it recognises or of none: a pick filters by it, so a file without one
+// among files with one would go to an emulator that cannot read it. Each format is one the system declares
+// (FormatsOf), which is what emulators are held to read. Only the Switch family gives it.
+func TestASystemGivesAFormatForEveryFileOrForNone(t *testing.T) {
+	type sample = struct {
+		name string
+		data []byte
+	}
+	all := maps.Clone(samples)
+	all[SwitchID] = append(slices.Clone(all[SwitchID]),
+		sample{"game.nsz", systemstest.NSPOf(systemstest.Entry{Name: "abc.ncz"})},
+		sample{"game.xcz", systemstest.XCI(systemstest.Entry{Name: "abc.ncz"})})
+	all[PSPID] = []sample{{"patapon.iso", systemstest.PSPDisc("UCES00995")}}
+	all[PSXID] = []sample{{"crash.iso", systemstest.PSXDisc("SCES_003.44")}}
+	all[NDSID] = []sample{{"kart.nds", systemstest.NDSHeader("AMCP", "MARIOKARTDS", 0)}}
+	all[GBAID] = []sample{{"emerald.gba", systemstest.GBAHeader("BPEE")}}
+	all[Xbox360ID] = []sample{{"halo3.iso", systemstest.Xbox360Disc(0x4D5307E6)}}
+	for owner, files := range all {
+		var given []Format
+		for _, s := range files {
+			f, err := Recognise(All(), write(t, s.name, s.data))
+			if err != nil || f.System != owner {
+				t.Errorf("%s's %s: recognised as %q, %v", owner, s.name, f.System, err)
+				continue
+			}
+			if declared := FormatsOf(owner); len(declared) == 0 && f.Format != "" || len(declared) > 0 && !slices.Contains(declared, f.Format) {
+				t.Errorf("%s's %s: format %q, its system declares %q", owner, s.name, f.Format, declared)
+			}
+			given = append(given, f.Format)
+		}
+		for _, declared := range FormatsOf(owner) { // each has a sample above, so none goes unchecked
+			if !slices.Contains(given, declared) {
+				t.Errorf("%s declares format %q, which no sample of it is recognised in", owner, declared)
 			}
 		}
 	}

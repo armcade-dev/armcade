@@ -62,7 +62,8 @@ armcade
 │   └── use <system> <emulator> [--core <c>] | use <system> --default
 │                                             v1  run the system's games with an emulator unless a game has its own
 │                                                 choice, and with a frontend's core (default: the first one it
-│                                                 recommends); --default forgets it
+│                                                 recommends); --default forgets it. format_unsupported for one
+│                                                 that does not read a file format the system's default reads
 │
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
@@ -200,14 +201,16 @@ PlayStation game's `.sbi`) and their `size` in bytes. A caller groups updates an
 (`games show` lists them as the game's `extras`).
 
 A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
-see `games use` and `systems use`). Both are left out of an update or DLC, and of a game nothing runs.
+see `games use` and `systems use`): its file's format can take it to another emulator than its system's (see
+[emulators](emulators.md#emulators-installed-outside-armcade)). Both are left out of an update or DLC, and of a game
+nothing runs.
 
 Each `--long` item also has `problems`, empty when none: those of the game alone, the file's whatever runs it
-(`disc_key_missing`, `game_encrypted`) and what its emulator needs of this game. What stops every game of an
-emulator (emulator, core, system files) is per system in `doctor`, so a library is read with a few listings and one
-`doctor`. A game with its own emulator choice (`games use`) or its own settings in the emulator that runs it (`config
-set --game`) has `"own": true`; it is left out otherwise. The choices are read once per listing; a game's settings
-file and the file itself again, on every core.
+(`disc_key_missing`, `game_encrypted`) and what its emulator needs of this game (`format_unsupported` when none on
+the device reads its format). What stops every game of an emulator (emulator, core, system files) is per system in
+`doctor`, so a library is read with a few listings and one `doctor`. A game with its own emulator choice (`games
+use`) or its own settings in the emulator that runs it (`config set --game`) has `"own": true`; it is left out
+otherwise. The choices are read once per listing; a game's settings file and the file itself again, on every core.
 
 A file of no system is left out; `--all` (which needs `--long`) lists it as `{"path", "reason": "unknown"}`. Without
 `--all`, a file whose name no system takes is left out by the walk, unread, as without `--long`: a dump folder of a
@@ -244,8 +247,8 @@ integer; the newest update has the highest) from its plain-text content metadata
 name; nothing is decrypted for it, so a file with neither has none.
 
 `games show` gives the same `emulator`, the one `run` would use, and `emulator_choice`, and adds `emulators`, the
-builds that run the game's system on the device: what `games use` takes for it (empty when none does). For a
-frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
+builds that run the game's system on the device and read its file's format: what `games use` takes for it (empty
+when none does). For a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
 system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
 recommended core (`emulators list` gives them). Its `problems` list everything `run` would have to solve or fail on
 today, the listing's and its emulator's (`emulator_missing`, which `run` installs; `core_missing`, likewise;
@@ -254,6 +257,9 @@ and params as the errors, so the user sees them before playing. Empty when the g
 reports each emulator's problems, and who put it on the device in `install`: `appimage` (armcade, from its
 releases), `system` (the system's package manager) or `flatpak` (found by its deploy; see
 [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)).
+
+`games use` refuses an emulator that does not read the game's format, and `systems use` one that does not read a
+format the system's default reads (the files in it would not follow the choice), both with `format_unsupported`.
 
 ### Disc sets
 
@@ -502,6 +508,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
+| `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |

@@ -128,6 +128,16 @@ a games folder, and only there (see [disc sets](cli.md#disc-sets)).
 | An unplugged disk and a deleted file look the same (`game_missing`) | The plugin knows the path is under `/run/media/…` and can ask "is the card connected?" |
 | The path goes into Steam's launch options | To validate: spaces and apostrophes survive Steam's argument splitting and ArmadaOS' rewrite |
 
+## Formats
+
+Emulators of one system may differ in the containers they read. So a system whose emulators differ gives each file
+it recognises a `Format` (`systems.File`), and `Match` fills it from the content, as it does the system: a name says
+what a file is worth opening for, never what it is. An adapter declares the formats it reads (`FormatReader`; none
+declared: every one), and a game's emulator is picked among those that read its file: its own choice, its system's,
+then the default by system and format (`Builds.DefaultFor`; see
+[what runs a game](emulators.md#emulators-installed-outside-armcade)). A system that gives no format (all but the
+Switch family today) is unchanged: its emulators read every file of it.
+
 ## Contracts
 
 | Between | Mechanism | Rules |
@@ -211,7 +221,8 @@ emulator:
 
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
-3. Pick the emulator: the one chosen for the game, else the system's first emulator available on the device's arch.
+3. Pick the emulator, among those that read the file's [format](#formats): the one chosen for the game, else its
+   system's, else the default on the device's arch → none: `format_unsupported` or `emulator_unsupported`.
 4. Ask what stops the game (`check.Checker.Game`, the one question `run` and `games show` share): the emulator's and
    its core's problems (`system_files_missing`), the dump's own (`disc_key_missing`), and what the adapter needs of
    this game (`GameChecker`).

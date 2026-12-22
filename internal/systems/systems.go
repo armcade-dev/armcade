@@ -27,11 +27,27 @@ const (
 	KindDLC    Kind = "dlc"
 )
 
+// Format is the container a game file comes in, where emulators of its system differ in which they read: a fact of
+// the file, read from its content by System.Match, never from its name.
+type Format string
+
+// The formats of the Switch family, the only systems that give one for now. A new one goes into its systems'
+// Formats too.
+const (
+	FormatNSP Format = "nsp"
+	FormatNSZ Format = "nsz" // an NSP holding compressed content (.ncz)
+	FormatXCI Format = "xci"
+	FormatXCZ Format = "xcz" // an XCI holding compressed content (.ncz)
+)
+
 // File is a recognised game file.
 type File struct {
-	Path     string
-	System   ID
-	Kind     Kind
+	Path   string
+	System ID
+	Kind   Kind
+	// Format is the file's container, one of its system's (FormatsOf); "" for a system that gives none, all of whose
+	// emulators read every file of it. A system gives it for every file it recognises or for none.
+	Format   Format
 	Identity string // content identity ("switch:0100152000022000"); "" when unreadable
 	Base     string // for updates and DLC: identity of the game they belong to
 	// Version is an update's or DLC's, as its content metadata gives it; nil when the file does not carry it.
@@ -52,6 +68,22 @@ type File struct {
 
 // identity is how a game is named across armcade: its system and the ID its content carries ("gc:GALE01").
 func identity(system ID, id string) string { return string(system) + ":" + id }
+
+// FormatGiver is a system that tells the container of its files (File.Format), as its emulators differ in which
+// they read. Formats are all of them: Match gives no other.
+type FormatGiver interface {
+	Formats() []Format
+}
+
+// FormatsOf returns the formats the system id gives its files; none for a system that gives no format.
+func FormatsOf(id ID) []Format {
+	for _, s := range All() {
+		if g, ok := s.(FormatGiver); ok && s.ID() == id {
+			return g.Formats()
+		}
+	}
+	return nil
+}
 
 // System recognises the files of one console.
 type System interface {

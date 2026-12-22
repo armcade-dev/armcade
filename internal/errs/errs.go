@@ -17,6 +17,7 @@ const (
 	CodeGameUnidentified    Code = "game_unidentified"
 	CodeNotAGame            Code = "not_a_game"
 	CodeEmulatorUnsupported Code = "emulator_unsupported"
+	CodeFormatUnsupported   Code = "format_unsupported"
 	CodeVersionInvalid      Code = "version_invalid"
 	CodeStateCorrupt        Code = "state_corrupt"
 	CodeIOFailed            Code = "io_failed"

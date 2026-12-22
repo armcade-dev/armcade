@@ -135,6 +135,13 @@ What runs a game, the first that applies (`games show` says which in `emulator_c
 3. Without one (`ps2`, `nds`, `n3ds` on x86_64): a build armcade installed that runs it, by ID; else one installed
    outside armcade, the system's before a Flatpak, by ID; else the first available build that runs it, downloaded.
 
+Only an emulator that reads the game's file format counts, at every step: a system whose emulators differ in the
+containers they read (the Switch family) gives each file its `Format`, an adapter declares the ones it reads
+(`FormatReader`; none declared: all), and a choice or default that does not read the file is passed over. A file in
+a format no emulator on the device reads is `format_unsupported`. A system's choice must read every format its
+default reads (`systems use` refuses it otherwise, and one kept from before is ignored): it stands for the whole
+system, as `run --bios` and `systems list` take it.
+
 A program's active build: one armcade installed (a catalog default first, then by ID), else its system build, else
 its Flatpak. Installing armcade's build makes it the active one from then on; what was installed outside armcade
 runs only until then, nothing downloaded.

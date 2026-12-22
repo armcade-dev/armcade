@@ -3,6 +3,7 @@ package check
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -180,9 +181,17 @@ func TestGameOfAReadyBuildIsAnEmptyList(t *testing.T) {
 	f := newFixture(t)
 	f.installEden(t)
 	f.installFiles(t)
-	nsp := systems.File{Path: "/roms/Celeste.nsp", System: systems.SwitchID}
+	nsp := systems.File{Path: "/roms/Celeste.nsp", System: systems.SwitchID, Format: systems.FormatNSP}
 	if got := gameProblems(t, f, eden, nsp); got == nil || len(got) != 0 {
 		t.Errorf("got %#v, want an empty list", got)
+	}
+}
+
+func TestNoRunnerOfASystemThatGivesNoFormatIsItsSystem(t *testing.T) {
+	got := NoRunner(systems.File{Path: "/roms/GT4.iso", System: systems.PS2ID}, platform.AMD64)
+	want := errs.Params{"system": systems.PS2ID, "arch": platform.AMD64}
+	if got.Code != errs.CodeEmulatorUnsupported || !maps.Equal(got.Params, want) {
+		t.Errorf("got %+v, want emulator_unsupported with %v", got, want)
 	}
 }
 

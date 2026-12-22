@@ -103,59 +103,99 @@ func (c *Checker) SystemFiles(b emulators.Build) (map[string]string, error) {
 	return user.InstalledSystemFiles(c.homeOf(b))
 }
 
-// Game returns everything that stops game from running with b and the core it loads ("" for none), in order: b's
-// problems (Emulator), the core's (Core), the dump's own and what b's adapter needs of the game
-// (emulators.GameChecker). A new list, never nil. It is the one question a run and a game's page ask.
+// Game returns everything that stops game from running with b and the core it loads ("" for none), in order: a
+// format b does not read, b's problems (Emulator), the core's (Core), the dump's own and what b's adapter needs of
+// the game (emulators.GameChecker). A new list, never nil. It is the one question a run and a game's page ask.
 func (c *Checker) Game(ctx context.Context, b emulators.Build, core string, game systems.File) ([]*errs.Error, error) {
 	pick, err := c.Pick(b, core)
 	if err != nil {
 		return nil, err
 	}
-	own, err := c.own(ctx, b, game)
+	format, rest, err := c.own(ctx, b, game)
 	if err != nil {
 		return nil, err
 	}
-	return join(pick, own), nil
+	return join(format, pick, rest), nil
 }
 
 // GameOnly is Game without b's and its core's problems, the same for every game they run: what a listing says of
 // each game, doctor saying the rest once. A new list, never nil.
 func (c *Checker) GameOnly(ctx context.Context, b emulators.Build, game systems.File) ([]*errs.Error, error) {
-	own, err := c.own(ctx, b, game)
+	format, rest, err := c.own(ctx, b, game)
 	if err != nil {
 		return nil, err
 	}
-	return join(own), nil
+	return join(format, rest), nil
 }
 
-// own returns what stops game alone from running with b: the dump's problems and what b's adapter needs of the game.
-func (c *Checker) own(ctx context.Context, b emulators.Build, game systems.File) ([]*errs.Error, error) {
+// own returns what stops game alone from running with b: its format when b does not read it, and the rest, the
+// dump's problems and what b's adapter needs of the game. An adapter is not asked about a game it does not read.
+func (c *Checker) own(ctx context.Context, b emulators.Build, game systems.File) (format, rest []*errs.Error, err error) {
+	if !b.Reads(game.Format) {
+		return []*errs.Error{FormatUnsupported(game, c.arch(), &b)}, dump(game), nil
+	}
 	adapter, err := c.adapter(ctx, b, game)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return append(dump(game), adapter...), nil
+	return nil, append(dump(game), adapter...), nil
 }
 
 // Unrunnable is everything that stops game, which no emulator runs on the device: the dump's own problems and
-// NoEmulator. What a game's page says of it. A new list, never nil.
+// NoRunner. What a game's page says of it. A new list, never nil.
 func (c *Checker) Unrunnable(game systems.File) []*errs.Error {
-	return join(dump(game), []*errs.Error{NoEmulator(game.System, c.arch())})
+	return join(dump(game), []*errs.Error{NoRunner(game, c.arch())})
 }
 
 // UnrunnableOnly is Unrunnable without a system no emulator runs at all, the same for every game of it: what a
-// listing says of each game, doctor saying the rest once. A new list, never nil.
+// listing says of each game, doctor saying the rest once. A format no emulator reads is the game's own, so it stays.
+// A new list, never nil.
 func (c *Checker) UnrunnableOnly(game systems.File) []*errs.Error {
-	return join(dump(game))
+	if game.Format == "" {
+		return join(dump(game))
+	}
+	return c.Unrunnable(game)
 }
 
 // arch is the device's: the one the installed builds are for.
 func (c *Checker) arch() platform.Arch { return c.installed.Store.Arch }
 
+// NoRunner is the problem of game, which no emulator runs on arch: none reads its format (FormatUnsupported), or,
+// for a system that gives no format, none runs its system (NoEmulator).
+func NoRunner(game systems.File, arch platform.Arch) *errs.Error {
+	if game.Format == "" {
+		return NoEmulator(game.System, arch)
+	}
+	return FormatUnsupported(game, arch, nil)
+}
+
 // NoEmulator is the problem of system, whose games no emulator runs on arch.
 func NoEmulator(system systems.ID, arch platform.Arch) *errs.Error {
 	return errs.New(errs.CodeEmulatorUnsupported, errs.Params{"system": system, "arch": arch},
 		"no emulator runs "+string(system)+" games on "+string(arch))
+}
+
+// FormatUnsupported is the problem of game's format, which b does not read; with no b, which no emulator on arch
+// reads. Its params are always system, format and arch, and emulator for b.
+func FormatUnsupported(game systems.File, arch platform.Arch, b *emulators.Build) *errs.Error {
+	return formatUnsupported(game.System, game.Format, arch, b)
+}
+
+// SystemFormatUnsupported is the problem of b as the emulator of the whole system: it does not read format, which
+// the system's default does (emulators.Builds.Stranded).
+func SystemFormatUnsupported(system systems.ID, format systems.Format, arch platform.Arch, b emulators.Build) *errs.Error {
+	return formatUnsupported(system, format, arch, &b)
+}
+
+func formatUnsupported(system systems.ID, format systems.Format, arch platform.Arch, b *emulators.Build) *errs.Error {
+	params := errs.Params{"system": system, "format": format, "arch": arch}
+	if b == nil {
+		return errs.New(errs.CodeFormatUnsupported, params,
+			"no emulator reads "+string(system)+" games in "+string(format)+" files on "+string(arch))
+	}
+	params["emulator"] = b.ID
+	return errs.New(errs.CodeFormatUnsupported, params,
+		b.Name+" does not read "+string(system)+" games in "+string(format)+" files")
 }
 
 // join returns the problems of parts as a new list, never nil.

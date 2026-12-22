@@ -269,6 +269,29 @@ func TestRunInstallsAMissingEmulator(t *testing.T) {
 	}
 }
 
+// noPick is a Runner.Pick that finds no emulator for any game.
+func noPick(systems.File) (choices.Pick, bool, error) { return choices.Pick{}, false, nil }
+
+// A game in a format no emulator reads on the device is told so.
+func TestRunReportsAFormatNoEmulatorReads(t *testing.T) {
+	f := newFixture(t, true, nil)
+	f.runner.Pick = noPick
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeFormatUnsupported || len(*f.calls) != 0 {
+		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeFormatUnsupported)
+	}
+}
+
+// A game of a system that gives no format, which no emulator runs on the device, is told so.
+func TestRunReportsASystemNoEmulatorRuns(t *testing.T) {
+	f := newFixture(t, true, nil)
+	f.runner.Pick = noPick
+	game := filepath.Join(filepath.Dir(f.game), "Melee.iso")
+	write(t, game, systemstest.Disc("GALE01", false))
+	if err := f.runner.Run(game); errs.CodeOf(err) != errs.CodeEmulatorUnsupported || len(*f.calls) != 0 {
+		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeEmulatorUnsupported)
+	}
+}
+
 func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 	f := newFixture(t, false, nil)
 	f.runner.CheckGame = problemsOf(
@@ -665,13 +688,5 @@ func TestACoreWithoutPlaylistsIsToldSo(t *testing.T) {
 	}
 	if noPlaylists(fake, "clownmdemu") {
 		t.Error("an emulator that is no frontend has cores")
-	}
-}
-
-func TestRunReportsASystemNoEmulatorRuns(t *testing.T) {
-	f := newFixture(t, true, nil)
-	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) { return choices.Pick{}, false, nil }
-	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeEmulatorUnsupported || len(*f.calls) != 0 {
-		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeEmulatorUnsupported)
 	}
 }

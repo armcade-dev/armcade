@@ -50,6 +50,21 @@ func TestEverySystemHasAnEmulatorOnEveryArch(t *testing.T) {
 	}
 }
 
+// A format an adapter declares is one a system it runs gives: a typo would read nothing.
+func TestAdaptersDeclareFormatsTheirSystemsGive(t *testing.T) {
+	for _, e := range All() {
+		r, ok := e.(FormatReader)
+		if !ok {
+			continue
+		}
+		for _, f := range r.Formats() {
+			if !slices.ContainsFunc(e.Systems(), func(s systems.ID) bool { return slices.Contains(systems.FormatsOf(s), f) }) {
+				t.Errorf("%s reads %q, which none of its systems gives", e.ID(), f)
+			}
+		}
+	}
+}
+
 func TestTheCatalogBuildsEveryAdapterForEveryArch(t *testing.T) {
 	c, err := catalog.Embedded{}.Load(t.Context())
 	if err != nil {

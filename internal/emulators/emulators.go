@@ -28,6 +28,11 @@ type Emulator interface {
 	OpenCommand(r LaunchRequest) Command
 }
 
+// FormatReader is an emulator that reads only some of its systems' file formats. None declared: every format.
+type FormatReader interface {
+	Formats() []systems.Format
+}
+
 // GameChecker is an emulator a game needs something of its own for, besides its system's files.
 type GameChecker interface {
 	// GameProblems returns what stops game from running, reading home and the installed build exe is of; empty when
@@ -116,6 +121,7 @@ type Command struct {
 // Every adapter implements the interfaces of what it does: a mismatch fails to build, not silently at run time.
 var (
 	_ Configurable     = Eden{}
+	_ FormatReader     = Eden{}
 	_ Preparer         = Eden{}
 	_ SystemFilesUser  = Eden{}
 	_ AchievementsUser = Dolphin{}

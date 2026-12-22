@@ -16,7 +16,7 @@ const celeste = "/run/media/armada/SD/ROMs/switch/Celeste.nsp"
 
 // nsp is the Switch game at path, as recognised: a package.
 func nsp(path string) systems.File {
-	return systems.File{Path: path, System: systems.SwitchID, Kind: systems.KindGame}
+	return systems.File{Path: path, System: systems.SwitchID, Kind: systems.KindGame, Format: systems.FormatNSP}
 }
 
 func testStore(t *testing.T) Store {
