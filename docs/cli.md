@@ -205,10 +205,10 @@ their game, and `version`), its `files` (every existing file of the game, `path`
 PlayStation game's `.sbi`) and their `size` in bytes. A caller groups updates and DLC under their game by `base`
 (`games show` lists them as the game's `extras`).
 
-A NUP file (`.nup`, told by its content) holding a base, or an update that carries the whole game, is a `game` of
-`switch`, or of `switch2` when its title ID starts with `04`. Its `version` is always there: the highest of the
-game's base and updates in the file, `0` for a base alone. One holding only add-ons, or updates of a base it lacks,
-is no game yet.
+A NUP file (told by its content; a Switch 2 game's must be named `.nup`) holding a base, or an update that carries the
+whole game, is a `game` of `switch`, or of `switch2` when its title ID starts with `04`. Its `version` is always
+there: the highest of the game's base and updates in the file, `0` for a base alone. One holding only add-ons, or
+updates of a base it lacks, is no game yet.
 
 A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
 see `games use` and `systems use`): its file's format can take it to another emulator than its system's (a Switch
@@ -387,7 +387,7 @@ Progress, JSON-lines with `item` the game's path, one step after another:
 |---|---|---|
 | `tools` | The emulator fetching what preparing needs, on its first use only (a download) | Stays 0 |
 | `code` | Rewriting the game's code | 0 to 1, or stays 0 |
-| `extract` | Finding the shaders among the game's files | 0 to 1 |
+| `extract` | Finding the shaders among the game's files | 0 to 1; may start over once (a second reading) |
 | `shaders` | Translating them: most of the time | 0 to 1 |
 
 ```json
@@ -404,7 +404,8 @@ Progress, JSON-lines with `item` the game's path, one step after another:
   8 GiB free where packs go).
 - SIGTERM stops it (`cancelled`) with everything it started, and removes the pack it was writing; the game's
   previous pack, if any, stays. An armcade killed outright (SIGKILL) leaves the emulator's tools going: the next
-  prepare for that emulator stops them and removes what they were writing before it starts.
+  prepare for that emulator, or the next `run` of one of its games, stops them and removes what they were writing
+  before it starts.
 - The emulator's tools run in a group of processes (a scope of the user's systemd,
   `armcade-prepare-<emulator>.scope`, its description the game's path): where none can be made, `exec_failed`.
 - A failure of the emulator's own tools is `prepare_failed`, its `message` their last lines and `log` their log;
@@ -553,7 +554,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_encrypted` | `path` | A 3DS dump still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games list --long` and `games show`; fails `run`) |
 | `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
-| `game_unidentified` | `path` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own |
+| `game_unidentified` | `path`; from `games prepare` also `emulator` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own, and cannot be prepared |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
 | `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
@@ -588,5 +589,5 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.wbfs`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_dump_unknown` | `hash` | RetroAchievements links no game with achievements to the dump's hash: the game has none, or another dump of it has them (a problem of `ra list` and `ra show`) |
-| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator, or `games prepare` start it (`errno` 0: in a group of its own, which needs the user's systemd) |
+| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator, or `games prepare` start it (`errno` 0: in a group of its own, which needs the user's systemd to make it and to answer for it) |
 | `internal` | — | Bug; details in the log |

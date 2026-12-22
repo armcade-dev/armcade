@@ -72,6 +72,9 @@ type GamePreparer interface {
 	Preparation(r PrepareRequest) (Preparation, error)
 	// Prepared returns where game is once prepared: its pack's folder.
 	Prepared(home Home, game systems.File) string
+	// Rival reports whether a command line is a run of the tool that prepares, of any build: with armcade's own
+	// stopped, one started outside armcade, which makes the same files (Preparation.Rival).
+	Rival(args []string) bool
 }
 
 // PrepareRequest is everything an adapter may need to describe a game's preparation.
@@ -94,6 +97,9 @@ type Preparation struct {
 	Home string // the user's folder, which disk_low names
 	// Conflicts tells a running executable the tool cannot run beside (game_running); nil for none.
 	Conflicts func(exe string) bool
+	// Rival tells, by its command line, a run of the tool that armcade did not start, which writes the same files
+	// (prepare_busy, and none of them touched); nil for none.
+	Rival func(args []string) bool
 	// Progress returns a reader of the log's lines for this run: each line gives the progress it tells, if any.
 	Progress func() func(line string) (PrepareProgress, bool)
 	// Result is the error of the run that ended, nil for a game prepared: it may read the tool's files.

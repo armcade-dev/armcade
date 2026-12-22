@@ -89,7 +89,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/retroachievements` | Login, token storage; a dump's hash as `rcheevos` computes it, cached per game; the web API's reads (a console's games, the account's progress, a game's achievements and unlocks), cached; the session that serves an invocation from those caches and stops asking after a failure; a set's story progress |
 | `internal/check` | What stops an emulator, and a game, from running: read-only, as coded problems |
 | `internal/run` | `armcade run <path>`; executes a game's preparation |
-| `internal/proc` | All that differs per operating system about running programs: groups of processes that stop as one (Linux: scopes of the user's systemd), and what runs. Knows nothing of emulators |
+| `internal/proc` | All that differs per operating system about running programs: groups of processes that stop as one (Linux: scopes of the user's systemd), what runs, and a file's lock that says its holder is alive. Knows nothing of emulators |
 
 ## CPU architecture
 
@@ -261,24 +261,30 @@ runs from its AppImage (DuckStation): `run` stays as its parent until it exits, 
 - `internal/proc` runs the tool in a group.
 
 1. Recognise the game and pick its emulator as `run` does → one that prepares nothing: `prepare_unsupported`.
-2. Take the lock, `~/.local/share/armcade/prepare-<adapter>.lock`, a `flock` → held: `prepare_busy`. The kernel
-   drops it with the process, however it ends, so no stale lock stops the next prepare. `run` tries the same lock
-   before a game of that adapter: a prepare and a game do not fit in memory together.
+2. Take the lock, `~/.local/share/armcade/prepare-<adapter>.lock` (`proc.Lock`) → held: `prepare_busy`. The kernel
+   drops it with the process, however it ends, so no stale lock stops the next prepare. `run` asks whether it is
+   held, without taking it, before a game of that adapter: a prepare and a game do not fit in memory together.
 3. Reclaim what an armcade that died left: its group, when it still runs, is stopped, and the files it noted in the
-   lock's file are tidied.
+   lock's file are tidied. Where the group cannot be asked about or stopped, nothing is removed, as it may still
+   be written, and nothing is prepared (`exec_failed`).
 4. Install the emulator when missing, ask the adapter for the `Preparation` (its refusals of the game come here)
    and execute it in the group `armcade-prepare-<adapter>`: progress by step (`tools`, `code`, `extract`,
    `shaders`).
-5. However it ends (done, failed, SIGTERM: `cancelled`), the group is stopped; unless the game is prepared, what
-   the tool was writing is removed, and a pack it had moved aside to replace is put back.
+5. However it ends (done, failed, SIGTERM: `cancelled`, while the tool starts too), the group is stopped; unless
+   the game is prepared, what the tool was writing is removed, and a pack it had moved aside to replace is put
+   back. The files stay noted in the lock's file only if the group could not be stopped, for the next to reclaim.
 
 Why a group: the tool starts programs in sessions of their own, which outlive it, armcade and a signal to its
 process group, and would go on for minutes holding the memory and writing a pack nobody waits for. A group (a
 control group) is what no process leaves by detaching, so stopping it reaches them all with no search for them.
 
 Why a lock and a group: they answer two questions. The lock says an armcade is preparing (it dies with it); the
-group says what that armcade started still runs (it outlives it). `run` asks only the first, on every launch, as
-it costs no process; a prepare that takes the lock asks the second.
+group says what that armcade started still runs (it outlives it). A prepare that takes the lock asks the second.
+`run` asks the first on every launch, as it costs no process, and the second only when the lock's file still
+names what a prepare was making: its armcade died, so `run` ends the group and tidies up before the game starts
+(a group that does not stop: `exec_failed`, and the game is not started beside it; a packer started outside
+armcade since: `prepare_busy`, and its files stay). Where groups cannot be asked
+about, the note stays and each launch asks again.
 
 A device whose user has no systemd to make groups prepares no game (`exec_failed`): without a group nothing could
 promise to stop what was started.

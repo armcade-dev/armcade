@@ -22,4 +22,6 @@ var (
 	ErrUnavailable = errors.New("cannot run programs in groups here")
 	// ErrRunning: a group of that name runs.
 	ErrRunning = errors.New("a group of that name is running")
+	// ErrLocked: another holds the file's lock.
+	ErrLocked = errors.New("the file is locked")
 )

@@ -2,6 +2,7 @@ package emulators
 
 import (
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -76,9 +77,12 @@ func TestBananaNativePreparesBesideNoGameOfItsOwn(t *testing.T) {
 		"/emus/banana-native/v1/usr/bin/nxhost_0100000000010000": true,
 		"/tmp/.mount_BananaXYZ/usr/bin/nxhost_" + wonderID:       true,
 		"/usr/bin/nxhost_tool":                                   true,
-		"/emus/banana-native/v1/AppRun":                          false,
-		"/usr/bin/sh":                                            false,
-		"/emus/eden/v1/nxhost_0100000000010000":                  false,
+		// the AppImage's hosts are links to one program, which is the file a game is seen to run
+		"/emus/banana-native/v1/usr/bin/nxhost":  true,
+		"/emus/banana-native/v1/usr/bin/nxhosts": false,
+		"/emus/banana-native/v1/AppRun":          false,
+		"/usr/bin/sh":                            false,
+		"/emus/eden/v1/nxhost_0100000000010000":  false,
 	} {
 		if got := p.Conflicts(exe); got != want {
 			t.Errorf("%s: conflicts %v, want %v", exe, got, want)
@@ -146,6 +150,20 @@ func TestBananaNativeReadsItsPackersLog(t *testing.T) {
 			[]told{none, none, at(PrepareStepExtract, 0), none, none, at(PrepareStepExtract, 0),
 				at(PrepareStepExtract, 0.25), at(PrepareStepExtract, 1), none, at(PrepareStepShaders, 0),
 				at(PrepareStepShaders, 1), at(PrepareStepExtract, 1)}},
+		{"a game with a profile: only the files that hold its shaders are read", []string{
+			"stage: checking the shader library", "stage: listing the game's files", "progress: 1000/206202",
+			"stage: reading the 1,048 files that hold shaders", "progress: 262/1048", "progress: 524/1048 41%",
+			"progress: 1048/1048", "stage: sorting the shaders found", "progress: 1/2"},
+			[]told{at(PrepareStepExtract, 0), none, none, at(PrepareStepExtract, 0), at(PrepareStepExtract, 0.25),
+				at(PrepareStepExtract, 0.5), at(PrepareStepExtract, 1), none, none}},
+		{"a second reading, of every file, starts over", []string{
+			"stage: reading the 4 files that hold shaders", "progress: 3/4",
+			"stage: reading every file of the game (8)", "progress: 2/8", "progress: 8/8"},
+			[]told{at(PrepareStepExtract, 0), at(PrepareStepExtract, 0.75), at(PrepareStepExtract, 0),
+				at(PrepareStepExtract, 0.25), at(PrepareStepExtract, 1)}},
+		{"shaders kept from an older library are not the ones translated", []string{"progress 9000 9000 keep",
+			"progress 0 2603 translate", "progress 2603 2603 translate"},
+			[]told{none, at(PrepareStepShaders, 0), at(PrepareStepShaders, 1)}},
 		{"what is no count", []string{"progress", "progress: 1/0", "progress a b", "progress 1 0", "progressing 1 2",
 			"Traceback (most recent call last):", ""}, []told{none, none, none, none, none, none, none}},
 		{"a count past its ends", []string{"progress 9 4 translate", "progress -1 4 translate"},
@@ -260,10 +278,22 @@ func TestAFirstUseDownloadThatFailsIsADownloadFailure(t *testing.T) {
 	}
 }
 
+// The setup downloads its tools itself, and tells a failure in its own log.
+func TestAFirstUseSetupThatCannotDownloadIsADownloadFailure(t *testing.T) {
+	f := described(t)
+	result := f.preparation().Result // before the setup runs
+	f.write(f.packer("setup.log"), "[RED] https://example.org/dotnet.tar.gz: download failed\n", 0o600)
+	err := result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Setting up the pack tools failed.\n"})
+	if err == nil || err.Code != errs.CodeDownloadFailed || err.Params["path"] != f.game.Path {
+		t.Errorf("got %+v, want download_failed of the game", err)
+	}
+}
+
 func TestAFirstUseSetupThatFailsSaysWhereItsLogIs(t *testing.T) {
 	f := described(t)
+	result := f.preparation().Result // before the setup runs
 	f.write(f.packer("setup.log"), "pip: no matching distribution\n", 0o600)
-	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Getting the pack tools failed.\n"})
+	err := result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "Getting the pack tools failed.\n"})
 	if err == nil || err.Code != errs.CodePrepareFailed || err.Params["log"] != f.packer("setup.log") {
 		t.Errorf("got %+v, want prepare_failed with the setup's log", err)
 	}
@@ -274,5 +304,75 @@ func TestALauncherThatFindsAPackerRunningIsBusy(t *testing.T) {
 	err := described(t).result(PrepareOutcome{Exit: errExit, Stderr: "A game is already being prepared.\n"})
 	if err == nil || err.Code != errs.CodePrepareBusy {
 		t.Errorf("got %+v, want prepare_busy", err)
+	}
+}
+
+// The launcher writes setup.log late in a setup: one that fails before leaves an earlier run's there, and what
+// that says is not this run's failure.
+func TestAnEarlierSetupsLogDoesNotNameThisRunsFailure(t *testing.T) {
+	root := t.TempDir()
+	r := bananaRun{game: "/g.nup", id: "010015100B514000", pack: filepath.Join(root, "pack"),
+		packer: filepath.Join(root, "packer")}
+	if err := os.MkdirAll(r.packer, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(r.setupLog(), []byte("https://x/dotnet.tgz: download failed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.setup, _ = os.Stat(r.setupLog())
+	failed := PrepareOutcome{Exit: errors.New("exit status 1"), Printed: true, Stderr: "tar: Unexpected EOF in archive\n"}
+	if got := r.result(failed); got.Code != errs.CodePrepareFailed || got.Params["log"] != nil {
+		t.Errorf("an earlier setup's log: got %s with log %v, want prepare_failed and no log", got.Code, got.Params["log"])
+	}
+	if err := os.WriteFile(r.setupLog(), []byte("https://x/dotnet-9.tgz: download failed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.result(failed); got.Code != errs.CodeDownloadFailed {
+		t.Errorf("this run's setup log: got %s, want download_failed", got.Code)
+	}
+}
+
+// The packer reads every file when the ones a profile names do not hold what it expects: that reading is told
+// from its start, not as done.
+func TestASecondReadingOfTheGamesFilesStartsOver(t *testing.T) {
+	var l bananaLog
+	var got []float64
+	for _, line := range []string{"stage: reading the 1,234 files that hold shaders", "progress: 1234/1234",
+		"stage: comparing the shaders found with the app's list", "stage: reading every file of the game (186,583)",
+		"progress: 93000/186583", "progress: 5/186583", "progress: 186583/186583"} {
+		if at, ok := l.line(line); ok {
+			got = append(got, math.Round(at.Fraction*100)/100)
+		}
+	}
+	if want := []float64{0, 1, 0, 0.5, 0.5, 1}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestBananaNativeTellsItsGamesAndItsPackers(t *testing.T) {
+	for exe, want := range map[string]bool{
+		"/tmp/.mount_x/usr/bin/nxhost":                true,
+		"/tmp/.mount_x/usr/bin/nxhost_0100 (deleted)": true,
+		"/tmp/.mount_x/usr/bin/nxhost (deleted)":      true,
+		"/tmp/.mount_x/usr/bin/python3":               false,
+		"/opt/nxhost":                                 false,
+	} {
+		if got := bananaGame(exe); got != want {
+			t.Errorf("bananaGame(%q) = %v, want %v", exe, got, want)
+		}
+	}
+	rival := BananaNative{}.Rival
+	if !rival([]string{"python3", "/x/src/scripts/pack_android.py", "a.nup"}) || rival([]string{"python3", "/x/dm/tools/patch_nso.py"}) {
+		t.Error("a packer is told by its script, and nothing else is one")
+	}
+}
+
+// The adapter itself takes note of the setup's log as it describes the preparation, before anything runs.
+func TestAPreparationDescribedAfterAnEarlierSetupDoesNotReadItsLog(t *testing.T) {
+	f := described(t)
+	f.write(f.packer("setup.log"), "https://example.org/dotnet.tar.gz: download failed\n", 0o600)
+	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "tar: Unexpected EOF in archive\n"})
+	if err == nil || err.Code != errs.CodePrepareFailed {
+		t.Errorf("got %+v, want prepare_failed", err)
 	}
 }

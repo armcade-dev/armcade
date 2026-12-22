@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -178,5 +179,42 @@ func TestRunningFindsAProcessByTheFileItRuns(t *testing.T) {
 	_ = cmd.Wait()
 	if proc.Running(is) {
 		t.Error("found once it ended")
+	}
+}
+
+// A game's path, which describes its group, may be no valid text: the group is made all the same.
+func TestAGroupsDescriptionNeedNotBeValidText(t *testing.T) {
+	g := testGroup(t)
+	g.Description = "/roms/Pok\xe9mon.nup"
+	cmd := exec.Command("true")
+	if err := proc.Start(g, cmd); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("the program ended with %v", err)
+	}
+}
+
+func TestCommandsTellsAProgramByItsArguments(t *testing.T) {
+	mark := "armcade-test-" + filepath.Base(t.TempDir())
+	cmd := exec.Command("sh", "-c", `read _ < "$0"`, never(t), "scripts/"+mark+".py")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = stdin.Close(); _ = cmd.Wait() })
+	with := func(text string) func([]string) bool {
+		return func(args []string) bool {
+			return slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(arg, text) })
+		}
+	}
+	if !proc.Commands(with("scripts/" + mark + ".py")) {
+		t.Error("a running program's argument was not found")
+	}
+	if proc.Commands(with(mark + "-not-there")) {
+		t.Error("found an argument no program has")
 	}
 }

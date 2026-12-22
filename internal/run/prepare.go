@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -24,13 +25,19 @@ type Executor struct {
 	Stop    func(name string) error           // proc.Stop
 	Active  func(name string) (bool, error)   // proc.Active
 	Running func(match func(exe string) bool) bool
+	// Commands tells whether another process's command line matches (proc.Commands); nil finds none.
+	Commands func(match func(args []string) bool) bool
 	// Free returns the bytes free on the file system of a folder, there or not; nil skips the check for room.
 	Free func(dir string) (uint64, error)
 }
 
+// ErrStillRunning: a preparation's group could not be stopped, so what it started may go on, writing its files.
+var ErrStillRunning = errors.New("the preparation could not be stopped")
+
 // NewExecutor returns the executor of this process: groups and processes as the operating system has them.
 func NewExecutor(free func(dir string) (uint64, error)) Executor {
-	return Executor{Start: proc.Start, Stop: proc.Stop, Active: proc.Active, Running: proc.Running, Free: free}
+	return Executor{Start: proc.Start, Stop: proc.Stop, Active: proc.Active, Running: proc.Running,
+		Commands: proc.Commands, Free: free}
 }
 
 // prepareLogEvery is how often a preparation's log is read for its progress.
@@ -48,6 +55,11 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	if p.Conflicts != nil && x.Running(p.Conflicts) {
 		return gameRunning(p)
 	}
+	// The caller holds the lock and ended what an armcade left: a run of the tool now is one started outside
+	// armcade. Its files have the same names: nothing is started, read or removed beside it.
+	if x.rival(p) {
+		return prepareBusy(p)
+	}
 	if x.Free != nil {
 		free, err := x.Free(p.Output)
 		if err != nil {
@@ -61,10 +73,10 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 	if ctx.Err() != nil {
 		return cancelled()
 	}
-	// An earlier run's log goes: from here on, a log there is this run's.
-	if err := os.Remove(p.Log); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
+	// A log there now is an earlier run's, or one being written by a tool started outside armcade: it is left as
+	// it is, and is this run's only once it changes.
+	log := logTail{path: p.Log}
+	log.before, _ = os.Stat(p.Log)
 	// Pipes of our own, not exec's: Wait must return when the tool ends, whoever still holds them.
 	outR, outW, err := os.Pipe()
 	if err != nil {
@@ -77,13 +89,21 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		return err
 	}
 	defer func() { _ = errR.Close() }()
-	cmd := exec.Command(p.Args[0], p.Args[1:]...)
+	// The context reaches the tool while it starts too: a start that never ends would outlive a cancel.
+	cmd := exec.CommandContext(ctx, p.Args[0], p.Args[1:]...)
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) } // as stopping its group does
 	cmd.Env, cmd.Stdout, cmd.Stderr = p.Env, outW, errW
 	err = x.Start(group, cmd)
 	_, _ = outW.Close(), errW.Close()
 	switch {
+	case err != nil && ctx.Err() != nil: // cancelled while it started: whatever came of it goes
+		if err := x.Stop(group.Name); err != nil {
+			return fmt.Errorf("%w: %w", ErrStillRunning, err)
+		}
+		x.tidy(p)
+		return cancelled()
 	case errors.Is(err, proc.ErrRunning): // started since the caller looked
-		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared")
+		return prepareBusy(p)
 	case errors.Is(err, proc.ErrUnavailable):
 		return errs.New(errs.CodeExecFailed, errs.Params{"errno": 0},
 			"cannot start "+p.Name+" in a group of its own, which preparing a game needs: "+err.Error())
@@ -116,7 +136,7 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		ended = cmd.Wait()
 		close(exited)
 	}()
-	following := following{p: p, log: logTail{path: p.Log}, line: p.Progress(), report: report}
+	follow := following{p: p, log: log, line: p.Progress(), report: report}
 	tick := time.NewTicker(prepareLogEvery)
 	defer tick.Stop()
 	stopped := false // by a cancel
@@ -125,9 +145,9 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		case <-ctx.Done():
 			stopped, running = true, false
 		case <-printed:
-			following.printed()
+			follow.printed()
 		case <-tick.C:
-			following.read()
+			follow.read()
 		case <-exited:
 			running = false
 		}
@@ -137,29 +157,42 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		_, _ = outR.Close(), errR.Close() // what could not be stopped may hold them for good
 		<-outDone
 		<-errDone
-		return err
+		return fmt.Errorf("%w: %w", ErrStillRunning, err) // nor is the tool waited for: it may never end
 	}
 	<-exited
 	<-outDone
 	<-errDone
-	if stopped || (ended != nil && ctx.Err() != nil) { // the signal that cancels may reach the tool first
-		Tidy(p.PrepareFiles)
+	// A tool that ended well by itself as the cancel came did its work: that is not undone, and is told as it is.
+	// How it ended is asked of the process: Wait says "cancelled" of one that had ended and was not yet waited for.
+	if cmd.ProcessState != nil && cmd.ProcessState.Success() {
+		ended = nil
+	}
+	if ended != nil && (stopped || ctx.Err() != nil) { // the signal that cancels may reach the tool first
+		x.tidy(p)
 		return cancelled()
 	}
 	select {
 	case <-printed:
-		following.printed()
+		follow.printed()
 	default:
-		following.read()
+		follow.read()
 	}
-	outcome := emulators.PrepareOutcome{Exit: ended, Logged: following.logged, Printed: following.unlogged,
+	outcome := emulators.PrepareOutcome{Exit: ended, Logged: follow.logged, Printed: follow.unlogged,
 		Stderr: stderr.String()}
 	// What the tool refuses is checked again, as it may have come up since.
 	if ended != nil && !outcome.Logged && p.Conflicts != nil && x.Running(p.Conflicts) {
 		return gameRunning(p)
 	}
-	if failure := p.Result(outcome); failure != nil {
-		Tidy(p.PrepareFiles)
+	failure := p.Result(outcome)
+	if failure != nil && stopped { // it ended well as it was stopped, without its work done
+		x.tidy(p)
+		return cancelled()
+	}
+	if failure != nil {
+		// A tool that refused beside another's work made nothing: the files of that name are the other's.
+		if failure.Code != errs.CodePrepareBusy {
+			x.tidy(p)
+		}
 		return failure
 	}
 	return nil
@@ -168,11 +201,24 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 // Reclaim ends what a preparation left behind when the armcade executing it died: the group it ran in, still
 // going with nobody waiting for it, and the files it had half made (left, as that armcade noted them; the zero
 // value for none). The caller holds the lock that says no armcade prepares now.
-func (x Executor) Reclaim(group string, left emulators.PrepareFiles) error {
-	if active, err := x.Active(group); err == nil && active { // an error: no groups here, so none to stop
+//
+// It fails, tidying nothing, when the group cannot be asked about (proc.ErrUnavailable) or stopped: files are
+// never removed under what may still write them.
+//
+// Nor under a rival, a run of the tool started outside armcade since (emulators.GamePreparer.Rival): the files of
+// those names are then its own, and it is prepare_busy.
+func (x Executor) Reclaim(group string, left emulators.PrepareFiles, rival func(args []string) bool) error {
+	active, err := x.Active(group)
+	if err != nil {
+		return err
+	}
+	if active {
 		if err := x.Stop(group); err != nil {
 			return err
 		}
+	}
+	if rival != nil && x.Commands != nil && x.Commands(rival) {
+		return errs.New(errs.CodePrepareBusy, nil, "a game is being prepared outside armcade")
 	}
 	Tidy(left)
 	return nil
@@ -191,6 +237,23 @@ func Tidy(f emulators.PrepareFiles) {
 	if _, err := os.Lstat(f.Final); errors.Is(err, fs.ErrNotExist) {
 		_ = os.Rename(f.Aside, f.Final) // nothing set aside: nothing to put back
 	}
+}
+
+// rival reports whether a run of p's tool that armcade did not start is going. The group is stopped, or not yet
+// started, when it is asked: none of what it finds is this preparation's.
+func (x Executor) rival(p emulators.Preparation) bool {
+	return p.Rival != nil && x.Commands != nil && x.Commands(p.Rival)
+}
+
+// tidy is Tidy for a preparation whose group is stopped, unless a rival runs: the files are then its own.
+func (x Executor) tidy(p emulators.Preparation) {
+	if !x.rival(p) {
+		Tidy(p.PrepareFiles)
+	}
+}
+
+func prepareBusy(p emulators.Preparation) *errs.Error {
+	return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared for "+p.Name)
 }
 
 func cancelled() *errs.Error { return errs.New(errs.CodeCancelled, nil, "cancelled") }
@@ -261,6 +324,7 @@ func (l *lastBytes) String() string { return string(l.data) }
 // logTail reads a log another process writes, as it grows. It only reads.
 type logTail struct {
 	path   string
+	before fs.FileInfo // the log as it was before the tool started, nil for none: as long as it is that, it is not there
 	offset int64
 	rest   string // a last line still without its end
 }
@@ -275,6 +339,12 @@ func (t *logTail) next() (lines []string, there bool) {
 	info, err := f.Stat()
 	if err != nil {
 		return nil, true
+	}
+	if t.before != nil {
+		if info.Size() == t.before.Size() && info.ModTime().Equal(t.before.ModTime()) {
+			return nil, false
+		}
+		t.before = nil
 	}
 	if info.Size() < t.offset { // the writer started it over
 		t.offset, t.rest = 0, ""

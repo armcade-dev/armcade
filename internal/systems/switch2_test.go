@@ -49,6 +49,10 @@ func TestRecogniseNUP(t *testing.T) {
 			{TitleID: 0x0400AB0012345000, Version: 65536, Kind: update, Flags: standalone},
 			{TitleID: 0x0400AB0012345000, Version: 458752, Kind: update, Flags: standalone},
 		}, Switch2ID, "switch2:0400AB0012345000", 458752},
+		// A Switch update's title ID carries the update bit: the game is its base's.
+		{"a switch standalone update alone", []pkg{
+			{TitleID: 0x0100152000022800, Version: 1507328, Kind: update, Flags: standalone},
+		}, SwitchID, "switch:0100152000022000", 1507328},
 		// The record's kind decides, not the title ID's digits: this one would read as an update's.
 		{"a base whose title ID ends like an update's", []pkg{{TitleID: 0x0100152000022800, Kind: base}},
 			SwitchID, "switch:0100152000022800", 0},
