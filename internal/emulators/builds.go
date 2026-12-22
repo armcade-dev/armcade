@@ -121,6 +121,12 @@ func (x Build) Reads(f systems.Format) bool {
 	return !ok || f == "" || slices.Contains(r.Formats(), f)
 }
 
+// Openable tells whether the build's own interface can be opened with no game: its adapter is Openable.
+func (x Build) Openable() bool {
+	_, ok := x.Emulator.(Openable)
+	return ok
+}
+
 // Systems returns the systems the build runs: its adapter's, and for a frontend those of the cores it recommends.
 func (x Build) Systems() []systems.ID {
 	out := slices.Clone(x.Emulator.Systems())

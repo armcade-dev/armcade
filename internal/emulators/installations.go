@@ -66,7 +66,7 @@ func (i Installations) Statuses(among []Build) ([]Status, error) {
 			return nil, err
 		}
 		st := Status{ID: b.ID, Name: b.Name, Adapter: b.Emulator.ID(), Systems: b.Systems(), Install: b.Entry.Install.Type,
-			Installed: found}
+			Installed: found, Openable: b.Openable()}
 		if found {
 			st.Current = &v
 		}

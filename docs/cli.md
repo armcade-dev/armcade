@@ -68,7 +68,8 @@ armcade
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
 │                                                 its adapter: installed version, its icon (the file its AppImage
-│                                                 carries or its Flatpak exports, if any), problems; a frontend's
+│                                                 carries or its Flatpak exports, if any), problems, openable
+│                                                 (whether open shows an interface a pad drives); a frontend's
 │                                                 cores, offline: those it recommends, a system's best first, then
 │                                                 the other installed ones, {id, name, systems, installed}
 │   ├── show <name>                           v1  version, required system files (present, version, region)
@@ -97,7 +98,8 @@ armcade
 │                                                 cores and resources, its other builds' too
 │   └── open <name>                           v1  starts the emulator with no game, as `run` starts one (installed
 │                                                 when missing, recorded for `run --last` as emulator:<name>): its
-│                                                 own interface, where what armcade offers no setting for is set
+│                                                 own interface, where what armcade offers no setting for is set;
+│                                                 open_unsupported, and nothing installed, for one not openable
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
@@ -260,9 +262,10 @@ recommended core (`emulators list` gives them). Its `problems` list everything `
 today, the listing's and its emulator's (`emulator_missing`, which `run` installs; `core_missing`, likewise;
 `system_files_missing`; `emulator_unsupported` when no emulator runs the system on the device), with the same codes
 and params as the errors, so the user sees them before playing. Empty when the game is ready. `emulators list`
-reports each emulator's problems, and who put it on the device in `install`: `appimage` (armcade, from its
+reports each emulator's problems, who put it on the device in `install`: `appimage` (armcade, from its
 releases), `system` (the system's package manager) or `flatpak` (found by its deploy; see
-[emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)).
+[emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)), and `openable`: false for
+one whose own interface no controller drives, which `emulators open` refuses (`open_unsupported`).
 
 `games use` refuses an emulator that does not read the game's format, and `systems use` one that does not read a
 format the system's default reads (the files in it would not follow the choice), both with `format_unsupported`.
@@ -515,6 +518,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
+| `open_unsupported` | `emulator` | `emulators open` of an emulator with no interface a controller can drive (`openable` false in `emulators list`) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |

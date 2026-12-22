@@ -23,6 +23,11 @@ type Emulator interface {
 	Systems() []systems.ID
 	// Command returns how to start a game. Pure: no I/O.
 	Command(r LaunchRequest) Command
+}
+
+// Openable is an emulator whose own interface a controller can drive, so it is opened with no game (emulators
+// open).
+type Openable interface {
 	// OpenCommand returns how to start the emulator's own interface, with no game (the request's Game and Core are
 	// empty): where the user sets what armcade offers no setting for. Pure: no I/O.
 	OpenCommand(r LaunchRequest) Command
@@ -122,37 +127,47 @@ type Command struct {
 var (
 	_ Configurable     = Eden{}
 	_ FormatReader     = Eden{}
+	_ Openable         = Eden{}
 	_ Preparer         = Eden{}
 	_ SystemFilesUser  = Eden{}
 	_ AchievementsUser = Dolphin{}
 	_ Configurable     = Dolphin{}
+	_ Openable         = Dolphin{}
 	_ AchievementsUser = ARMSX2{}
 	_ BIOSBooter       = ARMSX2{}
 	_ Configurable     = ARMSX2{}
+	_ Openable         = ARMSX2{}
 	_ Preparer         = ARMSX2{}
 	_ SystemFilesUser  = ARMSX2{}
 	_ AchievementsUser = PPSSPP{}
 	_ Configurable     = PPSSPP{}
+	_ Openable         = PPSSPP{}
 	_ AchievementsUser = DuckStation{}
 	_ BIOSBooter       = DuckStation{}
 	_ Configurable     = DuckStation{}
+	_ Openable         = DuckStation{}
 	_ Preparer         = DuckStation{}
 	_ SystemFilesUser  = DuckStation{}
 	_ Configurable     = RPCS3{}
+	_ Openable         = RPCS3{}
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
 	_ Configurable     = MelonDS{}
+	_ Openable         = MelonDS{}
 	_ Preparer         = MelonDS{}
 	_ Configurable     = Azahar{}
 	_ InstallDefaulter = Azahar{}
+	_ Openable         = Azahar{}
 	_ Preparer         = Azahar{}
 	_ AchievementsUser = RetroArch{}
 	_ Configurable     = RetroArch{}
 	_ CoreFilesUser    = RetroArch{}
 	_ Frontend         = RetroArch{}
+	_ Openable         = RetroArch{}
 	_ Preparer         = RetroArch{}
 	_ SaveCarrier      = RetroArch{}
 	_ Configurable     = XeniaEdge{}
+	_ Openable         = XeniaEdge{}
 	_ Preparer         = XeniaEdge{}
 )
 

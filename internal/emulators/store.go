@@ -173,9 +173,11 @@ type Status struct {
 	Install   catalog.InstallType `json:"install"`
 	Systems   []systems.ID        `json:"systems"`
 	Installed bool                `json:"installed"`
-	Current   *Version            `json:"current,omitempty"`
-	Cores     []CoreStatus        `json:"cores,omitempty"` // a frontend's: filled by the caller, see CoreStore.Statuses
-	Problems  []*errs.Error       `json:"problems"`        // filled by the caller: see package check
+	// Openable: emulators open shows an interface a controller can drive (Openable).
+	Openable bool          `json:"openable"`
+	Current  *Version      `json:"current,omitempty"`
+	Cores    []CoreStatus  `json:"cores,omitempty"` // a frontend's: filled by the caller, see CoreStore.Statuses
+	Problems []*errs.Error `json:"problems"`        // filled by the caller: see package check
 }
 
 // CurrentExecutable returns what runs the emulator's installed version (see Ready): the AppRun of its extracted

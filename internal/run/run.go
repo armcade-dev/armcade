@@ -224,13 +224,19 @@ func gameFolder(game systems.File) []string {
 }
 
 // PlanEmulator builds the command of b's own interface, installing b when it is missing. No game runs, so nothing a
-// game needs (system files, a core) stops it: the emulator's interface is where some of that is put right.
+// game needs (system files, a core) stops it: the emulator's interface is where some of that is put right. An
+// emulator with no interface a controller drives (not emulators.Openable) is open_unsupported, and not installed.
 func (r Runner) PlanEmulator(b emulators.Build) (Plan, error) {
+	openable, ok := b.Emulator.(emulators.Openable)
+	if !ok {
+		return Plan{}, errs.New(errs.CodeOpenUnsupported, errs.Params{"emulator": b.ID},
+			b.Name+" has no interface a controller can drive: it only runs games")
+	}
 	exe, err := r.installed(b)
 	if err != nil {
 		return Plan{}, err
 	}
-	cmd := b.Wrap(b.Emulator.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.HomeOf(b),
+	cmd := b.Wrap(openable.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.HomeOf(b),
 		UIScale: r.UIScale}))
 	return Plan{Build: b, Emulator: b.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }

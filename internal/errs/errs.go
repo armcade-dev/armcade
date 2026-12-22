@@ -43,6 +43,7 @@ const (
 	CodeHoldsGames          Code = "holds_games"
 	CodeDiscKeyMissing      Code = "disc_key_missing"
 	CodeGameEncrypted       Code = "game_encrypted"
+	CodeOpenUnsupported     Code = "open_unsupported"
 	CodeRAUnsupported       Code = "ra_unsupported"
 	CodeRAUnhashable        Code = "ra_unhashable"
 	CodeRADumpUnknown       Code = "ra_dump_unknown"

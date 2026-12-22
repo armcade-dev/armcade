@@ -6,13 +6,24 @@ import (
 	"testing"
 )
 
-// Every adapter opens its own interface: its executable, no game and none of a game's flags, in the environment
-// its games run in.
+// openable returns the adapters whose own interface is opened with no game.
+func openable() []Emulator {
+	var out []Emulator
+	for _, e := range All() {
+		if _, ok := e.(Openable); ok {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// Every openable adapter opens its own interface: its executable, no game and none of a game's flags, in the
+// environment its games run in.
 func TestOpenCommandStartsTheEmulatorsOwnInterface(t *testing.T) {
 	home := Home{Config: "/home/armada/.config", Data: "/home/armada/.local/share"}
 	game := LaunchRequest{Executable: "/e/AppRun", Game: "/g/game.iso", Core: "/c/core.so", Home: home}
-	for _, e := range All() {
-		open := e.OpenCommand(LaunchRequest{Executable: "/e/AppRun", Home: home})
+	for _, e := range openable() {
+		open := e.(Openable).OpenCommand(LaunchRequest{Executable: "/e/AppRun", Home: home})
 		if len(open.Args) == 0 || open.Args[0] != "/e/AppRun" {
 			t.Fatalf("%s: command %+v, want its executable first", e.ID(), open)
 		}
@@ -30,9 +41,10 @@ func TestOpenCommandStartsTheEmulatorsOwnInterface(t *testing.T) {
 // A Qt interface is scaled for the device's screen; the others scale themselves.
 func TestOpenCommandScalesQtInterfaces(t *testing.T) {
 	qt := []string{"eden", "dolphin", "armsx2", "duckstation", "rpcs3", "melonds", "azahar"}
-	for _, e := range All() {
-		plain := e.OpenCommand(LaunchRequest{Executable: "/e/AppRun", UIScale: 1})
-		scaled := e.OpenCommand(LaunchRequest{Executable: "/e/AppRun", UIScale: 1.5})
+	for _, e := range openable() {
+		open := e.(Openable).OpenCommand
+		plain := open(LaunchRequest{Executable: "/e/AppRun", UIScale: 1})
+		scaled := open(LaunchRequest{Executable: "/e/AppRun", UIScale: 1.5})
 		want := plain.Env
 		if slices.Contains(qt, e.ID()) {
 			want = slices.Concat(plain.Env, []string{"QT_SCALE_FACTOR=1.5"})
