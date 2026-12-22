@@ -320,12 +320,16 @@ from it where it reads them from its own storage only:
 | Emulator | How |
 |---|---|
 | Eden | `[UI] Paths\external_content_dirs` in `qt-config.ini`, as its only entry (Armcade owns the list). Eden scans it, subfolders included, when it boots a game (validated with updates on x86_64) |
-| PPSSPP | DLC only. PPSSPP reads it from its memory stick alone, `PSP/GAME/<ID>/`, so the folder is kept in `ppsspp.ini` under `[Armcade] UpdatesDir` (PPSSPP keeps a section it does not know) and each DLC folder in it, subfolders included, is linked into `PSP/GAME` under the name the game opens it by: when the setting changes, and before each run, as Eden scans its folder at boot. A name `PSP/GAME` holds already (a DLC copied there by hand) is left alone. Validated on the Thor with Rock Band Unplugged's 57 songs |
-| Azahar | Installed titles: Azahar reads an update or DLC only from its SD card, `title/<high>/<low>/`, and boots no CIA, so `games copy` unpacks a CIA into the folder Azahar would install it as. The folder is kept in `qt-config.ini` under `[Armcade] UpdatesDir` (QSettings writes back a section it does not know) and each title in it, subfolders included, is linked as `title/0004000e/<low>` (update) or `title/0004008c/<low>` (DLC), the newest version of each: when the setting changes, and before each run. A title Azahar installed itself (a folder, not a link) is left alone and stays the one it reads. Validated on the AYN Thor (Azahar RF) with Pokémon Sun's and Moon's v2.4.0 updates, byte for byte what Azahar installs; DLC by the tests only |
+| PPSSPP | DLC only. PPSSPP reads it from its memory stick alone, `PSP/GAME/<ID>/`, so the folder is kept in `ppsspp.ini` under `[Armcade] UpdatesDir` (PPSSPP keeps a section it does not know) and each DLC folder in it, subfolders included, is linked into `PSP/GAME` under the name the game opens it by (its own when it starts with an ID and has no space, else its game's ID): when the setting changes, and before each run, as Eden scans its folder at boot. A name `PSP/GAME` holds already (a DLC copied there by hand) is left alone. Validated on the Thor with Rock Band Unplugged's 57 songs |
+| Azahar | Installed titles: Azahar reads an update or DLC only from its SD card, `title/<high>/<low>/`, and boots no CIA, so `games copy` unpacks a CIA into the folder Azahar would install it as. The folder is kept in `qt-config.ini` under `[Armcade] UpdatesDir` (QSettings writes back a section it does not know) and each title in it, subfolders included, is linked as `title/0004000e/<low>` (update) or `title/0004008c/<low>` (DLC), the newest version of each: when the setting changes, and before each run. A title Azahar installed itself (a folder, not a link) is left alone and stays the one it reads. Validated on the AYN Thor (Azahar RF) with Pokémon Sun's and Moon's v2.4.0 updates, byte for byte what Azahar installs |
 
 The setting is per config, as each build reads its own: Eden's, PPSSPP's or Azahar's AppImage builds share it with the
 system's (`azahar` and `azahar-rf` one config, one SD card), while a Flatpak build has its own (`eden-flatpak`,
 `ppsspp-flatpak`, `azahar-flatpak`), set apart.
+
+Before a run, links are best effort: where none can be made (an emulator's storage on exFAT), the game starts without
+its updates and DLC, and only `config set updates.dir` fails. Azahar follows a link when it uninstalls an update or
+DLC from its own menu, which empties that title in `updates.dir`.
 
 `games show` gives as `extras` only the updates and DLC found next to their game; the ones in `updates.dir` are
 the emulator's business. An emulator without `updates.dir` loads none, so a game it runs has no extras.
@@ -653,7 +657,8 @@ remote catalog stays readable.
   `DISC_ID` is its game's, and its files (`.EDAT`, and whatever the game reads). A game's DLC packs share that
   folder, so one folder holds all of them; dumps that ship each pack as its own folder are merged into one first.
   Read from `updates.dir` (see [Game updates and DLC](#game-updates-and-dlc)). PSN packages (`.pkg`) and zips are
-  not read: they are unpacked first. Updates (`PBOOT.PBP`) are not offered: only PPSSPP's development builds load
+  not read: they are unpacked first. A folder with an `EBOOT.PBP` too is a PSN game sharing it with its DLC: it is
+  not taken for DLC, so removing DLC never removes a game. Updates (`PBOOT.PBP`) are not offered: only PPSSPP's development builds load
   them.
 - Config: its memory stick is `~/.config/ppsspp`: `PSP/SYSTEM/ppsspp.ini`, and a game's own settings
   `PSP/SYSTEM/<DISC_ID>_ppsspp.ini`, read over `ppsspp.ini` (a key it lacks keeps PPSSPP's value). When a game with

@@ -61,7 +61,7 @@ var ppssppSettings = []ppssppSetting{
 	}, "", "-1"},
 }
 
-// Settings: the updates folder, whose DLC it reads from its memory stick (see linkPSPDLC); the internal
+// Settings: the updates folder, whose DLC it reads from its memory stick (see pspDLCLinks); the internal
 // resolution and the system language, for PPSSPP or a game.
 func (PPSSPP) Settings() []config.Setting {
 	out := make([]config.Setting, 0, 1+len(ppssppSettings))
@@ -136,14 +136,11 @@ func (PPSSPP) ApplySettings(home Home, at Place, values map[string]string) error
 		return err
 	}
 	if dir, ok := values[config.UpdatesDir]; ok && at.Game == "" {
-		old := readPPSSPPUpdatesDir(f)
-		setPPSSPPUpdatesDir(f, dir)
-		if err := f.Save(); err != nil {
+		links := func(dir string) extraLinks { return pspDLCLinks(ppssppGameDir(home.Config), dir) }
+		if err := changeLinks(links, readPPSSPPUpdatesDir(f), dir); err != nil {
 			return err
 		}
-		if err := linkPSPDLC(ppssppGameDir(home.Config), old, dir); err != nil {
-			return err
-		}
+		setOrDelete(f, ppssppArmcadeSection, ppssppUpdatesDir, dir)
 	}
 	for _, s := range ppssppSettings {
 		value, ok := values[s.setting]
@@ -159,7 +156,8 @@ func (PPSSPP) ApplySettings(home Home, at Place, values map[string]string) error
 }
 
 // Prepare links the DLC in the updates folder into the memory stick, for DLC added to it since (games copy), and
-// unlinks what was removed from it.
+// unlinks what was removed from it. A game runs without its DLC rather than not at all (a memory stick on exFAT,
+// which holds no links): only setting the folder reports why it cannot be linked.
 func (PPSSPP) Prepare(home Home) error {
 	path, _ := ppssppFile(home.Config, "")
 	f, err := ini.Load(path)
@@ -167,7 +165,8 @@ func (PPSSPP) Prepare(home Home) error {
 		return err
 	}
 	dir := readPPSSPPUpdatesDir(f)
-	return linkPSPDLC(ppssppGameDir(home.Config), dir, dir)
+	_ = pspDLCLinks(ppssppGameDir(home.Config), dir).apply(dir, dir)
+	return nil
 }
 
 // ppssppToken is where PPSSPP keeps its RetroAchievements token: the token alone, next to ppsspp.ini.
