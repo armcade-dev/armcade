@@ -39,16 +39,19 @@ armcade
 ├── games
 │   ├── list (ls) <path>... [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all] [--group-discs]
 │   │                                         v1  streamed: games by name (nothing opened); --long recognises each
-│   │                                             one: system, kind, identity, base, files, size, the
-│   │                                             file's own problems, own (its own emulator or settings);
+│   │                                             one: system, kind, identity, base, files, size, what runs it
+│   │                                             (emulator, emulator_choice), the game's own problems, own (its
+│   │                                             own emulator or settings);
 │   │                                             --group-discs: a multi-disc game as one, its .m3u (disc sets)
 │   ├── use <path> <emulator> [--core <c>] | use <path> --default
 │   │                                         v1  run this game with another emulator (installed by run when
 │   │                                             missing), and with a frontend's core (default: its system's);
 │   │                                             --default forgets it
-│   ├── show <path>                           v1  one game: what --long says, plus extras, emulator, effective
-│   │                                             settings, what is missing to run (a library: games list --long
-│   │                                             and doctor)
+│   ├── show <path>                           v1  one game: what --long says, plus extras, the emulators that can
+│   │                                             run it, effective settings, everything missing to run (a
+│   │                                             library: games list --long and doctor)
+│   ├── prepare <path>                        job: makes a game its emulator runs only once prepared (Banana
+│   │                                             Native) ready, once; minutes: {path, emulator, pack}
 │   ├── copy <path> <destdir>                 job: copy the game's files into <destdir> (created): {path, kind,
 │   │                                             base, files}; a 3DS CIA unpacked
 │   ├── move <path> <destdir>                 job: the same, then remove the source; its choice follows it
@@ -61,12 +64,14 @@ armcade
 │   └── use <system> <emulator> [--core <c>] | use <system> --default
 │                                             v1  run the system's games with an emulator unless a game has its own
 │                                                 choice, and with a frontend's core (default: the first one it
-│                                                 recommends); --default forgets it
+│                                                 recommends); --default forgets it. format_unsupported for one
+│                                                 that does not read a file format the system's default reads
 │
 ├── emulators
 │   ├── list                                  v1  every emulator built for the device (eden, eden-nightly-gcc…) and
 │                                                 its adapter: installed version, its icon (the file its AppImage
-│                                                 carries or its Flatpak exports, if any), problems; a frontend's
+│                                                 carries or its Flatpak exports, if any), problems, openable
+│                                                 (whether open shows an interface a pad drives); a frontend's
 │                                                 cores, offline: those it recommends, a system's best first, then
 │                                                 the other installed ones, {id, name, systems, installed}
 │   ├── show <name>                           v1  version, required system files (present, version, region)
@@ -95,7 +100,8 @@ armcade
 │                                                 cores and resources, its other builds' too
 │   └── open <name>                           v1  starts the emulator with no game, as `run` starts one (installed
 │                                                 when missing, recorded for `run --last` as emulator:<name>): its
-│                                                 own interface, where what armcade offers no setting for is set
+│                                                 own interface, where what armcade offers no setting for is set;
+│                                                 open_unsupported, and nothing installed, for one not openable
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
@@ -180,14 +186,15 @@ Without `--json`, nothing.
 {"type": "progress", "step": "scan", "item": "/run/media/armada/WD/ROMs/switch2/0100A3D008C5C000", "progress": 0}
 ```
 
-Without `--long` only zips are opened, and only their directory: a zip holding one file is listed with the systems
+Without `--long` the only files opened are 3DS folder markers and zips. For a zip, only the directory
+is read. A zip holding one file is listed with the systems
 that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
 their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
 `kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`
-and the `version` in its name, a 3DS update's or DLC's title ID (`0004000E00164800 Pokemon Sun.cia`) `update` or `dlc`
-with its game's `base` (an installed 3DS title's folder, named without one, has its TMD read), anything else is a
-`game`. `--system <s>` keeps the ones `s` takes; `--kind` (below)
-works on the name's kind.
+and the `version` in its name. A 3DS title ID (`0004000E00164800 Pokemon Sun.cia`) gives `update` or `dlc` and
+its game's `base`. For an installed 3DS title folder without an ID in its name, Armcade reads the TMD.
+Anything else is a `game`, including any `.nup`, whose name says neither its kind nor its console (`systems`:
+`switch` and `switch2`). `--system <s>` keeps the ones `s` takes. `--kind` (below) works on the name's kind.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
@@ -200,11 +207,23 @@ their game, and `version`), its `files` (every existing file of the game, `path`
 PlayStation game's `.sbi`) and their `size` in bytes. A caller groups updates and DLC under their game by `base`
 (`games show` lists them as the game's `extras`).
 
-Each `--long` item also has `problems`, empty when none: those of the file itself, whatever runs it
-(`disc_key_missing`, `game_encrypted`); its system's (emulator, core, system files) are per system in `doctor`, so a
-library is read with a few listings and one `doctor`. A game with its own emulator choice (`games use`) or its own
-settings in the emulator its system runs it with (`config set --game`) has `"own": true`; it is left out otherwise.
-The choices are read once per listing; a game's settings file and the file itself again, on every core.
+A NUP file (`.nup`, told by its content) holding a base, or an update that carries the whole game, is a `game` of
+`switch`, or of `switch2` when its title ID starts with `04`. Its `version` is always there: the highest of the
+game's base and updates in the file, `0` for a base alone. One holding only add-ons, or updates of a base it lacks,
+is no game yet.
+
+A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
+see `games use` and `systems use`): its file's format can take it to another emulator than its system's (a Switch
+`.nup` to Banana Native, not Eden; see [emulators](emulators.md#emulators-installed-outside-armcade)). Both are left
+out of an update or DLC, and of a game nothing runs.
+
+Each `--long` item also has `problems`, empty when none: those of the game alone, the file's whatever runs it
+(`disc_key_missing`, `game_encrypted`) and what its emulator needs of this game (`game_not_prepared`,
+`game_unsupported`; `format_unsupported` when none on the device reads its format). What stops every game of an
+emulator (emulator, core, system files) is per system in `doctor`, so a library is read with a few listings and one
+`doctor`. A game with its own emulator choice (`games use`) or its own settings in the emulator that runs it (`config
+set --game`) has `"own": true`; it is left out otherwise. The choices are read once per listing; a game's settings
+file and the file itself again, on every core.
 
 A file of no system is left out; `--all` (which needs `--long`) lists it as `{"path", "reason": "unknown"}`. Without
 `--all`, a file whose name no system takes is left out by the walk, unread, as without `--long`: a dump folder of a
@@ -240,16 +259,22 @@ game` for games alone, `--kind update,dlc` for updates and DLC alone. An update 
 integer; the newest update has the highest) from its plain-text content metadata, else from a `[v65536]` in its
 name; nothing is decrypted for it, so a file with neither has none.
 
-What runs a game is not in the listing, as it depends on the device and not on the file: `games show` gives
-`emulator`, the one `run` would use, and `emulator_choice`, why (`game`, `system` or `default`, see `games use` and
-`systems use`); for a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
+`games show` gives the same `emulator`, the one `run` would use, and `emulator_choice`, and adds `emulators`, the
+builds that run the game's system on the device and read its file's format: what `games use` takes for it (empty
+when none does). For a frontend, `core` and `core_choice` the same way: a game's own core, else its system's when the
 system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
-recommended core (`emulators list` gives them). Its `problems` list what `run` would have to solve or fail on today
-(`emulator_missing`, which `run` installs; `core_missing`, likewise; `system_files_missing`;
-`emulator_unsupported` when no emulator runs the system on the device), with the same codes and params as the errors, so the user sees them before playing. Empty
-when the game is ready. `emulators list` reports the same problems per emulator, and who put each on the device in
-`install`: `appimage` (armcade, from its releases), `system` (the system's package manager) or `flatpak` (found by
-its deploy; see [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)).
+recommended core (`emulators list` gives them). Its `problems` list everything `run` would have to solve or fail on
+today, the listing's and its emulator's (`emulator_missing`, which `run` installs; `core_missing`, likewise;
+`system_files_missing`; `emulator_unsupported` when no emulator runs the system on the device), with the same codes
+and params as the errors, so the user sees them before playing. Empty when the game is ready. `emulators list`
+reports each emulator's problems, who put it on the device in `install`: `appimage` (armcade, from its
+releases), `system` (the system's package manager) or `flatpak` (found by its deploy; see
+[emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)), and `openable`: false for
+one whose own interface no controller drives (Banana Native), which `emulators open` refuses (`open_unsupported`).
+
+`games use` refuses an emulator that does not read the game's format, and `systems use` one that does not read a
+format the system's default reads (Banana Native for `switch`: Eden's packages and cards would not follow the
+choice, and the `.nup` files go to it anyway), both with `format_unsupported`.
 
 ### Disc sets
 
@@ -295,8 +320,9 @@ and a listing writes nothing.
 ```
 
 `games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
-lists the folder only for a system with updates and DLC of their own (Switch files, 3DS CIAs and installed titles);
-any other game is read alone.
+lists the folder only for a system with updates and DLC (Switch files, 3DS CIAs and installed titles) and an
+emulator that loads them (one with `updates.dir`, such as Eden or Azahar). Any other game is read alone, with
+no extras. Banana Native reads a `.nup` and nothing else.
 
 | Case | Result |
 |---|---|
@@ -354,6 +380,42 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
                       "files": ["/run/media/armada/SD/ROMs/psx/CTR (Europe).chd",
                                 "/run/media/armada/SD/ROMs/psx/CTR (Europe).sbi"]}}
 ```
+
+### `games prepare`
+
+Some emulators run a game only once it is prepared for them on the device (`game_not_prepared` until then): Banana
+Native, which rewrites the game's code and translates its shaders into a pack (see
+[Banana Native](emulators.md#banana-native-switch-switch-2)). `games prepare <path>` does it, with the emulator that
+runs the game, installed first when missing, as `run` does. It takes minutes; once done, the game stays prepared.
+
+Progress, JSON-lines with `item` the game's path, one step after another:
+
+| Step | What | `progress` |
+|---|---|---|
+| `tools` | The emulator fetching what preparing needs, on its first use only (a download) | Stays 0 |
+| `code` | Rewriting the game's code | 0 to 1, or stays 0 |
+| `extract` | Finding the shaders among the game's files | 0 to 1 |
+| `shaders` | Translating them: most of the time | 0 to 1 |
+
+```json
+{"type": "progress", "step": "shaders", "item": "/run/media/armada/SD/ROMs/switch2/Game [0400…].nup", "progress": 0.5}
+{"ok": true, "data": {"path": "/run/media/armada/SD/ROMs/switch2/Game [0400…].nup", "emulator": "banana-native",
+                      "pack": "/home/armada/Games/BananaNative/packs/0400…"}}
+```
+
+- One prepare at a time per emulator, and no game of it meanwhile, as both do not fit in memory: a second prepare,
+  or a `run` of one of its games, fails with `prepare_busy`, and a prepare while one of its games runs with
+  `game_running`. Other emulators' games run.
+- Refused before the emulator's tools start: `prepare_unsupported` (the game's emulator runs it as it is, checked
+  before installing anything), `game_unidentified`, `game_name_invalid`, `game_unsupported`, `disk_low` (less than
+  8 GiB free where packs go).
+- SIGTERM stops it (`cancelled`) with everything it started, and removes the pack it was writing; the game's
+  previous pack, if any, stays. An armcade killed outright (SIGKILL) leaves the emulator's tools going: the next
+  prepare for that emulator stops them and removes what they were writing before it starts.
+- The emulator's tools run in a group of processes (a scope of the user's systemd,
+  `armcade-prepare-<emulator>.scope`, its description the game's path): where none can be made, `exec_failed`.
+- A failure of the emulator's own tools is `prepare_failed`, its `message` their last lines and `log` their log;
+  one of the first-use download, `download_failed`.
 
 ### `ra hash`
 
@@ -453,8 +515,8 @@ Most commands print the envelope alone. Before it, a command may print progress 
 and items, one per line, with no `type`. A client tells the lines apart by `ok` (the envelope), then `type`
 (progress); any other line is an item.
 
-- Jobs (`emulators install|update`, `games copy|move`, and `run` or `emulators files add` when they install an
-  emulator) print progress lines, and so do `games list`, `ra hash` and `ra list` while they walk (step `scan`).
+- Jobs (`emulators install|update`, `games copy|move|prepare`, and `run` or `emulators files add` when they install
+  an emulator) print progress lines, and so do `games list`, `ra hash` and `ra list` while they walk (step `scan`).
 - Listings that can be long or slow (`games list`, `ra hash`, `ra list`) stream their items, each as soon as it is
   known, and end with `{"ok": true, "data": {"count": N}}`. A listing that fails midway ends with the error envelope
   instead, so a client knows it is incomplete; on SIGTERM it stops at once, the items printed staying, and ends
@@ -467,12 +529,13 @@ and items, one per line, with no `type`. A client tells the lines apart by `ok` 
 ```
 
 `item` is the emulator, or what is downloaded for its program: `retroarch/assets`, a resource; `retroarch/snes9x`, a
-core.
+core; a game's path for `copy` and for [`games prepare`](#games-prepare)'s steps.
 
 - One line per whole percent; `progress` stays 0 when the size is unknown. The plugin backend adds its own job ID
   and sequence when relaying them to the frontend (one process per job).
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
-  `run` that installs a missing emulator shows it too. Steps today: `download`, `copy`, `scan` (`--json` only).
+  `run` that installs a missing emulator shows it too. Steps today: `download`, `copy`, `scan` (`--json` only),
+  and a prepare's `tools`, `code`, `extract`, `shaders`.
 
 Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 
@@ -502,7 +565,16 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `emulator_missing` | `emulator` | Emulator not installed |
 | `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
-| `emulator_unsupported` | `emulator`, `system` or `arch` | The emulator does not run that system's games or on this device (no `emulator`: none does) |
+| `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
+| `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete, up to date pack of its own in `pack`, the folder its emulator runs it from: `games prepare` makes it (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_unsupported` | `path`, `title_id`, `emulator` | The installed build of the emulator runs no game with that title ID (a problem of `games list --long` and `games show`; fails `run` and `games prepare`) |
+| `game_name_invalid` | `path`, `title_id`, `emulator` | `games prepare` of a file without its title ID in its name (`[<title_id>]`), which the emulator names the pack by |
+| `game_running` | `emulator` | `games prepare` while a game of the emulator runs: close it first |
+| `prepare_unsupported` | `path`, `emulator` | `games prepare` of a game whose emulator runs it as it is |
+| `prepare_busy` | `emulator` | A game is being prepared for the emulator: no other prepare, and no `run` of its games, until it ends |
+| `prepare_failed` | `path`, `emulator`; `log` | The emulator's own tools could not prepare the game: `message` carries their last lines, `log` the file with the rest (absent when they wrote none) |
+| `open_unsupported` | `emulator` | `emulators open` of an emulator with no interface a controller can drive (`openable` false in `emulators list`) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |
@@ -512,10 +584,10 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `setting_differs` | `key`, `values` (by system) | A setting the emulator's systems hold differently, read without `--system` |
 | `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
 | `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game) |
-| `download_failed` | `url`, `status` | Network or HTTP error (`status` only for HTTP errors) |
+| `download_failed` | `url`, `status`; or `path`, `emulator` | Network or HTTP error (`status` only for HTTP errors); with `path`, an emulator's first-use download in `games prepare` of that game |
 | `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
 | `vulkan_missing` | — | No Vulkan driver installed (doctor) |
-| `disk_low` | `path`, `free`, `needed` | Less free space than armcade needs for its data (doctor) |
+| `disk_low` | `path`, `free`, `needed`; `emulator` | Less free space than armcade needs for its data (doctor), a game's copy (`games copy`, `games move`) or, with `emulator`, preparing a game (`path`: the home folder) |
 | `build_unavailable` | `emulator`, `version`, `arch`; `core` for a core | The release has no build for the device's architecture (`emulator` is `armcade` for `self update`); with `core`, the newest release of a core's own project has none, or not yet its checksum (`emulator` is the frontend) |
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
 | `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
@@ -523,5 +595,5 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.wbfs`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_dump_unknown` | `hash` | RetroAchievements links no game with achievements to the dump's hash: the game has none, or another dump of it has them (a problem of `ra list` and `ra show`) |
-| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator |
+| `exec_failed` | `emulator`, `errno` | `run` could not exec the emulator, or `games prepare` start it (`errno` 0: in a group of its own, which needs the user's systemd) |
 | `internal` | — | Bug; details in the log |

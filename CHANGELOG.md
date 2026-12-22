@@ -9,14 +9,37 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - 3DS updates and DLC: `games list` recognises their CIAs (an update or DLC of its game's `base`, with its `version`)
-  and lists them under the game's `extras`; `games copy` unpacks one into `updates.dir` as Azahar installs it, and
-  Azahar now takes `updates.dir`: each title there is linked into its SD card when the setting changes and before
-  each run. An encrypted CIA is `game_encrypted`: decrypting it stays the user's.
+  and `games show` lists them under the game's `extras` for Azahar. `games copy` unpacks a CIA into `updates.dir`
+  as Azahar installs it. Armcade links each title into Azahar's SD card when the setting changes and before
+  each run. An encrypted CIA is `game_encrypted`. Decrypting it stays the user's.
+- Nintendo Switch 2 games (system `switch2`) and NUP files (`.nup`), told by content: a Switch 2 game, or a Switch
+  game in one. A NUP game's `version` is the one its file holds, `0` for a base never updated.
+- Banana Native (`banana-native`, aarch64): runs NUP files, of both consoles, once prepared; `switch2`'s default.
+  Eden stays the Switch's and keeps reading its packages and cards: a game's file format now picks among its
+  system's emulators.
+- `games prepare <path>`: the job that prepares a game for Banana Native, once, in minutes, with progress by step
+  (`tools`, `code`, `extract`, `shaders`); it installs the emulator when missing and stops everything it started
+  when cancelled. Until then the game's problem is `game_not_prepared`; a build with no host for it,
+  `game_unsupported`.
+  One prepare at a time, and no game of that emulator meanwhile (`prepare_busy`, `game_running`).
+  A game is `game_not_prepared` again once its file is updated, or the emulator is updated to a build that plays
+  other shaders.
+- `games list --long` says what runs each game on the device (`emulator`, `emulator_choice`); `games show`, the
+  emulators that can (`emulators`: what `games use` takes for it).
+- `emulators list` and `emulators show`: `openable`, whether `emulators open` shows an interface a controller
+  drives. Banana Native's does not: opening it fails with `open_unsupported`.
 
 ### Changed
 
 - A title ID before a file's name (`0004000E00164800 Pokemon Sun.cia`, as 3DS sets name them) is left out of its
   `title`.
+- `games use` refuses an emulator that does not read the game's file format, and `systems use` one that does not
+  read a format the system's default reads (Banana Native for `switch`), both with `format_unsupported`.
+- `games list --long` also gives a game the problems of its own that its emulator finds (`game_not_prepared`,
+  `game_unsupported`), and `format_unsupported` for a format no emulator on the device reads.
+- `games show` gives `extras` only for a game whose emulator loads updates and DLC from their files
+  (Eden and Azahar).
+- `emulator_unsupported` for a system no emulator runs on the device always carries `system` and `arch`.
 
 ### Fixed
 

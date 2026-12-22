@@ -419,10 +419,12 @@ func TestGamesListIsByNameUnlessLong(t *testing.T) {
 		files[0] != filepath.Join(dir, "Mario Kart 8 Deluxe (Europe).nsp") || size <= 0 {
 		t.Errorf("--long: got %v", long[0])
 	}
-	for _, key := range []string{"emulator", "emulator_choice", "own"} {
-		if long[0][key] != nil {
-			t.Errorf("--long gives %s: that is games show's, or a game's own choices", key)
-		}
+	if string(long[0]["emulator"]) != `"eden"` || string(long[0]["emulator_choice"]) != `"default"` {
+		t.Errorf("--long: got emulator %s (%s), want eden (default), as games show", long[0]["emulator"],
+			long[0]["emulator_choice"])
+	}
+	if long[0]["own"] != nil {
+		t.Errorf("--long gives own for a game without choices of its own")
 	}
 	if string(long[0]["problems"]) != "[]" {
 		t.Errorf("--long: got problems %s, want []: the system's are doctor's", long[0]["problems"])
@@ -508,8 +510,8 @@ func TestAnnotateReportsASystemWithoutAnEmulator(t *testing.T) {
 	dir := t.TempDir()
 	chosen := choices.Store{Games: dir, Systems: dir, Builds: emulators.NewBuilds(catalog.Catalog{}, emulators.Finder{}),
 		Arch: platform.Current()}
-	out, err := annotate(games.Game{Path: "/roms/Patapon.iso", System: systems.PSPID}, testEnv(testDirs(t)).checker(),
-		chosen)
+	game := systems.File{Path: "/roms/Patapon.iso", System: systems.PSPID, Kind: systems.KindGame}
+	out, err := annotate(t.Context(), games.Of(game, systems.All()), testEnv(testDirs(t)).checker(), chosen)
 	if err != nil || out.Emulator != "" || len(out.Problems) != 1 || out.Problems[0].Code != errs.CodeEmulatorUnsupported ||
 		out.Problems[0].Params["system"] != systems.PSPID {
 		t.Errorf("got %+v, %v; want emulator_unsupported for psp", out, err)
@@ -529,12 +531,22 @@ func TestGamesShowGivesA3DSGameItsUpdateAndDLC(t *testing.T) {
 		systemstest.N3DSDLC(sun, 0))))
 	moon := filepath.Join(dir, "Pokemon Moon update.cia") // another game's
 	write(t, moon, string(systemstest.N3DSCIA(0x0004000E00175E00, 0, systemstest.N3DSUpdate(0x0004000000175E00, true))))
-	var g gameShowOutput
-	if err := json.Unmarshal(decode(t, runIn(t, dirs, "--json", "games", "show", game).stdout).Data, &g); err != nil {
-		t.Fatal(err)
+	show := func(arch platform.Arch) []string {
+		t.Helper()
+		env := testEnv(dirs)
+		env.Arch = arch
+		r := runEnv(t, env, nil, "--json", "games", "show", game)
+		var g gameShowOutput
+		if err := json.Unmarshal(decode(t, r.stdout).Data, &g); err != nil || r.code != ExitOK {
+			t.Fatalf("got code %d, %v, stdout %q", r.code, err, r.stdout)
+		}
+		return g.Extras
 	}
-	if !slices.Equal(g.Extras, []string{dlc, update}) {
-		t.Errorf("extras %v, want the DLC and update next to the game", g.Extras)
+	if got := show(platform.ARM64); !slices.Equal(got, []string{dlc, update}) {
+		t.Errorf("extras %v, want the DLC and update next to the game", got)
+	}
+	if got := show(platform.AMD64); len(got) != 0 {
+		t.Errorf("extras %v, want none without Azahar", got)
 	}
 }
 

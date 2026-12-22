@@ -5,11 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"syscall"
+
+	"github.com/armcade-dev/armcade/internal/proc"
 )
 
 // Supervise starts a mounted build (catalog.RunTypeMounted) and exits with its status once it is done; it returns only
@@ -51,28 +51,7 @@ func supervise(argv0 string, argv, envv []string) (int, error) {
 
 // hangUp sends SIGHUP to every process this armcade started that still runs the file at exe: what its AppImage left
 // behind. Another run of the same AppImage keeps its own.
-func hangUp(exe string) {
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved // /proc names the real path
-	}
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		pid, err := strconv.Atoi(e.Name())
-		if err != nil || pid == os.Getpid() {
-			continue
-		}
-		if running, err := os.Readlink(filepath.Join("/proc", e.Name(), "exe")); err != nil || running != exe {
-			continue
-		}
-		environ, _ := os.ReadFile(filepath.Join("/proc", e.Name(), "environ"))
-		if slices.Contains(strings.Split(string(environ), "\x00"), supervisorEnv()) {
-			_ = syscall.Kill(pid, syscall.SIGHUP)
-		}
-	}
-}
+func hangUp(exe string) { proc.HangUp(exe, supervisorEnv()) }
 
 // supervisorEnv is the variable marking the processes this armcade started: an AppImage's FUSE process inherits it.
 func supervisorEnv() string { return "ARMCADE_SUPERVISOR=" + strconv.Itoa(os.Getpid()) }

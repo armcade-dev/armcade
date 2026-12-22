@@ -12,6 +12,7 @@
           "wii"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -32,6 +33,7 @@
           "wii"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -52,6 +54,7 @@
           "wii"
         ],
         "installed": true,
+        "openable": true,
         "current": {
           "version": "abc123",
           "installed_at": "$TIME"
@@ -67,6 +70,7 @@
           "psx"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -96,6 +100,7 @@
           "psx"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -125,6 +130,7 @@
           "switch"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -155,6 +161,7 @@
           "switch"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -185,6 +192,7 @@
           "switch"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -215,6 +223,7 @@
           "switch"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -245,6 +254,7 @@
           "psp"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -287,6 +297,7 @@
           "wonderswancolor"
         ],
         "installed": false,
+        "openable": true,
         "cores": [
           {
             "id": "fceumm",
@@ -834,6 +845,7 @@
           "ps3"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",
@@ -863,6 +875,7 @@
           "xbox360"
         ],
         "installed": false,
+        "openable": true,
         "problems": [
           {
             "code": "emulator_missing",

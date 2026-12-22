@@ -1,0 +1,32 @@
+{
+  "type": "progress",
+  "step": "code",
+  "item": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+  "progress": 0
+}
+{
+  "type": "progress",
+  "step": "code",
+  "item": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+  "progress": 1
+}
+{
+  "type": "progress",
+  "step": "shaders",
+  "item": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+  "progress": 0.5
+}
+{
+  "type": "progress",
+  "step": "shaders",
+  "item": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+  "progress": 1
+}
+{
+  "ok": true,
+  "data": {
+    "path": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+    "emulator": "banana-native",
+    "pack": "$HOME/home/Games/BananaNative/packs/040074A01BF12000"
+  }
+}

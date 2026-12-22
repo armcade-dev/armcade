@@ -23,6 +23,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/retroachievements"
+	"github.com/armcade-dev/armcade/internal/run"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/upstream"
 	"github.com/spf13/cobra"
@@ -53,10 +54,12 @@ type Env struct {
 	Flatpaks []emulators.FlatpakRoot
 	// FreeSpace returns the bytes free for a user on the file system holding path; injected so tests fake it.
 	FreeSpace func(path string) (uint64, error)
-	Stdin     io.Reader // secrets (a password) are read from it, never from arguments
-	RAURL     string    // RetroAchievements' server; a test server in tests
-	Buildbot  string    // the libretro buildbot, RetroArch's cores and resources; a test server in tests
-	Releases  string    // the GitHub API, where armcade's own releases are; a test server in tests
+	// Executor executes a game's preparation (run.NewExecutor); tests give it groups of processes of their own.
+	Executor run.Executor
+	Stdin    io.Reader // secrets (a password) are read from it, never from arguments
+	RAURL    string    // RetroAchievements' server; a test server in tests
+	Buildbot string    // the libretro buildbot, RetroArch's cores and resources; a test server in tests
+	Releases string    // the GitHub API, where armcade's own releases are; a test server in tests
 	// Executable returns the path of the running armcade (os.Executable), which self update replaces.
 	Executable func() (string, error)
 	Now        func() time.Time // the clock; nil is time.Now, a frozen one in tests
@@ -84,13 +87,13 @@ func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 	return emulators.NewBuilds(c, find), nil
 }
 
-// home returns where armcade's own builds keep their config and data, and the system's.
+// home returns where armcade's own builds keep their config and data, and the system's, and the user's home.
 func (e *Env) home() emulators.Home {
-	return emulators.Home{Config: e.Dirs.UserConfig, Data: e.Dirs.UserData}
+	return emulators.Home{Config: e.Dirs.UserConfig, Data: e.Dirs.UserData, User: e.Dirs.Home}
 }
 
 // homeOf returns where b keeps its config and data: its own for a Flatpak, else armcade's.
-func (e *Env) homeOf(b emulators.Build) emulators.Home { return b.Home(e.home(), e.Dirs.Home) }
+func (e *Env) homeOf(b emulators.Build) emulators.Home { return b.Home(e.home()) }
 
 // systems returns every system, reading files with the console keys installed for the emulators: armcade's, else
 // those of a Flatpak build of a Switch emulator, which keeps its own. The catalog is local (catalog.Embedded), so
@@ -151,7 +154,7 @@ func (e *Env) target(ctx context.Context, emulator string, game systems.File) (e
 	if game.Path == "" {
 		return named, nil
 	}
-	pick, ok, err := chosen.Pick(game.Path, game.System)
+	pick, ok, err := chosen.Pick(game)
 	switch {
 	case err != nil:
 		return emulators.Build{}, err
@@ -195,6 +198,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		Executable: os.Executable}
 	env.Device = device.Source{Root: os.DirFS("/"), Getenv: os.Getenv, PageSize: os.Getpagesize(), Arch: env.Arch}
 	env.FreeSpace = freeSpace
+	env.Executor = run.NewExecutor(nil)
 	env.LookPath = exec.LookPath
 	home, _ := os.UserHomeDir() // FromEnv reports a missing home if it matters
 	dirs, err := paths.FromEnv(os.Getenv, home)

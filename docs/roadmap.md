@@ -45,6 +45,18 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
     so the BIOS, dialogs off, the Steam pad, settings and RetroAchievements carry over.
   - [ ] Check the `[UI]` keys and the settings version against PCSX2's, which may run ahead of the fork's.
   - [ ] Validate on an x86_64 device (Steam Deck).
+- **Banana Native** (Switch and Switch 2 games in NUP files, aarch64)
+  - [ ] Validate its first-use setup (the pack tools' download, the `tools` step) on a clean device.
+  - [ ] `.nx` archives, which it reads too.
+  - [ ] Switch 2 Editions: a Switch game whose update is one keeps its Switch title ID, so it reads as `switch`.
+  - [ ] NUP files holding only updates of a base they lack, or add-ons: not games yet.
+  - [ ] A prepare whose packer's shell dies alone, without writing `<log>.rc`, never ends: the launcher waits for
+    that file for good, until cancelled. Left as it is: the likely cause, a kill for lack of memory, stops the whole
+    group; telling the rest apart means reading the group's processes, more than a hand-made kill is worth.
+  - [ ] `games prepare` validated on the Odin with the group (a scope of the user's systemd): from the plugin's
+    backend, a cancel, an armcade killed while preparing.
+  - [ ] The shader-compile screen of a game's first start, once upstream ships it: minutes on a black screen today.
+  - [ ] Settings (its environment files: console mode, render scale, language).
 - **Eden**: drop Super Mario Bros. Wonder's nightly choice once a release runs it (v0.2.1 aborts it at boot).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
   `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.
@@ -162,4 +174,6 @@ Built on the parent `run` of 7: it knows when the game ends.
 
 ## Not now
 
+- Games in groups of processes, as a prepare's tools are (`internal/proc`), to tell what runs and stop all of it:
+  Steam already tells the plugin what runs, and closes it.
 - Remote catalog: the embedded one is enough.

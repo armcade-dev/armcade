@@ -3,6 +3,7 @@ package check
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -139,19 +140,147 @@ func TestSystemFilesAreReadFromTheBuildsHome(t *testing.T) {
 	}
 }
 
-func TestGameReportsAnEncryptedN3DSDump(t *testing.T) {
+func TestGameOnlyReportsAnEncryptedN3DSDump(t *testing.T) {
 	dir := t.TempDir()
 	encrypted := filepath.Join(dir, "Encrypted.3ds")
 	write(t, encrypted, string(systemstest.NCSD(0x0004000000123400, false)))
 	decrypted := filepath.Join(dir, "Decrypted.3ds")
 	write(t, decrypted, string(systemstest.NCSD(0x0004000000123400, true)))
+	f := newFixture(t)
+	only := func(path string) []*errs.Error {
+		t.Helper()
+		got, err := New(emulators.NewInstallations(f.store), f.home).
+			GameOnly(t.Context(), emulators.Build{}, systems.File{Path: path, System: systems.N3DSID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
 
-	got := Game(systems.N3DSID, encrypted)
+	got := only(encrypted)
 	if len(got) != 1 || got[0].Code != errs.CodeGameEncrypted || got[0].Params["path"] != encrypted {
 		t.Errorf("encrypted dump: problems %+v, want one game_encrypted for %s", got, encrypted)
 	}
-	if got := Game(systems.N3DSID, decrypted); len(got) != 0 {
-		t.Errorf("decrypted dump: problems %+v, want none", got)
+	if got := only(decrypted); got == nil || len(got) != 0 {
+		t.Errorf("decrypted dump: problems %#v, want an empty list", got)
+	}
+}
+
+// banana is a Banana Native build, which needs each game prepared; wonder a game for it, never prepared.
+var (
+	banana = emulators.Build{ID: "banana-native-test", Name: "Banana Native", Emulator: emulators.BananaNative{}}
+	wonder = systems.File{Path: "/roms/Wonder.nup", System: systems.SwitchID, Kind: systems.KindGame,
+		Format: systems.FormatNUP, Identity: "switch:010015100B514000"}
+)
+
+// gameProblems are the problems Game finds, with the home of the fixture's user.
+func gameProblems(t *testing.T, f fixture, b emulators.Build, game systems.File) []*errs.Error {
+	t.Helper()
+	home := func(emulators.Build) emulators.Home { return emulators.Home{Data: f.userData, User: f.userData} }
+	got, err := New(emulators.NewInstallations(f.store), home).Game(t.Context(), b, "", game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func codesOf(problems []*errs.Error) []errs.Code {
+	out := make([]errs.Code, len(problems))
+	for i, p := range problems {
+		out[i] = p.Code
+	}
+	return out
+}
+
+// What the adapter needs of the game comes after the build's own problems, under the build's ID: the one the user
+// picks, not the adapter's.
+func TestGameAddsWhatTheAdapterNeedsOfTheGame(t *testing.T) {
+	got := gameProblems(t, newFixture(t), banana, wonder)
+	if !slices.Equal(codesOf(got), []errs.Code{errs.CodeEmulatorMissing, errs.CodeGameNotPrepared}) {
+		t.Fatalf("got %v, want emulator_missing, game_not_prepared", codesOf(got))
+	}
+	if got[1].Params["emulator"] != banana.ID {
+		t.Errorf("game_not_prepared for emulator %v, want %s", got[1].Params["emulator"], banana.ID)
+	}
+}
+
+// Whether the build has the game's host is asked of the installed build.
+func TestGameAsksTheInstalledBuildForTheGame(t *testing.T) {
+	f := newFixture(t)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.InstallFile(banana, self, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	got := codesOf(gameProblems(t, f, banana, wonder))
+	if !slices.Equal(got, []errs.Code{errs.CodeGameNotPrepared, errs.CodeGameUnsupported}) {
+		t.Errorf("got %v, want game_not_prepared, game_unsupported", got)
+	}
+}
+
+func TestGameReportsAFormatTheBuildDoesNotRead(t *testing.T) {
+	f := newFixture(t)
+	f.installEden(t)
+	f.installFiles(t)
+	got := gameProblems(t, f, eden, wonder)
+	want := errs.Params{"emulator": eden.ID, "system": systems.SwitchID, "format": systems.FormatNUP,
+		"arch": platform.Current()}
+	if len(got) != 1 || got[0].Code != errs.CodeFormatUnsupported || !maps.Equal(got[0].Params, want) {
+		t.Errorf("got %+v, want format_unsupported with %v", got, want)
+	}
+}
+
+// An adapter is not asked about a game it does not read: the format is all there is to say.
+func TestGameOnlyOfAFormatTheBuildDoesNotReadIsTheFormatAlone(t *testing.T) {
+	f := newFixture(t)
+	nsp := systems.File{Path: "/roms/Celeste.nsp", System: systems.SwitchID, Format: systems.FormatNSP}
+	got, err := New(emulators.NewInstallations(f.store), f.home).GameOnly(t.Context(), banana, nsp)
+	if err != nil || !slices.Equal(codesOf(got), []errs.Code{errs.CodeFormatUnsupported}) {
+		t.Errorf("got %v, %v; want format_unsupported alone", codesOf(got), err)
+	}
+}
+
+func TestGameOfAReadyBuildIsAnEmptyList(t *testing.T) {
+	f := newFixture(t)
+	f.installEden(t)
+	f.installFiles(t)
+	nsp := systems.File{Path: "/roms/Celeste.nsp", System: systems.SwitchID, Format: systems.FormatNSP}
+	if got := gameProblems(t, f, eden, nsp); got == nil || len(got) != 0 {
+		t.Errorf("got %#v, want an empty list", got)
+	}
+}
+
+func TestNoRunnerOfAFileWithAFormatIsItsFormat(t *testing.T) {
+	got := NoRunner(wonder, platform.AMD64)
+	want := errs.Params{"system": systems.SwitchID, "format": systems.FormatNUP, "arch": platform.AMD64}
+	if got.Code != errs.CodeFormatUnsupported || !maps.Equal(got.Params, want) {
+		t.Errorf("got %+v, want format_unsupported with %v", got, want)
+	}
+}
+
+func TestNoRunnerOfASystemThatGivesNoFormatIsItsSystem(t *testing.T) {
+	got := NoRunner(systems.File{Path: "/roms/GT4.iso", System: systems.PS2ID}, platform.AMD64)
+	want := errs.Params{"system": systems.PS2ID, "arch": platform.AMD64}
+	if got.Code != errs.CodeEmulatorUnsupported || !maps.Equal(got.Params, want) {
+		t.Errorf("got %+v, want emulator_unsupported with %v", got, want)
+	}
+}
+
+// A format no emulator reads is the game's own problem: a listing says it of each game.
+func TestUnrunnableOnlyKeepsAFormatNoEmulatorReads(t *testing.T) {
+	c := New(emulators.NewInstallations(newFixture(t).store), nil)
+	if got := codesOf(c.UnrunnableOnly(wonder)); !slices.Equal(got, []errs.Code{errs.CodeFormatUnsupported}) {
+		t.Errorf("got %v, want format_unsupported", got)
+	}
+}
+
+// A system without any emulator is doctor's to say, once.
+func TestUnrunnableOnlyLeavesOutASystemWithoutAnEmulator(t *testing.T) {
+	c := New(emulators.NewInstallations(newFixture(t).store), nil)
+	if got := c.UnrunnableOnly(systems.File{Path: "/roms/GT4.iso", System: systems.PS2ID}); got == nil || len(got) != 0 {
+		t.Errorf("got %#v, want an empty list", got)
 	}
 }
 

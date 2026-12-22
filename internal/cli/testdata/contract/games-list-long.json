@@ -11,6 +11,8 @@
     "$ROMS/Mario Kart 8 Deluxe (Europe).nsp"
   ],
   "size": 113,
+  "emulator": "eden",
+  "emulator_choice": "game",
   "problems": [],
   "own": true
 }

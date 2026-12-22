@@ -1,0 +1,10 @@
+{
+  "ok": false,
+  "error": {
+    "code": "game_running",
+    "params": {
+      "emulator": "banana-native"
+    },
+    "message": "a Banana Native game is running: close it first, preparing needs the memory"
+  }
+}

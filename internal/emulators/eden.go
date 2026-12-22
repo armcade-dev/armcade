@@ -24,6 +24,11 @@ func (Eden) Name() string { return "Eden" }
 
 func (Eden) Systems() []systems.ID { return []systems.ID{systems.SwitchID} }
 
+// Formats: packages and cards, plain or compressed; no NUP file.
+func (Eden) Formats() []systems.Format {
+	return []systems.Format{systems.FormatNSP, systems.FormatNSZ, systems.FormatXCI, systems.FormatXCZ}
+}
+
 // Command starts the game fullscreen (-f) without the game list (-g).
 func (Eden) Command(r LaunchRequest) Command {
 	return Command{

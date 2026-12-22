@@ -259,7 +259,12 @@ func TestSystemWithoutADefaultTakesArmcadesInstalledBuild(t *testing.T) {
 	}
 }
 
-// Whatever program the system installed can be used: every adapter has a system build.
+// appImageOnly are the adapters no distribution packages, and why: they have no system build.
+var appImageOnly = map[string]string{
+	"banana-native": "its AppImage is the only way it is published",
+}
+
+// Whatever program the system installed can be used: every adapter a distribution packages has a system build.
 func TestEveryAdapterHasASystemBuild(t *testing.T) {
 	c, err := catalog.Embedded{}.Load(t.Context())
 	if err != nil {
@@ -267,6 +272,9 @@ func TestEveryAdapterHasASystemBuild(t *testing.T) {
 	}
 	builds := NewBuilds(c, Finder{LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil }})
 	for _, e := range All() {
+		if _, ok := appImageOnly[e.ID()]; ok {
+			continue
+		}
 		if b, ok := builds.Find(e.ID() + "-system"); !ok || b.Emulator.ID() != e.ID() || b.Path == "" {
 			t.Errorf("%s: no system build", e.ID())
 		}

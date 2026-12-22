@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "data": {
+    "path": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+    "system": "switch2",
+    "systems": [
+      "switch",
+      "switch2"
+    ],
+    "title": "Donkey Kong Bananza",
+    "kind": "game",
+    "identity": "switch2:040074A01BF12000",
+    "version": 458752,
+    "files": [
+      "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup"
+    ],
+    "size": 304,
+    "emulator": "banana-native",
+    "emulator_choice": "default",
+    "emulators": [
+      "banana-native"
+    ],
+    "extras": [],
+    "problems": [
+      {
+        "code": "game_not_prepared",
+        "params": {
+          "emulator": "banana-native",
+          "pack": "$HOME/home/Games/BananaNative/packs/040074A01BF12000",
+          "path": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup"
+        },
+        "message": "the game is not prepared for Banana Native (no pack.tsv in $HOME/home/Games/BananaNative/packs/040074A01BF12000): $ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup"
+      },
+      {
+        "code": "game_unsupported",
+        "params": {
+          "emulator": "banana-native",
+          "path": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+          "title_id": "040074A01BF12000"
+        },
+        "message": "the installed Banana Native runs no game 040074A01BF12000: $ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup"
+      }
+    ],
+    "settings": []
+  }
+}

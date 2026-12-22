@@ -71,8 +71,8 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	return fixture{
 		chosen: chosen,
 		runner: Runner{
-			Systems: systems.All(), Pick: chosen.PickFor(), PickSystem: chosen.SystemPick,
-			Check: noProblems, Emulators: emulators.NewInstallations(store), Arch: store.Arch,
+			Systems: systems.All(), Pick: chosen.Pick, PickSystem: chosen.SystemPick,
+			Check: noProblems, CheckGame: noGameProblems, Emulators: emulators.NewInstallations(store), Arch: store.Arch,
 			Now: clock, Logs: dirs.Logs(), HomeOf: func(emulators.Build) emulators.Home { return emulators.Home{} },
 			Environ: []string{"HOME=/home/armada", "LD_PRELOAD=/steam/overlay.so", "LD_LIBRARY_PATH=/steam/rt",
 				"VK_LOADER_DRIVERS_DISABLE=old"},
@@ -87,6 +87,13 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 }
 
 func noProblems(emulators.Build, string) ([]*errs.Error, error) { return nil, nil }
+
+func noGameProblems(emulators.Build, string, systems.File) ([]*errs.Error, error) { return nil, nil }
+
+// problemsOf returns a Runner.CheckGame that finds problems for every game.
+func problemsOf(problems ...*errs.Error) func(emulators.Build, string, systems.File) ([]*errs.Error, error) {
+	return func(emulators.Build, string, systems.File) ([]*errs.Error, error) { return problems, nil }
+}
 
 func write(t *testing.T, path string, data []byte) {
 	t.Helper()
@@ -237,7 +244,7 @@ func TestRunUsesTheInjectedEmulator(t *testing.T) {
 func TestRunStopsAtTheFirstProblem(t *testing.T) {
 	f := newFixture(t, true, nil)
 	missing := errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files")
-	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.CheckGame = problemsOf(missing)
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeSystemFilesMissing || len(*f.calls) != 0 {
 		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeSystemFilesMissing)
 	}
@@ -246,7 +253,12 @@ func TestRunStopsAtTheFirstProblem(t *testing.T) {
 func TestRunInstallsAMissingEmulator(t *testing.T) {
 	f := newFixture(t, false, nil)
 	missing := errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
-	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.CheckGame = func(b emulators.Build, _ string, _ systems.File) ([]*errs.Error, error) {
+		if _, err := f.runner.Emulators.CurrentExecutable(b); err != nil {
+			return []*errs.Error{missing}, nil
+		}
+		return nil, nil
+	}
 	f.runner.Install = func(b emulators.Build) error {
 		self, _ := os.Executable()
 		_, err := f.runner.Emulators.Store.InstallFile(b, self, "v1")
@@ -257,14 +269,58 @@ func TestRunInstallsAMissingEmulator(t *testing.T) {
 	}
 }
 
+// What only the installed build tells of a game (whether it runs it) is asked once the run installed it.
+func TestRunChecksTheGameAgainOnceItsEmulatorIsInstalled(t *testing.T) {
+	f := newFixture(t, false, nil)
+	missing := errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
+	unsupported := errs.New(errs.CodeGameUnsupported, errs.Params{"emulator": "eden"}, "this Eden runs no such game")
+	installs := 0
+	f.runner.Install = func(b emulators.Build) error {
+		installs++
+		self, _ := os.Executable()
+		_, err := f.runner.Emulators.Store.InstallFile(b, self, "v1")
+		return err
+	}
+	f.runner.CheckGame = func(emulators.Build, string, systems.File) ([]*errs.Error, error) {
+		if installs == 0 {
+			return []*errs.Error{missing}, nil
+		}
+		return []*errs.Error{unsupported}, nil
+	}
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeGameUnsupported || installs != 1 || len(*f.calls) != 0 {
+		t.Errorf("got %v after %d installs and %d exec calls; want %s after one and no exec", err, installs,
+			len(*f.calls), errs.CodeGameUnsupported)
+	}
+}
+
+// noPick is a Runner.Pick that finds no emulator for any game.
+func noPick(systems.File) (choices.Pick, bool, error) { return choices.Pick{}, false, nil }
+
+// A game in a format no emulator reads on the device is told so.
+func TestRunReportsAFormatNoEmulatorReads(t *testing.T) {
+	f := newFixture(t, true, nil)
+	f.runner.Pick = noPick
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeFormatUnsupported || len(*f.calls) != 0 {
+		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeFormatUnsupported)
+	}
+}
+
+// A game of a system that gives no format, which no emulator runs on the device, is told so.
+func TestRunReportsASystemNoEmulatorRuns(t *testing.T) {
+	f := newFixture(t, true, nil)
+	f.runner.Pick = noPick
+	game := filepath.Join(filepath.Dir(f.game), "Melee.iso")
+	write(t, game, systemstest.Disc("GALE01", false))
+	if err := f.runner.Run(game); errs.CodeOf(err) != errs.CodeEmulatorUnsupported || len(*f.calls) != 0 {
+		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeEmulatorUnsupported)
+	}
+}
+
 func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 	f := newFixture(t, false, nil)
-	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) {
-		return []*errs.Error{
-			errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed"),
-			errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files"),
-		}, nil
-	}
+	f.runner.CheckGame = problemsOf(
+		errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed"),
+		errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files"))
 	installs := 0
 	f.runner.Install = func(emulators.Build) error { installs++; return nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeSystemFilesMissing || installs != 0 {
@@ -273,12 +329,9 @@ func TestRunInstallsNothingForAGameThatCannotRun(t *testing.T) {
 }
 func TestRunInstallsNoCoreForAGameItsFilesStop(t *testing.T) {
 	f := newFixture(t, false, nil)
-	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) {
-		return []*errs.Error{
-			errs.New(errs.CodeCoreMissing, errs.Params{"emulator": "eden", "core": "c"}, "core c is not installed"),
-			errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden", "core": "c"}, "core c needs files"),
-		}, nil
-	}
+	f.runner.CheckGame = problemsOf(
+		errs.New(errs.CodeCoreMissing, errs.Params{"emulator": "eden", "core": "c"}, "core c is not installed"),
+		errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden", "core": "c"}, "core c needs files"))
 	installs := 0
 	f.runner.InstallCore = func(emulators.Build, string) error { installs++; return nil }
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeSystemFilesMissing || installs != 0 {
@@ -328,6 +381,7 @@ func TestRunEmulatorOpensItsInterfaceWhateverAGameLacks(t *testing.T) {
 	f := newFixture(t, true, nil)
 	missing := errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files")
 	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.CheckGame = problemsOf(missing)
 	var prepared []string
 	f.runner.Prepare = func(b emulators.Build) error { prepared = append(prepared, b.ID); return nil }
 
@@ -384,6 +438,23 @@ func TestRunEmulatorRecordsWhyItDidNotOpen(t *testing.T) {
 	}
 }
 
+// An emulator with no interface a controller drives is not opened, nor installed for it; the refusal is recorded.
+func TestRunEmulatorRefusesOneAControllerCannotDrive(t *testing.T) {
+	f := newFixture(t, false, nil)
+	installs := 0
+	f.runner.Install = func(emulators.Build) error { installs++; return nil }
+	banana := emulators.Build{ID: "banana-native", Name: "Banana Native", Emulator: emulators.BananaNative{},
+		Entry: eden.Entry}
+	err := f.runner.RunEmulator(banana)
+	if errs.CodeOf(err) != errs.CodeOpenUnsupported || len(*f.calls) != 0 || installs != 0 {
+		t.Fatalf("got %v, %d execs and %d installs, want open_unsupported and neither", err, len(*f.calls), installs)
+	}
+	if last, _, _ := f.runner.Last(); last.Path != "emulator:banana-native" || last.Status != StatusFailed ||
+		last.Error == nil || last.Error.Code != errs.CodeOpenUnsupported {
+		t.Errorf("last run %+v", last)
+	}
+}
+
 func TestRunExtractsAVersionInstalledAsAnAppImage(t *testing.T) {
 	f := newFixture(t, false, nil)
 	exe, err := os.Executable()
@@ -417,7 +488,7 @@ func TestRunExtractsAVersionInstalledAsAnAppImage(t *testing.T) {
 func TestRunReportsAMissingEmulatorWithoutInstaller(t *testing.T) {
 	f := newFixture(t, false, nil)
 	missing := errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
-	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.CheckGame = problemsOf(missing)
 	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeEmulatorMissing {
 		t.Errorf("got %v, want %s", err, errs.CodeEmulatorMissing)
 	}
@@ -489,7 +560,7 @@ func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 	if err := f.chosen.UseForSystem("psx", choices.Choice{Emulator: "retroarch", Core: "pcsx_rearmed"}); err != nil {
 		t.Fatal(err)
 	}
-	f.runner.Pick = f.chosen.PickFor()
+	f.runner.Pick = f.chosen.Pick
 	home := emulators.Home{Config: "/cfg", Data: t.TempDir()}
 	f.runner.HomeOf = func(b emulators.Build) emulators.Home { // the core is where the build that runs keeps it
 		if b.ID == "retroarch" {
@@ -543,7 +614,7 @@ func TestRunGivesTheEmulatorAFolderGamesMarker(t *testing.T) {
 		Defaults:  map[string]map[platform.Arch]string{"xbox360": {platform.Current(): "xenia-edge"}},
 	}, emulators.Finder{})
 	f.chosen.Builds = builds
-	f.runner.Pick = f.chosen.PickFor()
+	f.runner.Pick = f.chosen.Pick
 	f.runner.PickSystem = f.chosen.SystemPick
 	dir := filepath.Join(t.TempDir(), "Halo 3")
 	xex := filepath.Join(dir, "DEFAULT.XEX")
@@ -661,10 +732,34 @@ func TestACoreWithoutPlaylistsIsToldSo(t *testing.T) {
 	}
 }
 
-func TestRunReportsASystemNoEmulatorRuns(t *testing.T) {
-	f := newFixture(t, true, nil)
-	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) { return choices.Pick{}, false, nil }
-	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeEmulatorUnsupported || len(*f.calls) != 0 {
-		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeEmulatorUnsupported)
+// A NUP file starts Banana Native on the game's pack, named after the title ID of its identity.
+func TestRunStartsBananaNativeOnTheGamesPack(t *testing.T) {
+	f := newFixture(t, false, nil)
+	banana := emulators.Build{ID: "banana-native", Name: "Banana Native", Emulator: emulators.BananaNative{},
+		Entry: catalog.Entry{Adapter: "banana-native", Install: eden.Entry.Install}}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := f.runner.Emulators.Store
+	if _, err := store.InstallFile(banana, self, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	f.chosen.Builds = emulators.NewBuilds(catalog.Catalog{
+		Emulators: map[string]catalog.Entry{"eden": eden.Entry, "banana-native": banana.Entry},
+		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
+	}, emulators.Finder{})
+	f.runner.Pick = f.chosen.Pick
+	f.runner.HomeOf = func(emulators.Build) emulators.Home { return emulators.Home{User: "/home/armada"} }
+	game := filepath.Join(filepath.Dir(f.game), "Super Mario Bros. Wonder [010015100B514000][v0].nup")
+	write(t, game, systemstest.NUP(systemstest.NUPPackage{TitleID: 0x010015100B514000}))
+
+	if err := f.runner.Run(game); err != nil {
+		t.Fatal(err)
+	}
+	exe := store.Executable("banana-native", "r1")
+	want := []string{exe, "/home/armada/Games/BananaNative/packs/010015100B514000", game}
+	if len(*f.calls) != 1 || !slices.Equal((*f.calls)[0].argv, want) {
+		t.Fatalf("exec %+v, want %q", *f.calls, want)
 	}
 }

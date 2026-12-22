@@ -1,0 +1,251 @@
+package emulators
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
+)
+
+// bananaPrepareRoom is the room preparing a game needs in the user's home: the packer's work folder, kept beside
+// the pack (up to 5 GB), the new pack while the old one is still there (two of up to 0.4 GB) and, on first use, the
+// pack tools (about 1 GB), rounded up so the device is not left full.
+const bananaPrepareRoom = 8 << 30
+
+// bananaFailureLines is how many of the last lines of a log a prepare_failed message carries, as the AppImage's own.
+const bananaFailureLines = 6
+
+// bananaNameID finds the title ID the AppImage reads in a game file's name: 16 hexadecimal digits in square
+// brackets, the last ones.
+var bananaNameID = regexp.MustCompile(`.*\[([0-9A-Fa-f]{16})\]`)
+
+// Prepared returns the game's pack folder.
+func (BananaNative) Prepared(home Home, game systems.File) string {
+	pack, _ := bananaPack(home, game.Identity)
+	return pack
+}
+
+// bananaPacker is where the AppImage keeps its pack tools and the logs of its packer.
+func bananaPacker(home Home) string { return filepath.Join(home.Data, "banananative", "packer") }
+
+// Preparation is the AppImage's own `--prepare <file>`, without a display so that it shows no dialog and answers
+// its own questions. It refuses what the AppImage would of the game (a name without the title ID, no host for it),
+// checked here so that each has its code. The launcher starts a packer, whose log tells the progress, and moves
+// the pack it wrote (<pack>.new) into place, keeping the one there was as <pack>.old meanwhile.
+func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
+	game := r.Game
+	pack, id := bananaPack(r.Home, game.Identity)
+	if id == "" {
+		return Preparation{}, errs.New(errs.CodeGameUnidentified, errs.Params{"path": game.Path},
+			"cannot tell which game this is, so it cannot be prepared: "+game.Path)
+	}
+	// The AppImage names the pack by the ID in the file's name: another one there would be another game's pack.
+	if m := bananaNameID.FindStringSubmatch(filepath.Base(game.Path)); m == nil || !strings.EqualFold(m[1], id) {
+		return Preparation{}, errs.New(errs.CodeGameNameInvalid, errs.Params{"path": game.Path, "title_id": id},
+			fmt.Sprintf("Banana Native prepares a game from a file with its title ID in its name ([%s]): %s", id, game.Path))
+	}
+	if ok, err := bananaHost(r.Executable, id); err != nil {
+		return Preparation{}, err
+	} else if !ok {
+		return Preparation{}, bananaUnsupported(game.Path, id)
+	}
+	run := bananaRun{game: game.Path, id: id, pack: pack, packer: bananaPacker(r.Home)}
+	run.log = filepath.Join(run.packer, "prepare-"+strings.ToUpper(id)+".log")
+	return Preparation{
+		Args:      []string{r.Executable, "--prepare", game.Path},
+		Env:       bananaPrepareEnv(r),
+		Name:      BananaNative{}.Name(),
+		Log:       run.log,
+		Logged:    PrepareStepCode,  // the packer starts by rewriting the code
+		Unlogged:  PrepareStepTools, // before the packer, only the launcher's first-use setup prints
+		Output:    pack + ".new",
+		Final:     pack,
+		Aside:     pack + ".old",
+		Room:      bananaPrepareRoom,
+		Home:      r.Home.User,
+		Conflicts: bananaGame,
+		Progress:  func() func(string) (PrepareProgress, bool) { return new(bananaLog).line },
+		Result:    run.result,
+	}, nil
+}
+
+// bananaPrepareEnv is the launcher's environment: the caller's, with what a launch gives it (bananaEnv), the
+// folders armcade looks in (the AppImage reads them from here), and no display, which is what keeps it from showing
+// dialogs.
+func bananaPrepareEnv(r PrepareRequest) []string {
+	set := append(bananaEnv(LaunchRequest{Executable: r.Executable}),
+		"HOME="+r.Home.User, "XDG_CONFIG_HOME="+r.Home.Config, "XDG_DATA_HOME="+r.Home.Data)
+	drop := make([]string, 0, 2+len(set))
+	drop = append(drop, "DISPLAY", "WAYLAND_DISPLAY")
+	for _, kv := range set {
+		key, _, _ := strings.Cut(kv, "=")
+		drop = append(drop, key)
+	}
+	env := slices.DeleteFunc(slices.Clone(r.Environ), func(kv string) bool {
+		key, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(drop, key)
+	})
+	return append(env, set...)
+}
+
+// bananaHost reports whether the build that exe belongs to has a host it can run for the title id, as the AppImage
+// asks ([ -x ]).
+func bananaHost(exe, id string) (bool, error) {
+	host, err := os.Stat(filepath.Join(filepath.Dir(exe), "usr", "bin", "nxhost_"+id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return host.Mode()&0o111 != 0, nil
+}
+
+func bananaUnsupported(path, id string) *errs.Error {
+	return errs.New(errs.CodeGameUnsupported, errs.Params{"path": path, "title_id": id},
+		"the installed Banana Native runs no game "+id+": "+path)
+}
+
+// bananaGame reports whether exe, the file a process runs, is a Banana Native game, of any build (the AppImage
+// refuses to prepare beside one: both would not fit in memory): a host, usr/bin/nxhost_<title ID>.
+func bananaGame(exe string) bool {
+	return strings.HasPrefix(filepath.Base(exe), "nxhost_") && strings.HasSuffix(filepath.Dir(exe), filepath.Join("usr", "bin"))
+}
+
+// The packer's log lines that tell its steps apart.
+const (
+	bananaLogShaders = "stage: checking the shader library" // the code is rewritten: the shaders come next
+	bananaLogReading = "stage: reading every file of the game"
+)
+
+// bananaLog reads the lines of one run's packer log.
+type bananaLog struct {
+	reading bool    // it reads every file of the game, the pass whose progress counts
+	extract float64 // how far that pass is
+}
+
+// line returns the progress a line of the packer's log tells. Its code is rewritten until bananaLogShaders
+// ("progress <done> <total> code" lines, from the packers that print them); then its shaders are looked for,
+// "progress: <done>/<total>" lines once it reads every file (an earlier pass prints them too, and starts over);
+// then translated, "progress <done> <total> <what>" lines.
+func (l *bananaLog) line(line string) (PrepareProgress, bool) {
+	switch {
+	case strings.HasPrefix(line, bananaLogReading):
+		l.reading = true
+		fallthrough
+	case strings.HasPrefix(line, bananaLogShaders):
+		return PrepareProgress{Step: PrepareStepExtract, Fraction: l.extract}, true
+	}
+	w := strings.Fields(line)
+	var step PrepareStep
+	var done, total string
+	switch {
+	case len(w) == 2 && w[0] == "progress:" && l.reading:
+		step = PrepareStepExtract
+		done, total, _ = strings.Cut(w[1], "/")
+	case len(w) >= 3 && w[0] == "progress":
+		step, done, total = PrepareStepShaders, w[1], w[2]
+		if len(w) > 3 && w[3] == "code" {
+			step = PrepareStepCode
+		}
+	default:
+		return PrepareProgress{}, false
+	}
+	d, err1 := strconv.ParseFloat(done, 64)
+	t, err2 := strconv.ParseFloat(total, 64)
+	if err1 != nil || err2 != nil || t <= 0 {
+		return PrepareProgress{}, false
+	}
+	fraction := min(max(d/t, 0), 1)
+	if step == PrepareStepExtract {
+		l.extract = fraction
+	}
+	return PrepareProgress{Step: step, Fraction: fraction}, true
+}
+
+// bananaRun is one run of the AppImage's --prepare, for telling how it ended.
+type bananaRun struct {
+	game   string // the game file
+	id     string // its title ID
+	pack   string // the pack's folder
+	packer string // bananaPacker
+	log    string // the packer's log
+}
+
+// bananaSaysBusy is what the launcher refuses with beside a packer, its own or one started outside armcade.
+const bananaSaysBusy = "A game is already being prepared."
+
+// result is the error of a launcher that ended, nil when it left the game's pack. One that ended badly: a download
+// its first-use setup could not make (it leaves download.err); a packer it found running; else prepare_failed with
+// the last lines of the packer's log, or the launcher's own words when the packer never ran.
+func (r bananaRun) result(o PrepareOutcome) *errs.Error {
+	text := strings.TrimSpace(o.Stderr)
+	switch {
+	case o.Exit == nil:
+		rows, found, err := bananaRows(filepath.Join(r.pack, "pack.tsv"), "\t")
+		if err != nil {
+			return r.failed(o, err.Error())
+		}
+		if !found || !strings.EqualFold(rows["title_id"], r.id) {
+			return r.failed(o, "it left no pack of the game in "+r.pack)
+		}
+		return nil
+	case !o.Logged && o.Printed && notEmpty(filepath.Join(r.packer, "download.err")):
+		return errs.New(errs.CodeDownloadFailed, errs.Params{"path": r.game},
+			"cannot download Banana Native's pack tools: "+text)
+	case !o.Logged && strings.Contains(text, bananaSaysBusy):
+		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared for Banana Native")
+	}
+	if o.Logged {
+		if detail := bananaLastLines(r.log, bananaFailureLines); detail != "" {
+			return r.failed(o, detail)
+		}
+	}
+	if text != "" {
+		return r.failed(o, text)
+	}
+	return r.failed(o, o.Exit.Error())
+}
+
+// failed is prepare_failed with detail. Its log is the packer's when it ran, the first-use setup's when that is
+// what failed, and none when neither did.
+func (r bananaRun) failed(o PrepareOutcome, detail string) *errs.Error {
+	params := errs.Params{"path": r.game}
+	setup := filepath.Join(r.packer, "setup.log")
+	switch {
+	case o.Logged:
+		params["log"] = r.log
+	case o.Printed && notEmpty(setup):
+		params["log"] = setup
+	}
+	return errs.New(errs.CodePrepareFailed, params, "preparing "+r.game+" failed: "+detail)
+}
+
+func notEmpty(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Size() > 0
+}
+
+// bananaLastLines returns the last n lines of the log at path that are not progress, as one text; "" for none.
+// Progress is what the launcher leaves out of its own message: lines starting with "progress".
+func bananaLastLines(path string, n int) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var kept []string
+	for line := range strings.Lines(string(data)) {
+		if line = strings.TrimRight(line, "\r\n"); line != "" && !strings.HasPrefix(line, "progress") {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept[max(len(kept)-n, 0):], "\n")
+}

@@ -23,9 +23,28 @@ type Emulator interface {
 	Systems() []systems.ID
 	// Command returns how to start a game. Pure: no I/O.
 	Command(r LaunchRequest) Command
+}
+
+// Openable is an emulator whose own interface a controller can drive, so it is opened with no game (emulators
+// open): every one but Banana Native, whose launcher asks with dialogs no pad answers.
+type Openable interface {
 	// OpenCommand returns how to start the emulator's own interface, with no game (the request's Game and Core are
 	// empty): where the user sets what armcade offers no setting for. Pure: no I/O.
 	OpenCommand(r LaunchRequest) Command
+}
+
+// FormatReader is an emulator that reads only some of its systems' file formats. None declared: every format.
+type FormatReader interface {
+	Formats() []systems.Format
+}
+
+// GameChecker is an emulator a game needs something of its own for, besides its system's files (Banana Native: the
+// game prepared on the device, and a host for it in the build).
+type GameChecker interface {
+	// GameProblems returns what stops game from running, reading home and the installed build exe is of; empty when
+	// nothing does. exe is "" while the build is not installed: only what does not need it is reported. It only
+	// reads.
+	GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error)
 }
 
 // SaveCarrier is an emulator that names a game's save after the file it is given, so a multi-disc game's has one
@@ -36,11 +55,91 @@ type SaveCarrier interface {
 	CarrySave(home Home, game, other string) error
 }
 
-// Preparer is an emulator whose config needs keys before it runs a game Steam launched: the ones that keep its
-// dialogs, which no pad can answer (a first-run wizard, a confirmation to quit), from popping up over the game.
-// Prepare writes them while the emulator is not running, and only what changed.
+// Preparer is an emulator whose config is written before each run (not to be confused with GamePreparer, which
+// makes a game runnable, once): the keys that keep its dialogs, which no pad can answer (a first-run wizard, a
+// confirmation to quit), from popping up over a game Steam launched. Prepare writes them while the emulator is not
+// running, and only what changed.
 type Preparer interface {
 	Prepare(home Home) error
+}
+
+// GamePreparer is an emulator whose games must be prepared once before they run (Banana Native: a game's pack,
+// made on the device from its file). Until then its GameChecker reports game_not_prepared. It only describes the
+// work: package run executes it.
+type GamePreparer interface {
+	// Preparation describes how r's game is prepared, or says why it cannot be (game_unidentified,
+	// game_name_invalid, game_unsupported). It starts nothing.
+	Preparation(r PrepareRequest) (Preparation, error)
+	// Prepared returns where game is once prepared: its pack's folder.
+	Prepared(home Home, game systems.File) string
+}
+
+// PrepareRequest is everything an adapter may need to describe a game's preparation.
+type PrepareRequest struct {
+	Executable string       // what runs the installed build (LaunchRequest.Executable)
+	Game       systems.File // the game, recognised
+	Home       Home         // where the emulator keeps its files
+	Environ    []string     // the environment the adapter's tool starts from
+}
+
+// Preparation is one run of an emulator's own tool that prepares a game, for run.Executor to execute.
+type Preparation struct {
+	Command              // Args, and Env: the tool's whole environment
+	Name     string      // the emulator's, for messages
+	Log      string      // the file the tool writes its progress to
+	Logged   PrepareStep // the step it is at when its log starts
+	Unlogged PrepareStep // the step it is at when it prints before its log starts ("" for none)
+	PrepareFiles
+	Room int64  // bytes needed free where Output goes
+	Home string // the user's folder, which disk_low names
+	// Conflicts tells a running executable the tool cannot run beside (game_running); nil for none.
+	Conflicts func(exe string) bool
+	// Progress returns a reader of the log's lines for this run: each line gives the progress it tells, if any.
+	Progress func() func(line string) (PrepareProgress, bool)
+	// Result is the error of the run that ended, nil for a game prepared: it may read the tool's files.
+	Result func(PrepareOutcome) *errs.Error
+}
+
+// PrepareFiles is what a preparation's tool writes and how it puts it in place: what is needed to tidy up after one
+// that stopped half way, even by another armcade later.
+type PrepareFiles struct {
+	Output string `json:"output"` // what it writes, removed when it stops or fails (<pack>.new)
+	Final  string `json:"final"`  // where it moves Output once done (<pack>)
+	// Aside is where it keeps the Final there was while it moves Output in (<pack>.old): put back when Final is gone.
+	Aside string `json:"aside"`
+}
+
+// PrepareOutcome is how a preparation's tool ended.
+type PrepareOutcome struct {
+	Exit    error  // of the tool; nil for 0
+	Logged  bool   // it wrote its log
+	Printed bool   // it printed before that
+	Stderr  string // the end of what it wrote there
+}
+
+// PrepareStep is what preparing a game is doing.
+type PrepareStep string
+
+// The steps of preparing a game, in order.
+const (
+	PrepareStepTools   PrepareStep = "tools"   // getting what preparing needs, on first use; no fraction
+	PrepareStepCode    PrepareStep = "code"    // rewriting the game's code
+	PrepareStepExtract PrepareStep = "extract" // finding the shaders among the game's files
+	PrepareStepShaders PrepareStep = "shaders" // translating them: most of the time
+)
+
+// prepareSteps are the steps in the order they happen.
+var prepareSteps = []PrepareStep{PrepareStepTools, PrepareStepCode, PrepareStepExtract, PrepareStepShaders}
+
+// Before reports whether s comes before other.
+func (s PrepareStep) Before(other PrepareStep) bool {
+	return slices.Index(prepareSteps, s) < slices.Index(prepareSteps, other)
+}
+
+// PrepareProgress is how far preparing a game is: a step and how much of it is done, 0 to 1 (0 when unknown).
+type PrepareProgress struct {
+	Step     PrepareStep
+	Fraction float64
 }
 
 // InstallDefaulter is an emulator whose first install brings settings of armcade's choosing (Azahar renders at 3x).
@@ -81,6 +180,7 @@ type BIOSBooter interface {
 type LaunchRequest struct {
 	Executable string // the emulator's AppImage; for a Flatpak build the flatpak command, which Build.Wrap replaces
 	Game       string // absolute path of the game file
+	Identity   string // the game's identity (systems.File): "switch:0100152000022000"; "" when unreadable
 	Arch       platform.Arch
 	Core       string // a frontend's: the file of the libretro core it loads
 	Marker     string // a folder game's: the file in it that says what it is, as named on disk (systems.File)
@@ -102,50 +202,64 @@ func qtScale(r LaunchRequest) []string {
 // Command is a process to exec.
 type Command struct {
 	Args []string // Args[0] is the executable; for a Flatpak build Build.Wrap replaces it
-	Env  []string // "KEY=value" added to the caller's environment
+	Env  []string // "KEY=value" added to the caller's environment (a Preparation's: the whole environment)
 }
 
 // Every adapter implements the interfaces of what it does: a mismatch fails to build, not silently at run time.
 var (
 	_ Configurable     = Eden{}
+	_ FormatReader     = Eden{}
+	_ Openable         = Eden{}
 	_ Preparer         = Eden{}
 	_ SystemFilesUser  = Eden{}
 	_ AchievementsUser = Dolphin{}
 	_ Configurable     = Dolphin{}
+	_ Openable         = Dolphin{}
 	_ AchievementsUser = ARMSX2{}
 	_ BIOSBooter       = ARMSX2{}
 	_ Configurable     = ARMSX2{}
+	_ Openable         = ARMSX2{}
 	_ Preparer         = ARMSX2{}
 	_ SystemFilesUser  = ARMSX2{}
 	_ AchievementsUser = PPSSPP{}
 	_ Configurable     = PPSSPP{}
+	_ Openable         = PPSSPP{}
 	_ AchievementsUser = DuckStation{}
 	_ BIOSBooter       = DuckStation{}
 	_ Configurable     = DuckStation{}
+	_ Openable         = DuckStation{}
 	_ Preparer         = DuckStation{}
 	_ SystemFilesUser  = DuckStation{}
 	_ Configurable     = RPCS3{}
+	_ Openable         = RPCS3{}
 	_ Preparer         = RPCS3{}
 	_ SystemFileRunner = RPCS3{}
 	_ Configurable     = MelonDS{}
+	_ Openable         = MelonDS{}
 	_ Preparer         = MelonDS{}
 	_ Configurable     = Azahar{}
 	_ InstallDefaulter = Azahar{}
+	_ Openable         = Azahar{}
 	_ Preparer         = Azahar{}
 	_ AchievementsUser = RetroArch{}
 	_ Configurable     = RetroArch{}
 	_ CoreFilesUser    = RetroArch{}
 	_ Frontend         = RetroArch{}
+	_ Openable         = RetroArch{}
 	_ Preparer         = RetroArch{}
 	_ SaveCarrier      = RetroArch{}
 	_ Configurable     = XeniaEdge{}
+	_ Openable         = XeniaEdge{}
 	_ Preparer         = XeniaEdge{}
+	_ FormatReader     = BananaNative{}
+	_ GameChecker      = BananaNative{}
+	_ GamePreparer     = BananaNative{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
 	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
-		XeniaEdge{}, RetroArch{}}
+		XeniaEdge{}, BananaNative{}, RetroArch{}}
 }
 
 // Find returns the adapter with id.

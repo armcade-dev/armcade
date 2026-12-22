@@ -1,0 +1,23 @@
+package emulatorstest
+
+// bananaLauncher starts as Banana Native's AppRun does for --prepare: it works out the same folders from its
+// environment and refuses a display (the real one would show dialogs). It leaves "started" in the home, so a test
+// can tell it never ran.
+const bananaLauncher = `#!/bin/sh
+[ "$1" = --prepare ] || { echo "unexpected arguments: $*" >&2; exit 64; }
+[ -z "$DISPLAY$WAYLAND_DISPLAY" ] || { echo "a display is set: dialogs would show" >&2; exit 64; }
+[ "$APPDIR/AppRun" = "$APPIMAGE" ] || { echo "APPDIR and APPIMAGE are not the launch's" >&2; exit 64; }
+f=$2
+i=$(basename "$f" | sed -n 's/.*\[\([0-9A-Fa-f]\{16\}\)\].*/\1/p')
+PE="$XDG_DATA_HOME/banananative/packer"; OUT="$HOME/Games/BananaNative/packs/$i"; LOGF="$PE/prepare-$i.log"
+mkdir -p "$PE" "$(dirname "$OUT")"
+: > "$HOME/started"
+`
+
+// BananaLauncher returns a shell script standing in for Banana Native's AppRun asked to --prepare a game: body runs
+// with f (the game file), i (its title ID), PE (the packer's folder), OUT (the pack's) and LOGF (the packer's log).
+func BananaLauncher(body string) string { return bananaLauncher + body }
+
+// BananaPacked is a BananaLauncher body that writes the pack, as the launcher does when its packer ended well.
+const BananaPacked = `mkdir -p "$OUT"; printf 'format\t1\ntitle_id\t%s\nname\tGame\n' "$i" > "$OUT/pack.tsv"
+`

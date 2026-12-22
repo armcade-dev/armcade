@@ -29,6 +29,19 @@
         ]
       },
       {
+        "system": "switch2",
+        "problems": [
+          {
+            "code": "emulator_unsupported",
+            "params": {
+              "arch": "$ARCH",
+              "system": "switch2"
+            },
+            "message": "no emulator runs switch2 games on x86_64"
+          }
+        ]
+      },
+      {
         "system": "gc",
         "emulator": "dolphin",
         "choice": "default",
