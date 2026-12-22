@@ -86,14 +86,14 @@ func (b Builds) Available(arch platform.Arch) []Build {
 }
 
 // Home returns where x keeps its config and data: base, armcade's, for any build but a Flatpak, whose sandbox points
-// XDG_CONFIG_HOME and XDG_DATA_HOME at ~/.var/app/<app ID>/config and data, off userHome (the user's home, not XDG).
-func (x Build) Home(base Home, userHome string) Home {
+// XDG_CONFIG_HOME and XDG_DATA_HOME at ~/.var/app/<app ID>/config and data, off base.User (the user's home, not XDG).
+func (x Build) Home(base Home) Home {
 	if x.Entry.Install.Type != catalog.InstallTypeFlatpak {
 		return base
 	}
-	app := filepath.Join(userHome, ".var", "app", x.Entry.Install.AppID)
-	return Home{Config: filepath.Join(app, "config"), Data: filepath.Join(app, "data"), MachineID: base.MachineID,
-		Install: catalog.InstallTypeFlatpak}
+	app := filepath.Join(base.User, ".var", "app", x.Entry.Install.AppID)
+	return Home{Config: filepath.Join(app, "config"), Data: filepath.Join(app, "data"), User: base.User,
+		MachineID: base.MachineID, Install: catalog.InstallTypeFlatpak}
 }
 
 // Managed tells whether armcade installs, updates and removes the build itself: only its AppImages.

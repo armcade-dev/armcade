@@ -45,6 +45,8 @@ type Place struct {
 type Home struct {
 	Config string
 	Data   string
+	// User is the user's home: where a Flatpak build keeps its own Config and Data (Build.Home).
+	User string
 	// MachineID is the file holding the machine's ID, which DuckStation keys its RetroAchievements token with;
 	// empty, it is /etc/machine-id.
 	MachineID string

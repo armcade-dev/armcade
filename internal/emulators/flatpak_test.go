@@ -255,17 +255,17 @@ func TestFlatpakBuildHasItsOwnHome(t *testing.T) {
 	deploy(t, root, "aarch64", "stable", "abc123")
 	builds := NewBuilds(c, Finder{LookPath: flatpakCommandFound, Flatpaks: []FlatpakRoot{{Dir: root}},
 		Arch: platform.ARM64})
-	base := Home{Config: "/home/u/.config", Data: "/home/u/.local/share", MachineID: "/etc/machine-id"}
+	base := Home{Config: "/home/u/.config", Data: "/home/u/.local/share", User: "/home/u", MachineID: "/etc/machine-id"}
 
 	flatpak, _ := builds.Find("dolphin-flatpak")
 	app := "/home/u/.var/app/" + dolphinApp
-	want := Home{Config: app + "/config", Data: app + "/data", MachineID: base.MachineID,
+	want := Home{Config: app + "/config", Data: app + "/data", User: base.User, MachineID: base.MachineID,
 		Install: catalog.InstallTypeFlatpak}
-	if got := flatpak.Home(base, "/home/u"); got != want {
+	if got := flatpak.Home(base); got != want {
 		t.Errorf("dolphin-flatpak: %+v, want %+v", got, want)
 	}
 	dolphin, _ := builds.Find("dolphin")
-	if got := dolphin.Home(base, "/home/u"); got != base {
+	if got := dolphin.Home(base); got != base {
 		t.Errorf("dolphin: %+v, want armcade's %+v", got, base)
 	}
 }

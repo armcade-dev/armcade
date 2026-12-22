@@ -84,13 +84,13 @@ func (e *Env) builds(ctx context.Context) (emulators.Builds, error) {
 	return emulators.NewBuilds(c, find), nil
 }
 
-// home returns where armcade's own builds keep their config and data, and the system's.
+// home returns where armcade's own builds keep their config and data, and the system's, and the user's home.
 func (e *Env) home() emulators.Home {
-	return emulators.Home{Config: e.Dirs.UserConfig, Data: e.Dirs.UserData}
+	return emulators.Home{Config: e.Dirs.UserConfig, Data: e.Dirs.UserData, User: e.Dirs.Home}
 }
 
 // homeOf returns where b keeps its config and data: its own for a Flatpak, else armcade's.
-func (e *Env) homeOf(b emulators.Build) emulators.Home { return b.Home(e.home(), e.Dirs.Home) }
+func (e *Env) homeOf(b emulators.Build) emulators.Home { return b.Home(e.home()) }
 
 // systems returns every system, reading files with the console keys installed for the emulators: armcade's, else
 // those of a Flatpak build of a Switch emulator, which keeps its own. The catalog is local (catalog.Embedded), so
