@@ -79,6 +79,26 @@ func TestDiscsThatFailToRead(t *testing.T) {
 	}
 }
 
+// A container is opened by its extension: one that is something else is no match, and one that cannot be opened is an
+// error.
+func TestContainersThatDoNotOpen(t *testing.T) {
+	for _, tt := range []struct {
+		system System
+		ext    string
+	}{{PSX{}, ".cue"}, {PSX{}, ".chd"}, {PS2{}, ".chd"}, {PSP{}, ".cso"}, {PSP{}, ".chd"}, {SegaCD{}, ".cue"},
+		{SegaCD{}, ".chd"}, {Xbox{}, ".chd"}} {
+		data := []byte("not a disc image")
+		path := write(t, "game"+tt.ext, data)
+		if _, ok, err := tt.system.Match(bytes.NewReader(data), int64(len(data)), path); ok || err != nil {
+			t.Errorf("%s %s: got %v, %v", tt.system.ID(), tt.ext, ok, err)
+		}
+		broken := failing{bytes.NewReader(data), 0} // a CSO is read from it, the others by their path
+		if _, ok, err := tt.system.Match(broken, 0, path+".missing"+tt.ext); ok || err == nil {
+			t.Errorf("%s %s, unreadable: got %v, %v", tt.system.ID(), tt.ext, ok, err)
+		}
+	}
+}
+
 // isoRecord returns a copy of the ISO 9660 image iso, and the directory record in it of the entry named name.
 func isoRecord(t *testing.T, iso []byte, name string) (img, record []byte) {
 	t.Helper()

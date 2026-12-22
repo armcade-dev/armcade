@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/armcade-dev/armcade/internal/chd"
 	"github.com/armcade-dev/armcade/internal/cue"
 	"github.com/armcade-dev/armcade/internal/iso9660"
 )
@@ -27,28 +26,11 @@ func (PSX) Extensions() []string { return []string{".cue", ".chd", ".iso"} }
 var boot = regexp.MustCompile(`(?m)^\s*BOOT\s*=\s*(\S+)`)
 
 func (PSX) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".cue":
-		d, err := cue.Open(path)
-		if errors.Is(err, cue.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		defer d.Close()
-		r = d
-	case ".chd":
-		d, err := chd.Open(path)
-		if errors.Is(err, chd.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		defer d.Close()
-		r = d
-	}
+	return matchImage(r, path, matchPSX)
+}
+
+// matchPSX is Match of the disc r, the image at path.
+func matchPSX(r io.ReaderAt, path string) (File, bool, error) {
 	im, err := iso9660.Open(r)
 	if errors.Is(err, iso9660.ErrFormat) || (err == nil && im.SystemID != "PLAYSTATION") {
 		return File{}, false, nil

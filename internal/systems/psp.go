@@ -5,12 +5,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"path/filepath"
 	"regexp"
-	"strings"
 
-	"github.com/armcade-dev/armcade/internal/chd"
-	"github.com/armcade-dev/armcade/internal/cso"
 	"github.com/armcade-dev/armcade/internal/iso9660"
 )
 
@@ -25,27 +21,11 @@ func (PSP) ID() ID               { return PSPID }
 func (PSP) Extensions() []string { return []string{".iso", ".cso", ".chd"} }
 
 func (PSP) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".chd":
-		d, err := chd.Open(path)
-		if errors.Is(err, chd.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		defer d.Close()
-		r = d
-	case ".cso":
-		im, err := cso.Open(r)
-		if errors.Is(err, cso.ErrFormat) {
-			return File{}, false, nil
-		}
-		if err != nil {
-			return File{}, false, err
-		}
-		r = im
-	}
+	return matchImage(r, path, matchPSP)
+}
+
+// matchPSP is Match of the disc r, the image at path.
+func matchPSP(r io.ReaderAt, path string) (File, bool, error) {
 	im, err := iso9660.Open(r)
 	if errors.Is(err, iso9660.ErrFormat) || (err == nil && im.SystemID != "PSP GAME") {
 		return File{}, false, nil
