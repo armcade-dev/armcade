@@ -10,17 +10,20 @@ All notable changes to this project are documented in this file. The format is b
 
 - Nintendo Switch 2 games (system `switch2`) and NUP files (`.nup`), told by content: a Switch 2 game, or a Switch
   game in one. A NUP game's `version` is the one its file holds, `0` for a base never updated.
+- Banana Native (`banana-native`, aarch64): runs NUP files, of both consoles, once prepared; `switch2`'s default.
+  Eden stays the Switch's and keeps reading its packages and cards: a game's file format now picks among its
+  system's emulators.
 - `games list --long` says what runs each game on the device (`emulator`, `emulator_choice`); `games show`, the
   emulators that can (`emulators`: what `games use` takes for it).
 - `emulators list` and `emulators show`: `openable`, whether `emulators open` shows an interface a controller
-  drives. Opening one that does not fails with `open_unsupported`.
+  drives. Banana Native's does not: opening it fails with `open_unsupported`.
 
 ### Changed
 
 - `games use` refuses an emulator that does not read the game's file format, and `systems use` one that does not
-  read a format the system's default reads, both with `format_unsupported`.
-- `games list --long` also gives a game the problems of its own that its emulator finds, and `format_unsupported`
-  for a format no emulator on the device reads.
+  read a format the system's default reads (Banana Native for `switch`), both with `format_unsupported`.
+- `games list --long` also gives a game the problems of its own that its emulator finds (`game_not_prepared`,
+  `game_unsupported`), and `format_unsupported` for a format no emulator on the device reads.
 - `emulator_unsupported` for a system no emulator runs on the device always carries `system` and `arch`.
 
 ### Fixed

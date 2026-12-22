@@ -1,0 +1,10 @@
+{
+  "ok": false,
+  "error": {
+    "code": "open_unsupported",
+    "params": {
+      "emulator": "banana-native"
+    },
+    "message": "Banana Native has no interface a controller can drive: it only runs games"
+  }
+}

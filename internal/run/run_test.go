@@ -269,6 +269,30 @@ func TestRunInstallsAMissingEmulator(t *testing.T) {
 	}
 }
 
+// What only the installed build tells of a game (whether it runs it) is asked once the run installed it.
+func TestRunChecksTheGameAgainOnceItsEmulatorIsInstalled(t *testing.T) {
+	f := newFixture(t, false, nil)
+	missing := errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": "eden"}, "Eden is not installed")
+	unsupported := errs.New(errs.CodeGameUnsupported, errs.Params{"emulator": "eden"}, "this Eden runs no such game")
+	installs := 0
+	f.runner.Install = func(b emulators.Build) error {
+		installs++
+		self, _ := os.Executable()
+		_, err := f.runner.Emulators.Store.InstallFile(b, self, "v1")
+		return err
+	}
+	f.runner.CheckGame = func(emulators.Build, string, systems.File) ([]*errs.Error, error) {
+		if installs == 0 {
+			return []*errs.Error{missing}, nil
+		}
+		return []*errs.Error{unsupported}, nil
+	}
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeGameUnsupported || installs != 1 || len(*f.calls) != 0 {
+		t.Errorf("got %v after %d installs and %d exec calls; want %s after one and no exec", err, installs,
+			len(*f.calls), errs.CodeGameUnsupported)
+	}
+}
+
 // noPick is a Runner.Pick that finds no emulator for any game.
 func noPick(systems.File) (choices.Pick, bool, error) { return choices.Pick{}, false, nil }
 
@@ -410,6 +434,23 @@ func TestRunEmulatorRecordsWhyItDidNotOpen(t *testing.T) {
 		t.Fatalf("got %v and %d execs, want emulator_missing", err, len(*f.calls))
 	}
 	if last, _, _ := f.runner.Last(); last.Path != "emulator:eden" || last.Status != StatusFailed {
+		t.Errorf("last run %+v", last)
+	}
+}
+
+// An emulator with no interface a controller drives is not opened, nor installed for it; the refusal is recorded.
+func TestRunEmulatorRefusesOneAControllerCannotDrive(t *testing.T) {
+	f := newFixture(t, false, nil)
+	installs := 0
+	f.runner.Install = func(emulators.Build) error { installs++; return nil }
+	banana := emulators.Build{ID: "banana-native", Name: "Banana Native", Emulator: emulators.BananaNative{},
+		Entry: eden.Entry}
+	err := f.runner.RunEmulator(banana)
+	if errs.CodeOf(err) != errs.CodeOpenUnsupported || len(*f.calls) != 0 || installs != 0 {
+		t.Fatalf("got %v, %d execs and %d installs, want open_unsupported and neither", err, len(*f.calls), installs)
+	}
+	if last, _, _ := f.runner.Last(); last.Path != "emulator:banana-native" || last.Status != StatusFailed ||
+		last.Error == nil || last.Error.Code != errs.CodeOpenUnsupported {
 		t.Errorf("last run %+v", last)
 	}
 }
@@ -688,5 +729,37 @@ func TestACoreWithoutPlaylistsIsToldSo(t *testing.T) {
 	}
 	if noPlaylists(fake, "clownmdemu") {
 		t.Error("an emulator that is no frontend has cores")
+	}
+}
+
+// A NUP file starts Banana Native on the game's pack, named after the title ID of its identity.
+func TestRunStartsBananaNativeOnTheGamesPack(t *testing.T) {
+	f := newFixture(t, false, nil)
+	banana := emulators.Build{ID: "banana-native", Name: "Banana Native", Emulator: emulators.BananaNative{},
+		Entry: catalog.Entry{Adapter: "banana-native", Install: eden.Entry.Install}}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := f.runner.Emulators.Store
+	if _, err := store.InstallFile(banana, self, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	f.chosen.Builds = emulators.NewBuilds(catalog.Catalog{
+		Emulators: map[string]catalog.Entry{"eden": eden.Entry, "banana-native": banana.Entry},
+		Defaults:  map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
+	}, emulators.Finder{})
+	f.runner.Pick = f.chosen.Pick
+	f.runner.HomeOf = func(emulators.Build) emulators.Home { return emulators.Home{User: "/home/armada"} }
+	game := filepath.Join(filepath.Dir(f.game), "Super Mario Bros. Wonder [010015100B514000][v0].nup")
+	write(t, game, systemstest.NUP(systemstest.NUPPackage{TitleID: 0x010015100B514000}))
+
+	if err := f.runner.Run(game); err != nil {
+		t.Fatal(err)
+	}
+	exe := store.Executable("banana-native", "r1")
+	want := []string{exe, "/home/armada/Games/BananaNative/packs/010015100B514000", game}
+	if len(*f.calls) != 1 || !slices.Equal((*f.calls)[0].argv, want) {
+		t.Fatalf("exec %+v, want %q", *f.calls, want)
 	}
 }

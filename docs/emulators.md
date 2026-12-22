@@ -137,10 +137,11 @@ What runs a game, the first that applies (`games show` says which in `emulator_c
 
 Only an emulator that reads the game's file format counts, at every step: a system whose emulators differ in the
 containers they read (the Switch family) gives each file its `Format`, an adapter declares the ones it reads
-(`FormatReader`; none declared: all), and a choice or default that does not read the file is passed over. A file in
-a format no emulator on the device reads is `format_unsupported`. A system's choice must read every format its
-default reads (`systems use` refuses it otherwise, and one kept from before is ignored): it stands for the whole
-system, as `run --bios` and `systems list` take it.
+(`FormatReader`; none declared: all), and a choice or default that does not read the file is passed over. So a
+Switch `.nup` goes to Banana Native while Eden stays the system's default, and a file in a format no emulator on the
+device reads is `format_unsupported`. A system's choice must read every format its default reads (`systems use`
+refuses it otherwise, and one kept from before is ignored): it stands for the whole system, as `run --bios` and
+`systems list` take it.
 
 A program's active build: one armcade installed (a catalog default first, then by ID), else its system build, else
 its Flatpak. Installing armcade's build makes it the active one from then on; what was installed outside armcade
@@ -830,6 +831,19 @@ remote catalog stays readable.
   NAND are at the same paths in its own Home, `~/.var/app/dev.eden_emu.eden/config` and `data`.
   Games are identified with the first `prod.keys` found: armcade's Home's, then each Eden build's.
 - No RetroAchievements (no Switch sets).
+
+### Banana Native (Switch, Switch 2)
+
+- Not an emulator: the game's own ARM64 code runs on the device's CPU, so it is aarch64 only. Source: Forgejo
+  releases of `endSly/BananaNative-AppImage` at `git.eden-emu.dev`, a community AppImage of upstream's Linux host.
+- Games: NUP files alone (`Formats`), told by content, of `switch` and `switch2`; no keys or firmware. It is
+  `switch2`'s default on aarch64, and takes the Switch's `.nup` files by their format, Eden keeping the rest.
+- A build runs only the games it has a host for, `usr/bin/nxhost_<TITLE ID>` in its files: without one the game is
+  `game_unsupported`, told only once the build is installed.
+- Packs: a game runs from a pack made on the device, `~/Games/BananaNative/packs/<TITLE ID>/`, the one place armcade
+  looks. A game is prepared when that folder's `pack.tsv`, which the packer writes last, names its title ID
+  (`title_id`); else `game_not_prepared`. Nothing else is checked: a pack made from another version of the game, or
+  for another build's shader chain, reads as prepared: that is left to the host.
 
 ### Xenia Edge (Xbox 360)
 

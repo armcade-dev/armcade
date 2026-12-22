@@ -166,9 +166,12 @@ func TestGameOnlyReportsAnEncryptedN3DSDump(t *testing.T) {
 	}
 }
 
-// wonder is a Switch game in a NUP file.
-var wonder = systems.File{Path: "/roms/Wonder.nup", System: systems.SwitchID, Kind: systems.KindGame,
-	Format: systems.FormatNUP, Identity: "switch:010015100B514000"}
+// banana is a Banana Native build, which needs each game prepared; wonder a game for it, never prepared.
+var (
+	banana = emulators.Build{ID: "banana-native-test", Name: "Banana Native", Emulator: emulators.BananaNative{}}
+	wonder = systems.File{Path: "/roms/Wonder.nup", System: systems.SwitchID, Kind: systems.KindGame,
+		Format: systems.FormatNUP, Identity: "switch:010015100B514000"}
+)
 
 // gameProblems are the problems Game finds, with the home of the fixture's user.
 func gameProblems(t *testing.T, f fixture, b emulators.Build, game systems.File) []*errs.Error {
@@ -189,6 +192,34 @@ func codesOf(problems []*errs.Error) []errs.Code {
 	return out
 }
 
+// What the adapter needs of the game comes after the build's own problems, under the build's ID: the one the user
+// picks, not the adapter's.
+func TestGameAddsWhatTheAdapterNeedsOfTheGame(t *testing.T) {
+	got := gameProblems(t, newFixture(t), banana, wonder)
+	if !slices.Equal(codesOf(got), []errs.Code{errs.CodeEmulatorMissing, errs.CodeGameNotPrepared}) {
+		t.Fatalf("got %v, want emulator_missing, game_not_prepared", codesOf(got))
+	}
+	if got[1].Params["emulator"] != banana.ID {
+		t.Errorf("game_not_prepared for emulator %v, want %s", got[1].Params["emulator"], banana.ID)
+	}
+}
+
+// Whether the build has the game's host is asked of the installed build.
+func TestGameAsksTheInstalledBuildForTheGame(t *testing.T) {
+	f := newFixture(t)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.InstallFile(banana, self, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	got := codesOf(gameProblems(t, f, banana, wonder))
+	if !slices.Equal(got, []errs.Code{errs.CodeGameNotPrepared, errs.CodeGameUnsupported}) {
+		t.Errorf("got %v, want game_not_prepared, game_unsupported", got)
+	}
+}
+
 func TestGameReportsAFormatTheBuildDoesNotRead(t *testing.T) {
 	f := newFixture(t)
 	f.installEden(t)
@@ -198,6 +229,16 @@ func TestGameReportsAFormatTheBuildDoesNotRead(t *testing.T) {
 		"arch": platform.Current()}
 	if len(got) != 1 || got[0].Code != errs.CodeFormatUnsupported || !maps.Equal(got[0].Params, want) {
 		t.Errorf("got %+v, want format_unsupported with %v", got, want)
+	}
+}
+
+// An adapter is not asked about a game it does not read: the format is all there is to say.
+func TestGameOnlyOfAFormatTheBuildDoesNotReadIsTheFormatAlone(t *testing.T) {
+	f := newFixture(t)
+	nsp := systems.File{Path: "/roms/Celeste.nsp", System: systems.SwitchID, Format: systems.FormatNSP}
+	got, err := New(emulators.NewInstallations(f.store), f.home).GameOnly(t.Context(), banana, nsp)
+	if err != nil || !slices.Equal(codesOf(got), []errs.Code{errs.CodeFormatUnsupported}) {
+		t.Errorf("got %v, %v; want format_unsupported alone", codesOf(got), err)
 	}
 }
 

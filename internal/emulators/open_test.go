@@ -17,6 +17,16 @@ func openable() []Emulator {
 	return out
 }
 
+// Every emulator but Banana Native has an interface a controller drives: its launcher asks with dialogs none answers.
+func TestEveryEmulatorButBananaNativeIsOpenable(t *testing.T) {
+	for _, e := range All() {
+		b := Build{ID: e.ID(), Emulator: e}
+		if got, want := b.Openable(), e.ID() != "banana-native"; got != want {
+			t.Errorf("%s: openable %v, want %v", e.ID(), got, want)
+		}
+	}
+}
+
 // Every openable adapter opens its own interface: its executable, no game and none of a game's flags, in the
 // environment its games run in.
 func TestOpenCommandStartsTheEmulatorsOwnInterface(t *testing.T) {

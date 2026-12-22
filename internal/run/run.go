@@ -204,8 +204,8 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 			return Plan{}, err
 		}
 	}
-	cmd := command(emulators.LaunchRequest{Executable: exe, Game: launched, Arch: r.Arch, Core: core,
-		Marker: game.Marker, Home: r.HomeOf(build)})
+	cmd := command(emulators.LaunchRequest{Executable: exe, Game: launched, Identity: game.Identity, Arch: r.Arch,
+		Core: core, Marker: game.Marker, Home: r.HomeOf(build)})
 	cmd = build.Wrap(cmd, gameFolder(game)...)
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil

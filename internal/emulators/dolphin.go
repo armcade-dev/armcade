@@ -181,7 +181,7 @@ func (s dolphinSetting) where(home Home, at Place) (string, dolphinPlace, error)
 
 // dolphinGameSettings is the GameSettings file of game (its identity, "wii:RMCP01"), named after its game ID.
 func dolphinGameSettings(home Home, game string) (string, error) {
-	_, id, ok := strings.Cut(game, ":")
+	_, id, ok := systems.SplitIdentity(game)
 	if !ok || len(id) != 6 {
 		return "", fmt.Errorf("dolphin: %q is not a GameCube or Wii game", game)
 	}

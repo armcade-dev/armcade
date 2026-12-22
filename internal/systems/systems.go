@@ -72,6 +72,15 @@ type File struct {
 // identity is how a game is named across armcade: its system and the ID its content carries ("gc:GALE01").
 func identity(system ID, id string) string { return string(system) + ":" + id }
 
+// SplitIdentity returns the system and the content's ID of an identity ("gc:GALE01"); ok is false for what is none.
+func SplitIdentity(identity string) (system ID, id string, ok bool) {
+	s, id, ok := strings.Cut(identity, ":")
+	if !ok || s == "" || id == "" {
+		return "", "", false
+	}
+	return ID(s), id, true
+}
+
 // FormatGiver is a system that tells the container of its files (File.Format), as its emulators differ in which
 // they read. Formats are all of them: Match gives no other.
 type FormatGiver interface {

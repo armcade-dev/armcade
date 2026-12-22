@@ -233,6 +233,15 @@
         {"type": "github", "repo": "has207/xenia-edge", "files": {"x86_64": "^xenia_edge_[0-9.]+_linux\\.AppImage$"}}
       ]}
     },
+    "banana-native": {
+      "adapter": "banana-native",
+      "name": "Banana Native",
+      "install": {"type": "appimage", "origins": [
+        {"type": "forgejo", "url": "https://git.eden-emu.dev", "repo": "endSly/BananaNative-AppImage", "files": {
+          "aarch64": "^BananaNative-.+-community-aarch64\\.AppImage$"
+        }}
+      ]}
+    },
     "xenia-edge-system": {
       "adapter": "xenia-edge",
       "name": "Xenia Edge (system)",
@@ -264,6 +273,7 @@
   },
   "defaults": {
     "switch": {"aarch64": "eden", "x86_64": "eden"},
+    "switch2": {"aarch64": "banana-native"},
     "gc": {"aarch64": "dolphin", "x86_64": "dolphin"},
     "wii": {"aarch64": "dolphin", "x86_64": "dolphin"},
     "ps2": {"aarch64": "armsx2"},

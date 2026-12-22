@@ -130,11 +130,12 @@ a games folder, and only there (see [disc sets](cli.md#disc-sets)).
 
 ## Formats
 
-Emulators of one system may differ in the containers they read. So a system whose emulators differ gives each file
-it recognises a `Format` (`systems.File`), and `Match` fills it from the content, as it does the system: a name says
-what a file is worth opening for, never what it is. An adapter declares the formats it reads (`FormatReader`; none
-declared: every one), and a game's emulator is picked among those that read its file: its own choice, its system's,
-then the default by system and format (`Builds.DefaultFor`; see
+Emulators of one system may differ in the containers they read: Eden reads Switch packages and cards, Banana Native
+only NUP files. So a system whose emulators differ gives each file it recognises a `Format` (`systems.File`), and
+`Match` fills it from the content, as it does the system: a name says what a file is worth opening for, never what it
+is, and a package renamed `.nup` must still go to Eden. An adapter declares the formats it reads (`FormatReader`;
+none declared: every one), and a game's emulator is picked among those that read its file: its own choice, its
+system's, then the default by system and format (`Builds.DefaultFor`; see
 [what runs a game](emulators.md#emulators-installed-outside-armcade)). A system that gives no format (all but the
 Switch family today) is unchanged: its emulators read every file of it.
 
@@ -225,11 +226,12 @@ emulator:
    system's, else the default on the device's arch → none: `format_unsupported` or `emulator_unsupported`.
 4. Ask what stops the game (`check.Checker.Game`, the one question `run` and `games show` share): the emulator's and
    its core's problems (`system_files_missing`), the dump's own (`disc_key_missing`), and what the adapter needs of
-   this game (`GameChecker`).
+   this game (`GameChecker`: Banana Native's `game_not_prepared`).
 5. Emulator installed? → else its latest release is installed first, so a game runs on first use; a failed
    download is `download_failed`; a frontend's missing core likewise. Only once nothing else stops the game: nothing
-   is downloaded for one that cannot run. The question is then asked again, as some answers need the installed
-   build. A version outside the adapter's known range or installed with `--from` is logged, not blocked.
+   is downloaded for one that cannot run. The question is then asked again, as some answers need the installed build
+   (`game_unsupported`: whether it has a host for the game). A version outside the adapter's known range or
+   installed with `--from` is logged, not blocked.
 6. Build the command (arguments + extra environment) from the adapter.
 7. Drop `LD_PRELOAD` / `LD_LIBRARY_PATH` injected by the caller (Steam injects both); add the adapter's environment.
 8. `exec` the emulator. CPU affinity is left to the OS: ArmadaOS wraps every launch in `armada-game-launch`, which

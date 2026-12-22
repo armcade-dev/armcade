@@ -26,7 +26,7 @@ type Emulator interface {
 }
 
 // Openable is an emulator whose own interface a controller can drive, so it is opened with no game (emulators
-// open).
+// open): every one but Banana Native, whose launcher asks with dialogs no pad answers.
 type Openable interface {
 	// OpenCommand returns how to start the emulator's own interface, with no game (the request's Game and Core are
 	// empty): where the user sets what armcade offers no setting for. Pure: no I/O.
@@ -38,7 +38,8 @@ type FormatReader interface {
 	Formats() []systems.Format
 }
 
-// GameChecker is an emulator a game needs something of its own for, besides its system's files.
+// GameChecker is an emulator a game needs something of its own for, besides its system's files (Banana Native: the
+// game prepared on the device, and a host for it in the build).
 type GameChecker interface {
 	// GameProblems returns what stops game from running, reading home and the installed build exe is of; empty when
 	// nothing does. exe is "" while the build is not installed: only what does not need it is reported. It only
@@ -99,6 +100,7 @@ type BIOSBooter interface {
 type LaunchRequest struct {
 	Executable string // the emulator's AppImage; for a Flatpak build the flatpak command, which Build.Wrap replaces
 	Game       string // absolute path of the game file
+	Identity   string // the game's identity (systems.File): "switch:0100152000022000"; "" when unreadable
 	Arch       platform.Arch
 	Core       string // a frontend's: the file of the libretro core it loads
 	Marker     string // a folder game's: the file in it that says what it is, as named on disk (systems.File)
@@ -169,12 +171,14 @@ var (
 	_ Configurable     = XeniaEdge{}
 	_ Openable         = XeniaEdge{}
 	_ Preparer         = XeniaEdge{}
+	_ FormatReader     = BananaNative{}
+	_ GameChecker      = BananaNative{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
 	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
-		XeniaEdge{}, RetroArch{}}
+		XeniaEdge{}, BananaNative{}, RetroArch{}}
 }
 
 // Find returns the adapter with id.

@@ -209,16 +209,17 @@ game's base and updates in the file, `0` for a base alone. One holding only add-
 is no game yet.
 
 A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
-see `games use` and `systems use`): its file's format can take it to another emulator than its system's (see
-[emulators](emulators.md#emulators-installed-outside-armcade)). Both are left out of an update or DLC, and of a game
-nothing runs.
+see `games use` and `systems use`): its file's format can take it to another emulator than its system's (a Switch
+`.nup` to Banana Native, not Eden; see [emulators](emulators.md#emulators-installed-outside-armcade)). Both are left
+out of an update or DLC, and of a game nothing runs.
 
 Each `--long` item also has `problems`, empty when none: those of the game alone, the file's whatever runs it
-(`disc_key_missing`, `game_encrypted`) and what its emulator needs of this game (`format_unsupported` when none on
-the device reads its format). What stops every game of an emulator (emulator, core, system files) is per system in
-`doctor`, so a library is read with a few listings and one `doctor`. A game with its own emulator choice (`games
-use`) or its own settings in the emulator that runs it (`config set --game`) has `"own": true`; it is left out
-otherwise. The choices are read once per listing; a game's settings file and the file itself again, on every core.
+(`disc_key_missing`, `game_encrypted`) and what its emulator needs of this game (`game_not_prepared`,
+`game_unsupported`; `format_unsupported` when none on the device reads its format). What stops every game of an
+emulator (emulator, core, system files) is per system in `doctor`, so a library is read with a few listings and one
+`doctor`. A game with its own emulator choice (`games use`) or its own settings in the emulator that runs it (`config
+set --game`) has `"own": true`; it is left out otherwise. The choices are read once per listing; a game's settings
+file and the file itself again, on every core.
 
 A file of no system is left out; `--all` (which needs `--long`) lists it as `{"path", "reason": "unknown"}`. Without
 `--all`, a file whose name no system takes is left out by the walk, unread, as without `--long`: a dump folder of a
@@ -265,10 +266,11 @@ and params as the errors, so the user sees them before playing. Empty when the g
 reports each emulator's problems, who put it on the device in `install`: `appimage` (armcade, from its
 releases), `system` (the system's package manager) or `flatpak` (found by its deploy; see
 [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)), and `openable`: false for
-one whose own interface no controller drives, which `emulators open` refuses (`open_unsupported`).
+one whose own interface no controller drives (Banana Native), which `emulators open` refuses (`open_unsupported`).
 
 `games use` refuses an emulator that does not read the game's format, and `systems use` one that does not read a
-format the system's default reads (the files in it would not follow the choice), both with `format_unsupported`.
+format the system's default reads (Banana Native for `switch`: Eden's packages and cards would not follow the
+choice, and the `.nup` files go to it anyway), both with `format_unsupported`.
 
 ### Disc sets
 
@@ -518,6 +520,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete pack of its own in `pack`, the folder its emulator runs it from (a problem of `games list --long` and `games show`; fails `run`) |
+| `game_unsupported` | `path`, `title_id`, `emulator` | The installed build of the emulator runs no game with that title ID (a problem of `games list --long` and `games show`; fails `run`) |
 | `open_unsupported` | `emulator` | `emulators open` of an emulator with no interface a controller can drive (`openable` false in `emulators list`) |
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |

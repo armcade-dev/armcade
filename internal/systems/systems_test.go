@@ -83,6 +83,17 @@ func TestASystemGivesAFormatForEveryFileOrForNone(t *testing.T) {
 	}
 }
 
+func TestSplitIdentity(t *testing.T) {
+	if system, id, ok := SplitIdentity("switch2:0400AB0012345000"); !ok || system != Switch2ID || id != "0400AB0012345000" {
+		t.Errorf("got %q, %q, %v", system, id, ok)
+	}
+	for _, none := range []string{"", "switch2", "switch2:", ":0400AB0012345000"} {
+		if _, _, ok := SplitIdentity(none); ok {
+			t.Errorf("%q is an identity", none)
+		}
+	}
+}
+
 // folders is a system whose games are folders marked by GAME/ID.TXT, holding their ID: "?" is a folder it refuses,
 // "!" one it cannot read.
 type folders struct{}

@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "error": {
+    "code": "format_unsupported",
+    "params": {
+      "arch": "$ARCH",
+      "emulator": "banana-native",
+      "format": "nsp",
+      "system": "switch"
+    },
+    "message": "Banana Native does not read switch games in nsp files"
+  }
+}

@@ -185,3 +185,124 @@ func TestPickACore(t *testing.T) {
 		t.Errorf("a build loading no core: got %+v", p)
 	}
 }
+
+const wonder = "/roms/Super Mario Bros. Wonder [010015100B514000].nup"
+
+// nup is the Switch game at path, as recognised: a NUP file.
+func nup(path string) systems.File {
+	return systems.File{Path: path, System: systems.SwitchID, Kind: systems.KindGame, Format: systems.FormatNUP}
+}
+
+// formatStore is a store over two emulators of the Switch: Eden (eden, the default, and eden-nightly), which reads
+// no NUP file, and Banana Native, which reads nothing else.
+func formatStore(t *testing.T) Store {
+	t.Helper()
+	everywhere := catalog.Install{Type: catalog.InstallTypeAppImage, Origins: []catalog.Origin{{Type: "forgejo",
+		Files: map[platform.Arch]*regexp.Regexp{platform.Current(): regexp.MustCompile("x")}}}}
+	root := t.TempDir()
+	return Store{Games: filepath.Join(root, "games"), Systems: filepath.Join(root, "systems"), Arch: platform.Current(),
+		Builds: emulators.NewBuilds(catalog.Catalog{
+			Emulators: map[string]catalog.Entry{
+				"eden":          {Adapter: "eden", Install: everywhere},
+				"eden-nightly":  {Adapter: "eden", Install: everywhere},
+				"banana-native": {Adapter: "banana-native", Install: everywhere},
+			},
+			Defaults: map[string]map[platform.Arch]string{"switch": {platform.Current(): "eden"}},
+		}, emulators.Finder{})}
+}
+
+// wantPick fails unless pick gives game to build, from source.
+func wantPick(t *testing.T, pick func(systems.File) (Pick, bool, error), game systems.File, build string, source Source) {
+	t.Helper()
+	if p, ok, err := pick(game); err != nil || !ok || p.Build.ID != build || p.Source != source {
+		t.Errorf("%s: got %s (%s), %v, %v; want %s (%s)", game.Format, p.Build.ID, p.Source, ok, err, build, source)
+	}
+}
+
+func TestTheDefaultIsTheFirstBuildThatReadsTheFormat(t *testing.T) {
+	s := formatStore(t)
+	wantPick(t, s.Pick, nsp(celeste), "eden", SourceDefault)
+	wantPick(t, s.Pick, nup(wonder), "banana-native", SourceDefault)
+}
+
+func TestPickSkipsASystemChoiceThatDoesNotReadTheFormat(t *testing.T) {
+	s := formatStore(t)
+	if err := s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}); err != nil {
+		t.Fatal(err)
+	}
+	wantPick(t, s.Pick, nsp(celeste), "eden-nightly", SourceSystem)
+	wantPick(t, s.Pick, nup(wonder), "banana-native", SourceDefault)
+}
+
+func TestPickSkipsAGameChoiceThatDoesNotReadItsFormat(t *testing.T) {
+	s := formatStore(t)
+	if err := s.UseForGame(wonder, Choice{Emulator: "eden"}); err != nil {
+		t.Fatal(err)
+	}
+	wantPick(t, s.Pick, nup(wonder), "banana-native", SourceDefault)
+}
+
+func TestPickTakesAGameChoiceThatReadsItsFormat(t *testing.T) {
+	s := formatStore(t)
+	if err := s.UseForGame(wonder, Choice{Emulator: "banana-native"}); err != nil {
+		t.Fatal(err)
+	}
+	wantPick(t, s.Pick, nup(wonder), "banana-native", SourceGame)
+}
+
+// wantSystemPick fails unless the Switch's games, no game in particular, run with build, from source.
+func wantSystemPick(t *testing.T, s Store, build string, source Source) {
+	t.Helper()
+	if p, ok, err := s.SystemPick(systems.SwitchID); err != nil || !ok || p.Build.ID != build || p.Source != source {
+		t.Errorf("got %s (%s), %v, %v; want %s (%s)", p.Build.ID, p.Source, ok, err, build, source)
+	}
+}
+
+// With no game in particular, the system's emulator is the default of its games whatever their format.
+func TestSystemPickIsTheSystemsDefault(t *testing.T) {
+	wantSystemPick(t, formatStore(t), "eden", SourceDefault)
+}
+
+func TestSystemPickIsTheSystemsChoice(t *testing.T) {
+	s := formatStore(t)
+	if err := s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}); err != nil {
+		t.Fatal(err)
+	}
+	wantSystemPick(t, s, "eden-nightly", SourceSystem)
+}
+
+// A choice for the whole system that reads none of the formats its default reads is not one: a file written by hand,
+// or by an armcade that knew other formats.
+func TestSystemPickSkipsAChoiceThatStrandsAFormat(t *testing.T) {
+	s := formatStore(t)
+	if err := s.UseForSystem(systems.SwitchID, Choice{Emulator: "banana-native"}); err != nil {
+		t.Fatal(err)
+	}
+	wantSystemPick(t, s, "eden", SourceDefault)
+}
+
+func TestPickSkipsASystemChoiceThatStrandsAFormat(t *testing.T) {
+	s := formatStore(t)
+	if err := s.UseForSystem(systems.SwitchID, Choice{Emulator: "banana-native"}); err != nil {
+		t.Fatal(err)
+	}
+	wantPick(t, s.Pick, nup(wonder), "banana-native", SourceDefault)
+}
+
+// A listing's picker answers as Pick does, for games with and without a choice of their own.
+func TestPickerAnswersAsPick(t *testing.T) {
+	s := formatStore(t)
+	if err := s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UseForGame(celeste, Choice{Emulator: "eden"}); err != nil {
+		t.Fatal(err)
+	}
+	pick, err := s.Picker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPick(t, pick, nsp(celeste), "eden", SourceGame)
+	wantPick(t, pick, nsp("/roms/Hades.nsp"), "eden-nightly", SourceSystem)
+	wantPick(t, pick, nup(wonder), "banana-native", SourceDefault)
+}

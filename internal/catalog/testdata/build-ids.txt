@@ -6,6 +6,7 @@ azahar-flatpak
 azahar-rf
 azahar-rf-rc
 azahar-system
+banana-native
 dolphin
 dolphin-dev
 dolphin-flatpak

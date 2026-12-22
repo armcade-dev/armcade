@@ -27,15 +27,24 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 // aarch64Only are the adapters with no x86_64 build yet, and why. A system, or a file format, all of whose adapters
 // are here has no emulator on x86_64: nothing else is exempt.
 var aarch64Only = map[string]string{
-	"armsx2":  "PS2 waits for PCSX2",
-	"melonds": "waits for an x86_64 build with the bottom-screen lease",
-	"azahar":  "waits for upstream Azahar's AppImage",
+	"armsx2":        "PS2 waits for PCSX2",
+	"melonds":       "waits for an x86_64 build with the bottom-screen lease",
+	"azahar":        "waits for upstream Azahar's AppImage",
+	"banana-native": "aarch64 alone",
 }
 
 // builtFor tells whether adapter e is meant to have a build for arch.
 func builtFor(e Emulator, arch platform.Arch) bool {
 	_, pending := aarch64Only[e.ID()]
 	return arch != platform.AMD64 || !pending
+}
+
+// readers are the adapters that run system's games and read files of format ("" for a system that gives none).
+func readers(system systems.ID, format systems.Format) []Emulator {
+	return slices.DeleteFunc(All(), func(e Emulator) bool {
+		b := Build{Emulator: e}
+		return !b.Runs(system) || !b.Reads(format)
+	})
 }
 
 // Every system has an emulator on each arch one of its adapters is built for.
@@ -51,6 +60,31 @@ func TestEverySystemHasAnEmulatorWhereOneIsBuilt(t *testing.T) {
 			want := slices.ContainsFunc(runners, func(e Emulator) bool { return builtFor(e, arch) })
 			if _, ok := builds.Default(s.ID(), arch, nil); ok != want {
 				t.Errorf("system %q on %s: an emulator %v, want %v", s.ID(), arch, ok, want)
+			}
+		}
+	}
+}
+
+// Every format a system gives its files (systems.FormatsOf) has an adapter that reads it, and an emulator on each
+// arch such an adapter is built for: a format added to a system without a reader fails here.
+func TestEveryFormatHasAReaderWhereOneIsBuilt(t *testing.T) {
+	c, err := catalog.Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	builds := NewBuilds(c, Finder{})
+	for _, s := range systems.All() {
+		for _, format := range systems.FormatsOf(s.ID()) {
+			reading := readers(s.ID(), format)
+			if len(reading) == 0 {
+				t.Errorf("no adapter reads %s games in %q files", s.ID(), format)
+				continue
+			}
+			for _, arch := range platform.Supported() {
+				want := slices.ContainsFunc(reading, func(e Emulator) bool { return builtFor(e, arch) })
+				if _, ok := builds.DefaultFor(systems.File{System: s.ID(), Format: format}, arch, nil); ok != want {
+					t.Errorf("%s games in %q files on %s: an emulator %v, want %v", s.ID(), format, arch, ok, want)
+				}
 			}
 		}
 	}
