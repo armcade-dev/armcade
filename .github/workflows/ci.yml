@@ -22,8 +22,16 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
+      # The tests of groups of processes (internal/proc) need the user's systemd, which a runner's job has none of
+      # until the user lingers; with ARMCADE_TEST_GROUPS they fail without it instead of skipping.
+      - run: |
+          sudo loginctl enable-linger "$USER"
+          timeout 30 sh -c 'until [ -S "/run/user/$(id -u)/bus" ]; do sleep 0.2; done'
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
       # Includes the CLI contract goldens (TestJSONContract): an output that changes fails here.
       - run: make test
+        env:
+          ARMCADE_TEST_GROUPS: 1
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0

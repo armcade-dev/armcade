@@ -89,7 +89,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/retroachievements` | Login, token storage; a dump's hash as `rcheevos` computes it, cached per game; the web API's reads (a console's games, the account's progress, a game's achievements and unlocks), cached; the session that serves an invocation from those caches and stops asking after a failure; a set's story progress |
 | `internal/check` | What stops an emulator, and a game, from running: read-only, as coded problems |
 | `internal/run` | `armcade run <path>` |
-| `internal/proc` | All that differs per operating system about running programs: what runs. Knows nothing of emulators |
+| `internal/proc` | All that differs per operating system about running programs: groups of processes that stop as one (Linux: scopes of the user's systemd), and what runs. Knows nothing of emulators |
 
 ## CPU architecture
 
