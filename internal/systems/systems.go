@@ -81,16 +81,16 @@ func SplitIdentity(identity string) (system ID, id string, ok bool) {
 	return ID(s), id, true
 }
 
-// FormatGiver is a system that tells the container of its files (File.Format), as its emulators differ in which
+// FormatProvider is a system that tells the container of its files (File.Format), as its emulators differ in which
 // they read. Formats are all of them: Match gives no other.
-type FormatGiver interface {
+type FormatProvider interface {
 	Formats() []Format
 }
 
 // FormatsOf returns the formats the system id gives its files; none for a system that gives no format.
 func FormatsOf(id ID) []Format {
 	for _, s := range All() {
-		if g, ok := s.(FormatGiver); ok && s.ID() == id {
+		if g, ok := s.(FormatProvider); ok && s.ID() == id {
 			return g.Formats()
 		}
 	}
