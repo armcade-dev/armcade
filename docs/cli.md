@@ -316,7 +316,8 @@ and a listing writes nothing.
 ```
 
 `games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
-lists the folder only for a system with updates and DLC as files (Switch); any other game is read alone.
+lists the folder only for a system with updates and DLC as files (Switch) and an emulator that loads them (one with
+`updates.dir`: Eden). Any other game is read alone, with no extras: Banana Native reads a `.nup` and nothing else.
 
 | Case | Result |
 |---|---|

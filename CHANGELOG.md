@@ -24,6 +24,7 @@ All notable changes to this project are documented in this file. The format is b
   read a format the system's default reads (Banana Native for `switch`), both with `format_unsupported`.
 - `games list --long` also gives a game the problems of its own that its emulator finds (`game_not_prepared`,
   `game_unsupported`), and `format_unsupported` for a format no emulator on the device reads.
+- `games show` gives `extras` only for a game whose emulator loads updates and DLC from their files (Eden).
 - `emulator_unsupported` for a system no emulator runs on the device always carries `system` and `arch`.
 
 ### Fixed

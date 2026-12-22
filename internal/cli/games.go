@@ -454,8 +454,9 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out.Extras = extras(env, g)
+			out.Extras = []string{}
 			if b, ok := builds.Find(out.Emulator); ok {
+				out.Extras = extras(env, g, b)
 				if out.Settings, err = gameSettings(env, b, out.Identity, out.System); err != nil {
 					return err
 				}
@@ -465,11 +466,12 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 	}
 }
 
-// extras returns the updates and DLC of g in its folder. A game whose system has updates and DLC as files has its
-// folder listed to find them next to it; any other game is read alone, without opening the rest of its folder.
-func extras(env *Env, g games.Game) []string {
+// extras returns the updates and DLC of g in its folder, for b, the build that runs it. A game whose system has
+// updates and DLC as files, run by an emulator that loads them (emulators.Build.LoadsExtras), has its folder listed
+// to find them next to it; any other game is read alone, without opening the rest of its folder.
+func extras(env *Env, g games.Game, b emulators.Build) []string {
 	found := []string{}
-	if !systems.HasExtras(g.System) || g.Identity == "" {
+	if !systems.HasExtras(g.System) || !b.LoadsExtras() || g.Identity == "" {
 		return found
 	}
 	opts := games.Options{Systems: env.systems(), Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC}}

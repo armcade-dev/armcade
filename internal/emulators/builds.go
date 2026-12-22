@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -125,6 +126,14 @@ func (x Build) Reads(f systems.Format) bool {
 func (x Build) Openable() bool {
 	_, ok := x.Emulator.(Openable)
 	return ok
+}
+
+// LoadsExtras tells whether the build loads a game's updates and DLC from their files: its adapter takes the folder
+// they are kept in (config.UpdatesDir), as Eden does. One that does not (Banana Native, whose NUP file holds the
+// game's updates) never reads them.
+func (x Build) LoadsExtras() bool {
+	c, ok := x.Emulator.(Configurable)
+	return ok && slices.ContainsFunc(c.Settings(), func(s config.Setting) bool { return s.Key == config.UpdatesDir })
 }
 
 // Systems returns the systems the build runs: its adapter's, and for a frontend those of the cores it recommends.
