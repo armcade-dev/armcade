@@ -383,15 +383,28 @@ func entrySize(path string) (int64, error) {
 
 // CheckWhole refuses a folder game that holds other games: a dump unpacked straight into ROMs/ps3 next to other
 // dumps is a game by its marker, but copying, moving or removing it would take the others along. It looks for
-// another game folder (a marker of a system among) or a file a system takes by name, anywhere in the tree. An
-// installed 3DS title is whole as it is: its contents are .app files, which N3DS takes by name.
+// another game folder (a marker of a system among) or a file a system takes by name, anywhere in the tree. In an
+// update's or DLC's folder, whose data may have such a name (a .BIN), a file of another system must also read as a
+// game; an installed 3DS title's contents (content/*.app) are its own.
 func CheckWhole(g Game, among []systems.System) error {
-	if !isFolderGame(g) || g.System == systems.N3DSID { // an installed 3DS title: its own contents are .app files
+	if !isFolderGame(g) {
 		return nil
 	}
 	holds := func(inner string) error {
 		return errs.New(errs.CodeHoldsGames, errs.Params{"path": g.Path, "game": inner},
 			g.Path+" holds another game, "+inner+": move or remove them one by one")
+	}
+	own := func(path string) bool {
+		if g.Kind == systems.KindGame {
+			return false
+		}
+		if slices.Contains(systems.Candidates(among, path), g.System) {
+			rel, err := filepath.Rel(g.Path, path)
+			return err == nil && g.System == systems.N3DSID && strings.EqualFold(filepath.Ext(path), ".app") &&
+				strings.HasPrefix(strings.ToLower(rel), "content"+string(filepath.Separator))
+		}
+		_, err := systems.Recognise(among, path)
+		return errs.CodeOf(err) == errs.CodeGameUnknown // one that cannot be read may be a game
 	}
 	return filepath.WalkDir(g.Path, func(path string, d fs.DirEntry, err error) error {
 		switch {
@@ -399,7 +412,7 @@ func CheckWhole(g Game, among []systems.System) error {
 			return err
 		case d.IsDir() && len(systems.FolderCandidates(among, path)) > 0:
 			return holds(path)
-		case d.Type().IsRegular() && len(systems.Candidates(among, path)) > 0:
+		case d.Type().IsRegular() && len(systems.Candidates(among, path)) > 0 && !own(path):
 			return holds(path)
 		}
 		return nil

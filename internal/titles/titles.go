@@ -19,9 +19,9 @@ var (
 )
 
 // Clean returns the title of a game file: the base name without extension, tags in parentheses or brackets
-// (region, languages, revision, disc, IDs), a title ID before the name and underscores, as stores write it: No-Intro's and Redump's trailing
-// articles put back in front, and their " - ", which stands for a colon files cannot hold, made ": ". It falls back
-// to the bare name when nothing is left.
+// (region, languages, revision, disc, IDs), a title ID before the name and underscores, as stores write it:
+// No-Intro's and Redump's trailing articles put back in front, and their " - ", which stands for a colon files
+// cannot hold, made ": ". It falls back to the bare name when nothing is left.
 func Clean(path string) string {
 	base := filepath.Base(path)
 	name := strings.TrimSuffix(base, filepath.Ext(base))

@@ -2,6 +2,7 @@ package games
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -143,5 +144,53 @@ func TestCopyOfAnEncrypted3DSCIAIsRefused(t *testing.T) {
 	}
 	if n := names(t, dest); len(n) != 0 {
 		t.Errorf("dest holds %v", n)
+	}
+}
+
+func TestExtrasUnpackedNextToGamesTakeNoneAlong(t *testing.T) {
+	const sun = 0x0004000000164800
+	psp, n3ds := t.TempDir(), t.TempDir()
+	put := func(dir, rel string, data []byte) {
+		path := filepath.Join(dir, rel)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, data, 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for rel, data := range systemstest.PSPDLCFiles("ULUS10418", "Song") {
+		put(psp, rel, []byte(data))
+		put(psp, "Alone/ULUS10418/"+rel, []byte(data))
+		put(psp, "Nested/"+rel, []byte(data))
+	}
+	put(psp, "Alone/ULUS10418/DATA.BIN", []byte("data")) // a name the Mega Drive takes
+	put(psp, "Nested/Patapon.iso", systemstest.PSPDisc("UCES00995"))
+	put(psp, "Rock Band.iso", systemstest.PSPDisc("ULUS10418"))
+	put(n3ds, systems.N3DSTMDMarker, systemstest.N3DSTMD(0x0004000E00164800, 2112, systemstest.N3DSUpdate(sun, true)))
+	put(n3ds, "content/00000000.app", systemstest.NCCH(sun, true))
+	put(n3ds, "Zelda.cxi", systemstest.NCCH(0x0004000000033500, true))
+
+	for dir, want := range map[string][]string{
+		psp:  {".", "Alone/ULUS10418", "Nested", "Nested/Patapon.iso", "Rock Band.iso"},
+		n3ds: {".", "Zelda.cxi"},
+	} {
+		var got []string
+		for l := range List([]string{dir}, Options{Recursive: true, Systems: systems.All()}) {
+			rel, _ := filepath.Rel(dir, l.Found.Path)
+			got = append(got, rel)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("listed %v, want %v", got, want)
+		}
+	}
+	for path, want := range map[string]errs.Code{
+		psp: errs.CodeHoldsGames, n3ds: errs.CodeHoldsGames, filepath.Join(psp, "Nested"): errs.CodeHoldsGames,
+		filepath.Join(psp, "Alone/ULUS10418"): "",
+	} {
+		f, err := systems.Recognise(systems.All(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := errs.CodeOf(CheckWhole(Of(f, systems.All()), systems.All())); got != want {
+			t.Errorf("%s: got %q, want %q", path, got, want)
+		}
 	}
 }

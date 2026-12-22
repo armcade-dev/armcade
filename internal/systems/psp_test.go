@@ -60,6 +60,10 @@ func TestPSPRecognisesADLCFolder(t *testing.T) {
 		{"copied from exFAT: another case", "ULUS10418", map[string]string{
 			"param.pbp": string(systemstest.PSPDLC("ULUS10418", "Song"))}, true, "psp:ULUS10418", "Song"},
 		{"nothing names its game", "DLC", systemstest.PSPDLCFiles("", "Song"), false, "", ""},
+		{"a PSN game in the same folder", "NPUH10001", map[string]string{"EBOOT.PBP": "game",
+			"PARAM.PBP": string(systemstest.PSPDLC("NPUH10001", "Song"))}, false, "", ""},
+		{"a title of two lines, with its marks", "ULUS10418", systemstest.PSPDLCFiles("ULUS10418", "Rock Band™\nSong"),
+			true, "psp:ULUS10418", "Rock Band Song"},
 		{"no PBP", "ULUS10418", map[string]string{"PARAM.PBP": "not a pbp"}, false, "", ""},
 		{"a PBP out of bounds", "ULUS10418", map[string]string{"PARAM.PBP": "\x00PBP\x00\x00\x01\x00" +
 			"\x28\x00\x00\x00\xff\xff\x00\x00" + string(make([]byte, 24))}, false, "", ""},

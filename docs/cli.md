@@ -562,7 +562,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `already_exists` | `path` | The destination folder already has a file of that name (`games copy`, `games move`) |
 | `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_encrypted` | `path` | A 3DS dump, CIA or installed title still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games list --long` and `games show`; fails `run`, and `games copy` of a CIA) |
-| `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/` next to others): it is not copied, moved or removed |
+| `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/`, or a PSP DLC or 3DS title into its system's folder, next to others): it is not copied, moved or removed |
 | `game_unidentified` | `path`; from `games prepare` also `emulator` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own, and cannot be prepared |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |

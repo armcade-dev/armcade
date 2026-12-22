@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"regexp"
 
@@ -28,12 +29,14 @@ func (PSP) Extensions() []string { return []string{".iso", ".cso", ".chd"} }
 // Markers: a DLC folder's PARAM.PBP.
 func (PSP) Markers() []string { return []string{pspDLCMarker} }
 
+// NotWith: a PSN game, which shares its folder with its DLC. Taken for DLC, it would be removed as such.
+func (PSP) NotWith() []string { return []string{"EBOOT.PBP"} }
+
 const pspDLCMarker = "PARAM.PBP"
 
 // Match reads a DLC folder's PARAM.PBP (its marker; path is the folder), or a UMD image.
 func (PSP) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
-	magic := make([]byte, 4)
-	if _, err := r.ReadAt(magic, 0); err == nil && string(magic) == "\x00PBP" {
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
 		return matchPSPDLC(r, size, path)
 	}
 	return matchImage(r, path, matchPSP)
@@ -74,7 +77,7 @@ const pspSFOMax = 1 << 16
 // one.
 func matchPSPDLC(r io.ReaderAt, size int64, path string) (File, bool, error) {
 	header := make([]byte, pbpHeader)
-	if _, err := r.ReadAt(header, 0); err != nil {
+	if _, err := r.ReadAt(header, 0); err != nil || string(header[:4]) != "\x00PBP" {
 		return File{}, false, nil //nolint:nilerr // shorter than a PBP header: not one
 	}
 	from, to := int64(binary.LittleEndian.Uint32(header[8:])), int64(binary.LittleEndian.Uint32(header[12:]))
@@ -92,7 +95,7 @@ func matchPSPDLC(r io.ReaderAt, size int64, path string) (File, bool, error) {
 			return File{}, false, nil
 		}
 	}
-	return File{Path: path, System: PSPID, Kind: KindDLC, Base: identity(PSPID, id), Title: values["TITLE"]}, true, nil
+	return File{Path: path, System: PSPID, Kind: KindDLC, Base: identity(PSPID, id), Title: sfoTitle(values)}, true, nil
 }
 
 // PSPDLCName returns the game ID a DLC folder's name starts with ("ULUS10418"), which the game finds it by on the
