@@ -660,3 +660,11 @@ func TestACoreWithoutPlaylistsIsToldSo(t *testing.T) {
 		t.Error("an emulator that is no frontend has cores")
 	}
 }
+
+func TestRunReportsASystemNoEmulatorRuns(t *testing.T) {
+	f := newFixture(t, true, nil)
+	f.runner.Pick = func(systems.File) (choices.Pick, bool, error) { return choices.Pick{}, false, nil }
+	if err := f.runner.Run(f.game); errs.CodeOf(err) != errs.CodeEmulatorUnsupported || len(*f.calls) != 0 {
+		t.Errorf("got %v and %d exec calls; want %s and no exec", err, len(*f.calls), errs.CodeEmulatorUnsupported)
+	}
+}

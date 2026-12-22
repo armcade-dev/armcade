@@ -124,7 +124,11 @@ func (r Runner) Plan(path string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	return r.plan(game, pick, ok, pick.Build.Emulator.Command)
+	var command func(emulators.LaunchRequest) emulators.Command
+	if ok { // with no emulator, plan says so
+		command = pick.Build.Emulator.Command
+	}
+	return r.plan(game, pick, ok, command)
 }
 
 // PlanBIOS checks everything booting system's BIOS needs, with the emulator that runs its games, and builds its
