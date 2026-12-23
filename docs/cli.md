@@ -325,6 +325,18 @@ lists the folder only for a system with updates and DLC of their own (Switch fil
 installed titles) and an emulator that loads them (one with `updates.dir`: Eden, PPSSPP, Azahar). Any other game is
 read alone, with no extras: Banana Native reads a `.nup` and nothing else.
 
+`games show` gives `generated` for a game an emulator made files from, kept outside the game, which it can make
+again (Banana Native: the pack, the packer's work folder and its log), whichever build runs the game now; absent
+when there is nothing:
+
+```json
+"generated": {"size": 2271340544, "files": [
+  {"path": "/home/armada/Games/BananaNative/packs/0400F2C0115B6001", "size": 585105408},
+  {"path": "/home/armada/Games/BananaNative/packs/0400F2C0115B6001-work", "size": 1686235136}]}
+```
+
+A `size` is left out, and the total with it, when the files could not be counted within 500 ms.
+
 | Case | Result |
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |

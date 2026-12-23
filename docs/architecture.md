@@ -298,6 +298,9 @@ promise to stop what was started.
 - `armcade emulators open <name>`: the emulator with no game, started as `run` starts one (installed when missing,
   recorded, `exec`), from a shortcut the plugin makes for the occasion. Only an adapter whose interface a controller
   drives has one to open (`Openable`); another is `open_unsupported`.
+- An emulator that makes files of its own from a game, and can make them again, says where (`FileGenerator`):
+  they are no part of the game, but `games show` lists them (`generated`). Only what can be made again belongs
+  there: never saves, nor the updates and DLC a user copied (`extras`).
 - `armcade emulators install|update`: download the emulator's latest (or a given) upstream release for the device's
   architecture and replace the installed version: a build has one, which all its games run. Going back is
   installing an older one with `--version`. See [sources and versions](emulators.md#sources-and-versions).

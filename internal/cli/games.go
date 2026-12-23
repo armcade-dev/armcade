@@ -403,6 +403,9 @@ type gameShowOutput struct {
 	Extras    []string       `json:"extras"` // its updates and DLC in its folder
 	Problems  []*errs.Error  `json:"problems"`
 	Settings  []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
+	// Generated is what emulators made from the game and keep outside it, which games remove deletes with it; none
+	// when there is nothing.
+	Generated *generatedOutput `json:"generated,omitempty"`
 }
 
 func (o gameShowOutput) String() string {
@@ -464,6 +467,9 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 					return err
 				}
 			}
+			within, cancel := context.WithTimeout(cmd.Context(), generatedSizeWithin)
+			defer cancel()
+			out.Generated = generated(within, generatedPaths(generators(env, builds, game)))
 			return env.Print(out)
 		},
 	}
