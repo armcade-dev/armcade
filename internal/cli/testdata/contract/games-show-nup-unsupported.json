@@ -41,6 +41,22 @@
         "message": "the installed Banana Native runs no game 040074A01BF12000: $ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup"
       }
     ],
-    "settings": []
+    "settings": [
+      {
+        "key": "language",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "console_mode",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "fps_limit",
+        "value": "",
+        "from": "emulator"
+      }
+    ]
   }
 }

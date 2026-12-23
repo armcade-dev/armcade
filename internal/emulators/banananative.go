@@ -44,7 +44,7 @@ func bananaEnv(r LaunchRequest) []string {
 }
 
 // Command starts the game on its pack, with the game file: the AppImage picks the host by the title ID the pack
-// names. GameProblems stops a game without a pack before.
+// names, and reads its settings itself. GameProblems stops a game without a pack before.
 func (BananaNative) Command(r LaunchRequest) Command {
 	pack, _ := bananaPack(r.Home, r.Identity)
 	return Command{Args: []string{r.Executable, pack, r.Game}, Env: bananaEnv(r)}
