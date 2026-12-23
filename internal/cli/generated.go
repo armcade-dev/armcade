@@ -2,12 +2,15 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/proc"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -111,4 +114,38 @@ func sizeOf(ctx context.Context, path string) (size int64, ok bool) {
 		return nil // an unreadable subfolder must not stop the count
 	})
 	return size, err == nil
+}
+
+// removeGenerated deletes what emulators made from a game (found), and returns the paths deleted. What a
+// preparation makes is deleted with that emulator's prepare lock held, and after ending what an armcade that died
+// preparing left running, so nothing is removed under a tool that writes it: prepare_busy while a game is prepared.
+func removeGenerated(env *Env, found []generatedBy) ([]string, error) {
+	for _, by := range found {
+		preparer, ok := by.Build.Emulator.(emulators.GamePreparer)
+		if !ok {
+			continue
+		}
+		lock, err := lockPrepare(env.prepareLock(by.Build))
+		if err != nil {
+			return nil, ofEmulator(err, by.Build)
+		}
+		defer lock.Unlock()
+		err = env.Executor.Reclaim(prepareGroup(by.Build), lock.leftover(), preparer.Rival)
+		switch {
+		case errors.Is(err, proc.ErrUnavailable): // no groups here: no game was ever prepared, so none is now
+		case err != nil:
+			return nil, ofEmulator(groupFailure(err), by.Build)
+		default:
+			if err := lock.note(emulators.PrepareFiles{}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	paths := generatedPaths(found)
+	for _, path := range paths {
+		if err := os.RemoveAll(path); err != nil {
+			return nil, err
+		}
+	}
+	return paths, nil
 }

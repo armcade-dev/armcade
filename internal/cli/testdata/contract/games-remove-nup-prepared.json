@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "data": {
+    "path": "$ROMS/Donkey Kong Bananza [040074A01BF12000][v458752].nup",
+    "kind": "game",
+    "generated": [
+      "$HOME/data/banananative/packer/prepare-040074A01BF12000.log",
+      "$HOME/home/Games/BananaNative/packs/040074A01BF12000"
+    ]
+  }
+}

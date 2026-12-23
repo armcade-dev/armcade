@@ -376,6 +376,11 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 - `remove` deletes the files, the game's path first (a folder game with its tree, only once recognised as a game: a
   folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
+- `remove` of a game deletes first what emulators made from it (`generated` in `games show`; the result lists the
+  paths as `generated`): gigabytes nothing would name once the game is gone. `--keep-generated` keeps them, for a
+  caller that knows another file of the same game is there: they go by the game's identity, not by its file. While
+  a game is being prepared for that emulator it fails with `prepare_busy`, and nothing is deleted. An update or a
+  DLC has none; a game deleted by hand leaves them behind.
 - The result says the `kind` copied, moved or removed, and an update's or DLC's `base`; `remove` of a path already
   gone has no `kind`.
 - `data.path` and `files` are real paths (`<destdir>` through a link is resolved), as `games list` gives them.

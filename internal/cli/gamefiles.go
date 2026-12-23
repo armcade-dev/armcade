@@ -28,6 +28,8 @@ type gameRemoveOutput struct {
 	Path string       `json:"path"`
 	Kind systems.Kind `json:"kind,omitempty"`
 	Base string       `json:"base,omitempty"`
+	// Generated are the files emulators had made from the game, deleted with it.
+	Generated []string `json:"generated,omitempty"`
 }
 
 func (o gameRemoveOutput) String() string { return "removed " + o.Path }
@@ -112,11 +114,12 @@ func transferGame(cmd *cobra.Command, env *Env, path, destdir string, move bool)
 }
 
 func newGamesRemoveCmd(env *Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "remove <path>",
+	var keepGenerated bool
+	cmd := &cobra.Command{
+		Use:   "remove <path> [--keep-generated]",
 		Short: "Delete a game's files and forget the emulator chosen for it; a game already gone is only forgotten",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := paths.Resolve(args[0])
 			if err != nil {
 				return err
@@ -143,6 +146,18 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err := games.CheckWhole(g, env.systems()); err != nil {
 				return err
 			}
+			out := gameRemoveOutput{Path: game.Path, Kind: game.Kind, Base: game.Base}
+			// What emulators made from the game goes first: stopped between the two, the game is still there, only
+			// to be prepared again, and not gone with gigabytes of it left that nothing names any more.
+			if !keepGenerated {
+				builds, err := env.builds(cmd.Context())
+				if err != nil {
+					return err
+				}
+				if out.Generated, err = removeGenerated(env, generators(env, builds, game)); err != nil {
+					return err
+				}
+			}
 			if err := games.Remove(g); err != nil {
 				return err
 			}
@@ -153,9 +168,12 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err := tidySets(env, game); err != nil { // last: the game is gone whatever becomes of a playlist
 				return err
 			}
-			return env.Print(gameRemoveOutput{game.Path, game.Kind, game.Base})
+			return env.Print(out)
 		},
 	}
+	cmd.Flags().BoolVar(&keepGenerated, "keep-generated", false,
+		"keep the files emulators made from the game: another file of the same game uses them")
+	return cmd
 }
 
 func printForgotten(env *Env, err error, out gameRemoveOutput) error {

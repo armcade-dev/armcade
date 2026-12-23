@@ -37,6 +37,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- `games remove` also deletes what emulators generated from the game (a prepared game's pack and work folder),
+  listed in its result as `generated`; `--keep-generated` keeps them.
 - A title ID before a file's name (`0004000E00164800 Pokemon Sun.cia`, as 3DS sets name them) is left out of its
   `title`.
 - `games use` refuses an emulator that does not read the game's file format, and `systems use` one that does not
