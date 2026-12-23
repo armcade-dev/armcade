@@ -323,7 +323,8 @@ and a listing writes nothing.
 `games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
 lists the folder only for a system with updates and DLC of their own (Switch files, PSP DLC folders, 3DS CIAs and
 installed titles) and an emulator that loads them (one with `updates.dir`: Eden, PPSSPP, Azahar). Any other game is
-read alone, with no extras: Banana Native reads a `.nup` and nothing else.
+read alone, with no extras: Banana Native reads a `.nup` and nothing else. `extras_size` is their bytes
+together, absent with none.
 
 `games show` gives `generated` for a game an emulator made files from, kept outside the game, which it can make
 again (Banana Native: the pack, the packer's work folder and its log), whichever build runs the game now; absent

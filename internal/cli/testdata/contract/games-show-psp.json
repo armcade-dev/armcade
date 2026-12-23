@@ -29,6 +29,7 @@
     "extras": [
       "$PSP/ULUS10418"
     ],
+    "extras_size": 185,
     "problems": [
       {
         "code": "emulator_missing",

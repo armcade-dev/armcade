@@ -202,7 +202,8 @@ func removeExtras(ctx context.Context, env *Env, g games.Game) ([]string, error)
 		return nil, err
 	}
 	var removed []string
-	for _, path := range extras(env, g, pick.Build) {
+	for _, found := range extras(env, g, pick.Build) {
+		path := found.Path
 		extra, err := systems.Resolve(env.systems(), path)
 		if err != nil {
 			return removed, err
