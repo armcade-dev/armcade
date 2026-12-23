@@ -376,6 +376,8 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 - `remove` deletes the files, the game's path first (a folder game with its tree, only once recognised as a game: a
   folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
+- `remove --extras` also deletes the game's updates and DLC, the `extras` of `games show` (the result lists them
+  as `extras`), before the game. Without it they stay: they are the user's files, and nothing makes them again.
 - `remove` of a game deletes first what emulators made from it (`generated` in `games show`; the result lists the
   paths as `generated`): gigabytes nothing would name once the game is gone. `--keep-generated` keeps them, for a
   caller that knows another file of the same game is there: they go by the game's identity, not by its file. While
