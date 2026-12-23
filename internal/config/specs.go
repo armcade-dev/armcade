@@ -56,6 +56,7 @@ const (
 	AsyncShaders = "async_shaders"
 	AspectRatio  = "aspect_ratio"
 	Widescreen   = "widescreen"
+	ConsoleMode  = "console_mode"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -94,6 +95,9 @@ func Specs() []Spec {
 			Help:    "shape of the picture: the game's own (auto), forced 4:3 or 16:9, or stretched to the screen"},
 		{Key: Widescreen, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame}, Options: []string{"on", "off"},
 			Help: "draw 4:3 games in 16:9, showing more of the scene; some games glitch at the edges"},
+		{Key: ConsoleMode, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame},
+			Options: []string{"docked", "handheld"},
+			Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld"},
 	}
 }
 

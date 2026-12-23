@@ -230,7 +230,7 @@ one has, `not_found`.
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler` | Emulator, game |
 | `widescreen` | Emulator, game (Dolphin: a GameCube game only; ARMSX2: emulator only) |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
@@ -832,8 +832,8 @@ remote catalog stays readable.
   and `check_for_updates=false`, each with `\default=false` (Eden ignores a value whose companion says default).
   Creating the config also skips Eden's first-start offer to migrate yuzu's or another fork's data. Not pinned: the
   controller applet (`[LibraryApplet] controller_applet_mode`, whose values differ between stable and nightly).
-- Settings: `async_shaders` → `[Renderer] use_asynchronous_shaders`. Own: `console_mode` (`docked`, `handheld`) →
-  `[System] use_docked_mode`; `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
+- Settings: `async_shaders` → `[Renderer] use_asynchronous_shaders`; `console_mode` (`docked`, `handheld`) →
+  `[System] use_docked_mode`. Own: `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
   default on aarch64 only, as Eden has it there only. Some games break under NCE (Tears of the Kingdom with the
   `clang-pgo` nightly): `config set --emulator eden --game <path> cpu_backend dynarmic`. v0.2.1 aborts Super Mario
   Bros. Wonder 2 s into its boot (break `0xE401`, with NCE or Dynarmic, with or without its update); the nightly
