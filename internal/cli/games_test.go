@@ -518,6 +518,38 @@ func TestAnnotateReportsASystemWithoutAnEmulator(t *testing.T) {
 	}
 }
 
+func TestGamesShowGivesA3DSGameItsUpdateAndDLC(t *testing.T) {
+	dirs := testDirs(t)
+	dir := t.TempDir()
+	const sun = 0x0004000000164800
+	game := filepath.Join(dir, "Pokemon Sun.cxi")
+	write(t, game, string(systemstest.NCCH(sun, true)))
+	update := filepath.Join(dir, "Pokemon Sun update.cia")
+	write(t, update, string(systemstest.N3DSCIA(0x0004000E00164800, 2112, systemstest.N3DSUpdate(sun, true))))
+	dlc := filepath.Join(dir, "Pokemon Sun DLC") // installed, as games copy unpacks a CIA
+	write(t, filepath.Join(dlc, systems.N3DSTMDMarker), string(systemstest.N3DSTMD(0x0004008C00164800, 0,
+		systemstest.N3DSDLC(sun, 0))))
+	moon := filepath.Join(dir, "Pokemon Moon update.cia") // another game's
+	write(t, moon, string(systemstest.N3DSCIA(0x0004000E00175E00, 0, systemstest.N3DSUpdate(0x0004000000175E00, true))))
+	show := func(arch platform.Arch) []string {
+		t.Helper()
+		env := testEnv(dirs)
+		env.Arch = arch
+		r := runEnv(t, env, nil, "--json", "games", "show", game)
+		var g gameShowOutput
+		if err := json.Unmarshal(decode(t, r.stdout).Data, &g); err != nil || r.code != ExitOK {
+			t.Fatalf("got code %d, %v, stdout %q", r.code, err, r.stdout)
+		}
+		return g.Extras
+	}
+	if got := show(platform.ARM64); !slices.Equal(got, []string{dlc, update}) {
+		t.Errorf("extras %v, want the DLC and update next to the game", got)
+	}
+	if got := show(platform.AMD64); len(got) != 0 {
+		t.Errorf("extras %v, want none without Azahar", got)
+	}
+}
+
 func TestGamesShowDoesNotReadTheSiblingsOfAGameWithoutExtras(t *testing.T) {
 	dir := t.TempDir()
 	patapon := filepath.Join(dir, "Patapon.iso")

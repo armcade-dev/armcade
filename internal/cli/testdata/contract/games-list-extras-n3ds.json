@@ -1,0 +1,40 @@
+{
+  "path": "$N3DS/0004000E00164800 Pokemon Sun (v2.4.0).cia",
+  "system": "n3ds",
+  "systems": [
+    "n3ds"
+  ],
+  "title": "Pokemon Sun",
+  "kind": "update",
+  "identity": "n3ds:0004000E00164800",
+  "base": "n3ds:0004000000164800",
+  "version": 2112,
+  "files": [
+    "$N3DS/0004000E00164800 Pokemon Sun (v2.4.0).cia"
+  ],
+  "size": 16192,
+  "problems": []
+}
+{
+  "path": "$N3DS/Pokemon Sun Festival Plaza.cia",
+  "system": "n3ds",
+  "systems": [
+    "n3ds"
+  ],
+  "title": "Pokemon Sun Festival Plaza",
+  "kind": "dlc",
+  "identity": "n3ds:0004008C00164800",
+  "base": "n3ds:0004000000164800",
+  "version": 16,
+  "files": [
+    "$N3DS/Pokemon Sun Festival Plaza.cia"
+  ],
+  "size": 15680,
+  "problems": []
+}
+{
+  "ok": true,
+  "data": {
+    "count": 2
+  }
+}

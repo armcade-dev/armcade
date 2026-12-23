@@ -63,7 +63,8 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **Disc sets** (multi-disc games as one game, [cli.md](cli.md#disc-sets)): choosing the disc to boot; a core
   that takes no `.m3u` (ClownMDEmu) runs the first disc alone.
 - **DuckStation**: PBP, ECM.
-- **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`.
+- **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`. Game updates (`PBOOT.PBP` in `PSP/GAME/<ID>/`) once a release
+  loads them, which then share the DLC's folder; DLC packs as folders of their own, merged when copied.
 - **RPCS3**: x86_64 (another repository), PSN packages.
 - **melonDS** (DS)
   - [ ] DS BIOS and firmware as optional system files.
@@ -73,7 +74,9 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Titles from the ROM's banner.
 - **Azahar** (3DS)
   - [ ] `language`: in the console's binary config save, as Dolphin's `SYSCONF`.
-  - [ ] CIA install, with updates and DLC.
+  - [x] Updates and DLC: their CIAs unpacked into `updates.dir` and linked into the SD card.
+  - [ ] Games as CIAs: unpacked as updates are, booting their content 0 (an NCCH).
+  - [ ] Updates and DLC as `.zcia` (Azahar's compressed CIA), and CIAs copied into `updates.dir` by hand.
   - [ ] Identity of compressed dumps without `titleinfo` (inside the zstd content).
   - [ ] x86_64 (upstream's AppImage as a second origin).
   - [ ] Own build (current Azahar plus the lease patch) if the fork stalls; it also fixes `GHSA-h74v-5mw8-qg8r`.

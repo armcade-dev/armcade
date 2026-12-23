@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"regexp"
 
 	"github.com/armcade-dev/armcade/internal/iso9660"
@@ -15,12 +17,28 @@ const PSPID ID = "psp"
 
 // PSP recognises PSP UMD games: an ISO 9660 image of a "PSP GAME" disc, plain, in a CSO (package cso) or in a CHD
 // (package chd). The identity is the DISC_ID of its PSP_GAME/PARAM.SFO ("psp:ULUS10041"), as PPSSPP names games.
+//
+// It recognises DLC too: a folder as the PSP keeps one on its memory stick, PSP/GAME/<ID>/, said to be DLC by the
+// PARAM.PBP in it (a PSN game or update has an EBOOT.PBP or PBOOT.PBP instead), whose DISC_ID names its game. A
+// game's DLC packs share that folder, so one folder holds all of them.
 type PSP struct{}
 
 func (PSP) ID() ID               { return PSPID }
 func (PSP) Extensions() []string { return []string{".iso", ".cso", ".chd"} }
 
-func (PSP) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
+// Markers: a DLC folder's PARAM.PBP.
+func (PSP) Markers() []string { return []string{pspDLCMarker} }
+
+// NotWith: a PSN game, which shares its folder with its DLC. Taken for DLC, it would be removed as such.
+func (PSP) NotWith() []string { return []string{"EBOOT.PBP"} }
+
+const pspDLCMarker = "PARAM.PBP"
+
+// Match reads a DLC folder's PARAM.PBP (its marker; path is the folder), or a UMD image.
+func (PSP) Match(r io.ReaderAt, size int64, path string) (File, bool, error) {
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return matchPSPDLC(r, size, path)
+	}
 	return matchImage(r, path, matchPSP)
 }
 
@@ -46,6 +64,59 @@ func matchPSP(r io.ReaderAt, path string) (File, bool, error) {
 
 // pspDiscID is a PSP game's DISC_ID: four letters, then five digits ("ULUS10041").
 var pspDiscID = regexp.MustCompile(`^[A-Z]{4}\d{5}$`)
+
+// pbpHeader is a PBP's: "\0PBP", a version, then the offsets of its eight files, PARAM.SFO first and ICON0.PNG,
+// where PARAM.SFO ends, next.
+const pbpHeader = 8 + 8*4
+
+// pspSFOMax bounds a PARAM.SFO: about 1 KiB.
+const pspSFOMax = 1 << 16
+
+// matchPSPDLC recognises the DLC folder at path by its PARAM.PBP, whose PARAM.SFO's DISC_ID is its game's; when it
+// has none, the folder's name, which the game opens it by, says it. A PBP that is none, or names no game, is not
+// one.
+func matchPSPDLC(r io.ReaderAt, size int64, path string) (File, bool, error) {
+	header := make([]byte, pbpHeader)
+	if _, err := r.ReadAt(header, 0); err != nil || string(header[:4]) != "\x00PBP" {
+		return File{}, false, nil //nolint:nilerr // shorter than a PBP header: not one
+	}
+	from, to := int64(binary.LittleEndian.Uint32(header[8:])), int64(binary.LittleEndian.Uint32(header[12:]))
+	if from < pbpHeader || to <= from || to > size || to-from > pspSFOMax {
+		return File{}, false, nil
+	}
+	sfo := make([]byte, to-from)
+	if _, err := r.ReadAt(sfo, from); err != nil {
+		return File{}, false, err
+	}
+	values := paramSFO(sfo)
+	id := values["DISC_ID"]
+	if !pspDiscID.MatchString(id) {
+		if id = PSPDLCName(path); id == "" {
+			return File{}, false, nil
+		}
+	}
+	return File{Path: path, System: PSPID, Kind: KindDLC, Base: identity(PSPID, id), Title: sfoTitle(values)}, true, nil
+}
+
+// PSPDLCName returns the game ID a DLC folder's name starts with ("ULUS10418"), which the game finds it by on the
+// memory stick; "" when it starts with none.
+func PSPDLCName(path string) string {
+	name := filepath.Base(path)
+	if len(name) < 9 || !pspDiscID.MatchString(name[:9]) {
+		return ""
+	}
+	return name[:9]
+}
+
+// PSPNameKind returns the kind, and its game's identity, that the name of a PSP folder tells, for listings that
+// open nothing: a folder of a PSP marker is DLC, whose name starts with its game's ID when it is as on the memory
+// stick.
+func PSPNameKind(path string) (kind Kind, base string) {
+	if id := PSPDLCName(path); id != "" {
+		return KindDLC, identity(PSPID, id)
+	}
+	return KindDLC, ""
+}
 
 // PARAM.SFO value formats that are text: NUL-terminated UTF-8, and UTF-8 without one; 0x0404 is an integer.
 const (

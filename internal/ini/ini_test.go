@@ -310,3 +310,14 @@ func TestSetKeepsTheLineAroundTheValue(t *testing.T) {
 		}
 	}
 }
+
+func TestByteOrderMarkIsKeptAndHidesNoSection(t *testing.T) {
+	f := Parse([]byte("\xEF\xBB\xBF[A]\nx=1\n"))
+	if got, _ := f.Get("A", "x"); got != "1" {
+		t.Errorf("got %q", got)
+	}
+	f.Set("A", "x", "2")
+	if got := string(f.Bytes()); got != "\xEF\xBB\xBF[A]\nx=2\n" {
+		t.Errorf("wrote %q", got)
+	}
+}

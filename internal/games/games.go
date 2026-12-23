@@ -50,7 +50,8 @@ type Disc struct {
 }
 
 // Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
-// directory alone). Its kind is what the name tells: a Switch title ID in brackets, else game.
+// directory alone). Its kind is what the name tells: a Switch title ID in brackets, a 3DS update's or DLC's title
+// ID, else game.
 type Candidate struct {
 	Path    string       `json:"path"`
 	Title   string       `json:"title"`
@@ -289,8 +290,13 @@ func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
 			return nil
 		}
 		c := Candidate{Path: e.path, Title: titles.Clean(e.path), Systems: ids, Kind: systems.KindGame}
-		if slices.Contains(c.Systems, systems.SwitchID) {
+		switch {
+		case slices.Contains(c.Systems, systems.SwitchID):
 			c.Kind, c.Base = systems.SwitchNameKind(e.path)
+		case slices.Contains(c.Systems, systems.PSPID) && isDir(e.path): // a folder only by its DLC marker
+			c.Kind, c.Base = systems.PSPNameKind(e.path)
+		case slices.Contains(c.Systems, systems.N3DSID) && (isDir(e.path) || strings.EqualFold(filepath.Ext(e.path), ".cia")):
+			c.Kind, c.Base = systems.N3DSNameKind(e.path)
 		}
 		if !opts.lists(c.Kind) {
 			return nil
@@ -346,10 +352,15 @@ func version(kind systems.Kind, path string) *int {
 
 // nameSystems returns the systems among that path's name allows: a file's extension, a folder's markers.
 func nameSystems(among []systems.System, path string) []systems.ID {
-	if info, err := os.Stat(path); err == nil && info.IsDir() {
+	if isDir(path) {
 		return systems.FolderCandidates(among, path)
 	}
 	return systems.Candidates(among, path)
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // unit returns the existing files of game f, its path first, and their bytes: a folder game is the folder alone,
@@ -448,11 +459,20 @@ func walk(root string, opts Options, emit func(entry) bool) bool {
 	if err != nil {
 		return emit(entry{path: root, reason: SkipReasonUnreadable})
 	}
+	// The files next to an update's or DLC's marker may be games: a DLC unpacked where its game is.
+	onlyExtras := func(dir string, entries []fs.DirEntry) bool {
+		return !slices.ContainsFunc(systems.FolderCandidatesIn(opts.Systems, dir, entries),
+			func(id systems.ID) bool { return !systems.HasExtraFolders(id) })
+	}
 	rootIsGame := isGame(root, entries)
+	skipFiles := rootIsGame && !onlyExtras(root, entries)
 	if rootIsGame && !emit(entry{path: root}) {
 		return false
 	}
 	var folder func(dir string, entries []fs.DirEntry) bool
+	filesOnly := func(entries []fs.DirEntry) []fs.DirEntry {
+		return slices.DeleteFunc(slices.Clone(entries), func(d fs.DirEntry) bool { return d.IsDir() })
+	}
 	folder = func(dir string, entries []fs.DirEntry) bool {
 		for _, d := range entries {
 			if opts.stopped() {
@@ -471,12 +491,15 @@ func walk(root string, opts Options, emit func(entry) bool) bool {
 					if !emit(entry{path: path}) {
 						return false
 					}
+					if opts.Recursive && onlyExtras(path, inner) && !folder(path, filesOnly(inner)) {
+						return false
+					}
 				case opts.Recursive:
 					if !folder(path, inner) {
 						return false
 					}
 				}
-			case rootIsGame || !opts.All && !mayTake(path) || !isRegularFile(path, d):
+			case skipFiles || !opts.All && !mayTake(path) || !isRegularFile(path, d):
 			default:
 				if d.Type()&fs.ModeSymlink != 0 { // anything else under the resolved root is already its real path
 					resolved, err := paths.Resolve(path)
@@ -491,6 +514,11 @@ func walk(root string, opts Options, emit func(entry) bool) bool {
 			}
 		}
 		return true
+	}
+	if rootIsGame && !skipFiles { // its content/ is a 3DS title's own
+		entries = slices.DeleteFunc(entries, func(d fs.DirEntry) bool {
+			return d.IsDir() && strings.EqualFold(d.Name(), "content")
+		})
 	}
 	return folder(root, entries)
 }

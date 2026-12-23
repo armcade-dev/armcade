@@ -57,7 +57,8 @@ type SaveCarrier interface {
 
 // Preparer is an emulator whose config is written before each run (not to be confused with GamePreparer, which
 // makes a game runnable, once): the keys that keep its dialogs, which no pad can answer (a first-run wizard, a
-// confirmation to quit), from popping up over a game Steam launched. Prepare writes them while the emulator is not
+// confirmation to quit), from popping up over a game Steam launched; or files it reads the game's content from
+// (PPSSPP's links to DLC). Prepare writes them while the emulator is not
 // running, and only what changed.
 type Preparer interface {
 	Prepare(home Home) error
@@ -230,6 +231,7 @@ var (
 	_ AchievementsUser = PPSSPP{}
 	_ Configurable     = PPSSPP{}
 	_ Openable         = PPSSPP{}
+	_ Preparer         = PPSSPP{}
 	_ AchievementsUser = DuckStation{}
 	_ BIOSBooter       = DuckStation{}
 	_ Configurable     = DuckStation{}

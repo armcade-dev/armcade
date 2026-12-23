@@ -250,8 +250,7 @@ func dump(game systems.File) []*errs.Error {
 			"an encrypted PS3 ISO needs its disc key next to it (a .dkey with the ISO's name): "+path)}
 	}
 	if game.System == systems.N3DSID && systems.N3DSEncrypted(path) {
-		return []*errs.Error{errs.New(errs.CodeGameEncrypted, errs.Params{"path": path},
-			"encrypted 3DS dump: decrypt it (GodMode9) to play it with Azahar: "+path)}
+		return []*errs.Error{systems.N3DSEncryptedError(path)}
 	}
 	return nil
 }

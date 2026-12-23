@@ -1,0 +1,21 @@
+{
+  "path": "$PSP/ULUS10418",
+  "system": "psp",
+  "systems": [
+    "psp"
+  ],
+  "title": "Kryptonite: Rock Band Unplugged Song",
+  "kind": "dlc",
+  "base": "psp:ULUS10418",
+  "files": [
+    "$PSP/ULUS10418"
+  ],
+  "size": 185,
+  "problems": []
+}
+{
+  "ok": true,
+  "data": {
+    "count": 1
+  }
+}

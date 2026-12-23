@@ -114,6 +114,24 @@ type FolderSystem interface {
 	Markers() []string
 }
 
+// notWith is a FolderSystem whose marker says nothing in a folder that also holds one of these files.
+type notWith interface{ NotWith() []string }
+
+// marksOf returns the path of each marker of s that dir, whose entries are listed already, holds.
+func marksOf(s FolderSystem, dir string, entries []fs.DirEntry) []string {
+	holds := func(name string) bool { return markerIn(dir, entries, name) != "" }
+	if n, ok := s.(notWith); ok && slices.ContainsFunc(n.NotWith(), holds) {
+		return nil
+	}
+	var found []string
+	for _, m := range s.Markers() {
+		if path := markerIn(dir, entries, m); path != "" {
+			found = append(found, path)
+		}
+	}
+	return found
+}
+
 // All returns every supported system, without keys: what needs them to be read is identified by name only.
 func All() []System { return With(Keys{}) }
 
@@ -218,22 +236,27 @@ func takes(s System, path string) bool {
 	return slices.Contains(s.Extensions(), strings.ToLower(filepath.Ext(path)))
 }
 
-// HasExtras reports whether a system's games have updates and DLC as files of their own, found next to the game.
-func HasExtras(id ID) bool { return id == SwitchID }
+// HasExtras reports whether a system's games have updates and DLC of their own, found next to the game: files
+// (Switch, 3DS CIAs) or folders (PSP DLC, installed 3DS titles).
+func HasExtras(id ID) bool { return id == SwitchID || HasExtraFolders(id) }
+
+// HasExtraFolders reports whether a system's folders are updates or DLC, never games. Unlike a disc's dump, one is
+// often unpacked next to games, which are then no part of it.
+func HasExtraFolders(id ID) bool { return id == PSPID || id == N3DSID }
 
 // recogniseDir identifies the game folder at path: the first system among whose marker it holds and whose Match
 // accepts that marker.
 func recogniseDir(among []System, path string) (File, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return File{}, unknown(path)
+	}
 	for _, s := range among {
 		fsys, ok := s.(FolderSystem)
 		if !ok {
 			continue
 		}
-		for _, m := range fsys.Markers() {
-			marker := findMarker(path, m)
-			if marker == "" {
-				continue
-			}
+		for _, marker := range marksOf(fsys, path, entries) {
 			file, ok, err := matchMarker(fsys, marker, path)
 			if err != nil || ok {
 				return file, err
@@ -277,26 +300,16 @@ func FolderCandidates(among []System, dir string) []ID {
 func FolderCandidatesIn(among []System, dir string, entries []fs.DirEntry) []ID {
 	ids := []ID{}
 	for _, s := range among {
-		if fsys, ok := s.(FolderSystem); ok && slices.ContainsFunc(fsys.Markers(), func(m string) bool {
-			return markerIn(dir, entries, m) != ""
-		}) {
+		if fsys, ok := s.(FolderSystem); ok && len(marksOf(fsys, dir, entries)) > 0 {
 			ids = append(ids, s.ID())
 		}
 	}
 	return ids
 }
 
-// findMarker returns the path of marker ("PS3_GAME/PARAM.SFO") inside dir, its names compared without case (a dump
-// copied from exFAT or NTFS may differ), or "" when dir does not hold it as a regular file.
-func findMarker(dir, marker string) string {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return ""
-	}
-	return markerIn(dir, entries, marker)
-}
-
-// markerIn is findMarker of dir, whose entries are listed already.
+// markerIn returns the path of marker ("PS3_GAME/PARAM.SFO") inside dir, whose entries are listed already, its names
+// compared without case (a dump copied from exFAT or NTFS may differ), or "" when dir does not hold it as a regular
+// file.
 func markerIn(dir string, entries []fs.DirEntry, marker string) string {
 	path := dir
 	for i, name := range strings.Split(marker, "/") {

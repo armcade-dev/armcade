@@ -11,19 +11,21 @@ import (
 var (
 	tags   = regexp.MustCompile(`\([^()]*\)|\[[^\[\]]*\]`) // (Europe) (En,Fr) [v1.2] [0100152000022000]
 	spaces = regexp.MustCompile(`\s+`)
+	// leadingID is the title ID 3DS dump sets put before the name: "0004000E00164800 Pokemon Sun (v2.4.0).cia".
+	leadingID = regexp.MustCompile(`^[0-9A-Fa-f]{16}\s+`)
 	// trailingArticle is an article No-Intro and Redump move behind a comma: "Legend of Zelda, The".
 	trailingArticle = regexp.MustCompile(
 		`^(.+), (The|A|An|La|Le|Les|L'|El|Los|Las|Il|Un|Une|Der|Die|Das|De|Het|Een)$`)
 )
 
 // Clean returns the title of a game file: the base name without extension, tags in parentheses or brackets
-// (region, languages, revision, disc, IDs) and underscores, as stores write it: No-Intro's and Redump's trailing
-// articles put back in front, and their " - ", which stands for a colon files cannot hold, made ": ". It falls back
-// to the bare name when nothing is left.
+// (region, languages, revision, disc, IDs), a title ID before the name and underscores, as stores write it:
+// No-Intro's and Redump's trailing articles put back in front, and their " - ", which stands for a colon files
+// cannot hold, made ": ". It falls back to the bare name when nothing is left.
 func Clean(path string) string {
 	base := filepath.Base(path)
 	name := strings.TrimSuffix(base, filepath.Ext(base))
-	title := tags.ReplaceAllString(name, " ")
+	title := tags.ReplaceAllString(leadingID.ReplaceAllString(name, ""), " ")
 	title = strings.ReplaceAll(title, "_", " ")
 	title = spaces.ReplaceAllString(title, " ")
 	title = strings.Trim(title, " -")

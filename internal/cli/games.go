@@ -478,7 +478,17 @@ func extras(env *Env, g games.Game, b emulators.Build) []string {
 		return found
 	}
 	opts := games.Options{Systems: env.systems(), Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC}}
-	for l := range games.List([]string{filepath.Dir(g.Path)}, opts) {
+	roots := []string{filepath.Dir(g.Path)}
+	if g.System == systems.PSPID { // DLC is told by its folder's marker: no image next to the game needs opening
+		var dlc []string
+		for l := range games.Candidates(roots, opts) {
+			if l.Skipped == nil {
+				dlc = append(dlc, l.Found.Path)
+			}
+		}
+		roots = dlc
+	}
+	for l := range games.List(roots, opts) {
 		if l.Skipped == nil && l.Found.Base == g.Identity {
 			found = append(found, l.Found.Path)
 		}

@@ -171,6 +171,8 @@ game (quit confirmations, first-run wizards, update checks) are written, by adap
 | `emulators files add` | Copies in the emulator's folders |
 | `run` (Eden, ARMSX2) | Their unattended keys, only when they differ |
 | `run` (ARMSX2, PPSSPP) | The RetroAchievements account, when the emulator lost it (it signs out after a refused login) |
+| `config set updates.dir`, `run` (PPSSPP) | Links on its memory stick to the DLC in `updates.dir`, only those missing or gone |
+| `config set updates.dir`, `run` (Azahar) | Links on its SD card to the updates and DLC in `updates.dir`, only those missing or gone |
 
 Known limitation: Armcade does not check whether the emulator is running. ARMSX2, Dolphin and Eden rewrite their
 config on exit, so a change made while the game is open can be lost.

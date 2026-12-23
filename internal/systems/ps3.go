@@ -76,12 +76,16 @@ func matchFolder(r io.ReaderAt, size int64, path string) (File, bool, error) {
 // ("Title\nSubtitle") are joined with spaces.
 func ps3Game(path string, sfo []byte) File {
 	values := paramSFO(sfo)
-	title := strings.Join(strings.Fields(titleMarks.Replace(values["TITLE"])), " ")
-	f := File{Path: path, System: PS3ID, Kind: KindGame, Title: title}
+	f := File{Path: path, System: PS3ID, Kind: KindGame, Title: sfoTitle(values)}
 	if id := values["TITLE_ID"]; ps3TitleID.MatchString(id) {
 		f.Identity = identity(PS3ID, id)
 	}
 	return f
+}
+
+// sfoTitle is a PARAM.SFO's TITLE on one line, without its marks.
+func sfoTitle(values map[string]string) string {
+	return strings.Join(strings.Fields(titleMarks.Replace(values["TITLE"])), " ")
 }
 
 // titleMarks removes the trademark, registered and copyright signs games put in their titles.

@@ -1,0 +1,29 @@
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$PSP/ULUS10418",
+  "progress": 0
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$PSP/ULUS10418",
+  "progress": 0.02
+}
+{
+  "type": "progress",
+  "step": "copy",
+  "item": "$PSP/ULUS10418",
+  "progress": 1
+}
+{
+  "ok": true,
+  "data": {
+    "path": "$PSP/updates/ULUS10418",
+    "kind": "dlc",
+    "base": "psp:ULUS10418",
+    "files": [
+      "$PSP/updates/ULUS10418"
+    ]
+  }
+}
