@@ -325,6 +325,18 @@ lists the folder only for a system with updates and DLC of their own (Switch fil
 installed titles) and an emulator that loads them (one with `updates.dir`: Eden, PPSSPP, Azahar). Any other game is
 read alone, with no extras: Banana Native reads a `.nup` and nothing else.
 
+`games show` gives `generated` for a game an emulator made files from, kept outside the game, which it can make
+again (Banana Native: the pack, the packer's work folder and its log), whichever build runs the game now; absent
+when there is nothing:
+
+```json
+"generated": {"size": 2271340544, "files": [
+  {"path": "/home/armada/Games/BananaNative/packs/0400F2C0115B6001", "size": 585105408},
+  {"path": "/home/armada/Games/BananaNative/packs/0400F2C0115B6001-work", "size": 1686235136}]}
+```
+
+A `size` is left out, and the total with it, when the files could not be counted within 500 ms.
+
 | Case | Result |
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
@@ -364,6 +376,13 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 - `remove` deletes the files, the game's path first (a folder game with its tree, only once recognised as a game: a
   folder that is none is `game_unknown`), and forgets its choice. A path already gone is only forgotten,
   so a caller can clean up after a game deleted by hand.
+- `remove --extras` also deletes the game's updates and DLC, the `extras` of `games show` (the result lists them
+  as `extras`), before the game. Without it they stay: they are the user's files, and nothing makes them again.
+- `remove` of a game deletes first what emulators made from it (`generated` in `games show`; the result lists the
+  paths as `generated`): gigabytes nothing would name once the game is gone. `--keep-generated` keeps them, for a
+  caller that knows another file of the same game is there: they go by the game's identity, not by its file. While
+  a game is being prepared for that emulator it fails with `prepare_busy`, and nothing is deleted. An update or a
+  DLC has none; a game deleted by hand leaves them behind.
 - The result says the `kind` copied, moved or removed, and an update's or DLC's `base`; `remove` of a path already
   gone has no `kind`.
 - `data.path` and `files` are real paths (`<destdir>` through a link is resolved), as `games list` gives them.

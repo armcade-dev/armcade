@@ -32,6 +32,16 @@ func (BananaNative) Prepared(home Home, game systems.File) string {
 	return pack
 }
 
+// GeneratedFiles are a NUP game's pack, the packer's work folder beside it, which the next prepare of the game
+// starts from, and the packer's log. A game without a title ID has none: its pack would be the folder of them all.
+func (BananaNative) GeneratedFiles(home Home, game systems.File) []string {
+	pack, id := bananaPack(home, game.Identity)
+	if id == "" || game.Format != systems.FormatNUP {
+		return nil
+	}
+	return []string{pack, pack + "-work", filepath.Join(bananaPacker(home), "prepare-"+strings.ToUpper(id)+".log")}
+}
+
 // bananaPacker is where the AppImage keeps its pack tools and the logs of its packer.
 func bananaPacker(home Home) string { return filepath.Join(home.Data, "banananative", "packer") }
 

@@ -237,6 +237,7 @@ func contractPrepare(t *testing.T, device bananaDevice, game, roms string, run f
 	run("games-prepare", prepare...)
 	run("games-show-nup-prepared", "games", "show", game)
 	run("games-list-long-nup-prepared", "games", "list", roms, "--long")
+	run("games-remove-nup-prepared", "games", "remove", game)
 }
 
 // golden checks out, what args printed, against testdata/contract/<name>.json, or rewrites it with -update.

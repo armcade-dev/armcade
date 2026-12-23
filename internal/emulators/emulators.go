@@ -25,6 +25,15 @@ type Emulator interface {
 	Command(r LaunchRequest) Command
 }
 
+// FileGenerator is an emulator that makes files of its own from a game and can make them again: a prepared game's
+// pack, with what its tool keeps to make the next one sooner. They are no part of the game, but go with it: games
+// show lists them, games remove deletes them.
+type FileGenerator interface {
+	// GeneratedFiles returns where the files and folders it makes from game are, there or not; none for a game it
+	// cannot tell apart from another (no identity) or does not read.
+	GeneratedFiles(home Home, game systems.File) []string
+}
+
 // Openable is an emulator whose own interface a controller can drive, so it is opened with no game (emulators
 // open): every one but Banana Native, whose launcher asks with dialogs no pad answers.
 type Openable interface {

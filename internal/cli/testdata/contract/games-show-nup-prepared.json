@@ -22,6 +22,19 @@
     ],
     "extras": [],
     "problems": [],
-    "settings": []
+    "settings": [],
+    "generated": {
+      "size": 136,
+      "files": [
+        {
+          "path": "$HOME/data/banananative/packer/prepare-040074A01BF12000.log",
+          "size": 91
+        },
+        {
+          "path": "$HOME/home/Games/BananaNative/packs/040074A01BF12000",
+          "size": 45
+        }
+      ]
+    }
   }
 }

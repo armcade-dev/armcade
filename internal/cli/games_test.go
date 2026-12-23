@@ -830,3 +830,35 @@ func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
+
+// A game's updates and DLC are the user's files: they stay unless asked for, and then only the game's own go.
+func TestGamesRemoveTakesAGamesExtrasOnlyWhenAsked(t *testing.T) {
+	dirs := testDirs(t)
+	roms := gameDir(t)
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
+	update := filepath.Join(roms, "MK8 Update.nsp")
+	other := filepath.Join(roms, "Another game's update.nsp")
+	write(t, update, string(systemstest.SwitchGame("0100152000022800")))
+	write(t, other, string(systemstest.SwitchGame("010015100B514800")))
+	copyOf := filepath.Join(t.TempDir(), "kept")
+	runIn(t, dirs, "games", "copy", mk8, copyOf)
+	kept := filepath.Join(copyOf, filepath.Base(mk8))
+	if r := runIn(t, dirs, "--json", "games", "remove", kept); r.code != ExitOK || there(kept) || !there(update) {
+		t.Fatalf("without --extras: got %s, want the game alone removed", r.stdout)
+	}
+	r := runIn(t, dirs, "--json", "games", "remove", mk8, "--extras")
+	var out gameRemoveOutput
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if r.code != ExitOK || !slices.Equal(out.Extras, []string{update}) || there(mk8) || there(update) {
+		t.Errorf("got %s, want the game and its update removed", r.stdout)
+	}
+	if !there(other) {
+		t.Error("another game's update is gone")
+	}
+	// An update is removed alone, whatever is asked.
+	if r := runIn(t, dirs, "--json", "games", "remove", other, "--extras"); r.code != ExitOK || there(other) {
+		t.Errorf("an update: got %s", r.stdout)
+	}
+}

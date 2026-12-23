@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
 )
 
 // described is a bananaFixture with a game named as the AppImage wants and a host for it in the build.
@@ -374,5 +375,25 @@ func TestAPreparationDescribedAfterAnEarlierSetupDoesNotReadItsLog(t *testing.T)
 	err := f.result(PrepareOutcome{Exit: errExit, Printed: true, Stderr: "tar: Unexpected EOF in archive\n"})
 	if err == nil || err.Code != errs.CodePrepareFailed {
 		t.Errorf("got %+v, want prepare_failed", err)
+	}
+}
+
+// A game without a title ID would have the folder of every pack as its own: it has no generated files at all.
+func TestBananaNativeGeneratedFilesAreOneGamesOnly(t *testing.T) {
+	f := described(t)
+	got := BananaNative{}.GeneratedFiles(f.home, f.game)
+	pack := filepath.Join(f.home.User, "Games", "BananaNative", "packs", wonderID)
+	want := []string{pack, pack + "-work", f.packer("prepare-" + wonderID + ".log")}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	unidentified := f.game
+	unidentified.Identity = ""
+	other := f.game
+	other.Format = systems.FormatNSP
+	for _, game := range []systems.File{unidentified, other} {
+		if got := (BananaNative{}).GeneratedFiles(f.home, game); got != nil {
+			t.Errorf("%+v: got %v, want none", game, got)
+		}
 	}
 }

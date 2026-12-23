@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -28,6 +29,10 @@ type gameRemoveOutput struct {
 	Path string       `json:"path"`
 	Kind systems.Kind `json:"kind,omitempty"`
 	Base string       `json:"base,omitempty"`
+	// Generated are the files emulators had made from the game, deleted with it.
+	Generated []string `json:"generated,omitempty"`
+	// Extras are the game's updates and DLC deleted with it, when asked.
+	Extras []string `json:"extras,omitempty"`
 }
 
 func (o gameRemoveOutput) String() string { return "removed " + o.Path }
@@ -112,11 +117,12 @@ func transferGame(cmd *cobra.Command, env *Env, path, destdir string, move bool)
 }
 
 func newGamesRemoveCmd(env *Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "remove <path>",
+	var keepGenerated, withExtras bool
+	cmd := &cobra.Command{
+		Use:   "remove <path> [--extras] [--keep-generated]",
 		Short: "Delete a game's files and forget the emulator chosen for it; a game already gone is only forgotten",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := paths.Resolve(args[0])
 			if err != nil {
 				return err
@@ -143,6 +149,23 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err := games.CheckWhole(g, env.systems()); err != nil {
 				return err
 			}
+			out := gameRemoveOutput{Path: game.Path, Kind: game.Kind, Base: game.Base}
+			// What emulators made from the game goes first: stopped between the two, the game is still there, only
+			// to be prepared again, and not gone with gigabytes of it left that nothing names any more.
+			if !keepGenerated {
+				builds, err := env.builds(cmd.Context())
+				if err != nil {
+					return err
+				}
+				if out.Generated, err = removeGenerated(env, generators(env, builds, game)); err != nil {
+					return err
+				}
+			}
+			if withExtras && game.Kind == systems.KindGame {
+				if out.Extras, err = removeExtras(cmd.Context(), env, g); err != nil {
+					return err
+				}
+			}
 			if err := games.Remove(g); err != nil {
 				return err
 			}
@@ -153,9 +176,48 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 			if err := tidySets(env, game); err != nil { // last: the game is gone whatever becomes of a playlist
 				return err
 			}
-			return env.Print(gameRemoveOutput{game.Path, game.Kind, game.Base})
+			return env.Print(out)
 		},
 	}
+	cmd.Flags().BoolVar(&withExtras, "extras", false,
+		"delete the game's updates and DLC too: the extras games show lists")
+	cmd.Flags().BoolVar(&keepGenerated, "keep-generated", false,
+		"keep the files emulators made from the game: another file of the same game uses them")
+	return cmd
+}
+
+// removeExtras deletes the updates and DLC of g, the ones games show lists as its extras, and returns their paths.
+// They go before the game: stopped half way, the game is still there to ask again.
+func removeExtras(ctx context.Context, env *Env, g games.Game) ([]string, error) {
+	builds, err := env.builds(ctx)
+	if err != nil {
+		return nil, err
+	}
+	chosen, err := env.choices(builds)
+	if err != nil {
+		return nil, err
+	}
+	pick, ok, err := chosen.Pick(g.File)
+	if err != nil || !ok {
+		return nil, err
+	}
+	var removed []string
+	for _, path := range extras(env, g, pick.Build) {
+		extra, err := systems.Resolve(env.systems(), path)
+		if err != nil {
+			return removed, err
+		}
+		x := games.Of(extra, env.systems())
+		if err := games.CheckWhole(x, env.systems()); err != nil {
+			return removed, err
+		}
+		if err := games.Remove(x); err != nil {
+			return removed, err
+		}
+		forgetHashes(env, x)
+		removed = append(removed, path)
+	}
+	return removed, nil
 }
 
 func printForgotten(env *Env, err error, out gameRemoveOutput) error {
