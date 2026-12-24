@@ -60,7 +60,7 @@ func TestBananaNativeDescribesItsPreparation(t *testing.T) {
 		t.Errorf("env %q, want %q", p.Env, wantEnv)
 	}
 	pack := f.packDir()
-	if want := (PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}); p.PrepareFiles != want {
+	if want := (PrepareFiles{Final: pack, Stages: filepath.Join(filepath.Dir(pack), "."+wonderID+"-prepare-")}); p.PrepareFiles != want {
 		t.Errorf("files %+v, want %+v", p.PrepareFiles, want)
 	}
 	if p.Log != f.packer("prepare-"+wonderID+".log") || p.Logged != PrepareStepCode || p.Unlogged != PrepareStepTools {
@@ -386,6 +386,14 @@ func TestBananaNativeGeneratedFilesAreOneGamesOnly(t *testing.T) {
 	want := []string{pack, pack + "-work", f.packer("prepare-" + wonderID + ".log")}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+	// what a prepare that was killed left is the game's too, not another's
+	stage := filepath.Join(filepath.Dir(pack), "."+wonderID+"-prepare-x1y2z3")
+	for _, dir := range []string{stage, filepath.Join(filepath.Dir(pack), ".0100000000010000-prepare-x1y2z3")} {
+		f.write(filepath.Join(dir, "lock"), "", 0o600)
+	}
+	if got := (BananaNative{}).GeneratedFiles(f.home, f.game); !slices.Equal(got, slices.Concat(want, []string{stage})) {
+		t.Errorf("got %v, want the stage too", got)
 	}
 	unidentified := f.game
 	unidentified.Identity = ""

@@ -112,6 +112,22 @@ func (p *preparing) packDir() string {
 	return filepath.Join(p.home.User, "Games", "BananaNative", "packs", wonderID)
 }
 
+// files are the ones the game's preparation makes.
+func (p *preparing) files() emulators.PrepareFiles {
+	return emulators.PrepareFiles{Final: p.packDir(),
+		Stages: filepath.Join(filepath.Dir(p.packDir()), "."+wonderID+"-prepare-")}
+}
+
+// stage is a stage of the launcher's, made with its lock file as the launcher leaves it.
+func (p *preparing) stage() string {
+	p.t.Helper()
+	dir := p.files().Stages + "a1b2c3"
+	if _, err := os.Stat(dir); err != nil {
+		p.write(filepath.Join(dir, "lock"), "", 0o600)
+	}
+	return dir
+}
+
 func (p *preparing) logFile() string {
 	return filepath.Join(p.home.Data, "banananative", "packer", "prepare-"+wonderID+".log")
 }
@@ -138,8 +154,8 @@ func (p *preparing) wantNothingLeft() {
 	if active, err := p.executor.Active(p.group.Name); err != nil || active {
 		p.t.Errorf("the group still runs: %v, %v", active, err)
 	}
-	if _, err := os.Stat(p.packDir() + ".new"); err == nil {
-		p.t.Errorf("%s.new is still there", p.packDir())
+	if left, _ := filepath.Glob(p.files().Stages + "*"); len(left) != 0 {
+		p.t.Errorf("%v still there", left)
 	}
 }
 
@@ -191,7 +207,7 @@ const (
 	packBody = emulatorstest.BananaPacked
 	// packing is a launcher's packer at work, as far as its log tells: it writes a pack and stays. The real one
 	// runs in a session of its own (TestACancelledPrepareStopsWhatLeftTheLaunchersSession).
-	packing = `(mkdir -p "$OUT.new"; echo 'progress 1 10 translate' > "$LOGF"; read _ < "$HOME/never") &
+	packing = emulatorstest.BananaStage + `(echo 'progress 1 10 translate' > "$LOGF"; read _ < "$HOME/never") &
 `
 )
 
@@ -278,8 +294,7 @@ func TestAnEarlierLogIsNotThisRunsProgress(t *testing.T) {
 }
 
 func TestAFailedPrepareSaysWhereItsLogIsAndItsLastLines(t *testing.T) {
-	p := newPreparing(t, `mkdir -p "$OUT.new"
-printf 'stage: reading the game\nprogress 1 4 translate\nTraceback\nbad module main\n' > "$LOGF"
+	p := newPreparing(t, emulatorstest.BananaStage+`printf 'stage: reading the game\nprogress 1 4 translate\nTraceback\nbad module main\n' > "$LOGF"
 echo "Preparing failed." >&2
 exit 1
 `)
@@ -387,7 +402,7 @@ func TestACancelledPrepareLeavesNothingRunningOrHalfMade(t *testing.T) {
 // The launcher moves the pack there was aside, then the new one in: stopped between the two, the game would be
 // left with none.
 func TestAPrepareStoppedWhileItReplacesThePackKeepsTheOneThereWas(t *testing.T) {
-	p := newPreparing(t, `mkdir -p "$OUT.new"; mv "$OUT" "$OUT.old"
+	p := newPreparing(t, emulatorstest.BananaStage+`mv "$OUT" "$ST/old"
 echo 'progress 10 10 translate' > "$LOGF"
 read _ < "$HOME/never"
 `)
@@ -397,9 +412,6 @@ read _ < "$HOME/never"
 	p.wantNothingLeft()
 	if data, _ := os.ReadFile(filepath.Join(p.packDir(), "pack.tsv")); !strings.Contains(string(data), "the pack there was") {
 		t.Errorf("the game's previous pack is gone: %q", data)
-	}
-	if _, err := os.Stat(p.packDir() + ".old"); err == nil {
-		t.Errorf("%s.old is still there", p.packDir())
 	}
 }
 
@@ -447,9 +459,9 @@ func TestWhatADeadArmcadeLeftIsReclaimed(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = orphan.Wait() })
 	pack := p.packDir()
-	left := emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}
-	p.write(filepath.Join(left.Output, "shaders.bin"), "half", 0o600)
-	p.write(filepath.Join(left.Aside, "pack.tsv"), "the pack there was\n", 0o600)
+	left := p.files()
+	p.write(filepath.Join(p.stage(), "pack", "shaders.bin"), "half", 0o600)
+	p.write(filepath.Join(p.stage(), "old", "pack.tsv"), "the pack there was\n", 0o600)
 	if err := p.executor.Reclaim(p.group.Name, left, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +479,7 @@ func TestReclaimingLeavesAFinishedPackAlone(t *testing.T) {
 	p := newPreparing(t, packBody)
 	pack := p.packDir()
 	p.write(filepath.Join(pack, "pack.tsv"), "the new pack\n", 0o600)
-	if err := p.executor.Reclaim(p.group.Name, emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}, nil); err != nil {
+	if err := p.executor.Reclaim(p.group.Name, p.files(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.executor.Reclaim(p.group.Name, emulators.PrepareFiles{}, nil); err != nil {
@@ -482,7 +494,7 @@ func TestReclaimingLeavesAFinishedPackAlone(t *testing.T) {
 // where stopping the launcher's process group reaches neither: a real group holds them all. The rewriter says it
 // runs before the packer's log tells the step the test cancels at.
 func TestACancelledPrepareStopsWhatLeftTheLaunchersSession(t *testing.T) {
-	p := newPreparing(t, `setsid sh -c "mkdir -p '$OUT.new'; setsid sh -c 'echo \$\$ > \"$HOME/rewriter.pid\"; read _ < \"$HOME/never\"' & while [ ! -s '$HOME/rewriter.pid' ]; do :; done; echo 'progress 1 10 translate' > '$LOGF'; read _ < '$HOME/never'" "$f" &
+	p := newPreparing(t, `setsid sh -c "mkdir -p '$ST/pack'; : > '$ST/lock'; setsid sh -c 'echo \$\$ > \"$HOME/rewriter.pid\"; read _ < \"$HOME/never\"' & while [ ! -s '$HOME/rewriter.pid' ]; do :; done; echo 'progress 1 10 translate' > '$LOGF'; read _ < '$HOME/never'" "$f" &
 wait
 `)
 	p.group = proctest.Group(t)
@@ -502,9 +514,8 @@ wait
 // Where no group can be asked about, what a dead armcade left may still run: nothing of it is removed.
 func TestNothingIsTidiedUnderWhatMayStillRun(t *testing.T) {
 	p := newPreparing(t, packBody)
-	pack := p.packDir()
-	left := emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}
-	p.write(filepath.Join(left.Output, "shaders.bin"), "half", 0o600)
+	left := p.files()
+	p.write(filepath.Join(p.stage(), "pack", "shaders.bin"), "half", 0o600)
 	p.executor.Active = func(string) (bool, error) { return false, proc.ErrUnavailable }
 	if err := p.executor.Reclaim(p.group.Name, left, nil); !errors.Is(err, proc.ErrUnavailable) {
 		t.Errorf("got %v, want proc.ErrUnavailable", err)
@@ -514,7 +525,7 @@ func TestNothingIsTidiedUnderWhatMayStillRun(t *testing.T) {
 	if err := p.executor.Reclaim(p.group.Name, left, nil); err == nil {
 		t.Error("a group that does not stop: got no error")
 	}
-	if _, err := os.Stat(filepath.Join(left.Output, "shaders.bin")); err != nil {
+	if _, err := os.Stat(filepath.Join(p.stage(), "pack", "shaders.bin")); err != nil {
 		t.Errorf("what was being written is gone: %v", err)
 	}
 }
@@ -555,11 +566,11 @@ func TestAPrepareRefusedBesideAnotherPackerLeavesItsWorkAlone(t *testing.T) {
 	p := newPreparing(t, `echo "A game is already being prepared." >&2
 exit 1
 `)
-	p.write(filepath.Join(p.packDir()+".new", "shaders.bin"), "the other packer's", 0o600)
+	p.write(filepath.Join(p.stage(), "pack", "shaders.bin"), "the other packer's", 0o600)
 	p.write(p.logFile(), "progress 1 4 translate\n", 0o600)
 	err := p.prepare(t.Context(), nil)
 	p.wantCode(err, errs.CodePrepareBusy, true)
-	if _, err := os.Stat(filepath.Join(p.packDir()+".new", "shaders.bin")); err != nil {
+	if _, err := os.Stat(filepath.Join(p.stage(), "pack", "shaders.bin")); err != nil {
 		t.Errorf("the other packer's output is gone: %v", err)
 	}
 	if data, _ := os.ReadFile(p.logFile()); string(data) != "progress 1 4 translate\n" {
@@ -577,10 +588,10 @@ func TestNothingIsPreparedBesideAPackerArmcadeDidNotStart(t *testing.T) {
 	p.executor.Commands = func(match func([]string) bool) bool {
 		return match([]string{"python3", "/tmp/.mount_x/usr/share/banananative/src/scripts/pack_android.py", "a.nup"})
 	}
-	p.write(filepath.Join(p.packDir()+".new", "shaders.bin"), "the other packer's", 0o600)
+	p.write(filepath.Join(p.stage(), "pack", "shaders.bin"), "the other packer's", 0o600)
 	p.write(p.logFile(), "progress 1 4 translate\n", 0o600)
 	p.wantCode(p.prepare(t.Context(), nil), errs.CodePrepareBusy, false)
-	if _, err := os.Stat(filepath.Join(p.packDir()+".new", "shaders.bin")); err != nil {
+	if _, err := os.Stat(filepath.Join(p.stage(), "pack", "shaders.bin")); err != nil {
 		t.Errorf("the other packer's output is gone: %v", err)
 	}
 	if len(p.steps) != 0 {
@@ -596,9 +607,9 @@ read _ < "$HOME/never"
 	p.fifo("never")
 	asked := 0
 	p.executor.Commands = func(func([]string) bool) bool { asked++; return asked > 1 }
-	p.write(filepath.Join(p.packDir()+".new", "shaders.bin"), "the other packer's", 0o600)
+	p.write(filepath.Join(p.stage(), "pack", "shaders.bin"), "the other packer's", 0o600)
 	p.wantCode(p.cancelAt(emulators.PrepareStepTools), errs.CodeCancelled, true)
-	if _, err := os.Stat(filepath.Join(p.packDir()+".new", "shaders.bin")); err != nil {
+	if _, err := os.Stat(filepath.Join(p.stage(), "pack", "shaders.bin")); err != nil {
 		t.Errorf("the other packer's output is gone: %v", err)
 	}
 }
@@ -633,9 +644,8 @@ wait $! # a shell runs a trap while it waits for a program, not while it opens a
 // What a dead armcade noted may since be the files of a packer started outside armcade: they are its own.
 func TestNothingIsTidiedUnderAPackerArmcadeDidNotStart(t *testing.T) {
 	p := newPreparing(t, packBody)
-	pack := p.packDir()
-	left := emulators.PrepareFiles{Output: pack + ".new", Final: pack, Aside: pack + ".old"}
-	p.write(filepath.Join(left.Output, "shaders.bin"), "the other packer's", 0o600)
+	left := p.files()
+	p.write(filepath.Join(p.stage(), "pack", "shaders.bin"), "the other packer's", 0o600)
 	packing := true
 	p.executor.Commands = func(match func([]string) bool) bool {
 		return packing && match([]string{"python3", "/x/scripts/pack_android.py"})
@@ -644,14 +654,14 @@ func TestNothingIsTidiedUnderAPackerArmcadeDidNotStart(t *testing.T) {
 	if err := p.executor.Reclaim(p.group.Name, left, rival); errs.CodeOf(err) != errs.CodePrepareBusy {
 		t.Errorf("got %v, want prepare_busy", err)
 	}
-	if _, err := os.Stat(filepath.Join(left.Output, "shaders.bin")); err != nil {
+	if _, err := os.Stat(filepath.Join(p.stage(), "pack", "shaders.bin")); err != nil {
 		t.Fatalf("the other packer's output is gone: %v", err)
 	}
 	packing = false
 	if err := p.executor.Reclaim(p.group.Name, left, rival); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(left.Output); err == nil {
+	if _, err := os.Stat(p.files().Stages + "a1b2c3"); err == nil {
 		t.Error("with no packer left, what was half made is still there")
 	}
 }
@@ -662,7 +672,7 @@ func TestAToolStoppedBeforeItsWorkIsDoneWasCancelled(t *testing.T) {
 	signal.Notify(taken, syscall.SIGTERM)
 	defer signal.Stop(taken)
 	p := newPreparing(t, `trap 'exec 3>"$HOME/gone"; exit 0' TERM
-mkdir -p "$OUT.new"
+mkdir -p "$ST/pack"; : > "$ST/lock"
 echo "Downloading the source..."
 read _ < "$HOME/never" &
 wait $!
@@ -680,5 +690,101 @@ wait $!
 func TestTheExecutorOfThisProcessLooksForRivals(t *testing.T) {
 	if NewExecutor(nil).Commands == nil {
 		t.Error("no way to find a packer started outside armcade")
+	}
+}
+
+// The launcher finishes a swap cut short after the new pack went in (it has yet to take the user's own files out of
+// the old one), at the game's next prepare: the old pack is not armcade's to delete.
+func TestAnOldPackThatWasReplacedIsLeftToTheLauncher(t *testing.T) {
+	p := newPreparing(t, packBody)
+	p.write(filepath.Join(p.packDir(), "pack.tsv"), "the new pack\n", 0o600)
+	mine := filepath.Join(p.stage(), "old", "mine.txt")
+	p.write(mine, "the user's", 0o600)
+	Tidy(p.files())
+	if _, err := os.Stat(mine); err != nil {
+		t.Errorf("the old pack is gone: %v", err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(p.packDir(), "pack.tsv")); string(data) != "the new pack\n" {
+		t.Errorf("the new pack is now %q", data)
+	}
+}
+
+// What the old pack leaves once nothing in it is needed is deleted.
+func TestAFinishedStageIsRemoved(t *testing.T) {
+	p := newPreparing(t, packBody)
+	p.write(filepath.Join(p.packDir(), "pack.tsv"), "the new pack\n", 0o600)
+	p.write(filepath.Join(p.stage(), "done", "pack.tsv"), "the old pack\n", 0o600)
+	Tidy(p.files())
+	p.wantNothingLeft()
+}
+
+// A prepare holds its stage's lock for as long as it runs, before its packer starts and after it ended too.
+func TestAStageInUseIsLeftAlone(t *testing.T) {
+	p := newPreparing(t, packBody)
+	half := filepath.Join(p.stage(), "pack", "shaders.bin")
+	p.write(half, "half", 0o600)
+	lock, err := os.Open(filepath.Join(p.stage(), "lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Close() }()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	Tidy(p.files())
+	if _, err := os.Stat(half); err != nil {
+		t.Errorf("a stage in use was touched: %v", err)
+	}
+}
+
+// A disk mounted in the old pack went into the stage with it: removing the stage would delete what is on the disk.
+// Mounting takes a namespace of its own, so the test runs itself again in one.
+func TestAStageWithADiskMountedInItIsLeftAlone(t *testing.T) {
+	const inside = "ARMCADE_TEST_IN_NAMESPACE"
+	if os.Getenv(inside) == "" {
+		if out, err := exec.Command("unshare", "-rm", "true").CombinedOutput(); err != nil {
+			t.Skipf("no namespace to mount in: %v %s", err, out)
+		}
+		again := exec.Command("unshare", "-rm", os.Args[0], "-test.run", "^"+t.Name()+"$")
+		again.Env = append(os.Environ(), inside+"=1")
+		if out, err := again.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return
+	}
+	p := newPreparing(t, packBody)
+	p.write(filepath.Join(p.packDir(), "pack.tsv"), "the new pack\n", 0o600)
+	disk := filepath.Join(p.stage(), "done", "my disk") // a space, which mountinfo escapes
+	if err := os.MkdirAll(disk, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("mount", "-t", "tmpfs", "none", disk).CombinedOutput(); err != nil {
+		t.Fatalf("mount: %v %s", err, out)
+	}
+	defer func() { _ = exec.Command("umount", disk).Run() }()
+	p.write(filepath.Join(disk, "save.bin"), "the user's", 0o600)
+	link := filepath.Join(t.TempDir(), "packs") // as /home is of /var/home: mounts are told by their real path
+	if err := os.Symlink(filepath.Dir(p.packDir()), link); err != nil {
+		t.Fatal(err)
+	}
+	Tidy(emulators.PrepareFiles{Final: filepath.Join(link, wonderID),
+		Stages: filepath.Join(link, "."+wonderID+"-prepare-")})
+	if _, err := os.Stat(filepath.Join(disk, "save.bin")); err != nil {
+		t.Errorf("what was on the disk is gone: %v", err)
+	}
+}
+
+// Only a folder that holds what a stage does is one: anything else of that name is the user's.
+func TestAFolderThatIsNoStageIsLeftAlone(t *testing.T) {
+	p := newPreparing(t, packBody)
+	other := filepath.Join(p.stage(), "notes.txt")
+	p.write(other, "the user's", 0o600)
+	unlocked := filepath.Join(p.files().Stages+"d4e5f6", "pack", "shaders.bin") // no lock: no telling whether it is in use
+	p.write(unlocked, "half", 0o600)
+	Tidy(p.files())
+	for _, path := range []string{other, unlocked} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("removed: %v", err)
+		}
 	}
 }

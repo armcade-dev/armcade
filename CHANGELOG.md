@@ -30,7 +30,7 @@ All notable changes to this project are documented in this file. The format is b
   drives. Banana Native's does not: opening it fails with `open_unsupported`.
 - `games remove --extras` also deletes the game's updates and DLC, listed in its result as `extras`.
 - `games show`: `generated`, the files an emulator made from the game and keeps outside it, with their sizes
-  (Banana Native: a prepared game's pack, the packer's work folder and its log).
+  (Banana Native: a prepared game's pack, the packer's work folder and its log, and what a killed prepare left).
 - PSP DLC, as Switch updates and DLC: a DLC folder as on the memory stick (`<ID>/PARAM.PBP`) is listed by
   `games list` as `dlc` with its game's `base`, under the game's `extras` in `games show`, and copied whole by
   `games copy`. PPSSPP takes `updates.dir` and, as it reads DLC from its memory stick only, links each DLC folder

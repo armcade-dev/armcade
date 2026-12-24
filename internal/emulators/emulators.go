@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,7 +104,7 @@ type Preparation struct {
 	Logged   PrepareStep // the step it is at when its log starts
 	Unlogged PrepareStep // the step it is at when it prints before its log starts ("" for none)
 	PrepareFiles
-	Room int64  // bytes needed free where Output goes
+	Room int64  // bytes needed free where Final goes
 	Home string // the user's folder, which disk_low names
 	// Conflicts tells a running executable the tool cannot run beside (game_running); nil for none.
 	Conflicts func(exe string) bool
@@ -118,11 +119,29 @@ type Preparation struct {
 
 // PrepareFiles is what a preparation's tool writes and how it puts it in place: what is needed to tidy up after one
 // that stopped half way, even by another armcade later.
+//
+// The tool makes the new pack in a folder of its own beside Final, a stage: `lock`, which it holds locked (flock)
+// for as long as it runs; `pack`, the new one; `old`, the Final there was, from when it makes room until everything
+// in it that is not the tool's is in the new one; `done`, the same after that.
 type PrepareFiles struct {
-	Output string `json:"output"` // what it writes, removed when it stops or fails (<pack>.new)
-	Final  string `json:"final"`  // where it moves Output once done (<pack>)
-	// Aside is where it keeps the Final there was while it moves Output in (<pack>.old): put back when Final is gone.
-	Aside string `json:"aside"`
+	Final  string `json:"final"`  // the pack
+	Stages string `json:"stages"` // what the paths of its stages start with (<packs>/.<title ID>-prepare-)
+}
+
+// StageDirs returns the stages that are there.
+func (f PrepareFiles) StageDirs() []string {
+	if f.Stages == "" {
+		return nil
+	}
+	dir, name := filepath.Split(f.Stages)
+	entries, _ := os.ReadDir(dir) // no folder: no stages
+	var found []string
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), name) {
+			found = append(found, filepath.Join(dir, e.Name()))
+		}
+	}
+	return found
 }
 
 // PrepareOutcome is how a preparation's tool ended.

@@ -203,12 +203,12 @@ func TestGamesPrepareEndsWhatAKilledArmcadeLeft(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = d.env.Executor.Stop(group) })
 	other := filepath.Join(d.env.Dirs.Home, "Games", "BananaNative", "packs", "0100000000010000")
-	write(t, filepath.Join(other+".new", "shaders.bin"), "half")
+	stage := halfMade(t, other)
 	lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lock.note(emulators.PrepareFiles{Output: other + ".new", Final: other, Aside: other + ".old"}); err != nil {
+	if err := lock.note(preparedInto(other)); err != nil {
 		t.Fatal(err)
 	}
 	lock.Unlock() // as the kernel does for a process that ends
@@ -220,8 +220,8 @@ func TestGamesPrepareEndsWhatAKilledArmcadeLeft(t *testing.T) {
 		t.Fatalf("the group still runs: %v, %v", active, err)
 	}
 	_ = orphan.Wait()
-	if _, err := os.Stat(other + ".new"); err == nil {
-		t.Errorf("%s.new is still there", other)
+	if _, err := os.Stat(stage); err == nil {
+		t.Errorf("%s is still there", stage)
 	}
 	lock, err = lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
 	if err != nil {
@@ -263,12 +263,12 @@ func TestRunEndsWhatAKilledArmcadeLeftPreparing(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = d.env.Executor.Stop(group) })
 	other := filepath.Join(d.env.Dirs.Home, "Games", "BananaNative", "packs", "0100000000010000")
-	write(t, filepath.Join(other+".new", "shaders.bin"), "half")
+	stage := halfMade(t, other)
 	lock, err := lockPrepare(d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lock.note(emulators.PrepareFiles{Output: other + ".new", Final: other, Aside: other + ".old"}); err != nil {
+	if err := lock.note(preparedInto(other)); err != nil {
 		t.Fatal(err)
 	}
 	lock.Unlock() // as the kernel does for a process that ends
@@ -281,8 +281,8 @@ func TestRunEndsWhatAKilledArmcadeLeftPreparing(t *testing.T) {
 		t.Fatalf("the group still runs: %v, %v", active, err)
 	}
 	_ = orphan.Wait()
-	if _, err := os.Stat(other + ".new"); err == nil {
-		t.Errorf("%s.new is still there", other)
+	if _, err := os.Stat(stage); err == nil {
+		t.Errorf("%s is still there", stage)
 	}
 }
 
@@ -304,7 +304,7 @@ func TestAPrepareThatCouldNotBeStoppedStaysNoted(t *testing.T) {
 		defer lock.Unlock()
 		return lock.leftover()
 	}
-	if noted().Output == "" {
+	if noted().Final == "" {
 		t.Error("nothing is noted of a prepare that may still run")
 	}
 	// Nor is a game started beside it, or another prepared, while it cannot be stopped.
@@ -315,7 +315,7 @@ func TestAPrepareThatCouldNotBeStoppedStaysNoted(t *testing.T) {
 			t.Errorf("%v: got %s, want exec_failed", args, r.stdout)
 		}
 	}
-	if noted().Output == "" {
+	if noted().Final == "" {
 		t.Error("the note is gone though nothing was stopped")
 	}
 }
@@ -468,20 +468,34 @@ func startHost(t *testing.T, app string) {
 	})
 }
 
+// preparedInto are the files of a prepare of the game whose pack is pack.
+func preparedInto(pack string) emulators.PrepareFiles {
+	return emulators.PrepareFiles{Final: pack,
+		Stages: filepath.Join(filepath.Dir(pack), "."+filepath.Base(pack)+"-prepare-")}
+}
+
+// halfMade makes the stage a killed prepare of the game whose pack is pack leaves, with a pack half made in it.
+func halfMade(t *testing.T, pack string) string {
+	t.Helper()
+	stage := preparedInto(pack).Stages + "x1y2z3"
+	write(t, filepath.Join(stage, "lock"), "")
+	write(t, filepath.Join(stage, "pack", "shaders.bin"), "half")
+	return stage
+}
+
 // noted leaves the lock's file as an armcade that died preparing another game would: its files noted, and one of
 // them half made. It returns that file and the lock's path.
 func (d bananaDevice) noted(t *testing.T) (half, lockPath string) {
 	t.Helper()
 	other := filepath.Join(d.env.Dirs.Home, "Games", "BananaNative", "packs", "0100000000010000")
-	half = filepath.Join(other+".new", "shaders.bin")
-	write(t, half, "half")
+	half = filepath.Join(halfMade(t, other), "pack", "shaders.bin")
 	lockPath = d.env.prepareLock(emulators.Build{Emulator: emulators.BananaNative{}})
 	lock, err := lockPrepare(lockPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer lock.Unlock()
-	if err := lock.note(emulators.PrepareFiles{Output: other + ".new", Final: other, Aside: other + ".old"}); err != nil {
+	if err := lock.note(preparedInto(other)); err != nil {
 		t.Fatal(err)
 	}
 	return half, lockPath

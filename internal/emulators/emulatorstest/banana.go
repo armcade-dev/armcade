@@ -10,13 +10,19 @@ const bananaLauncher = `#!/bin/sh
 f=$2
 i=$(basename "$f" | sed -n 's/.*\[\([0-9A-Fa-f]\{16\}\)\].*/\1/p')
 PE="$XDG_DATA_HOME/banananative/packer"; OUT="$HOME/Games/BananaNative/packs/$i"; LOGF="$PE/prepare-$i.log"
+ST="$(dirname "$OUT")/.$i-prepare-x1y2z3"
 mkdir -p "$PE" "$(dirname "$OUT")"
 : > "$HOME/started"
 `
 
 // BananaLauncher returns a shell script standing in for Banana Native's AppRun asked to --prepare a game: body runs
-// with f (the game file), i (its title ID), PE (the packer's folder), OUT (the pack's) and LOGF (the packer's log).
+// with f (the game file), i (its title ID), PE (the packer's folder), OUT (the pack's), LOGF (the packer's log) and
+// ST (the stage the new pack is made in, which the body makes: BananaStage).
 func BananaLauncher(body string) string { return bananaLauncher + body }
+
+// BananaStage is a BananaLauncher body that makes the stage, with a new pack half made in it.
+const BananaStage = `mkdir -p "$ST/pack"; : > "$ST/lock"
+`
 
 // BananaPacked is a BananaLauncher body that writes the pack, as the launcher does when its packer ended well.
 const BananaPacked = `mkdir -p "$OUT"; printf 'format\t1\ntitle_id\t%s\nname\tGame\n' "$i" > "$OUT/pack.tsv"

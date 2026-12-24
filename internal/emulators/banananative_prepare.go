@@ -33,13 +33,21 @@ func (BananaNative) Prepared(home Home, game systems.File) string {
 }
 
 // GeneratedFiles are a NUP game's pack, the packer's work folder beside it, which the next prepare of the game
-// starts from, and the packer's log. A game without a title ID has none: its pack would be the folder of them all.
+// starts from, the packer's log and the stages killed prepares left. A game without a title ID has none: its pack would be the folder of them all.
 func (BananaNative) GeneratedFiles(home Home, game systems.File) []string {
 	pack, id := bananaPack(home, game.Identity)
 	if id == "" || game.Format != systems.FormatNUP {
 		return nil
 	}
-	return []string{pack, pack + "-work", filepath.Join(bananaPacker(home), "prepare-"+strings.ToUpper(id)+".log")}
+	stages := PrepareFiles{Final: pack, Stages: bananaStages(pack)}.StageDirs()
+	return append([]string{pack, pack + "-work",
+		filepath.Join(bananaPacker(home), "prepare-"+strings.ToUpper(id)+".log")}, stages...)
+}
+
+// bananaStages is what the paths of the stages of pack start with: the folders the launcher makes a new one in
+// (linux/appimage/pack_swap.py), which one that is killed leaves behind.
+func bananaStages(pack string) string {
+	return filepath.Join(filepath.Dir(pack), "."+filepath.Base(pack)+"-prepare-")
 }
 
 // bananaPacker is where the AppImage keeps its pack tools and the logs of its packer.
@@ -47,8 +55,8 @@ func bananaPacker(home Home) string { return filepath.Join(home.Data, "banananat
 
 // Preparation is the AppImage's own `--prepare <file>`, without a display so that it shows no dialog and answers
 // its own questions. It refuses what the AppImage would of the game (a name without the title ID, no host for it),
-// checked here so that each has its code. The launcher starts a packer, whose log tells the progress, and moves
-// the pack it wrote (<pack>.new) into place, keeping the one there was as <pack>.old meanwhile.
+// checked here so that each has its code. The launcher starts a packer, whose log tells the progress, and swaps
+// the pack it made in a stage (bananaStages) for the one there was.
 func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 	game := r.Game
 	pack, id := bananaPack(r.Home, game.Identity)
@@ -74,9 +82,8 @@ func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 		Log:       run.log,
 		Logged:    PrepareStepCode,  // the packer starts by rewriting the code
 		Unlogged:  PrepareStepTools, // before the packer, only the launcher's first-use setup prints
-		Output:    pack + ".new",
 		Final:     pack,
-		Aside:     pack + ".old",
+		Stages:    bananaStages(pack),
 		Room:      bananaPrepareRoom,
 		Home:      r.Home.User,
 		Conflicts: bananaGame,
