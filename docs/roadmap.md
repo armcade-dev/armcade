@@ -53,8 +53,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
     ones beside it, so they should be its `extras`, and one added later ask to prepare the game again.
   - [ ] `games prepare` validated on the Odin with the group (a scope of the user's systemd): from the plugin's
     backend, a cancel, an armcade killed while preparing.
-  - [ ] The shader-compile screen of a game's first start, once upstream ships it: minutes on a black screen today.
-  - [ ] Settings (its environment files: console mode, render scale, language).
+  - [ ] The compiling-shaders screen of a game's first start, which upstream now has: seen from Steam on the Odin.
 - **Eden**: drop Super Mario Bros. Wonder's nightly choice once a release runs it (v0.2.1 aborts it at boot).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
   `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.

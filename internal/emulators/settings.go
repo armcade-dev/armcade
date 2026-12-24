@@ -83,12 +83,8 @@ var edenEnums = []qtEnum{
 		"0.25": "0", "0.5": "1", "0.75": "2", "1": "3", "1.25": "4", "1.5": "5",
 		"2": "6", "3": "7", "4": "8", "5": "9", "6": "10", "7": "11", "8": "12",
 	}, "1", nil},
-	{"console_mode", "System", "use_docked_mode", map[string]string{"handheld": "0", "docked": "1"}, "docked",
-		&config.Spec{
-			Key: "console_mode", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
-			Options: []string{"docked", "handheld"},
-			Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld",
-		}},
+	{config.ConsoleMode, "System", "use_docked_mode", map[string]string{"handheld": "0", "docked": "1"}, "docked",
+		nil},
 	{config.AsyncShaders, "Renderer", "use_asynchronous_shaders", map[string]string{"on": "true", "off": "false"},
 		"off", nil},
 	edenCPUBackend(runtime.GOARCH),
@@ -129,7 +125,7 @@ func edenFile(userConfig, game string) (string, error) {
 	return filepath.Join(userConfig, "eden", "custom", strings.ToUpper(titleID)+".ini"), nil
 }
 
-// Settings: the updates folder, player 1's pad and Eden's enums, console_mode being Eden's own.
+// Settings: the updates folder, player 1's pad and Eden's enums, cpu_backend and gpu_accuracy being Eden's own.
 func (Eden) Settings() []config.Setting {
 	out := make([]config.Setting, 0, 2+len(edenEnums))
 	out = append(out,

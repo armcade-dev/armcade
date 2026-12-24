@@ -287,6 +287,7 @@ var (
 	_ Configurable     = XeniaEdge{}
 	_ Openable         = XeniaEdge{}
 	_ Preparer         = XeniaEdge{}
+	_ Configurable     = BananaNative{}
 	_ FormatReader     = BananaNative{}
 	_ GameChecker      = BananaNative{}
 	_ GamePreparer     = BananaNative{}

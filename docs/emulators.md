@@ -230,7 +230,7 @@ one has, `not_found`.
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`; Eden's `console_mode`, `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler`; Banana Native's `fps_limit` | Emulator, game |
 | `widescreen` | Emulator, game (Dolphin: a GameCube game only; ARMSX2: emulator only) |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
@@ -832,8 +832,8 @@ remote catalog stays readable.
   and `check_for_updates=false`, each with `\default=false` (Eden ignores a value whose companion says default).
   Creating the config also skips Eden's first-start offer to migrate yuzu's or another fork's data. Not pinned: the
   controller applet (`[LibraryApplet] controller_applet_mode`, whose values differ between stable and nightly).
-- Settings: `async_shaders` → `[Renderer] use_asynchronous_shaders`. Own: `console_mode` (`docked`, `handheld`) →
-  `[System] use_docked_mode`; `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
+- Settings: `async_shaders` → `[Renderer] use_asynchronous_shaders`; `console_mode` (`docked`, `handheld`) →
+  `[System] use_docked_mode`. Own: `cpu_backend` (`nce`, `dynarmic`) → `[Cpu] cpu_backend`, NCE offered and
   default on aarch64 only, as Eden has it there only. Some games break under NCE (Tears of the Kingdom with the
   `clang-pgo` nightly): `config set --emulator eden --game <path> cpu_backend dynarmic`. v0.2.1 aborts Super Mario
   Bros. Wonder 2 s into its boot (break `0xE401`, with NCE or Dynarmic, with or without its update); the nightly
@@ -865,6 +865,17 @@ remote catalog stays readable.
   `switch2`'s default on aarch64, and takes the Switch's `.nup` files by their format, Eden keeping the rest.
 - A build runs only the games it has a host for, `usr/bin/nxhost_<TITLE ID>` in its files: without one the game is
   `game_unsupported`, told only once the build is installed.
+- Settings: lines `NAME=VALUE` of `~/.config/banananative/settings.env`, and of `<TITLE ID>.env` for one game,
+  which the launcher exports to the host: `language` → `DM_LANG` (a game without it gets the nearest it has),
+  `console_mode` → `DM_OPMODE`, own `fps_limit` (`auto`, `30`, `40`, `45`, `60`) → `NX_FPS_CAP`, which limits a
+  game the way its profile says. Read when a game starts: none needs the game prepared again. The files are
+  edited as the launcher's own options dialog does, a line at a time, keeping the rest. `DM_OPMODE` is written
+  as the launcher's dialog does, `handheld` or `docked`, and also read as the host's numbers, `0` and `1`. Not
+  offered: `DM_GRAPHICS_SCALE`, a Switch 2 game's own scale, which means another size in each game.
+- `console_mode` and `fps_limit` are set for each console apart (a Switch game docked, a Switch 2 one handheld).
+  They go in the launcher's `switch.env` and `switch2.env`, which win over `settings.env` and lose to the game's own
+  file; armcade passes none as environment, which would win over them all. Builds before `20261223222952` read
+  neither file, nor `docked` as docked.
 - Packs: a game runs from a pack made on the device, `~/Games/BananaNative/packs/<TITLE ID>/`, the one place armcade
   looks. A game is prepared when that folder's `pack.tsv`, which the packer writes last, names its title ID
   (`title_id`), a version of the game no older than the file's (`version`) and the shaders the installed build

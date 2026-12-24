@@ -22,7 +22,23 @@
     ],
     "extras": [],
     "problems": [],
-    "settings": [],
+    "settings": [
+      {
+        "key": "language",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "console_mode",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "fps_limit",
+        "value": "",
+        "from": "emulator"
+      }
+    ],
     "generated": {
       "size": 136,
       "files": [
