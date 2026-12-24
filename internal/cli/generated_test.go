@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
@@ -154,6 +155,32 @@ func TestGamesRemoveWaitsForAPreparationToEnd(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The launcher holds its stage's lock also while no packer runs yet, or any more: nothing is deleted under it.
+func TestGamesRemoveLeavesAStageInUse(t *testing.T) {
+	d, game, made := preparedWonder(t)
+	stage := halfMade(t, pathOf(made, wonderHost))
+	lock, err := os.Open(filepath.Join(stage, "lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	r, out := d.run("games", "remove", game)
+	if out.Error == nil || out.Error.Code != errs.CodePrepareBusy || out.Error.Params["emulator"] != "banana-native" {
+		t.Fatalf("got %s, want prepare_busy", r.stdout)
+	}
+	for _, path := range append(made, game, stage) {
+		if !there(path) {
+			t.Errorf("%s is gone", path)
+		}
+	}
+	_ = lock.Close()
+	if r, out := d.run("games", "remove", game); !out.OK || there(stage) {
+		t.Errorf("got %s, want the stage gone once it is not in use", r.stdout)
 	}
 }
 

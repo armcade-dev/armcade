@@ -885,17 +885,19 @@ remote catalog stays readable.
 - Environment of a prepare: the caller's without `DISPLAY` and `WAYLAND_DISPLAY`, since with no display the launcher
   shows no dialog and answers its own questions; `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to the folders
   armcade then reads the pack and the log from.
-- Stopping: the launcher starts the packer with `setsid`, and the packer each of its rewriters in a session of its
-  own, so stopping the launcher's process group reaches neither. Armcade runs the launcher in a group
+- Stopping: the launcher starts the packer in a session of its own, and the packer each of its rewriters, so stopping
+  the launcher's process group reaches neither. Armcade runs the launcher in a group
   ([architecture](architecture.md#prepare)) and stops the group when the launcher ends, however it does (SIGTERM,
-  SIGKILL after 5 s), then removes `<pack>.new`. The launcher replaces a pack by moving it to `<pack>.old` first:
-  stopped between its two moves, armcade moves it back. A process of the group killed for lack of memory stops the
+  SIGKILL after 5 s), then tidies up its stage, the folder beside the packs where the launcher makes the new one
+  (`.<TITLE ID>-prepare-<random>/`, upstream's `linux/appimage/pack_swap.py`): an old pack moved into it (`old`) with
+  no new one in place is moved back, and the stage is removed. Left alone are a stage whose lock is held, one with
+  a disk mounted in it, a folder that holds anything else, and one whose `old` was replaced already: files of the user's may still be in it, and
+  the launcher takes them out at the game's next prepare. Stages left are among the game's `generated`. A process of the group killed for lack of memory stops the
   whole group (systemd's default for a scope): `prepare_failed`.
 - The launcher's own refusals are told before it runs, with their codes: a game running (`game_running`), and a
   packer started outside armcade, from the AppImage's picker (`prepare_busy`): a process with
   `scripts/pack_android.py` in its command line, as the launcher looks for one, once armcade's own group is
-  stopped. That packer writes the same log and the same `<pack>.new`: armcade removes neither while one runs, on
-  any way out, and takes a log for its own run's only once it changes. One that starts in between is read from the
+  stopped. That packer writes the same log: armcade removes nothing while one runs, on any way out, and takes a log for its own run's only once it changes. One that starts in between is read from the
   launcher's words.
 
 ### Xenia Edge (Xbox 360)

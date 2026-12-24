@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/proc"
+	"github.com/armcade-dev/armcade/internal/run"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -139,6 +141,11 @@ func removeGenerated(env *Env, found []generatedBy) ([]string, error) {
 			if err := lock.note(emulators.PrepareFiles{}); err != nil {
 				return nil, err
 			}
+		}
+	}
+	for _, by := range found { // a launcher started outside armcade holds its stage before its packer runs, and after
+		if slices.ContainsFunc(by.Files, run.StageInUse) {
+			return nil, ofEmulator(errs.New(errs.CodePrepareBusy, nil, "a game is being prepared outside armcade"), by.Build)
 		}
 	}
 	paths := generatedPaths(found)

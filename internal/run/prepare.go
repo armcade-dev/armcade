@@ -9,12 +9,15 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/proc"
 )
 
@@ -61,7 +64,7 @@ func (x Executor) Prepare(ctx context.Context, group proc.Group, p emulators.Pre
 		return prepareBusy(p)
 	}
 	if x.Free != nil {
-		free, err := x.Free(p.Output)
+		free, err := x.Free(p.Final)
 		if err != nil {
 			return err
 		}
@@ -224,19 +227,50 @@ func (x Executor) Reclaim(group string, left emulators.PrepareFiles, rival func(
 	return nil
 }
 
-// Tidy leaves the files of a preparation that did not finish as they were before it: what it was writing is
-// removed, and what it had set aside to replace, when the tool stopped between moving that away and moving the new
-// in, is put back. Best effort: the next preparation of the game removes its leftovers too.
+// Tidy leaves the files of a preparation that did not finish as they were before it: a pack its tool had moved away
+// to replace, stopped before the new one was in, is put back, and its stages are removed. A stage whose old pack
+// was replaced already is left whole: it may hold files of the user's, which the tool takes out at the game's next
+// preparation. Best effort: that one clears whatever is left here.
 func Tidy(f emulators.PrepareFiles) {
-	if f.Output != "" {
-		_ = os.RemoveAll(f.Output)
+	for _, stage := range f.StageDirs() {
+		tidyStage(stage, f.Final)
 	}
-	if f.Final == "" || f.Aside == "" {
+}
+
+// tidyStage is Tidy for one stage: nothing is done to one in use, or to a folder that holds anything a stage does
+// not. One with a disk mounted in it, which went there with the old pack, is not removed: the disk would be emptied.
+func tidyStage(stage, final string) {
+	entries, err := os.ReadDir(stage)
+	if err != nil || slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
+		return !slices.Contains([]string{"lock", "pack", "old", "done"}, e.Name())
+	}) {
 		return
 	}
-	if _, err := os.Lstat(f.Final); errors.Is(err, fs.ErrNotExist) {
-		_ = os.Rename(f.Aside, f.Final) // nothing set aside: nothing to put back
+	lock, err := os.Open(filepath.Join(stage, "lock"))
+	if err != nil { // no telling whether it is in use
+		return
 	}
+	defer func() { _ = lock.Close() }() // read only
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return
+	}
+	old := filepath.Join(stage, "old")
+	if _, err := os.Lstat(final); errors.Is(err, fs.ErrNotExist) {
+		_ = os.Rename(old, final) // none there: nothing to put back
+	}
+	if _, err := os.Lstat(old); errors.Is(err, fs.ErrNotExist) && !paths.HoldsMount(stage) {
+		_ = os.RemoveAll(stage)
+	}
+}
+
+// StageInUse reports whether path is a stage (emulators.PrepareFiles) whose lock is held: a prepare writes in it.
+func StageInUse(path string) bool {
+	lock, err := os.Open(filepath.Join(path, "lock"))
+	if err != nil {
+		return false
+	}
+	defer func() { _ = lock.Close() }() // read only; it lets the lock go too
+	return syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil
 }
 
 // rival reports whether a run of p's tool that armcade did not start is going. The group is stopped, or not yet

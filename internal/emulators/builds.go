@@ -129,8 +129,8 @@ func (x Build) Openable() bool {
 }
 
 // LoadsExtras tells whether the build loads a game's updates and DLC from their files: its adapter takes the folder
-// they are kept in (config.UpdatesDir), as Eden does. One that does not (Banana Native, whose NUP file holds the
-// game's updates) never reads them.
+// they are kept in (config.UpdatesDir), as Eden does. One that does not (Banana Native, whose packer takes the
+// ones beside the game when it prepares it) never reads them to run it.
 func (x Build) LoadsExtras() bool {
 	c, ok := x.Emulator.(Configurable)
 	return ok && slices.ContainsFunc(c.Settings(), func(s config.Setting) bool { return s.Key == config.UpdatesDir })
