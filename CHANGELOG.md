@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format is b
   `fps_limit` (`auto`, `30`, `40`, `45`, `60`); each also for one game. Kept in the launcher's own files:
   `settings.env`, a system's in `switch.env` and `switch2.env`, a game's in `<TITLE ID>.env`. Those per system need
   Banana Native `20261223222952` or later.
+- `games show` gives `extras_size`, the bytes of the game's updates and DLC.
 - 3DS updates and DLC: `games list` recognises their CIAs (an update or DLC of its game's `base`, with its `version`)
   and `games show` lists them under the game's `extras` for Azahar. `games copy` unpacks a CIA into `updates.dir`
   as Azahar installs it. Armcade links each title into Azahar's SD card when the setting changes and before

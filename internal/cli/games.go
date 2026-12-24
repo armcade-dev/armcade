@@ -399,10 +399,12 @@ type gameShowOutput struct {
 	Core           string         `json:"core,omitempty"`            // the core a frontend loads
 	CoreChoice     choices.Source `json:"core_choice,omitempty"`     // game, system or default
 	// Emulators are the builds that can run the game on this device: those games use takes for it.
-	Emulators []string       `json:"emulators"`
-	Extras    []string       `json:"extras"` // its updates and DLC in its folder
-	Problems  []*errs.Error  `json:"problems"`
-	Settings  []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
+	Emulators []string `json:"emulators"`
+	Extras    []string `json:"extras"` // its updates and DLC in its folder
+	// ExtrasSize is the bytes of Extras; absent with none.
+	ExtrasSize int64          `json:"extras_size,omitempty"`
+	Problems   []*errs.Error  `json:"problems"`
+	Settings   []config.Value `json:"settings"` // effective, each saying whether it is the game's own or the emulator's
 	// Generated is what emulators made from the game and keep outside it, which games remove deletes with it; none
 	// when there is nothing.
 	Generated *generatedOutput `json:"generated,omitempty"`
@@ -462,7 +464,10 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 			}
 			out.Extras = []string{}
 			if b, ok := builds.Find(out.Emulator); ok {
-				out.Extras = extras(env, g, b)
+				for _, x := range extras(env, g, b) {
+					out.Extras = append(out.Extras, x.Path)
+					out.ExtrasSize += x.Size
+				}
 				if out.Settings, err = gameSettings(env, b, out.Identity, out.System); err != nil {
 					return err
 				}
@@ -478,8 +483,8 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 // extras returns the updates and DLC of g in its folder, for b, the build that runs it. A game whose system has
 // updates and DLC as files, run by an emulator that loads them (emulators.Build.LoadsExtras), has its folder listed
 // to find them next to it; any other game is read alone, without opening the rest of its folder.
-func extras(env *Env, g games.Game, b emulators.Build) []string {
-	found := []string{}
+func extras(env *Env, g games.Game, b emulators.Build) []games.Game {
+	var found []games.Game
 	if !systems.HasExtras(g.System) || !b.LoadsExtras() || g.Identity == "" {
 		return found
 	}
@@ -496,7 +501,7 @@ func extras(env *Env, g games.Game, b emulators.Build) []string {
 	}
 	for l := range games.List(roots, opts) {
 		if l.Skipped == nil && l.Found.Base == g.Identity {
-			found = append(found, l.Found.Path)
+			found = append(found, l.Found)
 		}
 	}
 	return found

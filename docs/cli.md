@@ -324,6 +324,7 @@ and a listing writes nothing.
 lists the folder only for a system with updates and DLC of their own (Switch files, PSP DLC folders, 3DS CIAs and
 installed titles) and an emulator that loads them (one with `updates.dir`: Eden, PPSSPP, Azahar). Any other game is
 read alone, with no extras (Banana Native: a prepare takes the updates and DLC beside the game, not listed yet).
+`extras_size` is their bytes together, absent with none.
 
 `games show` gives `generated` for a game an emulator made files from, kept outside the game, which it can make
 again (Banana Native: the pack, the packer's work folder and its log, and what a killed prepare left), whichever
