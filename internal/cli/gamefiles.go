@@ -150,6 +150,13 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 				return err
 			}
 			out := gameRemoveOutput{Path: game.Path, Kind: game.Kind, Base: game.Base}
+			// Known before anything is deleted: one that cannot be leaves everything as it was.
+			var extra []games.Game
+			if withExtras && game.Kind == systems.KindGame {
+				if extra, err = extrasToRemove(cmd.Context(), env, g); err != nil {
+					return err
+				}
+			}
 			// What emulators made from the game goes first: stopped between the two, the game is still there, only
 			// to be prepared again, and not gone with gigabytes of it left that nothing names any more.
 			if !keepGenerated {
@@ -161,10 +168,12 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 					return err
 				}
 			}
-			if withExtras && game.Kind == systems.KindGame {
-				if out.Extras, err = removeExtras(cmd.Context(), env, g); err != nil {
+			for _, x := range extra { // before the game: stopped half way, it is still there to ask again
+				if err := games.Remove(x); err != nil {
 					return err
 				}
+				forgetHashes(env, x)
+				out.Extras = append(out.Extras, x.Path)
 			}
 			if err := games.Remove(g); err != nil {
 				return err
@@ -186,39 +195,23 @@ func newGamesRemoveCmd(env *Env) *cobra.Command {
 	return cmd
 }
 
-// removeExtras deletes the updates and DLC of g, the ones games show lists as its extras, and returns their paths.
-// They go before the game: stopped half way, the game is still there to ask again.
-func removeExtras(ctx context.Context, env *Env, g games.Game) ([]string, error) {
+// extrasToRemove returns the updates and DLC of g, the ones games show lists as its extras, each one that games
+// remove would delete whole.
+func extrasToRemove(ctx context.Context, env *Env, g games.Game) ([]games.Game, error) {
 	builds, err := env.builds(ctx)
 	if err != nil {
 		return nil, err
 	}
-	chosen, err := env.choices(builds)
+	found, err := extras(env, g, builds)
 	if err != nil {
 		return nil, err
 	}
-	pick, ok, err := chosen.Pick(g.File)
-	if err != nil || !ok {
-		return nil, err
-	}
-	var removed []string
-	for _, found := range extras(env, g, pick.Build) {
-		path := found.Path
-		extra, err := systems.Resolve(env.systems(), path)
-		if err != nil {
-			return removed, err
-		}
-		x := games.Of(extra, env.systems())
+	for _, x := range found {
 		if err := games.CheckWhole(x, env.systems()); err != nil {
-			return removed, err
+			return nil, err
 		}
-		if err := games.Remove(x); err != nil {
-			return removed, err
-		}
-		forgetHashes(env, x)
-		removed = append(removed, path)
 	}
-	return removed, nil
+	return found, nil
 }
 
 func printForgotten(env *Env, err error, out gameRemoveOutput) error {

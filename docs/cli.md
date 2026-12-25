@@ -320,10 +320,11 @@ and a listing writes nothing.
            "/run/media/armada/SD/ROMs/gc/Killer7 (Europe) (Disc 2).rvz"]}
 ```
 
-`games show` also gives the game's `extras`, the updates and DLC in its folder whose `base` is its identity: it
-lists the folder only for a system with updates and DLC of their own (Switch files, PSP DLC folders, 3DS CIAs and
-installed titles) and an emulator that loads them (one with `updates.dir`: Eden, PPSSPP, Azahar). Any other game is
-read alone, with no extras (Banana Native: a prepare takes the updates and DLC beside the game, not listed yet).
+`games show` also gives the game's `extras`, the updates and DLC whose `base` is its identity, in its folder and in
+the `updates.dir` of its system's emulators (subfolders included). They are listed for the room they take, whether the
+emulator that runs the game loads them or not (Banana Native reads no `updates.dir`). Only a system with updates and
+DLC of their own (Switch files, PSP DLC folders, 3DS CIAs and installed titles) has any: any other game is read alone.
+One that is a link to a file kept elsewhere is left out, and so never deleted with the game.
 `extras_size` is their bytes together, absent with none.
 
 `games show` gives `generated` for a game an emulator made files from, kept outside the game, which it can make
@@ -379,6 +380,7 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
   so a caller can clean up after a game deleted by hand.
 - `remove --extras` also deletes the game's updates and DLC, the `extras` of `games show` (the result lists them
   as `extras`), before the game. Without it they stay: they are the user's files, and nothing makes them again.
+  All are checked before anything is deleted. They go by the game's identity: another copy of the game loses them too.
 - `remove` of a game deletes first what emulators made from it (`generated` in `games show`; the result lists the
   paths as `generated`): gigabytes nothing would name once the game is gone. `--keep-generated` keeps them, for a
   caller that knows another file of the same game is there: they go by the game's identity, not by its file. While
