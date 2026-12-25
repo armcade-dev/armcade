@@ -114,24 +114,32 @@ func TestTheEmulatorFollowsTheContentNotTheName(t *testing.T) {
 	}
 }
 
-// A game's updates and DLC are its extras only for an emulator that loads them: Eden does, from their files; Banana
-// Native reads the NUP file alone.
-func TestGamesShowGivesExtrasOnlyForAnEmulatorThatLoadsThem(t *testing.T) {
+// A game's updates and DLC are its extras whatever runs it: they take room on disk, and go with the game when asked,
+// even where its emulator reads none (Banana Native reads the NUP file alone).
+func TestAGamesExtrasDoNotDependOnItsEmulator(t *testing.T) {
 	f := newFormatFixture(t, platform.ARM64)
-	update := func(dir, titleID string) string {
-		path := filepath.Join(dir, "Update ["+titleID+"][v65536].nsp")
+	updates := t.TempDir()
+	if r, _ := f.run("config", "set", "--emulator", "eden", "updates.dir", updates); r.code != ExitOK {
+		t.Fatalf("config set updates.dir: %+v", r)
+	}
+	extra := func(dir, titleID string) string {
+		path := filepath.Join(dir, "Extra ["+titleID+"][v65536].nsp")
 		write(t, path, string(systemstest.SwitchGame(titleID)))
 		return path
 	}
 	nup := f.nup("Super Mario Bros. Wonder [010015100B514000][v0].nup", wonderID)
-	update(f.roms, "010015100B514800")
-	if g := f.show(nup); g.Emulator != "banana-native" || g.Extras == nil || len(g.Extras) != 0 {
-		t.Errorf("a NUP file, run by %s: extras %v, want an empty list", g.Emulator, g.Extras)
-	}
 	nsp := f.nsp("Mario Kart 8 Deluxe (Europe).nsp")
-	want := []string{update(f.roms, "0100152000022800")}
-	if g := f.show(nsp); g.Emulator != "eden" || !slices.Equal(g.Extras, want) {
-		t.Errorf("a package, run by %s: extras %v, want %v", g.Emulator, g.Extras, want)
+	kart := []string{extra(f.roms, "0100152000022800")}
+	wonder := []string{extra(f.roms, "010015100B514800"), extra(updates, "010015100B515001")}
+	if g := f.show(nup); g.Emulator != "banana-native" || !slices.Equal(g.Extras, wonder) {
+		t.Errorf("a NUP file, run by %s: extras %v, want %v", g.Emulator, g.Extras, wonder)
+	}
+	if g := f.show(nsp); g.Emulator != "eden" || !slices.Equal(g.Extras, kart) {
+		t.Errorf("a package, run by %s: extras %v, want %v", g.Emulator, g.Extras, kart)
+	}
+	r, _ := f.run("games", "remove", nup, "--extras")
+	if r.code != ExitOK || there(nup) || there(wonder[0]) || there(wonder[1]) || !there(kart[0]) || !there(nsp) {
+		t.Errorf("remove --extras: got %s, want the NUP file and its extras gone, the other game's kept", r.stdout)
 	}
 }
 

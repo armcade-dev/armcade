@@ -400,7 +400,7 @@ type gameShowOutput struct {
 	CoreChoice     choices.Source `json:"core_choice,omitempty"`     // game, system or default
 	// Emulators are the builds that can run the game on this device: those games use takes for it.
 	Emulators []string `json:"emulators"`
-	Extras    []string `json:"extras"` // its updates and DLC in its folder
+	Extras    []string `json:"extras"` // its updates and DLC, in its folder and in its emulators' updates.dir
 	// ExtrasSize is the bytes of Extras; absent with none.
 	ExtrasSize int64          `json:"extras_size,omitempty"`
 	Problems   []*errs.Error  `json:"problems"`
@@ -463,11 +463,15 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 				return err
 			}
 			out.Extras = []string{}
+			found, err := extras(env, g, builds)
+			if err != nil {
+				return err
+			}
+			for _, x := range found {
+				out.Extras = append(out.Extras, x.Path)
+				out.ExtrasSize += x.Size
+			}
 			if b, ok := builds.Find(out.Emulator); ok {
-				for _, x := range extras(env, g, b) {
-					out.Extras = append(out.Extras, x.Path)
-					out.ExtrasSize += x.Size
-				}
 				if out.Settings, err = gameSettings(env, b, out.Identity, out.System); err != nil {
 					return err
 				}
@@ -480,16 +484,68 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 	}
 }
 
-// extras returns the updates and DLC of g in its folder, for b, the build that runs it. A game whose system has
-// updates and DLC as files, run by an emulator that loads them (emulators.Build.LoadsExtras), has its folder listed
-// to find them next to it; any other game is read alone, without opening the rest of its folder.
-func extras(env *Env, g games.Game, b emulators.Build) []games.Game {
-	var found []games.Game
-	if !systems.HasExtras(g.System) || !b.LoadsExtras() || g.Identity == "" {
-		return found
+// extras returns the updates and DLC of g: those in its folder, then those in the updates folders
+// (config.UpdatesDir) of the emulators of its system, subfolders included as they read them. Whether the emulator
+// that runs g loads them does not matter: they are listed for the room they take, and deleted with g when asked. A
+// game whose system has none as files is read alone, without opening the rest of its folder.
+func extras(env *Env, g games.Game, builds emulators.Builds) ([]games.Game, error) {
+	if !systems.HasExtras(g.System) || g.Identity == "" {
+		return nil, nil
 	}
-	opts := games.Options{Systems: env.systems(), Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC}}
-	roots := []string{filepath.Dir(g.Path)}
+	dirs, err := updatesDirs(env, g.System, builds)
+	if err != nil {
+		return nil, err
+	}
+	found := extrasIn(env, g, filepath.Dir(g.Path), false)
+	for _, dir := range dirs {
+		for _, x := range extrasIn(env, g, dir, true) {
+			if !slices.ContainsFunc(found, func(f games.Game) bool { return f.Path == x.Path }) {
+				found = append(found, x)
+			}
+		}
+	}
+	return found, nil
+}
+
+// updatesDirs returns the updates folders set in the emulators of system, each once: most builds share a config.
+func updatesDirs(env *Env, system systems.ID, builds emulators.Builds) ([]string, error) {
+	var dirs []string
+	for _, b := range builds.All() {
+		if !b.Runs(system) || !b.HasUpdatesDir() {
+			continue
+		}
+		v, err := settings.Get(env.homeOf(b), config.EmulatorTarget(b.Emulator.ID()), config.UpdatesDir)
+		if err != nil {
+			return nil, err
+		}
+		if v.Value != "" && !slices.Contains(dirs, v.Value) {
+			dirs = append(dirs, v.Value)
+		}
+	}
+	return dirs, nil
+}
+
+// extrasOptions are the options to look for g's updates and DLC with: among its system's files alone, as an updates
+// folder may hold other systems' games, slow to open one by one.
+func extrasOptions(env *Env, g games.Game, recursive bool) games.Options {
+	own := slices.DeleteFunc(env.systems(), func(s systems.System) bool { return s.ID() != g.System })
+	return games.Options{Systems: own, Kinds: []systems.Kind{systems.KindUpdate, systems.KindDLC},
+		Recursive: recursive}
+}
+
+// extrasIn returns the updates and DLC of g in dir; none when dir cannot be read. One that is a link to elsewhere is
+// left out: it takes no room in dir, and deleting it would delete a file the user keeps in another place.
+func extrasIn(env *Env, g games.Game, dir string, recursive bool) []games.Game {
+	dir, err := paths.Resolve(dir)
+	if err != nil {
+		return nil
+	}
+	inside := func(path string) bool {
+		rel, err := filepath.Rel(dir, path)
+		return err == nil && filepath.IsLocal(rel)
+	}
+	opts := extrasOptions(env, g, recursive)
+	roots := []string{dir}
 	if g.System == systems.PSPID { // DLC is told by its folder's marker: no image next to the game needs opening
 		var dlc []string
 		for l := range games.Candidates(roots, opts) {
@@ -499,8 +555,9 @@ func extras(env *Env, g games.Game, b emulators.Build) []games.Game {
 		}
 		roots = dlc
 	}
+	var found []games.Game
 	for l := range games.List(roots, opts) {
-		if l.Skipped == nil && l.Found.Base == g.Identity {
+		if l.Skipped == nil && l.Found.Base == g.Identity && inside(l.Found.Path) {
 			found = append(found, l.Found)
 		}
 	}

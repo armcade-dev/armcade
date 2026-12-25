@@ -331,8 +331,9 @@ Before a run, links are best effort: where none can be made (an emulator's stora
 its updates and DLC, and only `config set updates.dir` fails. Azahar follows a link when it uninstalls an update or
 DLC from its own menu, which empties that title in `updates.dir`.
 
-`games show` gives as `extras` only the updates and DLC found next to their game; the ones in `updates.dir` are
-the emulator's business. An emulator without `updates.dir` loads none, so a game it runs has no extras.
+`games show` gives as `extras` the updates and DLC next to their game and in the `updates.dir` of its system's
+emulators, where the plugin copies them, so `games remove --extras` leaves none behind. A game run by an emulator
+without `updates.dir` (Banana Native) has them too: they take room all the same.
 
 ## Sources and versions
 

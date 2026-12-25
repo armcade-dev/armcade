@@ -545,8 +545,8 @@ func TestGamesShowGivesA3DSGameItsUpdateAndDLC(t *testing.T) {
 	if got := show(platform.ARM64); !slices.Equal(got, []string{dlc, update}) {
 		t.Errorf("extras %v, want the DLC and update next to the game", got)
 	}
-	if got := show(platform.AMD64); len(got) != 0 {
-		t.Errorf("extras %v, want none without Azahar", got)
+	if got := show(platform.AMD64); !slices.Equal(got, []string{dlc, update}) {
+		t.Errorf("extras %v without Azahar, want the same", got)
 	}
 }
 
@@ -860,5 +860,126 @@ func TestGamesRemoveTakesAGamesExtrasOnlyWhenAsked(t *testing.T) {
 	// An update is removed alone, whatever is asked.
 	if r := runIn(t, dirs, "--json", "games", "remove", other, "--extras"); r.code != ExitOK || there(other) {
 		t.Errorf("an update: got %s", r.stdout)
+	}
+}
+
+// The plugin copies updates and DLC into updates.dir, not next to the game: they are its extras there too, in
+// subfolders as the emulator reads them, each once when that folder is the game's own.
+func TestAGamesExtrasAreFoundInTheUpdatesFolder(t *testing.T) {
+	roms, updates := t.TempDir(), t.TempDir()
+	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe.nsp")
+	beside := filepath.Join(roms, "MK8 Update.nsp")
+	inUpdates := filepath.Join(updates, "mk8", "MK8 DLC.nsp")
+	other := filepath.Join(updates, "Another game's update.nsp")
+	write(t, mk8, string(systemstest.SwitchGame("0100152000022000")))
+	write(t, beside, string(systemstest.SwitchGame("0100152000022800")))
+	write(t, inUpdates, string(systemstest.SwitchGame("0100152000023001")))
+	write(t, other, string(systemstest.SwitchGame("010015100B514800")))
+
+	dirs := testDirs(t)
+	setDir := func(dir string) {
+		t.Helper()
+		if r := runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", dir); r.code != ExitOK {
+			t.Fatalf("config set updates.dir: %+v", r)
+		}
+	}
+	show := func() gameShowOutput {
+		t.Helper()
+		var g gameShowOutput
+		if err := jsonData(t, runIn(t, dirs, "--json", "games", "show", mk8), &g); err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	setDir(roms)
+	if got := show().Extras; !slices.Equal(got, []string{beside}) {
+		t.Errorf("updates.dir the game's folder: extras %v, want %v", got, []string{beside})
+	}
+	setDir(updates)
+	want := []string{beside, inUpdates}
+	if g := show(); !slices.Equal(g.Extras, want) || g.ExtrasSize == 0 {
+		t.Errorf("extras %v (%d bytes), want %v", g.Extras, g.ExtrasSize, want)
+	}
+	var out gameRemoveOutput
+	if err := jsonData(t, runIn(t, dirs, "--json", "games", "remove", mk8, "--extras"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(out.Extras, want) || there(mk8) || there(beside) || there(inUpdates) || !there(other) {
+		t.Errorf("remove --extras: got %+v, want the game and its extras gone, another game's kept", out)
+	}
+}
+
+// extrasFixture is a Switch game, and Eden's updates.dir set to a folder of its own.
+func extrasFixture(t *testing.T) (dirs paths.Dirs, game, updates string) {
+	t.Helper()
+	dirs, updates = testDirs(t), t.TempDir()
+	game = filepath.Join(t.TempDir(), "Mario Kart 8 Deluxe.nsp")
+	write(t, game, string(systemstest.SwitchGame("0100152000022000")))
+	if r := runIn(t, dirs, "config", "set", "--emulator", "eden", "updates.dir", updates); r.code != ExitOK {
+		t.Fatalf("config set updates.dir: %+v", r)
+	}
+	return dirs, game, updates
+}
+
+// A link in the updates folder takes no room there, and what it points at is kept elsewhere for something else.
+func TestAnExtraLinkedFromElsewhereIsNotDeleted(t *testing.T) {
+	dirs, game, updates := extrasFixture(t)
+	archived := filepath.Join(t.TempDir(), "MK8 Update.nsp")
+	write(t, archived, string(systemstest.SwitchGame("0100152000022800")))
+	if err := os.Symlink(archived, filepath.Join(updates, "MK8 Update.nsp")); err != nil {
+		t.Fatal(err)
+	}
+	var g gameShowOutput
+	if err := jsonData(t, runIn(t, dirs, "--json", "games", "show", game), &g); err != nil || len(g.Extras) != 0 {
+		t.Errorf("show: extras %v, %v; want none", g.Extras, err)
+	}
+	if r := runIn(t, dirs, "--json", "games", "remove", game, "--extras"); r.code != ExitOK || there(game) {
+		t.Errorf("remove: %s", r.stdout)
+	}
+	if !there(archived) {
+		t.Error("the file linked from the updates folder is gone")
+	}
+}
+
+// updates.dir may be a folder of everything: the files of other systems in it are not opened.
+func TestLookingForExtrasOpensNoOtherSystemsFiles(t *testing.T) {
+	_, game, updates := extrasFixture(t)
+	update := filepath.Join(updates, "MK8 Update.nsp")
+	write(t, update, string(systemstest.SwitchGame("0100152000022800")))
+	write(t, filepath.Join(updates, "psp", "Patapon.iso"), string(systemstest.PSPDisc("UCES00995")))
+	env := testEnv(testDirs(t))
+	f, err := systems.Resolve(env.systems(), game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := games.Of(f, env.systems())
+	for _, s := range extrasOptions(env, g, true).Systems {
+		if s.ID() != systems.SwitchID {
+			t.Errorf("reads files of %s for a Switch game", s.ID())
+		}
+	}
+	if found := extrasIn(env, g, updates, true); len(found) != 1 || found[0].Path != update {
+		t.Errorf("got %v, want the update", found)
+	}
+}
+
+// Every extra is checked before anything is deleted: one that cannot go leaves them all, and the game.
+func TestAnExtraThatCannotBeRemovedLeavesEverything(t *testing.T) {
+	dirs, updates, dir := testDirs(t), t.TempDir(), t.TempDir()
+	game := filepath.Join(dir, "Patapon.iso")
+	write(t, game, string(systemstest.PSPDisc("UCES00995")))
+	if r := runIn(t, dirs, "config", "set", "--emulator", "ppsspp", "updates.dir", updates); r.code != ExitOK {
+		t.Fatalf("config set updates.dir: %+v", r)
+	}
+	whole, holds := filepath.Join(updates, "UCES00995A"), filepath.Join(updates, "UCES00995B")
+	for _, dlc := range []string{whole, holds, filepath.Join(holds, "UCES00995C")} {
+		write(t, filepath.Join(dlc, "PARAM.PBP"), string(systemstest.PSPDLC("UCES00995", "Extra")))
+	}
+	r := runIn(t, dirs, "--json", "games", "remove", game, "--extras")
+	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeHoldsGames {
+		t.Fatalf("got %s, want holds_games", r.stdout)
+	}
+	if !there(game) || !there(whole) || !there(holds) {
+		t.Error("something was deleted before the extra that cannot be")
 	}
 }
