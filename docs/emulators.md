@@ -879,7 +879,8 @@ remote catalog stays readable.
   neither file, nor `docked` as docked.
 - Packs: a game runs from a pack made on the device, `~/Games/BananaNative/packs/<TITLE ID>/`, the one place armcade
   looks. A game is prepared when that folder's `pack.tsv`, which the packer writes last, names its title ID
-  (`title_id`), a version of the game no older than the file's (`version`) and the shaders the installed build
+  (`title_id`), a version of the game no older than the file's newest update (`version`; the packer writes 0 for a
+  file without updates, even when its base carries a version) and the shaders the installed build
   plays (the `v-<version>` of `shaders` against the `chain` of the AppImage's `usr/share/banananative/source`); else
   `game_not_prepared`: an updated game or an updated build needs its packs made again. The AppImage's launcher keeps
   the shaders of an older version it knows to look the same; armcade asks to prepare again, which is always right.
