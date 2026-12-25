@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/nup"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -53,12 +54,12 @@ func (BananaNative) Command(r LaunchRequest) Command {
 // Banana Native is not Openable: with no game its launcher asks for one, and for the folders of its packs, with
 // zenity dialogs no pad answers.
 
-// GameProblems: game_not_prepared for a game whose pack (bananaPack) is not complete (pack.tsv is written last),
-// is not this game's (its title_id is missing or another's), was made from another version of the game than the
-// file holds, or holds shaders of another version than the installed build plays (bananaStale); game_unsupported
-// when the installed build has no host it can run for the title the pack names, which is how the AppImage picks
-// one, not by the folder's name. Without a pack of its own, the host asked for is the game's: preparing it for a
-// build that cannot run it is no use.
+// GameProblems: game_not_prepared for a game whose pack (bananaPack) is not complete (pack.tsv is written last), is
+// not this game's (its title_id is missing or another's), was made from an older version of the game than the file's
+// newest update, or holds shaders of another version than the installed build plays (bananaStale); game_unsupported
+// when the installed build has no host it can run for the title the pack names, which is how the AppImage picks one,
+// not by the folder's name. Without a pack of its own, the host asked for is the game's: preparing it for a build
+// that cannot run it is no use.
 func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
 	pack, id := bananaPack(home, game.Identity)
 	rows, found := bananaRows(filepath.Join(pack, "pack.tsv"), "\t")
@@ -92,16 +93,43 @@ func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home
 // ("shaders/v-20511c5d0b50/dmsh_vk.lib").
 var bananaShaders = regexp.MustCompile(`(?:^|/)v-([0-9a-f]+)/`)
 
+// bananaVersion is the version the packer writes for game's file: its newest update's, 0 without one, whatever
+// version its base carries. A file that cannot be read keeps the version it was recognised with.
+func bananaVersion(game systems.File) int {
+	f, err := os.Open(game.Path)
+	if err != nil {
+		return *game.Version
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return *game.Version
+	}
+	packages, err := nup.Read(f, info.Size())
+	if err != nil {
+		return *game.Version
+	}
+	var version uint32
+	for _, p := range packages {
+		if p.Kind == nup.KindUpdate {
+			version = max(version, p.Version)
+		}
+	}
+	return int(version)
+}
+
 // bananaStale says why a pack, by its pack.tsv's rows, is out of date for the game and for the build installed at
 // exe ("" for none, which is not judged), or "" when it is not. A pack is made from one version of the game (its
-// version row, the one a NUP file holds) and with the shaders of one version of the translator (its shaders row),
-// which a build plays only when it is its own (the chain row of its usr/share/banananative/source). Only what both
-// sides name is compared, and a pack of a newer version than the file's is none out of date: the packer also takes
-// the updates in the files beside the game's. The AppImage's launcher also keeps a library of an older version it knows to look the
-// same; armcade asks to prepare again instead, which costs minutes and is always right.
+// version row, as bananaVersion reads it from a file) and with the shaders of one version of the translator (its
+// shaders row), which a build plays only when it is its own (the chain row of its usr/share/banananative/source).
+// Only what both sides name is compared, and a pack of a newer version than that is none out of date: the packer
+// also takes the updates in the files beside the game's. The AppImage's launcher also keeps a library of an older
+// version it knows to look the same; armcade asks to prepare again instead, which costs minutes and is always right.
 func bananaStale(pack map[string]string, game systems.File, exe string) string {
 	if made, err := strconv.Atoi(pack["version"]); err == nil && game.Version != nil && made < *game.Version {
-		return fmt.Sprintf("made from version %d of the game, the file holds %d", made, *game.Version)
+		if held := bananaVersion(game); made < held {
+			return fmt.Sprintf("made from version %d of the game, the file holds %d", made, held)
+		}
 	}
 	shaders := bananaShaders.FindStringSubmatch(pack["shaders"])
 	if exe == "" || shaders == nil {

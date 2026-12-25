@@ -11,6 +11,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 // A game's file format picks among the emulators of its system: Eden reads no NUP file, Banana Native nothing else.
@@ -240,6 +241,44 @@ func TestBananaNativeReportsAPackOfAnotherVersionOfTheGame(t *testing.T) {
 	f.game.Version = &same
 	if got := f.codes(true); len(got) != 0 {
 		t.Errorf("the version the pack was made from: got %v, want none", got)
+	}
+}
+
+// The packer writes the newest update's version, 0 for a base whatever version it carries (Kirby and the Forgotten
+// Land: Switch 2 Edition, a base of version 65536): only an update in the file makes a pack of version 0 out of date.
+func TestBananaNativeComparesThePackWithTheUpdatesOfTheFile(t *testing.T) {
+	const id = 0x0400AB0012345000
+	const base, update, addon = 0, 1, 2
+	type pkg = systemstest.NUPPackage
+	tests := []struct {
+		name     string
+		packages []pkg
+		version  int // the game's, as systems reads it from the file
+		want     []errs.Code
+	}{
+		{"a base that carries a version", []pkg{{TitleID: id, Version: 65536, Kind: base}}, 65536, nil},
+		{"and an add-on", []pkg{{TitleID: id, Version: 65536, Kind: base},
+			{TitleID: id + 0x1001, Version: 131072, Kind: addon}}, 65536, nil},
+		// The packer takes every update of the file, whatever its title.
+		{"an update of another title", []pkg{{TitleID: id, Version: 65536, Kind: base},
+			{TitleID: id + 0x10000, Version: 65536, Kind: update}}, 65536, []errs.Code{errs.CodeGameNotPrepared}},
+		{"a base and an update", []pkg{{TitleID: id, Kind: base}, {TitleID: id, Version: 65536, Kind: update}}, 65536,
+			[]errs.Code{errs.CodeGameNotPrepared}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newBananaFixture(t)
+			f.pack(wonderPack)
+			f.host(wonderID, 0o700)
+			f.game.Path = filepath.Join(t.TempDir(), "game.nup")
+			if err := os.WriteFile(f.game.Path, systemstest.NUP(tt.packages...), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			f.game.Version = &tt.version
+			if got := f.codes(true); !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
