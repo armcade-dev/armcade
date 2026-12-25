@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
 ### Added
 
 - Banana Native settings: `language`, and for the Switch and the Switch 2 apart `console_mode` and its own
