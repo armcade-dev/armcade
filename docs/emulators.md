@@ -185,6 +185,10 @@ type Preparer interface { // run calls it before each game: keys that keep the e
 	Prepare(home Home) error // writes only what changed; Dolphin needs none (one-run -C overrides instead)
 }
 
+type GameDirs interface { // emulators open --games-dir: the library's folders in the emulator's game list
+	AddGameDirs(home Home, dirs []string) error // after the user's, each once; never removes one
+}
+
 type ApplyRequest struct {
 	Values  setting.Values           // effective values: device < emulator
 	PerGame map[string]setting.Values // by game path; overrides written to the emulator's per-game files
@@ -192,6 +196,22 @@ type ApplyRequest struct {
 	Device  device.Info
 }
 ```
+
+Game lists (`GameDirs`), each key as the emulator reads it; subfolders are scanned where that is a choice per
+folder:
+
+| Emulator | Where |
+|---|---|
+| Dolphin | `Dolphin.ini [General] ISOPath<n>` and `ISOPaths`, their count; `RecursiveISOPaths`, for every folder, stays the user's |
+| ARMSX2, DuckStation | `[GameList] RecursivePaths`, the key repeated per folder |
+| Eden, Azahar | `qt-config.ini [UI] Paths\gamedirs\<n>\path` and `deep_scan` (with `deep_scan\default=false`: a stale `true` left past the list's size would win), and `Paths\gamedirs\size`. A list read empty gets the emulator's own entries first (Eden's `SDMC`, `UserNAND`, `SysNAND`; Azahar's `INSTALLED`, `SYSTEM`), which it adds only to an empty one |
+| PPSSPP | `ppsspp.ini [PinnedPaths] Path<n>`, past the highest: the folders its game browser pins |
+
+melonDS and Xenia keep no game list, RPCS3 lists the games it booted (`games.yml`), RetroArch builds playlists.
+
+Armcade keeps no record of the folders it added: one the user removes in the emulator comes back on the next
+`emulators open --games-dir`. Writing the list is best-effort: a config that cannot be written leaves it as it was,
+and the emulator opens all the same.
 
 The core checks optional interfaces with type assertions. RetroArch (one binary, many cores) would be modelled as
 one emulator per core sharing a source; not designed yet.

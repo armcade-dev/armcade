@@ -356,3 +356,78 @@ func setOrDelete(f *ini.File, section, key, value string) {
 	}
 	f.Set(section, key, value)
 }
+
+// newDirs returns dirs, cleaned, that are not in have, each once.
+func newDirs(have, dirs []string) []string {
+	known := make(map[string]struct{}, len(have)+len(dirs))
+	for _, d := range have {
+		known[filepath.Clean(d)] = struct{}{}
+	}
+	var out []string
+	for _, d := range dirs {
+		d = filepath.Clean(d)
+		if _, ok := known[d]; !ok {
+			known[d] = struct{}{}
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// addRecursivePaths adds dirs to [GameList] RecursivePaths, the folders scanned with their subfolders, a list written
+// as the key repeated (PCSX2's GameList.cpp, DuckStation's game_list.cpp). A dir already in it, or in Paths (the
+// folders scanned without their subfolders), is not added.
+func addRecursivePaths(path string, dirs []string) error {
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	have := slices.Concat(f.Values("GameList", "Paths"), f.Values("GameList", "RecursivePaths"))
+	for _, d := range newDirs(have, dirs) {
+		f.Add("GameList", "RecursivePaths", d)
+	}
+	return f.Save()
+}
+
+// addQtGameDirs adds dirs to [UI] Paths\gamedirs, the array Eden's and Azahar's Qt configs keep (1-based, with its
+// size), each scanned with its subfolders. Both add their own entries (own) to a list read empty, and to no other:
+// written into one, they stay. Neither deletes the keys of an entry past size when the list shrinks: an entry
+// written there drops them first, or a stale deep_scan\default=true would win over its deep_scan.
+func addQtGameDirs(path string, own, dirs []string) error {
+	const section, prefix = "UI", `Paths\gamedirs\`
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	raw, _ := f.Get(section, prefix+"size")
+	n, _ := strconv.Atoi(raw)
+	n = max(n, 0)
+	have := make([]string, 0, n)
+	for i := 1; i <= n; i++ {
+		v, _ := f.Get(section, fmt.Sprintf("%s%d\\path", prefix, i))
+		have = append(have, qtUnquote(v))
+	}
+	add := newDirs(have, dirs)
+	if len(add) == 0 {
+		return nil
+	}
+	entry := func(path string) string { // a new entry's key prefix, its stale keys dropped
+		n++
+		key := fmt.Sprintf("%s%d\\", prefix, n)
+		f.DeleteFunc(section, func(k string) bool { return strings.HasPrefix(k, key) })
+		f.Set(section, key+"path", path)
+		return key
+	}
+	if n == 0 {
+		for _, p := range own {
+			entry(p)
+		}
+	}
+	for _, d := range add {
+		key := entry(qtString(d))
+		f.Set(section, key+`deep_scan\default`, "false")
+		f.Set(section, key+"deep_scan", "true")
+	}
+	f.Set(section, prefix+"size", strconv.Itoa(n))
+	return f.Save()
+}

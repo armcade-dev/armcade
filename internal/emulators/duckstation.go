@@ -392,3 +392,8 @@ func (DuckStation) ReadAchievements(home Home) (AchievementsState, error) {
 	s.Enabled, s.Hardcore = strings.EqualFold(enabled, "true"), strings.EqualFold(hardcore, "true")
 	return s, nil
 }
+
+// AddGameDirs: settings.ini's [GameList] RecursivePaths (see addRecursivePaths).
+func (DuckStation) AddGameDirs(home Home, dirs []string) error {
+	return addRecursivePaths(duckstationINI(home), dirs)
+}

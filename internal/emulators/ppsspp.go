@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/config"
@@ -219,4 +220,34 @@ func (PPSSPP) ReadAchievements(home Home) (AchievementsState, error) {
 	s.Enabled = strings.EqualFold(enabled, "true")
 	s.Hardcore = !ok || strings.EqualFold(hardcore, "true") // PPSSPP's default is on
 	return s, nil
+}
+
+// AddGameDirs: ppsspp.ini's [PinnedPaths], the folders its game browser pins (Core/Config.cpp): it reads every key
+// of the section, which it writes as Path0 to Path<n-1>; new ones go past the highest, so a file edited by hand
+// loses none. It unpins one that is gone.
+func (PPSSPP) AddGameDirs(home Home, dirs []string) error {
+	path, err := ppssppFile(home.Config, "")
+	if err != nil {
+		return err
+	}
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	keys := f.Keys("PinnedPaths")
+	have := make([]string, 0, len(keys))
+	next := 0
+	for _, k := range keys {
+		v, _ := f.Get("PinnedPaths", k)
+		have = append(have, v)
+		if digits, ok := strings.CutPrefix(k, "Path"); ok {
+			if n, err := strconv.Atoi(digits); err == nil {
+				next = max(next, n+1)
+			}
+		}
+	}
+	for i, d := range newDirs(have, dirs) {
+		f.Set("PinnedPaths", fmt.Sprintf("Path%d", next+i), d)
+	}
+	return f.Save()
 }

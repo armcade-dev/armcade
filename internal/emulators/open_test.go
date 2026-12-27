@@ -1,6 +1,8 @@
 package emulators
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -90,5 +92,122 @@ func TestRetroArchOpensItsMenuOnArmcadesConfig(t *testing.T) {
 	want := []string{"/e/AppRun", "--config", retroarchBaseCfg(home), "--appendconfig", retroarchArmcadeCfg(home)}
 	if !slices.Equal(open.Args, want) {
 		t.Errorf("command %q, want %q", open.Args, want)
+	}
+}
+
+// Each emulator's game list gets the folders after the user's own, each once, as the emulator writes them; an
+// emulator that adds its own entries to an empty list (Eden's NAND and SD card, Azahar's installed titles) keeps them.
+func TestAddGameDirsWritesEachEmulatorsList(t *testing.T) {
+	tests := []struct {
+		name     string
+		emulator GameDirs
+		file     string // under the home's config or data, as the emulator keeps it
+		data     bool   // file is under the data folder
+		in, want string
+	}{
+		{
+			name: "dolphin, new", emulator: Dolphin{}, file: "dolphin-emu/Dolphin.ini",
+			want: "[General]\nISOPath0=/r/ROMs/gamecube\nISOPath1=/r/ROMs/wii\nISOPaths=2\n",
+		},
+		{
+			name: "dolphin, the user's kept", emulator: Dolphin{}, file: "dolphin-emu/Dolphin.ini",
+			in:   "[General]\nISOPaths=2\nISOPath0=/mine\nISOPath1=/r/ROMs/wii\n",
+			want: "[General]\nISOPaths=3\nISOPath0=/mine\nISOPath1=/r/ROMs/wii\nISOPath2=/r/ROMs/gamecube\n",
+		},
+		{
+			name: "armsx2", emulator: ARMSX2{}, file: "ARMSX2/inis/PCSX2.ini",
+			in:   "[GameList]\nRecursivePaths=/mine\nPaths=/r/ROMs/wii\n",
+			want: "[GameList]\nRecursivePaths=/mine\nRecursivePaths=/r/ROMs/gamecube\nPaths=/r/ROMs/wii\n",
+		},
+		{
+			name: "duckstation", emulator: DuckStation{}, file: "duckstation/settings.ini", data: true,
+			want: "[GameList]\nRecursivePaths=/r/ROMs/gamecube\nRecursivePaths=/r/ROMs/wii\n",
+		},
+		{
+			name: "eden, new", emulator: Eden{}, file: "eden/qt-config.ini",
+			want: "[UI]\n" +
+				"Paths\\gamedirs\\1\\path=SDMC\nPaths\\gamedirs\\2\\path=UserNAND\nPaths\\gamedirs\\3\\path=SysNAND\n" +
+				"Paths\\gamedirs\\4\\path=\"/r/ROMs/gamecube\"\nPaths\\gamedirs\\4\\deep_scan\\default=false\n" +
+				"Paths\\gamedirs\\4\\deep_scan=true\n" +
+				"Paths\\gamedirs\\5\\path=\"/r/ROMs/wii\"\nPaths\\gamedirs\\5\\deep_scan\\default=false\n" +
+				"Paths\\gamedirs\\5\\deep_scan=true\n" +
+				"Paths\\gamedirs\\size=5\n",
+		},
+		{
+			// Eden leaves the keys of an entry past size when its list shrinks: a stale default would win.
+			name: "eden, stale entries past the size", emulator: Eden{}, file: "eden/qt-config.ini",
+			in: "[UI]\nPaths\\gamedirs\\1\\path=SDMC\nPaths\\gamedirs\\size=1\n" +
+				"Paths\\gamedirs\\2\\path=/gone\nPaths\\gamedirs\\2\\deep_scan\\default=true\n" +
+				"Paths\\gamedirs\\2\\deep_scan=false\nPaths\\gamedirs\\2\\expanded=false\n",
+			want: "[UI]\nPaths\\gamedirs\\1\\path=SDMC\nPaths\\gamedirs\\size=3\n" +
+				"Paths\\gamedirs\\2\\path=\"/r/ROMs/gamecube\"\nPaths\\gamedirs\\2\\deep_scan\\default=false\n" +
+				"Paths\\gamedirs\\2\\deep_scan=true\n" +
+				"Paths\\gamedirs\\3\\path=\"/r/ROMs/wii\"\nPaths\\gamedirs\\3\\deep_scan\\default=false\n" +
+				"Paths\\gamedirs\\3\\deep_scan=true\n",
+		},
+		{
+			name: "azahar, the user's kept", emulator: Azahar{}, file: "azahar-emu/qt-config.ini",
+			in: "[UI]\nPaths\\gamedirs\\1\\path=INSTALLED\nPaths\\gamedirs\\2\\path=\"/r/ROMs/wii\"\n" +
+				"Paths\\gamedirs\\size=2\n",
+			want: "[UI]\nPaths\\gamedirs\\1\\path=INSTALLED\nPaths\\gamedirs\\2\\path=\"/r/ROMs/wii\"\n" +
+				"Paths\\gamedirs\\size=3\n" +
+				"Paths\\gamedirs\\3\\path=\"/r/ROMs/gamecube\"\nPaths\\gamedirs\\3\\deep_scan\\default=false\n" +
+				"Paths\\gamedirs\\3\\deep_scan=true\n",
+		},
+		{
+			name: "azahar, new", emulator: Azahar{}, file: "azahar-emu/qt-config.ini",
+			want: "[UI]\nPaths\\gamedirs\\1\\path=INSTALLED\nPaths\\gamedirs\\2\\path=SYSTEM\n" +
+				"Paths\\gamedirs\\3\\path=\"/r/ROMs/gamecube\"\nPaths\\gamedirs\\3\\deep_scan\\default=false\n" +
+				"Paths\\gamedirs\\3\\deep_scan=true\n" +
+				"Paths\\gamedirs\\4\\path=\"/r/ROMs/wii\"\nPaths\\gamedirs\\4\\deep_scan\\default=false\n" +
+				"Paths\\gamedirs\\4\\deep_scan=true\n" +
+				"Paths\\gamedirs\\size=4\n",
+		},
+		{
+			name: "ppsspp, a gap edited by hand", emulator: PPSSPP{}, file: "ppsspp/PSP/SYSTEM/ppsspp.ini",
+			in:   "[PinnedPaths]\nPath0=/mine\nPath2=/other\nPath3=/r/ROMs/wii\n",
+			want: "[PinnedPaths]\nPath0=/mine\nPath2=/other\nPath3=/r/ROMs/wii\nPath4=/r/ROMs/gamecube\n",
+		},
+		{
+			name: "ppsspp", emulator: PPSSPP{}, file: "ppsspp/PSP/SYSTEM/ppsspp.ini",
+			in:   "[PinnedPaths]\nPath0=/mine\nPath1=/r/ROMs/wii\n",
+			want: "[PinnedPaths]\nPath0=/mine\nPath1=/r/ROMs/wii\nPath2=/r/ROMs/gamecube\n",
+		},
+	}
+	dirs := []string{"/r/ROMs/gamecube", "/r/ROMs/wii/"}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := Home{Config: t.TempDir(), Data: t.TempDir()}
+			path := filepath.Join(home.Config, tt.file)
+			if tt.data {
+				path = filepath.Join(home.Data, tt.file)
+			}
+			if tt.in != "" {
+				writeFile(t, path, tt.in)
+			}
+			for range 2 { // the second adds nothing
+				if err := tt.emulator.AddGameDirs(home, dirs); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got, _ := os.ReadFile(path); string(got) != tt.want {
+				t.Errorf("got\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+// Nothing to add leaves the file as it was, or missing.
+func TestAddGameDirsWithNoneWritesNothing(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	for _, e := range []GameDirs{Dolphin{}, ARMSX2{}, DuckStation{}, Eden{}, Azahar{}, PPSSPP{}} {
+		if err := e.AddGameDirs(home, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, root := range []string{home.Config, home.Data} {
+		if entries, _ := os.ReadDir(root); len(entries) != 0 {
+			t.Errorf("%s holds %v, want nothing written", root, entries)
+		}
 	}
 }

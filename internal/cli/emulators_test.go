@@ -394,3 +394,23 @@ func TestEmulatorsOpenRefusesABuildOfAnotherArchitecture(t *testing.T) {
 		t.Errorf("got %+v, want emulator_unsupported for riscv64", d)
 	}
 }
+
+// --games-dir values are real paths; one that names no folder's path is a usage error.
+func TestResolveGameDirs(t *testing.T) {
+	target, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := resolveGameDirs([]string{link}); err != nil || !slices.Equal(got, []string{target}) {
+		t.Errorf("got %q, %v, want %s", got, err, target)
+	}
+	for _, bad := range []string{"", "/a\n[EmuCore]", "/a\rb"} {
+		if _, err := resolveGameDirs([]string{bad}); errs.CodeOf(err) != errs.CodeUsage {
+			t.Errorf("%q: %v, want a usage error", bad, err)
+		}
+	}
+}
