@@ -219,7 +219,7 @@ func entry(t config.Target, key string, system systems.ID) (config.Setting, bool
 }
 
 func place(t config.Target, system systems.ID) emulators.Place {
-	return emulators.Place{Game: t.Game, System: system, Core: t.Core}
+	return emulators.Place{Game: t.Game, Path: t.Path, System: system, Core: t.Core}
 }
 
 func emulatorOf(t config.Target) emulators.Emulator {

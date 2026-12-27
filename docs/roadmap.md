@@ -37,7 +37,6 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Dialogs off, the Steam pad, `render_scale`, `language`, per game too.
   - [ ] Validate on the Odin.
 - **ARMSX2** (PS2)
-  - [ ] Per-game settings (files named after the game's ELF CRC), `aspect_ratio` and `widescreen` included.
   - [ ] CSO and ZSO dumps.
 - **PCSX2** (PS2 on x86_64): ARMSX2's upstream, the most compatible and maintained PS2 emulator. Official AppImages
   (x86_64 only): builds `pcsx2` (stable releases) and `pcsx2-nightly` (pre-releases); `ps2` defaults to it on x86_64.

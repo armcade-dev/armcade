@@ -79,7 +79,7 @@ func placeOf(e emulators.Emulator, system, core string, game systems.File) (conf
 			"cannot tell which game this is, to keep its own settings: "+game.Path)
 	}
 	t = config.GameTarget(e.ID(), game.Identity)
-	t.System = game.System
+	t.System, t.Path = game.System, game.Path
 	return t, nil
 }
 

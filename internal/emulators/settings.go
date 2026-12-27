@@ -36,6 +36,7 @@ type Configurable interface {
 // identity) when Game is set, or a frontend's core's when Core is.
 type Place struct {
 	Game   string
+	Path   string // the game's file, when the caller has it (config.Target.Path)
 	System systems.ID
 	Core   string
 }
