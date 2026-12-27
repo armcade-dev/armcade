@@ -49,7 +49,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 |---|---|
 | **Library** | Recognises each game by its content, not its name or folder, and gives it a clean title; a multi-disc game (GameCube, PlayStation, Mega-CD, Dreamcast) is one game, its discs a playlist the emulator swaps. The plugin adds it to Steam, with artwork from [SteamGridDB](https://www.steamgriddb.com/) (an API key of your own). |
 | **Launch** | Every game starts with `armcade run <path>`: it checks the game, its emulator and the system files, installs the emulator (and core) when missing, then hands over. Shortcuts keep working without the plugin. |
-| **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system or a Flatpak installed. |
+| **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system or a Flatpak installed. Opened on its own menus, for what Armcade has no setting for, its game list shows your games. |
 | **Defaults** | Player 1 on Steam's controller, fullscreen, no dialog a controller cannot answer. |
 | **Settings** | In plain words, per emulator and per game: resolution, aspect ratio, widescreen, language, region. |
 | **RetroAchievements** | Sign in once; every emulator that supports it uses the account, and the plugin shows each game's progress in Steam. |
@@ -72,7 +72,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
 
 Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, with touch. On x86_64, Armcade does not
-install a PlayStation 2, Nintendo DS or 3DS emulator yet.
+install a Nintendo DS or 3DS emulator yet.
 
 ## Devices
 
