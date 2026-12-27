@@ -76,7 +76,6 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] DSi games (DSi mode, its BIOS and NAND).
   - [ ] x86_64.
   - [ ] Our own build (upstream plus the lease commit) if the fork stalls.
-  - [ ] Titles from the ROM's banner.
 - **Azahar** (3DS)
   - [ ] `language`: in the console's binary config save, as Dolphin's `SYSCONF`.
   - [x] Updates and DLC: their CIAs unpacked into `updates.dir` and linked into the SD card.
@@ -183,3 +182,5 @@ Built on the parent `run` of 7: it knows when the game ends.
 - Games in groups of processes, as a prepare's tools are (`internal/proc`), to tell what runs and stop all of it:
   Steam already tells the plugin what runs, and closes it.
 - Remote catalog: the embedded one is enough.
+- DS titles from the ROM's banner: in a zip, reaching it inflates what comes before (1.4–3.4 MiB in four ROMs on the
+  Odin, 50–120 ms each in Python), and its lines (`MARIO KART DS` / `Nintendo`) read worse than No-Intro names.
