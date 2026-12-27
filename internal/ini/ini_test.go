@@ -252,6 +252,16 @@ func TestListsAreRepeatedKeys(t *testing.T) {
 	}
 }
 
+// Remove takes a value out of a list, every line of it, leaving the list's other values and other keys.
+func TestRemoveTakesAValueOutOfAList(t *testing.T) {
+	f := Parse([]byte("[Patches]\nEnable=A\nEnable = Widescreen 16:9\nDisable=Widescreen 16:9\nEnable=Widescreen 16:9\n"))
+	f.Remove("Patches", "Enable", "Widescreen 16:9")
+	f.Remove("Patches", "Missing", "x")
+	if got, want := string(f.Bytes()), "[Patches]\nEnable=A\nDisable=Widescreen 16:9\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestKeysListsASectionsKeysOnceInFileOrder(t *testing.T) {
 	f := Parse([]byte("[A]\nx=1\n; note\ny=2\nx=3\n[B]\nz=4\n[A]\nw=5\n"))
 	if got := f.Keys("A"); !slices.Equal(got, []string{"x", "y", "w"}) {

@@ -194,6 +194,20 @@ func (f *File) Add(section, key, value string) {
 	b.reindex()
 }
 
+// Remove takes value out of the list key holds in section (see Values): every line of key with that value.
+func (f *File) Remove(section, key, value string) {
+	for _, b := range f.index[section] {
+		kept := slices.DeleteFunc(b.lines[1:], func(l string) bool { // past the header
+			k, v, ok := keyValue(l)
+			return ok && k == key && v == value
+		})
+		if n := 1 + len(kept); n != len(b.lines) {
+			b.lines = b.lines[:n]
+			b.reindex()
+		}
+	}
+}
+
 // reparse rebuilds the file's sections and index from its lines.
 func (f *File) reparse() {
 	g := Parse(f.Bytes())
