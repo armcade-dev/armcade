@@ -3,10 +3,10 @@ package games
 import (
 	"iter"
 	"math/rand/v2"
-	"runtime"
 	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -39,29 +39,29 @@ func TestOrderedKeepsTheOrderOfItsInput(t *testing.T) {
 	}
 }
 
+// In a synctest bubble, which fails when a goroutine it started is left blocked for good: ordered stopping early
+// must end every goroutine it started. (Counting them with runtime.NumGoroutine is racy: it counts the whole
+// process, goroutines that are ending included.)
 func TestOrderedStopsEarlyWithoutLeaks(t *testing.T) {
-	before := runtime.NumGoroutine()
-	var read, done atomic.Int32
-	n := 0
-	for range ordered(upTo(10_000, &read), 4, func(i int) int {
-		time.Sleep(time.Duration(rand.IntN(200)) * time.Microsecond)
-		done.Add(1)
-		return i
-	}) {
-		if n++; n == 5 {
-			break
+	synctest.Test(t, func(t *testing.T) {
+		var read, done atomic.Int32
+		n := 0
+		for range ordered(upTo(10_000, &read), 4, func(i int) int {
+			time.Sleep(time.Duration(rand.IntN(200)) * time.Microsecond)
+			done.Add(1)
+			return i
+		}) {
+			if n++; n == 5 {
+				break
+			}
 		}
-	}
-	// Every goroutine has ended when ordered returns: the count is back where it was at once, not eventually.
-	if after := runtime.NumGoroutine(); after > before {
-		t.Errorf("%d goroutines before, %d after", before, after)
-	}
-	if r := read.Load(); r > 5+3*4 {
-		t.Errorf("read %d values of the input, want only a few past the 5 taken", r)
-	}
-	if d := done.Load(); d > read.Load() {
-		t.Errorf("computed %d of %d read", d, read.Load())
-	}
+		if r := read.Load(); r > 5+3*4 {
+			t.Errorf("read %d values of the input, want only a few past the 5 taken", r)
+		}
+		if d := done.Load(); d > read.Load() {
+			t.Errorf("computed %d of %d read", d, read.Load())
+		}
+	})
 }
 
 func TestOrderedOfNothingYieldsNothing(t *testing.T) {
