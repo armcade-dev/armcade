@@ -85,7 +85,7 @@ func TestContainersThatDoNotOpen(t *testing.T) {
 	for _, tt := range []struct {
 		system System
 		ext    string
-	}{{PSX{}, ".cue"}, {PSX{}, ".chd"}, {PS2{}, ".chd"}, {PSP{}, ".cso"}, {PSP{}, ".chd"}, {SegaCD{}, ".cue"},
+	}{{PSX{}, ".cue"}, {PSX{}, ".chd"}, {PS2{}, ".chd"}, {PS2{}, ".cso"}, {PSP{}, ".cso"}, {PSP{}, ".chd"}, {SegaCD{}, ".cue"},
 		{SegaCD{}, ".chd"}, {Xbox{}, ".chd"}} {
 		data := []byte("not a disc image")
 		path := write(t, "game"+tt.ext, data)

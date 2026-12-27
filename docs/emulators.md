@@ -132,7 +132,7 @@ What runs a game, the first that applies (`games show` says which in `emulator_c
 2. With a catalog default for the system on the device's arch: the active build of the default's program, else the
    default itself, downloaded. A frontend never takes a system whose default is another program's: RetroArch,
    whoever installed it, does not take PlayStation games from DuckStation.
-3. Without one (`ps2`, `nds`, `n3ds` on x86_64): a build armcade installed that runs it, by ID; else one installed
+3. Without one (`nds`, `n3ds` on x86_64): a build armcade installed that runs it, by ID; else one installed
    outside armcade, the system's before a Flatpak, by ID; else the first available build that runs it, downloaded.
 
 Only an emulator that reads the game's file format counts, at every step: a system whose emulators differ in the
@@ -444,6 +444,8 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL player index, not
   by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual one on every handheld
   (Dolphin, which binds by name, gets a different one per handheld).
+- Games: discs as ISO, CHD or CSO (package `cso`), recognised by their `SYSTEM.CNF` booting with `BOOT2` and
+  identified by its serial. ZSO (LZ4) is not read yet.
 - Launch: `-nogui -batch -fullscreen -- <game>`; `run --bios ps2` with `-bios` instead of the game: no disc, into
   the PS2's menu, where its language, clock and screen are set (kept in the BIOS's `.nvm`); ARMSX2 quits when the
   console is powered off.

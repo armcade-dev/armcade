@@ -16,12 +16,12 @@ import (
 const PS2ID ID = "ps2"
 
 // PS2 recognises PlayStation 2 discs: an ISO 9660 image of a "PLAYSTATION" disc whose SYSTEM.CNF boots with BOOT2
-// (PlayStation 1 discs say BOOT), plain or in a CHD (package chd, which libchdr opens by path). The identity is the
-// disc's serial ("ps2:SLUS-20062"), as PCSX2 names games.
+// (PlayStation 1 discs say BOOT), plain, in a CHD (package chd, which libchdr opens by path) or a CSO (package cso).
+// The identity is the disc's serial ("ps2:SLUS-20062"), as PCSX2 names games.
 type PS2 struct{}
 
 func (PS2) ID() ID               { return PS2ID }
-func (PS2) Extensions() []string { return []string{".iso", ".chd"} }
+func (PS2) Extensions() []string { return []string{".iso", ".chd", ".cso"} }
 
 var boot2 = regexp.MustCompile(`(?m)^\s*BOOT2\s*=\s*(\S+)`)
 

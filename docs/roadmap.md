@@ -37,7 +37,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Dialogs off, the Steam pad, `render_scale`, `language`, per game too.
   - [ ] Validate on the Odin.
 - **ARMSX2** (PS2)
-  - [ ] CSO and ZSO dumps.
+  - [ ] ZSO dumps (LZ4, which Go's standard library lacks).
 - **PCSX2** (PS2 on x86_64)
   - [ ] Validate on an x86_64 device (Steam Deck): the AppImage run extracted, the BIOS, the Steam pad, a game's
     settings, RetroAchievements.
