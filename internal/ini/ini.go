@@ -150,6 +150,50 @@ func (f *File) Set(section, key, value string) {
 	b.note(at)
 }
 
+// Keys returns the keys of section, each once, in file order.
+func (f *File) Keys(section string) []string {
+	var keys []string
+	for _, b := range f.index[section] {
+		for _, l := range b.lines[1:] {
+			if k, _, ok := keyValue(l); ok && !slices.Contains(keys, k) {
+				keys = append(keys, k)
+			}
+		}
+	}
+	return keys
+}
+
+// Values returns every value of key in section, in file order: a list, as PCSX2 and DuckStation write one, the key
+// repeated.
+func (f *File) Values(section, key string) []string {
+	var values []string
+	for _, b := range f.index[section] {
+		for _, l := range b.lines[1:] {
+			if k, v, ok := keyValue(l); ok && k == key {
+				values = append(values, v)
+			}
+		}
+	}
+	return values
+}
+
+// Add adds value to the list key holds in section (see Values): after its last line, else where Set adds a key.
+func (f *File) Add(section, key, value string) {
+	line := key + "=" + value
+	for _, b := range slices.Backward(f.index[section]) {
+		for i := len(b.lines) - 1; i > 0; i-- {
+			if k, _, ok := keyValue(b.lines[i]); ok && k == key {
+				b.lines = slices.Insert(b.lines, i+1, line)
+				b.reindex()
+				return
+			}
+		}
+	}
+	b := f.keyed(section)
+	b.lines = slices.Insert(b.lines, b.last+1, line)
+	b.reindex()
+}
+
 // reparse rebuilds the file's sections and index from its lines.
 func (f *File) reparse() {
 	g := Parse(f.Bytes())

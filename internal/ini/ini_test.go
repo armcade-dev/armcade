@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -226,6 +227,38 @@ func TestRepeatedKeys(t *testing.T) {
 	f.Delete("UI", "key")
 	if got, want := string(f.Bytes()), "[UI]\n"; got != want {
 		t.Errorf("delete: got %q, want %q", got, want)
+	}
+}
+
+// A list is a key repeated, as PCSX2 and DuckStation write one: read whole, and added to after its last line.
+func TestListsAreRepeatedKeys(t *testing.T) {
+	f := Parse([]byte("[GameList]\nPaths=/a\nRecursivePaths=/b\nRecursivePaths=/c\nOther=1\n"))
+	if got := f.Values("GameList", "RecursivePaths"); !slices.Equal(got, []string{"/b", "/c"}) {
+		t.Errorf("values %q, want /b and /c", got)
+	}
+	if got := f.Values("GameList", "Missing"); got != nil {
+		t.Errorf("values of a missing key %q, want none", got)
+	}
+	f.Add("GameList", "RecursivePaths", "/d")
+	f.Add("GameList", "Excluded", "/e")
+	f.Add("Other", "key", "v")
+	want := "[GameList]\nPaths=/a\nRecursivePaths=/b\nRecursivePaths=/c\nRecursivePaths=/d\nOther=1\nExcluded=/e\n\n" +
+		"[Other]\nkey=v\n"
+	if got := string(f.Bytes()); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got, _ := f.Get("GameList", "Other"); got != "1" {
+		t.Errorf("Other = %q after adding, want 1: the index follows", got)
+	}
+}
+
+func TestKeysListsASectionsKeysOnceInFileOrder(t *testing.T) {
+	f := Parse([]byte("[A]\nx=1\n; note\ny=2\nx=3\n[B]\nz=4\n[A]\nw=5\n"))
+	if got := f.Keys("A"); !slices.Equal(got, []string{"x", "y", "w"}) {
+		t.Errorf("keys %q, want x, y and w", got)
+	}
+	if got := f.Keys("missing"); got != nil {
+		t.Errorf("keys of a missing section %q, want none", got)
 	}
 }
 
