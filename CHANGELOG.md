@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Added
 
 - `emulators open --games-dir <dir>` (repeatable): the emulator's game list shows those folders' games, added after
