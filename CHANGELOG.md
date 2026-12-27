@@ -10,6 +10,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - `emulators open --games-dir <dir>` (repeatable): the emulator's game list shows those folders' games, added after
   the user's folders and never removed. Dolphin, ARMSX2, DuckStation, Eden, Azahar and PPSSPP.
+- ARMSX2: `render_scale`, `aspect_ratio` and `widescreen` per game, in the file ARMSX2 reads for the game (named after
+  its serial and its disc's ELF CRC); a game's widescreen is its `Widescreen 16:9` patch, turned on or off.
 
 ## [0.8.0] - 2026-12-25
 

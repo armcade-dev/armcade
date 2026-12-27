@@ -4,9 +4,12 @@ import "github.com/armcade-dev/armcade/internal/systems"
 
 // Target is where a setting is read from or written to: one emulator (ID), or one game within it.
 type Target struct {
-	Scope  Scope
-	ID     string
-	Game   string     // the game's identity ("switch:0100152000022000") at the game scope
+	Scope Scope
+	ID    string
+	Game  string // the game's identity ("switch:0100152000022000") at the game scope
+	// Path is the game's file at the game scope, for an emulator that names a game's config after what is in it
+	// (ARMSX2: its boot ELF's CRC); "" when the caller has none at hand, as when a library is listed.
+	Path   string
 	System systems.ID // one of the emulator's systems; "" for all of them
 	Core   string     // a frontend's core (RetroArch's): its own settings; "" for the frontend's
 }

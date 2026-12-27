@@ -1,8 +1,10 @@
 package systems
 
 import (
+	"encoding/binary"
 	"errors"
 	"io"
+	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -57,14 +59,65 @@ var playstationSerialForm = regexp.MustCompile(`^[A-Z]{4}-\d{5}$`)
 // file right after it, with no backslash ("cdrom:SLUS_000.67;1").
 var cdromDevice = regexp.MustCompile(`(?i)^cdrom\d?:`)
 
+// bootFile turns a PlayStation or PS2 boot path ("cdrom0:\DATA\MAIN.ELF;1") into the file's name on the disc
+// ("DATA/MAIN.ELF").
+func bootFile(boot string) string {
+	name, _, _ := strings.Cut(strings.ReplaceAll(cdromDevice.ReplaceAllString(boot, ""), `\`, "/"), ";")
+	return strings.TrimPrefix(name, "/")
+}
+
 // playstationSerial turns a PlayStation or PS2 boot path ("cdrom0:\SLUS_200.62;1") into the disc's serial
 // ("SLUS-20062").
 func playstationSerial(boot string) string {
-	name := path.Base(strings.ReplaceAll(cdromDevice.ReplaceAllString(boot, ""), `\`, "/"))
-	name, _, _ = strings.Cut(name, ";")
+	name := path.Base(bootFile(boot))
 	serial := strings.Replace(strings.ReplaceAll(strings.ToUpper(name), ".", ""), "_", "-", 1)
 	if !playstationSerialForm.MatchString(serial) {
 		return ""
 	}
 	return serial
+}
+
+// PS2BootCRC returns the CRC PCSX2, and ARMSX2 with it, names a disc's game settings file after
+// (VMManager::GetGameSettingsPath): the XOR of the 32-bit little-endian words of the ELF its SYSTEM.CNF boots with
+// BOOT2 (ElfObject::GetCRC). ok is false for a file that is no PS2 disc, or whose ELF is not on it.
+func PS2BootCRC(path string) (crc uint32, ok bool, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, false, readError(err)
+	}
+	defer func() { _ = f.Close() }() // read only
+	_, ok, err = matchImage(f, path, func(disc io.ReaderAt, _ string) (File, bool, error) {
+		var found bool
+		crc, found, err = ps2BootCRC(disc)
+		return File{}, found, err
+	})
+	return crc, ok, err
+}
+
+// ps2BootCRC is PS2BootCRC of the disc r.
+func ps2BootCRC(r io.ReaderAt) (uint32, bool, error) {
+	im, err := iso9660.Open(r)
+	if errors.Is(err, iso9660.ErrFormat) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	cnf, ok, err := readSmall(im, "SYSTEM.CNF", 1<<16)
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	m := boot2.FindSubmatch(cnf)
+	if m == nil {
+		return 0, false, nil
+	}
+	elf, ok, err := readSmall(im, bootFile(string(m[1])), 64<<20) // a PS2 has 32 MiB of memory
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	var crc uint32
+	for i := 0; i+4 <= len(elf); i += 4 {
+		crc ^= binary.LittleEndian.Uint32(elf[i:])
+	}
+	return crc, true, nil
 }

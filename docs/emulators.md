@@ -412,7 +412,10 @@ remote catalog stays readable.
   `armsx2` follows the stable tags (`2.9.7`), `armsx2-nightly` the `nightly-YYYYMMDD` ones; the iOS releases in the
   same repository are left out by their tags. aarch64 only: on x86_64, PS2 waits for PCSX2.
 - Config: everything under `$XDG_CONFIG_HOME/ARMSX2`: `inis/PCSX2.ini`, RetroAchievements token in
-  `inis/secrets.ini`, per-game `gamesettings/` (named after the serial and the ELF's CRC: not offered yet).
+  `inis/secrets.ini`, a game's own settings in `[Folders] GameSettings` (`gamesettings/`), named after its serial and
+  its disc's CRC, `SLUS-20062_45206E61.ini` (the XOR of the 32-bit words of the ELF `SYSTEM.CNF` boots, as PCSX2
+  computes it): written from the game's disc (`config set --game`); read from it, or from every file of the serial
+  when no disc is at hand (`games list`, which reads no ELF), as revisions of a game share a serial.
   Armcade writes `[UI] SettingsVersion=1` into a `PCSX2.ini` without it: ARMSX2 offers to reset one without it to
   its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad. Before each
   run (`Preparer`) it also pins `[UI] SetupWizardIncomplete=false` (the first-run wizard opens even with `-nogui -batch` when a run of ARMSX2's own
@@ -424,7 +427,9 @@ remote catalog stays readable.
 - Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`, as ARMSX2's own list (0.25–3 by quarters, 3.5,
   4–8; above 8 only with its extended multipliers); `aspect_ratio` → `[EmuCore/GS] AspectRatio` by name
   (`Auto 4:3/3:2`, its default: 4:3, 3:2 for progressive games, the patch's with a widescreen patch);
-  `widescreen` → `[EmuCore] EnableWideScreenPatches` (ARMSX2's per-game files drop that key for named patches);
+  `widescreen` → `[EmuCore] EnableWideScreenPatches`, and for a game its named patch `Widescreen 16:9` in
+  `[Patches] Enable` (on) or `Disable` (off, over the emulator's), as ARMSX2 drops that key from a game's file
+  (`ClearInvalidPerGameConfiguration`); `render_scale`, `aspect_ratio` and `widescreen` per game too;
   `controller steam` → `[Pad1]` (unset, pad 1 has no binding: ARMSX2 writes no default of its own), a DualShock 2
   bound as
   ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL

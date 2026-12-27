@@ -217,15 +217,14 @@ var armsx2Scales = []string{
 // 4:3, or 3:2 for progressive games, and the patch's ratio with a widescreen patch.
 var armsx2AspectRatios = map[string]string{"auto": "Auto 4:3/3:2", "4:3": "4:3", "16:9": "16:9", "stretch": "Stretch"}
 
-// Settings: player 1's pad, the internal resolution and the aspect ratio, for ARMSX2 only (its per-game files are
-// named after the game's ELF CRC).
+// Settings: player 1's pad; the internal resolution, the aspect ratio and the widescreen patches, also per game.
 func (ARMSX2) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
-	scale.Default, scale.Scopes, scale.Options = "1", []config.Scope{config.ScopeEmulator}, armsx2Scales
+	scale.Default, scale.Options = "1", armsx2Scales
 	ratio := vocabulary(config.AspectRatio)
-	ratio.Default, ratio.Scopes = "auto", []config.Scope{config.ScopeEmulator}
+	ratio.Default = "auto"
 	widescreen := vocabulary(config.Widescreen)
-	widescreen.Default, widescreen.Scopes = "off", []config.Scope{config.ScopeEmulator}
+	widescreen.Default = "off"
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "PCSX2.ini [Pad1]"},
 		{Spec: scale, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"},
@@ -234,19 +233,30 @@ func (ARMSX2) Settings() []config.Setting {
 	}
 }
 
-// ReadSettings reads PCSX2.ini; the multiplier is a float ARMSX2 may write as "2.000000".
+// ReadSettings reads PCSX2.ini, or a game's file (see pcsx2GameFiles), which holds only what the game sets over
+// ARMSX2's.
 func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
-	values := map[string]string{}
-	if at.Game != "" {
-		return values, nil
-	}
 	f, err := ini.Load(armsx2INI(home))
 	if err != nil {
 		return nil, err
 	}
+	if at.Game != "" {
+		return readPCSX2Game(pcsx2GameSettings(armsx2Root(home), f), at)
+	}
+	values := map[string]string{}
 	if cross, _ := f.Get("Pad1", "Cross"); cross == armsx2Pad["Cross"] {
 		values[config.Controller] = "steam"
 	}
+	readPCSX2Graphics(f, values)
+	if raw, ok := f.Get("EmuCore", "EnableWideScreenPatches"); ok {
+		readOption(values, config.Widescreen, raw, onOff)
+	}
+	return values, nil
+}
+
+// readPCSX2Graphics adds to values what f, a PCSX2.ini or a game's file, sets of the internal resolution and the
+// aspect ratio. The multiplier is a float ARMSX2 may write as "2.000000".
+func readPCSX2Graphics(f *ini.File, values map[string]string) {
 	if raw, ok := f.Get("EmuCore/GS", "upscale_multiplier"); ok {
 		scale := raw
 		if v, err := strconv.ParseFloat(raw, 64); err == nil {
@@ -261,15 +271,19 @@ func (ARMSX2) ReadSettings(home Home, at Place) (map[string]string, error) {
 	if raw, ok := f.Get("EmuCore/GS", "AspectRatio"); ok {
 		readOption(values, config.AspectRatio, raw, armsx2AspectRatios)
 	}
-	if raw, ok := f.Get("EmuCore", "EnableWideScreenPatches"); ok {
-		readOption(values, config.Widescreen, raw, onOff)
-	}
-	return values, nil
 }
 
-// ApplySettings writes PCSX2.ini; an empty value removes the key, so ARMSX2's default applies (for the pad, no
-// binding: ARMSX2 writes none of its own, so pad 1 is unbound until mapped in ARMSX2).
-func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error {
+// ApplySettings writes PCSX2.ini, or a game's file; an empty value removes the key, so ARMSX2's default applies, or
+// for a game ARMSX2's value (for the pad, no binding: ARMSX2 writes none of its own, so pad 1 is unbound until
+// mapped in ARMSX2).
+func (ARMSX2) ApplySettings(home Home, at Place, values map[string]string) error {
+	if at.Game != "" {
+		f, err := ini.Load(armsx2INI(home))
+		if err != nil {
+			return err
+		}
+		return applyPCSX2Game(pcsx2GameSettings(armsx2Root(home), f), at, values)
+	}
 	f, err := loadARMSX2(home)
 	if err != nil {
 		return err
@@ -282,14 +296,141 @@ func (ARMSX2) ApplySettings(home Home, _ Place, values map[string]string) error 
 			}
 		}
 	}
+	applyPCSX2Graphics(f, values)
+	if wide, ok := values[config.Widescreen]; ok {
+		setOrDelete(f, "EmuCore", "EnableWideScreenPatches", onOff[wide])
+	}
+	return f.Save()
+}
+
+// applyPCSX2Graphics writes into f, a PCSX2.ini or a game's file, the internal resolution and the aspect ratio in
+// values; an empty one removes its key.
+func applyPCSX2Graphics(f *ini.File, values map[string]string) {
 	if scale, ok := values[config.RenderScale]; ok {
 		setOrDelete(f, "EmuCore/GS", "upscale_multiplier", scale)
 	}
 	if ratio, ok := values[config.AspectRatio]; ok {
 		setOrDelete(f, "EmuCore/GS", "AspectRatio", armsx2AspectRatios[ratio])
 	}
+}
+
+// pcsx2WidescreenPatch is the named patch a game's widescreen is (Patch.cpp, WS_PATCH_NAME). Per game PCSX2 turns it
+// on or off in the lists [Patches] Enable and Disable, which wins over PCSX2.ini's EnableWideScreenPatches; that key
+// is PCSX2.ini's alone, dropped from a game's file (Pcsx2Config::ClearInvalidPerGameConfiguration).
+const pcsx2WidescreenPatch = "Widescreen 16:9"
+
+// pcsx2GameSettings is the folder PCSX2, and ARMSX2 with it, reads games' settings from: its [Folders] GameSettings,
+// relative to its root, "gamesettings" by default (Pcsx2Config.cpp, EmuFolders::LoadConfig).
+func pcsx2GameSettings(root string, f *ini.File) string {
+	dir, _ := f.Get("Folders", "GameSettings")
+	if dir == "" {
+		dir = "gamesettings"
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(root, dir)
+	}
+	return dir
+}
+
+// pcsx2Serial returns the serial of game, a PS2 game's identity ("ps2:SLUS-20062").
+func pcsx2Serial(game string) (string, error) {
+	serial, ok := strings.CutPrefix(game, string(systems.PS2ID)+":")
+	if !ok || !psxSerial.MatchString(serial) {
+		return "", fmt.Errorf("%q is not a PS2 game", game)
+	}
+	return serial, nil
+}
+
+// pcsx2GameFile returns the file of the game at in dir, <serial>_<CRC>.ini (VMManager::GetGameSettingsPath), the CRC
+// being its disc's boot ELF's: the disc, at.Path, must be at hand.
+func pcsx2GameFile(dir string, at Place) (string, error) {
+	serial, err := pcsx2Serial(at.Game)
+	if err != nil {
+		return "", err
+	}
+	if at.Path == "" {
+		return "", fmt.Errorf("the settings of %s are named after its disc, which was not given", at.Game)
+	}
+	crc, ok, err := systems.PS2BootCRC(at.Path)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", fmt.Errorf("%s is not a PS2 disc", at.Path)
+	}
+	return filepath.Join(dir, fmt.Sprintf("%s_%08X.ini", serial, crc)), nil
+}
+
+// pcsx2GameFiles returns the files of the game at in dir: its disc's own when at.Path is set (pcsx2GameFile), else
+// every one of its serial, which revisions of a game share, without reading a disc (a library listed).
+func pcsx2GameFiles(dir string, at Place) ([]string, error) {
+	if at.Path != "" {
+		path, err := pcsx2GameFile(dir, at)
+		return []string{path}, err
+	}
+	serial, err := pcsx2Serial(at.Game)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, e := range entries {
+		if name := e.Name(); strings.HasPrefix(name, serial+"_") && strings.HasSuffix(name, ".ini") {
+			files = append(files, filepath.Join(dir, name))
+		}
+	}
+	return files, nil
+}
+
+// readPCSX2Game returns what the game at sets in its files in dir.
+func readPCSX2Game(dir string, at Place) (map[string]string, error) {
+	files, err := pcsx2GameFiles(dir, at)
+	if err != nil {
+		return nil, err
+	}
+	values := map[string]string{}
+	for _, path := range files {
+		f, err := ini.Load(path)
+		if err != nil {
+			return nil, err
+		}
+		readPCSX2Graphics(f, values)
+		switch {
+		case slices.Contains(f.Values("Patches", "Enable"), pcsx2WidescreenPatch):
+			values[config.Widescreen] = "on"
+		case slices.Contains(f.Values("Patches", "Disable"), pcsx2WidescreenPatch):
+			values[config.Widescreen] = "off"
+		}
+	}
+	return values, nil
+}
+
+// applyPCSX2Game writes values into the file of the game at in dir.
+func applyPCSX2Game(dir string, at Place, values map[string]string) error {
+	path, err := pcsx2GameFile(dir, at)
+	if err != nil {
+		return err
+	}
+	f, err := ini.Load(path)
+	if err != nil {
+		return err
+	}
+	applyPCSX2Graphics(f, values)
 	if wide, ok := values[config.Widescreen]; ok {
-		setOrDelete(f, "EmuCore", "EnableWideScreenPatches", onOff[wide])
+		f.Remove("Patches", "Enable", pcsx2WidescreenPatch)
+		f.Remove("Patches", "Disable", pcsx2WidescreenPatch)
+		switch wide {
+		case "on":
+			f.Add("Patches", "Enable", pcsx2WidescreenPatch)
+		case "off":
+			f.Add("Patches", "Disable", pcsx2WidescreenPatch)
+		}
 	}
 	return f.Save()
 }

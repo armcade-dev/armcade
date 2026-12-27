@@ -12,6 +12,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/ini"
 	"github.com/armcade-dev/armcade/internal/sysconf"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
 func TestEdenAppliesTheUpdatesDir(t *testing.T) {
@@ -632,5 +633,100 @@ func TestARMSX2WidescreenIsItsPatches(t *testing.T) {
 	}
 	if got, _ := (ARMSX2{}).ReadSettings(home, Place{}); got[config.Widescreen] != "on" {
 		t.Errorf("read back %v", got)
+	}
+}
+
+// A game's settings go to the file ARMSX2 reads for it, gamesettings/<serial>_<CRC of its boot ELF>.ini, holding
+// only what the game sets; with no disc at hand (a library listed) every file of its serial is read.
+func TestARMSX2GameSettingsAreNamedAfterItsELF(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	disc := filepath.Join(t.TempDir(), "game.iso")
+	if err := os.WriteFile(disc, systemstest.PS2Disc("SLUS_200.62"), 0o600); err != nil { // its ELF: "an ELF"
+		t.Fatal(err)
+	}
+	game := Place{Game: "ps2:SLUS-20062", Path: disc, System: systems.PS2ID}
+	values := map[string]string{config.RenderScale: "2", config.AspectRatio: "16:9", config.Widescreen: "on"}
+	if err := (ARMSX2{}).ApplySettings(home, game, values); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(home.Config, "ARMSX2", "gamesettings", "SLUS-20062_45206E61.ini") // "an E", little-endian
+	want := "[EmuCore/GS]\nupscale_multiplier=2\nAspectRatio=16:9\n\n[Patches]\nEnable=Widescreen 16:9\n"
+	if data, _ := os.ReadFile(file); string(data) != want {
+		t.Errorf("game file:\n%s\nwant\n%s", data, want)
+	}
+	for _, at := range []Place{game, {Game: game.Game, System: systems.PS2ID}} {
+		if got, err := (ARMSX2{}).ReadSettings(home, at); err != nil || !maps.Equal(got, values) {
+			t.Errorf("read back with path %q: %v, %v; want %v", at.Path, got, err, values)
+		}
+	}
+	if got, _ := (ARMSX2{}).ReadSettings(home, Place{System: systems.PS2ID}); len(got) != 0 {
+		t.Errorf("the emulator's own: %v, want what the game set kept to the game", got)
+	}
+	// A key given empty goes back to the emulator's value: out of the game's file.
+	if err := (ARMSX2{}).ApplySettings(home, game, map[string]string{config.AspectRatio: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := (ARMSX2{}).ReadSettings(home, game); got[config.AspectRatio] != "" || got[config.RenderScale] != "2" {
+		t.Errorf("after the reset: %v", got)
+	}
+	// Writing needs the disc, to name the file.
+	if err := (ARMSX2{}).ApplySettings(home, Place{Game: game.Game, System: systems.PS2ID}, values); err == nil {
+		t.Error("a game's settings written with no disc to name their file")
+	}
+}
+
+// ARMSX2's game settings folder is its [Folders] GameSettings, relative to its root.
+func TestARMSX2GameSettingsFollowItsFolder(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	writeFile(t, armsx2INI(home), "[Folders]\nGameSettings = mine\n")
+	disc := filepath.Join(t.TempDir(), "game.iso")
+	if err := os.WriteFile(disc, systemstest.PS2Disc("SLUS_200.62"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	game := Place{Game: "ps2:SLUS-20062", Path: disc, System: systems.PS2ID}
+	if err := (ARMSX2{}).ApplySettings(home, game, map[string]string{config.Widescreen: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home.Config, "ARMSX2", "mine", "SLUS-20062_45206E61.ini")); err != nil {
+		t.Error(err)
+	}
+}
+
+// The resolution, the aspect ratio and the widescreen patches are taken per game; player 1's pad is the emulator's.
+func TestARMSX2SettingsPerGame(t *testing.T) {
+	for _, s := range (ARMSX2{}).Settings() {
+		game := slices.Contains(s.Scopes, config.ScopeGame)
+		if want := s.Key != config.Controller; game != want {
+			t.Errorf("%s per game: %v, want %v", s.Key, game, want)
+		}
+	}
+}
+
+// A game's widescreen is PCSX2's named patch in its [Patches] lists: off disables it over PCSX2.ini's patches, unset
+// leaves it to them; the patches the user turned on stay.
+func TestARMSX2GameWidescreenIsItsNamedPatch(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	disc := filepath.Join(t.TempDir(), "game.iso")
+	if err := os.WriteFile(disc, systemstest.PS2Disc("SLUS_200.62"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(home.Config, "ARMSX2", "gamesettings", "SLUS-20062_45206E61.ini")
+	writeFile(t, file, "[Patches]\nEnable = No-Interlacing\nEnable = Widescreen 16:9\n")
+	game := Place{Game: "ps2:SLUS-20062", Path: disc, System: systems.PS2ID}
+	steps := []struct{ value, file, read string }{
+		{"off", "[Patches]\nEnable = No-Interlacing\nDisable=Widescreen 16:9\n", "off"},
+		{"on", "[Patches]\nEnable = No-Interlacing\nEnable=Widescreen 16:9\n", "on"},
+		{"", "[Patches]\nEnable = No-Interlacing\n", ""},
+	}
+	for _, s := range steps {
+		if err := (ARMSX2{}).ApplySettings(home, game, map[string]string{config.Widescreen: s.value}); err != nil {
+			t.Fatal(err)
+		}
+		if data, _ := os.ReadFile(file); string(data) != s.file {
+			t.Errorf("%q: file\n%s\nwant\n%s", s.value, data, s.file)
+		}
+		if got, _ := (ARMSX2{}).ReadSettings(home, game); got[config.Widescreen] != s.read {
+			t.Errorf("%q: read back %v", s.value, got)
+		}
 	}
 }
