@@ -54,6 +54,18 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] `games prepare` validated on the Odin with the group (a scope of the user's systemd): from the plugin's
     backend, a cancel, an armcade killed while preparing.
   - [ ] The compiling-shaders screen of a game's first start, which upstream now has: seen from Steam on the Odin.
+- **Eglantine** (Switch 2, x86_64 first): an emulator derived from Eden, for the devices Banana Native cannot run on.
+  Official AppImages (x86_64, aarch64) from
+  [`Eglantine-Community/Eglantine`](https://github.com/Eglantine-Community/Eglantine).
+  - [ ] Check what Eden's adapter covers: config files, keys and firmware, dialogs off, the Steam pad.
+  - [ ] `switch2` defaults to it on x86_64; Banana Native stays the default on aarch64.
+  - [ ] Validate on an x86_64 device (Steam Deck): it is early and demanding.
+- **Peanuts Native** (Switch, aarch64): a fork of Banana Native with more Switch games, read from NSP and XCI, and a
+  second screen for some. Waits for a Linux release
+  ([PR 130](https://github.com/igawa6/peanuts-native/pull/130), an AppImage based on Banana Native's).
+  - [ ] Its adapter from Banana Native's: `games prepare`, its own packs folder, the user's keys and firmware.
+  - [ ] A choice per game; Eden stays the Switch's default.
+  - [ ] The second screen on the Thor ([PR 2164](https://github.com/igawa6/peanuts-native/pull/2164)).
 - **Eden**: drop Super Mario Bros. Wonder's nightly choice once a release runs it (v0.2.1 aborts it at boot).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
   `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.
