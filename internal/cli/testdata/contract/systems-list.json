@@ -23,6 +23,7 @@
       },
       {
         "system": "ps2",
+        "emulator": "pcsx2",
         "choice": "default"
       },
       {

@@ -52,7 +52,7 @@ func TestOpenCommandStartsTheEmulatorsOwnInterface(t *testing.T) {
 
 // A Qt interface is scaled for the device's screen; the others scale themselves.
 func TestOpenCommandScalesQtInterfaces(t *testing.T) {
-	qt := []string{"eden", "dolphin", "armsx2", "duckstation", "rpcs3", "melonds", "azahar"}
+	qt := []string{"eden", "dolphin", "armsx2", "pcsx2", "duckstation", "rpcs3", "melonds", "azahar"}
 	for _, e := range openable() {
 		open := e.(Openable).OpenCommand
 		plain := open(LaunchRequest{Executable: "/e/AppRun", UIScale: 1})
@@ -118,6 +118,10 @@ func TestAddGameDirsWritesEachEmulatorsList(t *testing.T) {
 			name: "armsx2", emulator: ARMSX2{}, file: "ARMSX2/inis/PCSX2.ini",
 			in:   "[GameList]\nRecursivePaths=/mine\nPaths=/r/ROMs/wii\n",
 			want: "[GameList]\nRecursivePaths=/mine\nRecursivePaths=/r/ROMs/gamecube\nPaths=/r/ROMs/wii\n",
+		},
+		{
+			name: "pcsx2, its own root", emulator: PCSX2{}, file: "PCSX2/inis/PCSX2.ini",
+			want: "[GameList]\nRecursivePaths=/r/ROMs/gamecube\nRecursivePaths=/r/ROMs/wii\n",
 		},
 		{
 			name: "duckstation", emulator: DuckStation{}, file: "duckstation/settings.ini", data: true,
@@ -200,7 +204,7 @@ func TestAddGameDirsWritesEachEmulatorsList(t *testing.T) {
 // Nothing to add leaves the file as it was, or missing.
 func TestAddGameDirsWithNoneWritesNothing(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
-	for _, e := range []GameDirs{Dolphin{}, ARMSX2{}, DuckStation{}, Eden{}, Azahar{}, PPSSPP{}} {
+	for _, e := range []GameDirs{Dolphin{}, ARMSX2{}, PCSX2{}, DuckStation{}, Eden{}, Azahar{}, PPSSPP{}} {
 		if err := e.AddGameDirs(home, nil); err != nil {
 			t.Fatal(err)
 		}

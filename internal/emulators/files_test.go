@@ -132,7 +132,15 @@ func TestEdenRefusesFilesThatAreNotWhatTheKeySays(t *testing.T) {
 	}
 }
 
-func TestARMSX2InstallsTheBIOSWithItsCompanions(t *testing.T) {
+// ARMSX2 and PCSX2 each install a BIOS into their own root's bios folder.
+func TestPCSX2sProgramInstallsTheBIOSWithItsCompanions(t *testing.T) {
+	for root, e := range map[string]SystemFilesUser{"ARMSX2": ARMSX2{}, "PCSX2": PCSX2{}} {
+		t.Run(root, func(t *testing.T) { installsTheBIOS(t, root, e) })
+	}
+}
+
+func installsTheBIOS(t *testing.T, root string, e SystemFilesUser) {
+	t.Helper()
 	home := Home{Config: t.TempDir()}
 	dumps := t.TempDir()
 	bios := filepath.Join(dumps, "SCPH-70012.BIN")
@@ -140,10 +148,10 @@ func TestARMSX2InstallsTheBIOSWithItsCompanions(t *testing.T) {
 	writeFile(t, filepath.Join(dumps, "SCPH-70012.NVM"), "nvram")
 	writeFile(t, filepath.Join(dumps, "SCPH-70012MEC"), "no dot: not a companion")
 	writeFile(t, filepath.Join(dumps, "notes.txt"), "hi")
-	if err := (ARMSX2{}).InstallSystemFile(home, "bios", bios); err != nil {
+	if err := e.InstallSystemFile(home, "bios", bios); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := os.ReadDir(filepath.Join(home.Config, "ARMSX2", "bios"))
+	entries, _ := os.ReadDir(filepath.Join(home.Config, root, "bios"))
 	names := make([]string, 0, len(entries))
 	for _, e := range entries {
 		names = append(names, e.Name())
@@ -151,16 +159,17 @@ func TestARMSX2InstallsTheBIOSWithItsCompanions(t *testing.T) {
 	if !slices.Equal(names, []string{"SCPH-70012.BIN", "SCPH-70012.NVM"}) {
 		t.Errorf("copied %v", names)
 	}
-	ini, _ := os.ReadFile(filepath.Join(home.Config, "ARMSX2", "inis", "PCSX2.ini"))
+	ini, _ := os.ReadFile(filepath.Join(home.Config, root, "inis", "PCSX2.ini"))
 	for _, want := range []string{"SettingsVersion=1\n", "SetupWizardIncomplete=false\n", "ConfirmShutdown=false\n"} {
 		if !strings.Contains(string(ini), want) {
 			t.Errorf("PCSX2.ini lacks %q, a dialog over the game:\n%s", want, ini)
 		}
 	}
-	if got, _ := (ARMSX2{}).InstalledSystemFiles(home); got["bios"] != filepath.Join(home.Config, "ARMSX2", "bios", "SCPH-70012.BIN") {
+	if got, _ := e.InstalledSystemFiles(home); got["bios"] != filepath.Join(home.Config, root, "bios", "SCPH-70012.BIN") {
 		t.Errorf("installed %v", got)
 	}
-	if err := (ARMSX2{}).InstallSystemFile(home, "bios", filepath.Join(dumps, "notes.txt")); errs.CodeOf(err) != errs.CodeInvalidFile {
+	err := e.InstallSystemFile(home, "bios", filepath.Join(dumps, "notes.txt"))
+	if errs.CodeOf(err) != errs.CodeInvalidFile {
 		t.Errorf("a text file as BIOS: %v", err)
 	}
 }

@@ -109,7 +109,7 @@ armcade
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it
 │   │                                             into every emulator that supports it (ARMSX2, Dolphin,
-│   │                                             DuckStation, PPSSPP), installed or not, and each Flatpak's own
+│   │                                             DuckStation, PCSX2, PPSSPP), installed or not, and each Flatpak's own
 │   │                                             config: {user, score, softcore_score, emulators}
 │   ├── status                                v1  signed_in, user, score and softcore_score (omitted offline), and
 │   │                                             per emulator signed_in (with this account), achievements, hardcore,
@@ -131,7 +131,7 @@ armcade
 │                                                 command, exec
 ├── run --bios <system>                       v1  boots the system's BIOS with the emulator its games run with: the
 │                                                 console's menu, where its own settings are (a PS2's language);
-│                                                 emulator_unsupported when that emulator cannot (ARMSX2 can)
+│                                                 emulator_unsupported when that emulator cannot (ARMSX2 and PCSX2 can)
 ├── run --last                                v1  result of the last run (for the plugin's toast): path, emulator,
 │                                                 at, status (started|failed), error
 ├── logs [--follow]                           v1  what armcade changed or ran (install, update, remove, files

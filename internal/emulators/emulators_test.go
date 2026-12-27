@@ -27,7 +27,7 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 // aarch64Only are the adapters with no x86_64 build yet, and why. A system, or a file format, all of whose adapters
 // are here has no emulator on x86_64: nothing else is exempt.
 var aarch64Only = map[string]string{
-	"armsx2":        "PS2 waits for PCSX2",
+	"armsx2":        "ARM alone: PCSX2 is PS2's on x86_64",
 	"melonds":       "waits for an x86_64 build with the bottom-screen lease",
 	"azahar":        "waits for upstream Azahar's AppImage",
 	"banana-native": "aarch64 alone",

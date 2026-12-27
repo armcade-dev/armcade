@@ -59,7 +59,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | System | Emulator |
 |---|---|
 | PlayStation | [DuckStation](https://github.com/stenzek/duckstation) |
-| PlayStation 2 | [ARMSX2](https://github.com/ARMSX2/ARMSX2) |
+| PlayStation 2 | [ARMSX2](https://github.com/ARMSX2/ARMSX2) (ARM), [PCSX2](https://pcsx2.net/) (x86_64) |
 | PSP | [PPSSPP](https://www.ppsspp.org/) |
 | PlayStation 3 | [RPCS3](https://rpcs3.net/) |
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
