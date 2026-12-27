@@ -101,7 +101,10 @@ armcade
 │   └── open <name>                           v1  starts the emulator with no game, as `run` starts one (installed
 │                                                 when missing, recorded for `run --last` as emulator:<name>): its
 │                                                 own interface, where what armcade offers no setting for is set;
-│                                                 open_unsupported, and nothing installed, for one not openable
+│                                                 open_unsupported, and nothing installed, for one not openable.
+│                                                 --games-dir <dir> (repeatable): added to its game list after the
+│                                                 user's folders, once, never removed; missing ones skipped;
+│                                                 an empty path or one with a line break is usage
 │
 ├── retroachievements (alias: ra)
 │   ├── login --username <u>                  v1  password from stdin (one line); stores the token only; writes it

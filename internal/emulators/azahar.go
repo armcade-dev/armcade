@@ -306,3 +306,13 @@ func setAzaharPad(f *ini.File, pad string) {
 		f.Set("Controls", key, qtString(binds[input]))
 	}
 }
+
+// AddGameDirs: qt-config.ini's game folders, after the installed and system titles Azahar lists first
+// (citra_qt/configuration/config.cpp, ReadPathValues).
+func (Azahar) AddGameDirs(home Home, dirs []string) error {
+	path, err := azaharFile(home.Config, "")
+	if err != nil {
+		return err
+	}
+	return addQtGameDirs(path, []string{"INSTALLED", "SYSTEM"}, dirs)
+}

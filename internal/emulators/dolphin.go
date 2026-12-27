@@ -475,3 +475,30 @@ func (Dolphin) ReadAchievements(home Home) (AchievementsState, error) {
 	s.Hardcore = !ok || strings.EqualFold(hardcore, "true") // Dolphin's default is on
 	return s, nil
 }
+
+// AddGameDirs: Dolphin.ini's [General] ISOPath0 to ISOPath<ISOPaths-1> (Core/Config/MainSettings.cpp,
+// GetIsoPaths). Its RecursiveISOPaths, one choice for every folder, stays the user's.
+func (Dolphin) AddGameDirs(home Home, dirs []string) error {
+	f, err := ini.Load(filepath.Join(home.Config, "dolphin-emu", "Dolphin.ini"))
+	if err != nil {
+		return err
+	}
+	raw, _ := f.Get("General", "ISOPaths")
+	n, _ := strconv.Atoi(raw)
+	n = max(n, 0)
+	have := make([]string, 0, n)
+	for i := range n {
+		if v, _ := f.Get("General", fmt.Sprintf("ISOPath%d", i)); v != "" {
+			have = append(have, v)
+		}
+	}
+	add := newDirs(have, dirs)
+	if len(add) == 0 {
+		return nil
+	}
+	for i, d := range add {
+		f.Set("General", fmt.Sprintf("ISOPath%d", n+i), d)
+	}
+	f.Set("General", "ISOPaths", strconv.Itoa(n+len(add)))
+	return f.Save()
+}

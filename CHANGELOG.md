@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `emulators open --games-dir <dir>` (repeatable): the emulator's game list shows those folders' games, added after
+  the user's folders and never removed. Dolphin, ARMSX2, DuckStation, Eden, Azahar and PPSSPP.
+
 ## [0.8.0] - 2026-12-25
 
 ### Added

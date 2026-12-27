@@ -157,3 +157,13 @@ func (Eden) InstallSystemFile(home Home, key, path string) error {
 	}
 	return fmt.Errorf("eden reads no %s", key)
 }
+
+// AddGameDirs: qt-config.ini's game folders, after the SD card and NANDs Eden lists first
+// (qt_common/config/qt_config.cpp, ReadPathValues).
+func (Eden) AddGameDirs(home Home, dirs []string) error {
+	path, err := edenFile(home.Config, "")
+	if err != nil {
+		return err
+	}
+	return addQtGameDirs(path, []string{"SDMC", "UserNAND", "SysNAND"}, dirs)
+}

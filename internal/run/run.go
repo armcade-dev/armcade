@@ -55,6 +55,9 @@ type Runner struct {
 	Logs      string // directory of last-run.json
 	// UIScale is the scale an emulator opened on its own interface draws it at (device.Info.UIScale); 0 for none.
 	UIScale float64
+	// GameDirs are the library's folders an emulator opened on its own interface lists games from
+	// (emulators.GameDirs); those missing are skipped.
+	GameDirs []string
 }
 
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
@@ -226,7 +229,8 @@ func gameFolder(game systems.File) []string {
 // PlanEmulator builds the command of b's own interface, installing b when it is missing. No game runs, so nothing a
 // game needs (system files, a core) stops it: the emulator's interface is where some of that is put right. An
 // emulator with no interface a controller drives (not emulators.Openable) is open_unsupported, and not installed.
-func (r Runner) PlanEmulator(b emulators.Build) (Plan, error) {
+// A Flatpak's sandbox is given gameDirs to read, the folders its game list shows.
+func (r Runner) PlanEmulator(b emulators.Build, gameDirs []string) (Plan, error) {
 	openable, ok := b.Emulator.(emulators.Openable)
 	if !ok {
 		return Plan{}, errs.New(errs.CodeOpenUnsupported, errs.Params{"emulator": b.ID},
@@ -237,7 +241,7 @@ func (r Runner) PlanEmulator(b emulators.Build) (Plan, error) {
 		return Plan{}, err
 	}
 	cmd := b.Wrap(openable.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.HomeOf(b),
-		UIScale: r.UIScale}))
+		UIScale: r.UIScale}), gameDirs...)
 	return Plan{Build: b, Emulator: b.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
 
@@ -309,11 +313,34 @@ func (r Runner) RunBIOS(system systems.ID) error {
 // "emulator:<build>".
 func (r Runner) RunEmulator(b emulators.Build) error {
 	path := "emulator:" + b.ID
-	plan, err := r.PlanEmulator(b)
+	dirs := r.gameDirsOf(b)
+	plan, err := r.PlanEmulator(b, dirs)
 	if err != nil {
 		return r.fail(Result{Path: path, Emulator: b.ID}, err)
 	}
+	if len(dirs) > 0 {
+		// The interface is what was asked for, the game list an extra: a config that cannot be written (read-only,
+		// a full disk) must not keep the emulator from opening.
+		_ = b.Emulator.(emulators.GameDirs).AddGameDirs(r.HomeOf(b), dirs)
+	}
 	return r.start(plan, path)
+}
+
+// gameDirsOf returns the library's folders b's game list shows: those of GameDirs that exist, none when b keeps no
+// game list.
+func (r Runner) gameDirsOf(b emulators.Build) []string {
+	if _, ok := b.Emulator.(emulators.GameDirs); !ok {
+		return nil
+	}
+	return existingDirs(r.GameDirs)
+}
+
+// existingDirs returns the folders of dirs that exist.
+func existingDirs(dirs []string) []string {
+	return slices.DeleteFunc(slices.Clone(dirs), func(d string) bool {
+		info, err := os.Stat(d)
+		return err != nil || !info.IsDir()
+	})
 }
 
 // start prepares the emulator's config, records the run and execs it, or supervises it when its build runs mounted.

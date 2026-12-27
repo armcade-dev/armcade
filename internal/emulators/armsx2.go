@@ -344,3 +344,8 @@ func (ARMSX2) ReadAchievements(home Home) (AchievementsState, error) {
 	s.Enabled, s.Hardcore = strings.EqualFold(enabled, "true"), strings.EqualFold(hardcore, "true")
 	return s, nil
 }
+
+// AddGameDirs: PCSX2.ini's [GameList] RecursivePaths (see addRecursivePaths).
+func (ARMSX2) AddGameDirs(home Home, dirs []string) error {
+	return addRecursivePaths(armsx2INI(home), dirs)
+}

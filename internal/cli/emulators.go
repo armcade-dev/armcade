@@ -12,6 +12,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/device"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/paths"
 	"github.com/armcade-dev/armcade/internal/settings"
 	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/armcade-dev/armcade/internal/upstream"
@@ -233,9 +234,10 @@ func availableBuild(ctx context.Context, env *Env, id string) (emulators.Build, 
 }
 
 // newEmulatorsOpenCmd starts an emulator as `run` starts a game: installed when missing, prepared, recorded as the
-// last run, then exec'ed.
+// last run, then exec'ed; with --games-dir, its game list shows those folders' games.
 func newEmulatorsOpenCmd(env *Env) *cobra.Command {
-	return &cobra.Command{
+	var gameDirs []string
+	cmd := &cobra.Command{
 		Use:   "open <name>",
 		Short: "Open an emulator with no game: its own interface, where what armcade offers no setting for is set",
 		Args:  cobra.ExactArgs(1),
@@ -249,9 +251,33 @@ func newEmulatorsOpenCmd(env *Env) *cobra.Command {
 				return err
 			}
 			runner.UIScale = device.Detect(env.Device).UIScale()
+			if runner.GameDirs, err = resolveGameDirs(gameDirs); err != nil {
+				return err
+			}
 			return runner.RunEmulator(b)
 		},
 	}
+	cmd.Flags().StringArrayVar(&gameDirs, "games-dir", nil,
+		"a folder of games for the emulator's game list, added after the user's (repeatable; missing ones skipped)")
+	return cmd
+}
+
+// resolveGameDirs returns the --games-dir values as real paths, as emulators compare the folders in their lists. An
+// empty one (it would be the working directory) or one holding a line break (it would write lines into the
+// emulator's config) is refused.
+func resolveGameDirs(values []string) ([]string, error) {
+	dirs := make([]string, 0, len(values))
+	for _, v := range values {
+		if v == "" || strings.ContainsAny(v, "\r\n") {
+			return nil, errs.UsageOf(fmt.Sprintf("--games-dir %q is not a folder's path", v))
+		}
+		dir, err := paths.Resolve(v)
+		if err != nil {
+			return nil, err
+		}
+		dirs = append(dirs, dir)
+	}
+	return dirs, nil
 }
 
 type removeOutput struct {

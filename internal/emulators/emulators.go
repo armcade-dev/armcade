@@ -74,6 +74,14 @@ type Preparer interface {
 	Prepare(home Home) error
 }
 
+// GameDirs is an emulator whose own interface lists the games in folders kept in its config: opened with the
+// library's, it shows the games armcade runs.
+type GameDirs interface {
+	// AddGameDirs adds dirs to the folders the emulator lists games from, after the user's, each once. It never
+	// removes one: the list is the user's as much as armcade's.
+	AddGameDirs(home Home, dirs []string) error
+}
+
 // GamePreparer is an emulator whose games must be prepared once before they run (Banana Native: a game's pack,
 // made on the device from its file). Until then its GameChecker reports game_not_prepared. It only describes the
 // work: package run executes it.

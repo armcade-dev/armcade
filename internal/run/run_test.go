@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -415,6 +416,38 @@ func TestRunEmulatorScalesItsInterfaceForTheScreen(t *testing.T) {
 	}
 }
 
+// The library's folders go into the game list of the emulator opened, those that exist: a system with no games yet
+// has none.
+func TestRunEmulatorListsTheLibrarysFolders(t *testing.T) {
+	f := newFixture(t, true, nil)
+	home := emulators.Home{Config: t.TempDir()}
+	f.runner.HomeOf = func(emulators.Build) emulators.Home { return home }
+	games := filepath.Dir(f.game)
+	f.runner.GameDirs = []string{games, filepath.Join(games, "missing")}
+	if err := f.runner.RunEmulator(eden); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home.Config, "eden", "qt-config.ini"))
+	if got := string(data); !strings.Contains(got, `="`+games+`"`) || strings.Contains(got, "missing") {
+		t.Errorf("qt-config.ini:\n%s\nwant %s listed alone", got, games)
+	}
+	if len(*f.calls) != 1 {
+		t.Errorf("%d execs, want Eden opened", len(*f.calls))
+	}
+}
+
+// The game list is an extra: a config that cannot be written does not keep the emulator from opening.
+func TestRunEmulatorOpensWhenItsGameListCannotBeWritten(t *testing.T) {
+	f := newFixture(t, true, nil)
+	file := filepath.Join(t.TempDir(), "not-a-folder")
+	write(t, file, nil)
+	f.runner.HomeOf = func(emulators.Build) emulators.Home { return emulators.Home{Config: file} }
+	f.runner.GameDirs = []string{filepath.Dir(f.game)}
+	if err := f.runner.RunEmulator(eden); err != nil || len(*f.calls) != 1 {
+		t.Errorf("got %v and %d execs, want Eden opened", err, len(*f.calls))
+	}
+}
+
 func TestRunEmulatorInstallsAMissingOne(t *testing.T) {
 	f := newFixture(t, false, nil)
 	f.runner.Install = func(b emulators.Build) error {
@@ -673,13 +706,36 @@ func TestRunWrapsAFlatpakBuild(t *testing.T) {
 		t.Fatalf("exec %+v, want %q ... %s", *f.calls, want, game)
 	}
 
-	plan, err := f.runner.PlanEmulator(dolphin)
+	plan, err := f.runner.PlanEmulator(dolphin, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	open := []string{"/usr/bin/flatpak", "run", "--user", "--arch=" + arch, "--branch=stable", appID}
 	if !slices.Equal(plan.Args[:len(open)], open) {
 		t.Errorf("open: %q, want it to start %q, nothing exposed", plan.Args, open)
+	}
+
+	// Opened with the library's folders, the sandbox reads those its game list shows.
+	f.runner.HomeOf = func(emulators.Build) emulators.Home { return emulators.Home{Config: t.TempDir()} }
+	f.runner.GameDirs = []string{gameDir}
+	if err := f.runner.RunEmulator(dolphin); err != nil {
+		t.Fatal(err)
+	}
+	listed := []string{"/usr/bin/flatpak", "run", "--user", "--arch=" + arch, "--branch=stable",
+		"--filesystem=" + gameDir + ":ro", appID}
+	if got := (*f.calls)[len(*f.calls)-1].argv; !slices.Equal(got[:len(listed)], listed) {
+		t.Errorf("open with game folders: %q, want it to start %q", got, listed)
+	}
+}
+
+// An emulator with no game list (melonDS) is given none of the library's folders: nothing to list, nothing exposed.
+func TestGameDirsOnlyForAnEmulatorWithAGameList(t *testing.T) {
+	r := Runner{GameDirs: []string{t.TempDir()}}
+	if got := r.gameDirsOf(emulators.Build{Emulator: emulators.MelonDS{}}); got != nil {
+		t.Errorf("melonDS: %q, want none", got)
+	}
+	if got := r.gameDirsOf(emulators.Build{Emulator: emulators.Dolphin{}}); !slices.Equal(got, r.GameDirs) {
+		t.Errorf("dolphin: %q, want %q", got, r.GameDirs)
 	}
 }
 
