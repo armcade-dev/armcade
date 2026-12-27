@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. The format is b
 - PCSX2 (`pcsx2`, `pcsx2-nightly`, `pcsx2-flatpak`, `pcsx2-system`), x86_64: `ps2`'s default there. One program with
   ARMSX2 to armcade, in its own root (`$XDG_CONFIG_HOME/PCSX2`): BIOS, dialogs off, the Steam pad, settings (also per
   game; `render_scale` 1–12), RetroAchievements and its game list.
+- PS2 games as CSO (`.cso`), as ARMSX2 and PCSX2 read them.
 - ARMSX2: `render_scale`, `aspect_ratio` and `widescreen` per game, in the file ARMSX2 reads for the game (named after
   its serial and its disc's ELF CRC); a game's widescreen is its `Widescreen 16:9` patch, turned on or off.
 
