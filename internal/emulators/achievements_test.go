@@ -12,7 +12,7 @@ import (
 
 func TestAchievementsSignInAndOut(t *testing.T) {
 	ana := Achievements{User: "Ana", Token: "tok"}
-	for _, e := range []AchievementsUser{ARMSX2{}, PPSSPP{}, DuckStation{}, Dolphin{}} {
+	for _, e := range []AchievementsUser{ARMSX2{}, PCSX2{}, PPSSPP{}, DuckStation{}, Dolphin{}} {
 		home := Home{Config: t.TempDir(), Data: t.TempDir(), MachineID: machineID(t)}
 		if s, err := e.ReadAchievements(home); err != nil || s.Account != (Achievements{}) || s.Enabled {
 			t.Errorf("%T before: %+v %v", e, s, err)

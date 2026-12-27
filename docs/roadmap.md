@@ -38,12 +38,9 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Validate on the Odin.
 - **ARMSX2** (PS2)
   - [ ] CSO and ZSO dumps.
-- **PCSX2** (PS2 on x86_64): ARMSX2's upstream, the most compatible and maintained PS2 emulator. Official AppImages
-  (x86_64 only): builds `pcsx2` (stable releases) and `pcsx2-nightly` (pre-releases); `ps2` defaults to it on x86_64.
-  - [ ] One adapter with ARMSX2, the root apart: both keep `inis/PCSX2.ini` (PCSX2 under `$XDG_CONFIG_HOME/PCSX2`),
-    so the BIOS, dialogs off, the Steam pad, settings and RetroAchievements carry over.
-  - [ ] Check the `[UI]` keys and the settings version against PCSX2's, which may run ahead of the fork's.
-  - [ ] Validate on an x86_64 device (Steam Deck).
+- **PCSX2** (PS2 on x86_64)
+  - [ ] Validate on an x86_64 device (Steam Deck): the AppImage run extracted, the BIOS, the Steam pad, a game's
+    settings, RetroAchievements.
 - **Banana Native** (Switch and Switch 2 games in NUP files, aarch64)
   - [ ] Validate its first-use setup (the pack tools' download, the `tools` step) on a clean device.
   - [ ] `.nx` archives, which it reads too.

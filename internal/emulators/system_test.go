@@ -214,12 +214,13 @@ func TestSystemWithoutADefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	armsx2 := found(map[string]string{"armsx2-qt": "/usr/bin/armsx2-qt"})
-	if b, ok := NewBuilds(c, Finder{LookPath: armsx2}).Default(systems.PS2ID, platform.AMD64, nil); !ok || b.ID != "armsx2-system" {
-		t.Errorf("ps2, the system's ARMSX2: got %q, %v", b.ID, ok)
+	melonds := found(map[string]string{"melonDS": "/usr/bin/melonDS"})
+	b, ok := NewBuilds(c, Finder{LookPath: melonds}).Default(systems.NDSID, platform.AMD64, nil)
+	if !ok || b.ID != "melonds-system" {
+		t.Errorf("nds, the system's melonDS: got %q, %v", b.ID, ok)
 	}
-	if b, ok := NewBuilds(c, Finder{}).Default(systems.PS2ID, platform.AMD64, nil); ok {
-		t.Errorf("ps2, nothing: got %q, want none", b.ID)
+	if b, ok := NewBuilds(c, Finder{}).Default(systems.NDSID, platform.AMD64, nil); ok {
+		t.Errorf("nds, nothing: got %q, want none", b.ID)
 	}
 
 	noDefault := dolphinEverywhere()

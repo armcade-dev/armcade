@@ -22,6 +22,12 @@
         "hardcore": false
       },
       {
+        "emulator": "pcsx2",
+        "signed_in": false,
+        "achievements": false,
+        "hardcore": false
+      },
+      {
         "emulator": "ppsspp",
         "signed_in": false,
         "achievements": false,

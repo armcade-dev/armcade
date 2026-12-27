@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/armcade-dev/armcade/internal/catalog"
@@ -170,4 +171,22 @@ func find(ctx context.Context, client *http.Client, origin catalog.Origin, arch 
 	}
 	asset, ok := r.Find(pattern)
 	return r, asset, ok, nil
+}
+
+var digits = regexp.MustCompile(`\d+`)
+
+// Newer says whether version a is newer than b: their numbers compared in turn, as a date's and a release's are
+// ("0.10.0" is newer than "0.9.0", "nightly-20261226" than "nightly-20261225").
+// More numbers win a tie ("2.0-rc1" over "2.0"): the tags a tag-versioned build follows must be comparable so, as the
+// catalog's tags patterns make them (numbers alone, or a date).
+func Newer(a, b string) bool {
+	x, y := digits.FindAllString(a, -1), digits.FindAllString(b, -1)
+	for i := range min(len(x), len(y)) {
+		m, _ := strconv.Atoi(x[i])
+		n, _ := strconv.Atoi(y[i])
+		if m != n {
+			return m > n
+		}
+	}
+	return len(x) > len(y)
 }

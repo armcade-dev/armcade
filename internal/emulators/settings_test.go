@@ -590,7 +590,7 @@ func TestARMSX2AspectRatioIsItsName(t *testing.T) {
 		if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.AspectRatio: value}); err != nil {
 			t.Fatal(err)
 		}
-		f, _ := ini.Load(armsx2INI(home))
+		f, _ := ini.Load(armsx2.ini(home))
 		if got, _ := f.Get("EmuCore/GS", "AspectRatio"); got != stored {
 			t.Errorf("%s: stored %q, want %q", value, got, stored)
 		}
@@ -627,7 +627,7 @@ func TestARMSX2WidescreenIsItsPatches(t *testing.T) {
 	if err := (ARMSX2{}).ApplySettings(home, Place{}, map[string]string{config.Widescreen: "on"}); err != nil {
 		t.Fatal(err)
 	}
-	f, _ := ini.Load(armsx2INI(home))
+	f, _ := ini.Load(armsx2.ini(home))
 	if got, _ := f.Get("EmuCore", "EnableWideScreenPatches"); got != "true" {
 		t.Errorf("stored %q, want true", got)
 	}
@@ -678,7 +678,7 @@ func TestARMSX2GameSettingsAreNamedAfterItsELF(t *testing.T) {
 // ARMSX2's game settings folder is its [Folders] GameSettings, relative to its root.
 func TestARMSX2GameSettingsFollowItsFolder(t *testing.T) {
 	home := Home{Config: t.TempDir()}
-	writeFile(t, armsx2INI(home), "[Folders]\nGameSettings = mine\n")
+	writeFile(t, armsx2.ini(home), "[Folders]\nGameSettings = mine\n")
 	disc := filepath.Join(t.TempDir(), "game.iso")
 	if err := os.WriteFile(disc, systemstest.PS2Disc("SLUS_200.62"), 0o600); err != nil {
 		t.Fatal(err)
@@ -727,6 +727,38 @@ func TestARMSX2GameWidescreenIsItsNamedPatch(t *testing.T) {
 		}
 		if got, _ := (ARMSX2{}).ReadSettings(home, game); got[config.Widescreen] != s.read {
 			t.Errorf("%q: read back %v", s.value, got)
+		}
+	}
+}
+
+// PCSX2 is ARMSX2's program in a root of its own, $XDG_CONFIG_HOME/PCSX2, with its own resolutions: whole steps.
+func TestPCSX2IsARMSX2sProgramInItsOwnRoot(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	if err := (PCSX2{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	if err := (PCSX2{}).ApplySettings(home, Place{}, map[string]string{config.RenderScale: "12"}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := ini.Load(filepath.Join(home.Config, "PCSX2", "inis", "PCSX2.ini"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range [][3]string{{"UI", "SettingsVersion", "1"}, {"UI", "SetupWizardIncomplete", "false"},
+		{"UI", "ConfirmShutdown", "false"}, {"EmuCore/GS", "upscale_multiplier", "12"}} {
+		if got, _ := f.Get(k[0], k[1]); got != k[2] {
+			t.Errorf("[%s] %s = %q, want %q", k[0], k[1], got, k[2])
+		}
+	}
+	if got, _ := (PCSX2{}).ReadSettings(home, Place{}); got[config.RenderScale] != "12" {
+		t.Errorf("read back %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(home.Config, "ARMSX2")); !os.IsNotExist(err) {
+		t.Errorf("ARMSX2's root touched: %v", err)
+	}
+	for _, s := range (PCSX2{}).Settings() {
+		if s.Key == config.RenderScale && !slices.Equal(s.Options, pcsx2Scales) {
+			t.Errorf("render_scale offers %v, want PCSX2's whole steps", s.Options)
 		}
 	}
 }

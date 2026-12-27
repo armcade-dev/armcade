@@ -229,6 +229,66 @@
         ]
       },
       {
+        "id": "pcsx2",
+        "name": "PCSX2",
+        "adapter": "pcsx2",
+        "install": "appimage",
+        "systems": [
+          "ps2"
+        ],
+        "installed": false,
+        "openable": true,
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "pcsx2"
+            },
+            "message": "PCSX2 is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "pcsx2",
+              "keys": [
+                "bios"
+              ]
+            },
+            "message": "PCSX2 needs system files: bios"
+          }
+        ]
+      },
+      {
+        "id": "pcsx2-nightly",
+        "name": "PCSX2 nightly",
+        "adapter": "pcsx2",
+        "install": "appimage",
+        "systems": [
+          "ps2"
+        ],
+        "installed": false,
+        "openable": true,
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "pcsx2-nightly"
+            },
+            "message": "PCSX2 nightly is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "pcsx2",
+              "keys": [
+                "bios"
+              ]
+            },
+            "message": "PCSX2 needs system files: bios"
+          }
+        ]
+      },
+      {
         "id": "ppsspp",
         "name": "PPSSPP",
         "adapter": "ppsspp",

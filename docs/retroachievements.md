@@ -23,7 +23,7 @@ UI › RetroAchievements: user + password (Steam keyboard)
 
 | Emulator | Where the account goes (adapters implementing `AchievementsUser`) |
 |---|---|
-| ARMSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`; token in `inis/secrets.ini` `[Achievements] Token` (ARMSX2 itself moves a token found in `PCSX2.ini` there). Hardcore: `ChallengeMode`, off by default |
+| ARMSX2, PCSX2 | `PCSX2.ini` `[Achievements] Username`, `Enabled`; token in `inis/secrets.ini` `[Achievements] Token` (the program itself moves a token found in `PCSX2.ini` there). Hardcore: `ChallengeMode`, off by default |
 | PPSSPP | `ppsspp.ini` `[Achievements] AchievementsUserName`, `AchievementsEnable`; token alone in `PSP/SYSTEM/ppsspp_retroachievements.dat`, 0600. Hardcore: `AchievementsChallengeMode`, on by default |
 | DuckStation | `settings.ini` `[Cheevos] Username`, `Enabled`, and `Token` encrypted as DuckStation does: AES-128-CBC, zero padded, base64, keyed by the SHA-256 of `/etc/machine-id` and the user hashed 100 times more (first half the key, second the vector). Hardcore: `ChallengeMode`, off by default |
 | Dolphin | `RetroAchievements.ini` `[Achievements] Username`, `ApiToken`, `Enabled`, and `HostUrl` over plain HTTP (see [Dolphin](#dolphin)). Hardcore: `HardcoreEnabled`, on by default |
@@ -39,7 +39,7 @@ UI › RetroAchievements: user + password (Steam keyboard)
   and unlocks; `self uninstall` deletes
   `secrets.json` with the rest of armcade's folders (emulators keep the account: later).
 - Hardcore is the emulator's own setting, shown by `ra status`; armcade does not change it yet. The defaults differ
-  (ARMSX2 off, PPSSPP on): a `hardcore` choice written into every emulator comes later.
+  (ARMSX2 and PCSX2 off, PPSSPP on): a `hardcore` choice written into every emulator comes later.
 - The plugin backend must not log `callable` arguments (the password passes through it on its way to stdin).
 
 ## A game's achievements

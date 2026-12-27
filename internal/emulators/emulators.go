@@ -264,6 +264,13 @@ var (
 	_ Openable         = ARMSX2{}
 	_ Preparer         = ARMSX2{}
 	_ SystemFilesUser  = ARMSX2{}
+	_ AchievementsUser = PCSX2{}
+	_ BIOSBooter       = PCSX2{}
+	_ Configurable     = PCSX2{}
+	_ GameDirs         = PCSX2{}
+	_ Openable         = PCSX2{}
+	_ Preparer         = PCSX2{}
+	_ SystemFilesUser  = PCSX2{}
 	_ AchievementsUser = PPSSPP{}
 	_ Configurable     = PPSSPP{}
 	_ Openable         = PPSSPP{}
@@ -303,7 +310,7 @@ var (
 
 // All returns every adapter.
 func All() []Emulator {
-	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
+	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PCSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
 		XeniaEdge{}, BananaNative{}, RetroArch{}}
 }
 

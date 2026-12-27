@@ -203,7 +203,7 @@ folder:
 | Emulator | Where |
 |---|---|
 | Dolphin | `Dolphin.ini [General] ISOPath<n>` and `ISOPaths`, their count; `RecursiveISOPaths`, for every folder, stays the user's |
-| ARMSX2, DuckStation | `[GameList] RecursivePaths`, the key repeated per folder |
+| ARMSX2, PCSX2, DuckStation | `[GameList] RecursivePaths`, the key repeated per folder |
 | Eden, Azahar | `qt-config.ini [UI] Paths\gamedirs\<n>\path` and `deep_scan` (with `deep_scan\default=false`: a stale `true` left past the list's size would win), and `Paths\gamedirs\size`. A list read empty gets the emulator's own entries first (Eden's `SDMC`, `UserNAND`, `SysNAND`; Azahar's `INSTALLED`, `SYSTEM`), which it adds only to an empty one |
 | PPSSPP | `ppsspp.ini [PinnedPaths] Path<n>`, past the highest: the folders its game browser pins |
 
@@ -251,7 +251,7 @@ one has, `not_found`.
 |---|---|
 | `updates.dir`, `controller`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
 | `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler`; Banana Native's `fps_limit` | Emulator, game |
-| `widescreen` | Emulator, game (Dolphin: a GameCube game only; ARMSX2: emulator only) |
+| `widescreen` | Emulator, game (Dolphin: a GameCube game only) |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
 Steam launches see only its virtual pad, so they are playable before any settings screen. Later installs and updates
@@ -278,20 +278,22 @@ Rules:
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
   resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
   1–10 whole, DuckStation, melonDS and Azahar 1–16 whole, ARMSX2
-  quarter steps to 3, 3.5, then whole to 8, Xenia Edge 1–3 whole) and maps each to what it stores. `aspect_ratio` is
-  `auto` (the game's own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2 and DuckStation; Xenia Edge
+  quarter steps to 3, 3.5, then whole to 8, PCSX2 1–12 whole, Xenia Edge 1–3 whole) and maps each to what it stores.
+  `aspect_ratio` is `auto` (the game's own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2, PCSX2 and
+  DuckStation; Xenia Edge
   `4:3` and `16:9` only, the console's own switch; not Eden nor PPSSPP, whose consoles are 16:9 already.
   `widescreen` (`on`, `off`) draws a 4:3 game in 16:9 through each emulator's own hack or patches: Dolphin, ARMSX2,
-  DuckStation. With `aspect_ratio` `16:9` (or ARMSX2's `auto`), the picture fills the screen; some games glitch at
+  PCSX2, DuckStation. With `aspect_ratio` `16:9` (or ARMSX2's and PCSX2's `auto`), the picture fills the screen; some
+  games glitch at
   the edges.
   `unset` resets the emulator's key to its default (Eden: the key and its `\default` companion are removed).
 - Settings are written **when they are set**, never at launch; a new emulator version keeps them, as they live in
   its config.
-- Per-game overrides go into the emulator's own per-game files, named after the game's identity, read from its
-  content (ARMSX2 `gamesettings/`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini` and Azahar
-  `custom/<program ID>.ini` with `key\use_global=false`, Xenia Edge `config/<title ID>.config.toml`): the emulator's
-  config stays as it is and starting the emulator by hand respects them. A game armcade cannot identify has none
-  (`game_unidentified`). A setting the emulator cannot store per game is passed as a launch argument when the
+- Per-game overrides go into the emulator's own per-game files, named after the game's identity, read from its content
+  (ARMSX2 and PCSX2 `gamesettings/<serial>_<ELF CRC>.ini`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini`
+  and Azahar `custom/<program ID>.ini` with `key\use_global=false`, Xenia Edge `config/<title ID>.config.toml`): the
+  emulator's config stays as it is and starting the emulator by hand respects them. A game armcade cannot identify has
+  none (`game_unidentified`). A setting the emulator cannot store per game is passed as a launch argument when the
   emulator allows it (Dolphin `-C`); otherwise it is not offered per game.
 - A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
   `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
@@ -308,7 +310,7 @@ Copies keep working when the originals move or their card is out; the user's ori
 
 | Emulator | Keys | Installed into | Required |
 |---|---|---|---|
-| ARMSX2 | `bios`: PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder + `[Filenames] BIOS` | Yes |
+| ARMSX2, PCSX2 | `bios`: PS2 BIOS (`SCPH-*.BIN`, 4 MB; `.NVM`/`.MEC` if present) | Its `bios` folder + `[Filenames] BIOS` | Yes |
 | Azahar | — (decrypted games need no keys) | — | No |
 | Dolphin | — (GameCube IPL optional) | — | No |
 | Eden | `prod_keys`, `firmware` (folder of `.nca` or zip), `title_keys` | `~/.local/share/eden/keys/`; its NAND's `system/Contents/registered/` (`[Data%20Storage] nand_directory`, `~/.local/share/eden/nand/` by default) | All but `title_keys`; keys must match or be newer than firmware |
@@ -390,7 +392,7 @@ remote catalog stays readable.
 | Extracted, not mounted | Steam's "Exit game" sends SIGTERM to every process of the game, the AppImage's FUSE server too: it unmounts while the emulator is still exiting, which then crashes with SIGBUS on a page it had not read yet. Run from extracted files, nothing can vanish. A version an older armcade installed as an AppImage is extracted the first time `run` needs it |
 | Mounted, for a build that demands it | An entry whose `install` has `"run": "mounted"` keeps its AppImage (`emulators/<name>/<name>-<version>-<arch>.AppImage`) and runs that file, for a build that only starts from its AppImage: DuckStation's official ones check `APPIMAGE` and a FUSE mount, and show an empty "Process Startup Failed" otherwise. It is the exception, and `run` handles the exit above for it: it starts the AppImage with SIGINT and SIGTERM ignored (Steam sends one, then the other a second later) and stays as its parent instead of `exec`ing it. The FUSE process inherits that and outlives Steam's signals; the emulator sets its own handlers and exits as asked; `run` then sends SIGHUP to what still runs the AppImage's file, which unmounts, and exits with the emulator's status (validated with DuckStation on the Odin: no core dump, nothing left mounted). Such a build shows no icon (`current.icon`), which is read from extracted files. One installed extracted before reads as not installed, and `run` installs it again |
 | One version per build | Extracted, a version takes 200–300 MB, so a build keeps only one: `install` and `update` replace it, and every game of the build runs it. A game or system picks a build (`eden`, `eden-nightly`), never a version. An older armcade kept older versions and per-game ones: `run` deletes them, keeping the installed one |
-| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar, RetroArch): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`; Azahar RF's commit tags, rebuilt in place). GitHub lists a page's releases out of date order at times (Azahar RF's RCs): of the first page with a match, the one published last is taken. Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install, and one per `emulators update` for each installed core of its own origin, `--check` included. A `tags` pattern with a group named `version` versions a build by what it captures of the tag (hakuX-lr's `linux-v0.39.1` is `0.39.1`) and offers the newest only. RetroArch's cores come from the libretro buildbot: its `nightly/linux/<arch>/latest/.index-extended` lists every core's zip with its date, the core's version; it keeps only the newest. A core with an `origin` of its own comes from that instead, read as a build's |
+| Origins | One `upstream.Releases` implementation per `type`. `forgejo` (Eden): the latest release, no draft, no prerelease. `dolphin`: its update service, the latest build of a `track`. `github` (ARMSX2, PCSX2, PPSSPP, DuckStation, RPCS3, melonDS, Azahar, RetroArch): the newest release whose tag matches `tags`, as stable releases, nightlies and other platforms share one repository, or GitHub's latest without `tags`, for a repository listing its releases out of date order. A github build's version comes from (`version_from`) its `tag`; its release's `name`, when the tag names none (RPCS3's `build-<commit>` is `0.0.44-20683`); or when it was `published`, for a tag moved to each new build (DuckStation's `latest`: `20261126.0140`; melonDS's `drm-leasing`, a prerelease, which a `tags` match accepts; Azahar's `drm-leasing`; Azahar RF's commit tags, rebuilt in place). GitHub lists a page's releases out of date order at times (Azahar RF's RCs), and some projects publish them so (PCSX2's nightlies, a stable point release between nightlies of the next series): of the first page with a match, a build versioned by its tag takes the highest tag, its numbers compared in turn, and another the one published last. Only a tag (forgejo, github by tag) can be installed at an older `--version`; the others offer their newest build only. `url` defaults to GitHub's API and Dolphin's site. Rate limits are no issue: one API call per install, and one per `emulators update` for each installed core of its own origin, `--check` included. A `tags` pattern with a group named `version` versions a build by what it captures of the tag (hakuX-lr's `linux-v0.39.1` is `0.39.1`) and offers the newest only. RetroArch's cores come from the libretro buildbot: its `nightly/linux/<arch>/latest/.index-extended` lists every core's zip with its date, the core's version; it keeps only the newest. A core with an `origin` of its own comes from that instead, read as a build's |
 | Integrity | HTTPS from upstream plus the ELF check. Eden publishes no checksums; its `.zsync` files carry a SHA-1 that could be checked later |
 | Remote catalog | Read through `catalog.Source`. Serving the same JSON from `armcade.dev` (ETag, last copy cached) replaces `catalog.Embedded` without touching callers, so a new emulator or a renamed asset needs no CLI release. `schema_version` guards format changes; unknown fields are ignored |
 | Offline | Only installing reads the network; every command reads the catalog, which is local (embedded; a remote one is cached) |
@@ -406,35 +408,42 @@ remote catalog stays readable.
 
 ## Emulators
 
-### ARMSX2 (PS2)
+### ARMSX2 and PCSX2 (PS2)
+
+PCSX2 on x86_64 and ARMSX2, its fork for ARM, are one program to armcade (`pcsx2Program`): the same files, each under
+a root of its own, so the BIOS, dialogs off, the Steam pad, settings and RetroAchievements work alike. What follows
+says ARMSX2; PCSX2 differs only where said. Checked against PCSX2's sources: the same `SettingsVersion`, `[UI]` keys,
+SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
 
 - Source: GitHub releases of `ARMSX2/ARMSX2`, one `Linux-arm64.AppImage` per release (no more page-size variants):
   `armsx2` follows the stable tags (`2.9.7`), `armsx2-nightly` the `nightly-YYYYMMDD` ones; the iOS releases in the
-  same repository are left out by their tags. aarch64 only: on x86_64, PS2 waits for PCSX2.
-- Config: everything under `$XDG_CONFIG_HOME/ARMSX2`: `inis/PCSX2.ini`, RetroAchievements token in
-  `inis/secrets.ini`, a game's own settings in `[Folders] GameSettings` (`gamesettings/`), named after its serial and
-  its disc's CRC, `SLUS-20062_45206E61.ini` (the XOR of the 32-bit words of the ELF `SYSTEM.CNF` boots, as PCSX2
-  computes it): written from the game's disc (`config set --game`); read from it, or from every file of the serial
-  when no disc is at hand (`games list`, which reads no ELF), as revisions of a game share a serial.
-  Armcade writes `[UI] SettingsVersion=1` into a `PCSX2.ini` without it: ARMSX2 offers to reset one without it to
-  its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad. Before each
-  run (`Preparer`) it also pins `[UI] SetupWizardIncomplete=false` (the first-run wizard opens even with `-nogui -batch` when a run of ARMSX2's own
-  left it unfinished) and `ConfirmShutdown=false` (asked when the window is closed). A memory card still being written
-  on exit asks anyway ("Memory Card Busy"): nothing turns it off. Boot errors (a bad BIOS, Vulkan) are a dialog that
-  leaves ARMSX2 open.
+  same repository are left out by their tags. aarch64 only. PCSX2: `PCSX2/pcsx2`'s
+  `pcsx2-v<version>-linux-appimage-x64-Qt.AppImage`, x86_64 only: `pcsx2` is GitHub's latest release, the stable one
+  (`v2.8.2`), `pcsx2-nightly` the newest of all, its nightlies being prereleases (`v2.9.268`); `pcsx2-flatpak`
+  (`net.pcsx2.PCSX2`) and `pcsx2-system` (`pcsx2-qt`). `ps2` defaults to ARMSX2 on aarch64, PCSX2 on x86_64.
+- Config: everything under `$XDG_CONFIG_HOME/ARMSX2` (PCSX2: `$XDG_CONFIG_HOME/PCSX2`): `inis/PCSX2.ini`,
+  RetroAchievements token in `inis/secrets.ini`, a game's own settings in `[Folders] GameSettings` (`gamesettings/`),
+  named after its serial and its disc's CRC, `SLUS-20062_45206E61.ini` (the XOR of the 32-bit words of the ELF
+  `SYSTEM.CNF` boots, as PCSX2 computes it): written from the game's disc (`config set --game`); read from it, or from
+  every file of the serial when no disc is at hand (`games list`, which reads no ELF), as revisions of a game share a
+  serial. Armcade writes `[UI] SettingsVersion=1` into a `PCSX2.ini` without it: ARMSX2 offers to reset one without it
+  to its defaults ("Settings failed to load, or are the incorrect version"), losing the BIOS and the pad. Before each
+  run (`Preparer`) it also pins `[UI] SetupWizardIncomplete=false` (the first-run wizard opens even with `-nogui -batch`
+  when a run of ARMSX2's own left it unfinished) and `ConfirmShutdown=false` (asked when the window is closed). A memory
+  card still being written on exit asks anyway ("Memory Card Busy"): nothing turns it off. Boot errors (a bad BIOS,
+  Vulkan) are a dialog that leaves ARMSX2 open.
 - System files: `bios` (required), copied into `[Folders] Bios` (`bios/`) with its `.nvm`/`.mec` and named in
   `[Filenames] BIOS`; a file without a ROMDIR `RESET` entry is not a BIOS (`invalid_file`).
-- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`, as ARMSX2's own list (0.25–3 by quarters, 3.5,
-  4–8; above 8 only with its extended multipliers); `aspect_ratio` → `[EmuCore/GS] AspectRatio` by name
-  (`Auto 4:3/3:2`, its default: 4:3, 3:2 for progressive games, the patch's with a widescreen patch);
-  `widescreen` → `[EmuCore] EnableWideScreenPatches`, and for a game its named patch `Widescreen 16:9` in
-  `[Patches] Enable` (on) or `Disable` (off, over the emulator's), as ARMSX2 drops that key from a game's file
-  (`ClearInvalidPerGameConfiguration`); `render_scale`, `aspect_ratio` and `widescreen` per game too;
-  `controller steam` → `[Pad1]` (unset, pad 1 has no binding: ARMSX2 writes no default of its own), a DualShock 2
-  bound as
-  ARMSX2's own automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL
-  player index, not by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual
-  one on every handheld (Dolphin, which binds by name, gets a different one per handheld).
+- Settings: `render_scale` → `[EmuCore/GS] upscale_multiplier`, as ARMSX2's own list (0.25–3 by quarters, 3.5, 4–8;
+  above 8 only with its extended multipliers; PCSX2's: 1–12 whole); `aspect_ratio` → `[EmuCore/GS] AspectRatio` by name
+  (`Auto 4:3/3:2`, its default: 4:3, 3:2 for progressive games, the patch's with a widescreen patch); `widescreen` →
+  `[EmuCore] EnableWideScreenPatches`, and for a game its named patch `Widescreen 16:9` in `[Patches] Enable` (on) or
+  `Disable` (off, over the emulator's), as ARMSX2 drops that key from a game's file
+  (`ClearInvalidPerGameConfiguration`); `render_scale`, `aspect_ratio` and `widescreen` per game too; `controller steam`
+  → `[Pad1]` (unset, pad 1 has no binding: ARMSX2 writes no default of its own), a DualShock 2 bound as ARMSX2's own
+  automatic mapping binds an SDL gamepad (`SDL-0/FaceSouth`, `SDL-0/+LeftTrigger`…). It binds by SDL player index, not
+  by name: Steam hides the physical pads from the games it launches, so player 0 is its virtual one on every handheld
+  (Dolphin, which binds by name, gets a different one per handheld).
 - Launch: `-nogui -batch -fullscreen -- <game>`; `run --bios ps2` with `-bios` instead of the game: no disc, into
   the PS2's menu, where its language, clock and screen are set (kept in the BIOS's `.nvm`); ARMSX2 quits when the
   console is powered off.

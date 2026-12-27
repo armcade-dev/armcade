@@ -24,6 +24,10 @@ eden-system
 melonds
 melonds-flatpak
 melonds-system
+pcsx2
+pcsx2-flatpak
+pcsx2-nightly
+pcsx2-system
 ppsspp
 ppsspp-flatpak
 ppsspp-system

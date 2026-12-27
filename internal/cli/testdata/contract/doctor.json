@@ -71,14 +71,25 @@
       },
       {
         "system": "ps2",
+        "emulator": "pcsx2",
+        "choice": "default",
         "problems": [
           {
-            "code": "emulator_unsupported",
+            "code": "emulator_missing",
             "params": {
-              "arch": "$ARCH",
-              "system": "ps2"
+              "emulator": "pcsx2"
             },
-            "message": "no emulator runs ps2 games on x86_64"
+            "message": "PCSX2 is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "emulator": "pcsx2",
+              "keys": [
+                "bios"
+              ]
+            },
+            "message": "PCSX2 needs system files: bios"
           }
         ]
       },

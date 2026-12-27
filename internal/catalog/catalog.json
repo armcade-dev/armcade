@@ -104,6 +104,34 @@
       "name": "ARMSX2 (system)",
       "install": {"type": "system", "commands": ["armsx2-qt"]}
     },
+    "pcsx2": {
+      "adapter": "pcsx2",
+      "name": "PCSX2",
+      "install": {"type": "appimage", "origins": [
+        {"type": "github", "repo": "PCSX2/pcsx2", "files": {
+          "x86_64": "^pcsx2-v.+-linux-appimage-x64-Qt\\.AppImage$"
+        }}
+      ]}
+    },
+    "pcsx2-nightly": {
+      "adapter": "pcsx2",
+      "name": "PCSX2 nightly",
+      "install": {"type": "appimage", "origins": [
+        {"type": "github", "repo": "PCSX2/pcsx2", "tags": "^v\\d+(\\.\\d+)+$", "files": {
+          "x86_64": "^pcsx2-v.+-linux-appimage-x64-Qt\\.AppImage$"
+        }}
+      ]}
+    },
+    "pcsx2-system": {
+      "adapter": "pcsx2",
+      "name": "PCSX2 (system)",
+      "install": {"type": "system", "commands": ["pcsx2-qt"]}
+    },
+    "pcsx2-flatpak": {
+      "adapter": "pcsx2",
+      "name": "PCSX2 (Flatpak)",
+      "install": {"type": "flatpak", "app_id": "net.pcsx2.PCSX2"}
+    },
     "duckstation": {
       "adapter": "duckstation",
       "name": "DuckStation",
@@ -276,7 +304,7 @@
     "switch2": {"aarch64": "banana-native"},
     "gc": {"aarch64": "dolphin", "x86_64": "dolphin"},
     "wii": {"aarch64": "dolphin", "x86_64": "dolphin"},
-    "ps2": {"aarch64": "armsx2"},
+    "ps2": {"aarch64": "armsx2", "x86_64": "pcsx2"},
     "psp": {"aarch64": "ppsspp", "x86_64": "ppsspp"},
     "psx": {"aarch64": "duckstation", "x86_64": "duckstation"},
     "ps3": {"aarch64": "rpcs3", "x86_64": "rpcs3"},

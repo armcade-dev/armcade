@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
+	"github.com/armcade-dev/armcade/internal/upstream"
 )
 
 // Core is a libretro core a frontend loads, and the systems armcade recommends it for.
@@ -168,7 +168,7 @@ func (s CoreStore) List() ([]InstalledCore, error) {
 		if err != nil || !info.Mode().IsRegular() {
 			continue // half there: what an install left
 		}
-		if had, ok := byID[core]; !ok || newerCore(version, had.Version) {
+		if had, ok := byID[core]; !ok || upstream.Newer(version, had.Version) {
 			byID[core] = InstalledCore{ID: core, Version: version, InstalledAt: info.ModTime().UTC()}
 		}
 	}
@@ -178,22 +178,6 @@ func (s CoreStore) List() ([]InstalledCore, error) {
 	}
 	slices.SortFunc(cores, func(x, y InstalledCore) int { return cmp.Compare(x.ID, y.ID) })
 	return cores, nil
-}
-
-var digits = regexp.MustCompile(`\d+`)
-
-// newerCore says whether a core's version a is newer than b: their numbers compared in turn, as a date's and a
-// release's are ("0.10.0" is newer than "0.9.0").
-func newerCore(a, b string) bool {
-	x, y := digits.FindAllString(a, -1), digits.FindAllString(b, -1)
-	for i := range min(len(x), len(y)) {
-		m, _ := strconv.Atoi(x[i])
-		n, _ := strconv.Atoi(y[i])
-		if m != n {
-			return m > n
-		}
-	}
-	return len(x) > len(y)
 }
 
 // Find returns the installed version of core (found=false when none).
