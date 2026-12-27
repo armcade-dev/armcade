@@ -15,8 +15,10 @@ import (
 
 // GitHub reads releases from a GitHub repository. Tags picks the releases a build follows among all of the
 // repository's (ARMSX2 publishes its stable releases, its nightlies and its iOS releases side by side): the latest
-// is the newest release, not a draft, whose tag matches, prerelease or not. Without Tags, the latest is the one
-// GitHub marks so: a repository listing its releases out of date order (RPCS3's, by tag) needs it.
+// is the newest release, not a draft, whose tag matches, prerelease or not: of a build versioned by its tag, the
+// highest tag (Newer), whenever it was published (PCSX2 publishes its nightlies out of order, and a stable point
+// release between nightlies of the next series); of another, the one published last. Without Tags, the latest is
+// the one GitHub marks so: a repository listing its releases out of date order (RPCS3's, by tag) needs it.
 type GitHub struct {
 	Client *http.Client
 	URL    string // API base: https://api.github.com
@@ -79,7 +81,7 @@ func (g GitHub) newest(ctx context.Context) (Release, error) {
 	}
 	// Newest first, a page at a time: ARMSX2's nightlies, one a day, push its stable release past the first page.
 	// Within a page GitHub's order is not by date (FeralAI's lists an older RC first): the first page with a match
-	// gives the one published last.
+	// gives the newest of its matches.
 	for page := 1; page <= maxPages; page++ {
 		endpoint := fmt.Sprintf("%s/repos/%s/releases?per_page=%d&page=%d", g.URL, g.Repo, perPage, page)
 		var list []githubRelease
@@ -88,7 +90,7 @@ func (g GitHub) newest(ctx context.Context) (Release, error) {
 		}
 		var newest *githubRelease
 		for i, r := range list {
-			if !r.Draft && g.Tags.MatchString(r.TagName) && (newest == nil || r.PublishedAt.After(newest.PublishedAt)) {
+			if !r.Draft && g.Tags.MatchString(r.TagName) && (newest == nil || g.newer(r, *newest)) {
 				newest = &list[i]
 			}
 		}
@@ -112,6 +114,15 @@ func (g GitHub) get(ctx context.Context, endpoint string, notFound *errs.Error, 
 		return fmt.Errorf("%s: %w", endpoint, err)
 	}
 	return nil
+}
+
+// newer says whether release r is newer than than: by its tag when the tag is the version, else by when it was
+// published.
+func (g GitHub) newer(r, than githubRelease) bool {
+	if g.VersionFrom == catalog.VersionSourceTag {
+		return Newer(r.TagName, than.TagName)
+	}
+	return r.PublishedAt.After(than.PublishedAt)
 }
 
 // versionGroup is the group of Tags that names a build's version.

@@ -407,6 +407,24 @@ func TestCheckedFailsAtTheEndOfWhatDoesNotMatchItsSum(t *testing.T) {
 	}
 }
 
+// A build versioned by its tag takes the highest tag, whenever it was published: PCSX2's CI publishes its nightlies
+// out of order, and a stable point release comes out between nightlies of the next series.
+func TestGitHubPicksTheHighestTagOfABuildVersionedByIt(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[
+		  {"tag_name": "v2.8.3", "published_at": "2026-12-28T09:00:00Z", "assets": []},
+		  {"tag_name": "v2.9.268", "prerelease": true, "published_at": "2026-12-27T11:16:46Z", "assets": []},
+		  {"tag_name": "v2.9.267", "prerelease": true, "published_at": "2026-12-27T11:15:20Z", "assets": []},
+		  {"tag_name": "v2.9.266", "prerelease": true, "published_at": "2026-12-27T11:18:34Z", "assets": []}]`)
+	}))
+	t.Cleanup(srv.Close)
+	r, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "PCSX2/pcsx2",
+		Tags: regexp.MustCompile(`^v\d+(\.\d+)+$`)}, srv.Client())
+	if rel, err := r.Release(t.Context(), ""); err != nil || rel.Version != "v2.9.268" {
+		t.Errorf("got %+v, %v; want v2.9.268", rel, err)
+	}
+}
+
 func TestGitHubPicksTheLatestPublishedMatchWhenReleasesAreOutOfOrder(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `[
@@ -416,8 +434,8 @@ func TestGitHubPicksTheLatestPublishedMatchWhenReleasesAreOutOfOrder(t *testing.
 	}))
 	t.Cleanup(srv.Close)
 	r, _ := For(catalog.Origin{Type: "github", URL: srv.URL, Repo: "FeralAI/azahar-rf-drm-lease-appimage",
-		Tags: regexp.MustCompile(`-rc$`)}, srv.Client())
-	if rel, err := r.Release(t.Context(), ""); err != nil || rel.Version != "9fa3232b1-rc" {
-		t.Errorf("got %+v, %v; want 9fa3232b1-rc", rel, err)
+		Tags: regexp.MustCompile(`-rc$`), VersionFrom: catalog.VersionSourcePublished}, srv.Client())
+	if rel, err := r.Release(t.Context(), ""); err != nil || rel.Version != "20261218.0446" { // 9fa3232b1-rc's
+		t.Errorf("got %+v, %v; want 9fa3232b1-rc's, 20261218.0446", rel, err)
 	}
 }
