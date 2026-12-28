@@ -7,11 +7,12 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/archive/archivetest"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
-// zipSystems are the systems the zip tests recognise among: NDS takes its games zipped, PS2 does not.
+// zipSystems are the systems the archive tests recognise among: NDS takes its games archived, PS2 does not.
 var zipSystems = []System{NDS{}, PS2{}}
 
 // writeFile writes data to name in a new folder and returns its path.
@@ -37,6 +38,7 @@ func TestZipOfOneRomIsACandidateOfItsSystem(t *testing.T) {
 		"Mario Kart DS.zip": ndsZip("Mario Kart DS (Europe).nds"),
 		"X.ZIP":             ndsZip("GAME.NDS"),
 		"WithDir.zip":       withDir,
+		"Mario Kart DS.7z":  archivetest.SevenZip(t, "lzma2.7z"),
 	} {
 		if got := Candidates(zipSystems, writeFile(t, name, data)); !slices.Equal(got, []ID{NDSID}) {
 			t.Errorf("%s: candidates %v, want [nds]", name, got)
@@ -73,5 +75,27 @@ func TestRecogniseAZippedRom(t *testing.T) {
 	path = writeFile(t, "Bad.zip", systemstest.Zip(map[string]string{"Bad.nds": string(bad)}))
 	if _, err := Recognise(zipSystems, path); errs.CodeOf(err) != errs.CodeGameUnknown {
 		t.Errorf("bad CRC: got %v, want game_unknown", err)
+	}
+}
+
+func TestRecogniseARomInASevenZip(t *testing.T) {
+	path := writeFile(t, "Mario Kart DS.7z", archivetest.SevenZip(t, "lzma2.7z"))
+	f, err := Recognise(zipSystems, path)
+	want := File{Path: path, System: NDSID, Kind: KindGame, Identity: "nds:AMCP"}
+	if err != nil || !reflect.DeepEqual(f, want) {
+		t.Errorf("got %+v, %v; want %+v", f, err, want)
+	}
+}
+
+// Its directory can be read, so it is listed; its game cannot, which is no verdict on what it is.
+func TestASevenZipOfAnotherCodecIsACandidateThatCannotBeRead(t *testing.T) {
+	for _, name := range []string{"ppmd.7z", "bzip2.7z", "deflate.7z", "encrypted.7z"} {
+		path := writeFile(t, name, archivetest.SevenZip(t, name))
+		if got := Candidates(zipSystems, path); !slices.Equal(got, []ID{NDSID}) {
+			t.Errorf("%s: candidates %v, want [nds]", name, got)
+		}
+		if _, err := Recognise(zipSystems, path); errs.CodeOf(err) != errs.CodeIOFailed {
+			t.Errorf("%s: got %v, want io_failed", name, err)
+		}
 	}
 }

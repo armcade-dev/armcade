@@ -43,12 +43,9 @@ func randomBytes(n int) []byte {
 	return b
 }
 
-func TestAZipEntryReadsAtAnyOffset(t *testing.T) {
+func TestAnEntryReadsAtAnyOffset(t *testing.T) {
 	data := randomBytes(0x10000)
-	r, size := rahash.ZipEntry(zipOf(t, "g.bin", data, nil))
-	if size != int64(len(data)) {
-		t.Fatalf("size %d, want %d", size, len(data))
-	}
+	r := rahash.Entry(zipOf(t, "g.bin", data, nil).Open, int64(len(data)))
 	reads := []struct{ off, n int64 }{
 		{0, 16}, {0x100, 0x200}, {0x8000, 64}, // forward
 		{0x10, 32}, {0, 0x10000}, // backwards (reopen), the whole entry
@@ -83,13 +80,13 @@ func (c *countingReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
-func TestAZipEntryInflatesOnlyWhatIsRead(t *testing.T) {
+func TestAnEntryDecompressesOnlyWhatIsRead(t *testing.T) {
 	var counter *countingReaderAt
 	f := zipOf(t, "g.nds", randomBytes(8<<20), func(r io.ReaderAt) io.ReaderAt {
 		counter = &countingReaderAt{r: r}
 		return counter
 	})
-	r, _ := rahash.ZipEntry(f)
+	r := rahash.Entry(f.Open, 8<<20)
 	counter.read.Store(0) // opening the archive read its directory
 	if _, err := r.ReadAt(make([]byte, 512), 0); err != nil {
 		t.Fatal(err)
@@ -122,7 +119,8 @@ func TestAZippedNDSHashesAsTheBareFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, size := rahash.ZipEntry(zipOf(t, "g.nds", dump, nil))
+	size := int64(len(dump))
+	r := rahash.Entry(zipOf(t, "g.nds", dump, nil).Open, size)
 	got, err := rahash.HashReader(18, "g.nds", r, size)
 	if err != nil {
 		t.Fatal(err)

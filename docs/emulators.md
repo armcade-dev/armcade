@@ -18,9 +18,10 @@ Adding a second emulator for a system means a new adapter, not new knowledge abo
 
 Consoles libretro cores run through [RetroArch](#retroarch) (`internal/systems`, `classic()`), tried after the others:
 their discs share extensions with the PlayStations', which keep them first. A ROM comes plain or as the only file of a
-zip, of which only the header is inflated. No title is read from a ROM: the ones in headers are truncated and
-uppercase, so the file name gives it. A file with the extension that fails the check is not a game: a `.bin` is one
-only with a Mega Drive header, so a CD's track or another console's ROM named so is none.
+zip or 7z, of which only the header is decompressed. A 7z must be LZMA, LZMA2 or uncompressed, as RetroArch opens no
+other (tried on the Retroid Pocket Nova: PPMd, BZip2 and Deflate fail to load). No title is read from a ROM: the ones in
+headers are truncated and uppercase, so the file name gives it. A file with the extension that fails the check is not a
+game: a `.bin` is one only with a Mega Drive header, so a CD's track or another console's ROM named so is none.
 
 | System | Files | Recognised by | Identity |
 |---|---|---|---|
@@ -39,7 +40,7 @@ only with a Mega Drive header, so a CD's track or another console's ROM named so
 | `atari7800` | `.a78` | `ATARI7800` at offset 1 | — |
 | `atarilynx` | `.lnx` | Magic `LYNX` | — |
 | `ngp`, `ngpc` | `.ngp` `.ngc` `.ngpc` | SNK's licence text at 0; `ngpc` when the colour flag (`0x23`) is `0x10`, whatever the extension | — |
-| `wonderswan`, `wonderswancolor` | `.ws`, `.wsc` | Extension: the header is the ROM's last bytes, not read from a zip | — |
+| `wonderswan`, `wonderswancolor` | `.ws`, `.wsc` | Extension: the header is the ROM's last bytes, not read from an archive | — |
 | `segacd` | `.chd` `.cue` `.iso` | `SEGADISCSYSTEM` at the start of the data track. Parts: a `.cue`'s tracks | — |
 | `dreamcast` | `.gdi` `.cue` `.chd` `.cdi` | `.gdi`: a sheet (a count, then a line a track), its track files the parts. `.cue`: its third file, the GD-ROM's data track, starts with `SEGA SEGAKATANA `. `.chd`: GD-ROM metadata (`CHGD`), which a CD's CHD lacks. `.cdi`: extension | Product number of the boot sector, from a `.gdi` or `.cue`: `dreamcast:MK-51058`; none from a `.chd` or `.cdi` |
 | `xbox` | `.iso` `.chd` | An XDVDFS image (`MICROSOFT*XBOX*MEDIA`) whose root holds `default.xbe`: an XISO, the game partition alone; a whole disc (Redump), where it starts at `0x18300000`; a DVD CHD of either. An Xbox 360 disc starts `default.xex` | Title ID of the XBE's certificate, in hexadecimal: `xbox:4D530004`, none for homebrew without one (`00000000`, `FFFFFFFF`); the title is the certificate's |
@@ -646,11 +647,11 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   a separate gamescope. aarch64 only: the fork publishes no x86_64 asset. Should it stall, armcade would build
   upstream plus that commit itself.
 - Games: `.nds` ROMs, recognised by their cartridge header (Nintendo logo CRC `0xCF56` and the header's CRC16),
-  identified by the game code (`nds:AMCP`); no title from the ROM (its banner lies deep in the file), so the file
-  name gives it. A `.zip` holding exactly one file, a `.nds`, is a DS game too: melonDS opens the zip itself, and
-  only the header is inflated to recognise it. A zip holding more files, or none, is not a game. `games list` reads
-  a zip's directory even without `--long`, so zips of anything else drop out of the list. DSi-only games (unit code
-  3) are left out: they need DSi mode, its BIOS and NAND.
+  identified by the game code (`nds:AMCP`); no title from the ROM (its banner lies deep in the file), so the file name
+  gives it. A `.zip` or `.7z` holding exactly one file, a `.nds`, is a DS game too: melonDS opens it itself, and only
+  the header is decompressed to recognise it. One holding more files, or none, is not a game. `games list` reads its
+  directory even without `--long`, so archives of anything else drop out of the list. DSi-only games (unit code 3) are
+  left out: they need DSi mode, its BIOS and NAND.
 - Config: `$XDG_CONFIG_HOME/melonDS/melonDS.toml` (package `toml`: a key is set in place, the rest of the file
   kept). melonDS rewrites the whole file when it saves and loads one holding only some keys, the rest at defaults.
   It has no per-game config, so every setting is the emulator's only.
@@ -666,7 +667,7 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   virtual Xbox 360 pad, Nintendo layout by position as Eden's (A east, B south, X north, Y west, L/R the shoulders,
   Select/Start Back/Start, the d-pad on hat 0). `unset` removes only those keys: hotkeys bound in melonDS stay.
 - Launch: `-f <game>` (fullscreen). Steam's "Exit game" (SIGTERM) exits cleanly in this build.
-- Saves: `$XDG_DATA_HOME/melonDS/saves/<ROM name>.sav` (inside a zip, the name of the `.nds` it holds), and
+- Saves: `$XDG_DATA_HOME/melonDS/saves/<ROM name>.sav` (inside an archive, the name of the `.nds` it holds), and
   savestates in `$XDG_DATA_HOME/melonDS/savestates/`. melonDS's default is next to the ROM, which `games move`
   would leave behind on the old card; before each run armcade points either at its folder, and creates it, only
   while melonDS's key is empty: a folder the user or another tool chose stays. Saves already next to a ROM are not

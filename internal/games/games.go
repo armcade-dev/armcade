@@ -49,8 +49,8 @@ type Disc struct {
 	Size  int64    `json:"size"`  // bytes of Files
 }
 
-// Candidate is a file whose name some system allows: maybe a game, as its content was not read (a zip: its
-// directory alone). Its kind is what the name tells: a Switch title ID in brackets, a 3DS update's or DLC's title
+// Candidate is a file whose name some system allows: maybe a game, as its content was not read (an archive:
+// its directory alone). Its kind is what the name tells: a Switch title ID in brackets, a 3DS update's or DLC's title
 // ID, else game.
 type Candidate struct {
 	Path    string       `json:"path"`
@@ -279,7 +279,7 @@ func grouped(in iter.Seq[result], among []systems.System) iter.Seq[result] {
 
 // Candidates yields the files under roots (folders or files) whose name a system among opts.Systems allows, of the
 // kinds opts asks for, in the order the walk finds them; a root that does not exist or cannot be read as Skipped.
-// Only zips are opened, and only their directory (systems.Candidates).
+// Only archives (zip, 7z) are opened, and only their directory (systems.Candidates).
 func Candidates(roots []string, opts Options) iter.Seq[Listed[Candidate]] {
 	candidate := func(e entry) *Listed[Candidate] {
 		if e.reason != "" {

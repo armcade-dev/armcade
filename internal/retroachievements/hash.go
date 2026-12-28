@@ -1,11 +1,11 @@
 package retroachievements
 
 import (
-	"archive/zip"
 	"fmt"
 	"path/filepath"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/archive"
 	"github.com/armcade-dev/armcade/internal/rahash"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -24,15 +24,15 @@ func (e *UnsupportedError) Error() string {
 	return fmt.Sprintf("retroachievements: cannot read %s files of %s", e.Format, e.System)
 }
 
-// HashGame returns the hash RetroAchievements knows the game at path by, as emulators compute it. A zip is hashed
-// by its only file. A .cue is hashed by its own path: rcheevos follows it to the tracks. A system without a console
-// or a format rcheevos cannot read gives an *UnsupportedError; any other failure is an ordinary error.
+// HashGame returns the hash RetroAchievements knows the game at path by, as emulators compute it. An archive is
+// hashed by its only file. A .cue is hashed by its own path: rcheevos follows it to the tracks. A system without a
+// console or a format rcheevos cannot read gives an *UnsupportedError; any other failure is an ordinary error.
 func HashGame(system systems.ID, path string) (string, error) {
 	if _, ok := ConsoleOf(system); !ok {
 		return "", &UnsupportedError{System: system}
 	}
-	if strings.EqualFold(filepath.Ext(path), ".zip") {
-		return hashZip(system, path)
+	if archive.Is(path) {
+		return hashArchived(system, path)
 	}
 	if err := checkFormat(system, path); err != nil {
 		return "", err
@@ -41,22 +41,17 @@ func HashGame(system systems.ID, path string) (string, error) {
 	return rahash.Hash(console, path)
 }
 
-func hashZip(system systems.ID, path string) (string, error) {
-	r, err := zip.OpenReader(path)
+func hashArchived(system systems.ID, path string) (string, error) {
+	f, err := archive.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("retroachievements: open %s: %w", path, err)
 	}
-	defer func() { _ = r.Close() }() // read only; ZipEntry inflates lazily, so the archive stays open until hashed
-	entry, ok := systems.OnlyFile(&r.Reader)
-	if !ok {
-		return "", fmt.Errorf("retroachievements: %s does not hold exactly one file", path)
-	}
-	if err := checkFormat(system, entry.Name); err != nil {
+	defer func() { _ = f.Close() }() // read only; decompressed as it is hashed, so open until then
+	if err := checkFormat(system, f.Name); err != nil {
 		return "", err
 	}
-	console, _ := consoleOfName(system, entry.Name)
-	data, size := rahash.ZipEntry(entry)
-	hash, err := rahash.HashReader(console, entry.Name, data, size)
+	console, _ := consoleOfName(system, f.Name)
+	hash, err := rahash.HashReader(console, f.Name, rahash.Entry(f.Open, f.Size), f.Size)
 	if err != nil {
 		return "", fmt.Errorf("retroachievements: %s: %w", path, err)
 	}

@@ -51,7 +51,7 @@ func (c HashCache) Hash(f systems.File) (string, error) {
 func (c HashCache) Forget(path string) { _ = os.Remove(c.file(path)) }
 
 // dataMTime returns the mtime of f's data file, the largest of its path and parts: a .cue's data track, a .gdi's
-// track03.bin, the file itself for a CHD, ISO or zip. known is false when none of them can be read.
+// track03.bin, the file itself for a CHD, ISO or archive. known is false when none of them can be read.
 func dataMTime(f systems.File) (mtime time.Time, known bool) {
 	var size int64 = -1
 	for _, p := range append([]string{f.Path}, f.Parts...) {
