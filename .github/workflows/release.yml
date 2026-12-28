@@ -1,7 +1,7 @@
 name: Release
 
-# An annotated tag vX.Y.Z on main publishes a GitHub release with the static binaries, their SHA256SUMS and the
-# tag's CHANGELOG.md section as notes.
+# An annotated tag vX.Y.Z on main publishes a GitHub release with the static binaries, their SHA256SUMS, the
+# licenses of the code in them and the tag's CHANGELOG.md section as notes.
 on:
   push:
     tags: ['v*.*.*']
@@ -31,9 +31,14 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Licenses of the code in the binaries
+        run: sh scripts/licenses.sh > dist/THIRD_PARTY_LICENSES.txt
       - name: Binaries carry the tag's version
         run: |
-          chmod +x dist/*
+          chmod +x dist/armcade-linux-*
           dist/armcade-linux-x86_64 version --json | jq -e --arg v "$TAG" '.data.version == $v'
       - name: Notes from CHANGELOG.md
         run: |
