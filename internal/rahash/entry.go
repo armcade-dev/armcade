@@ -53,6 +53,12 @@ func (e *entry) ReadAt(p []byte, off int64) (int, error) {
 		}
 		return n, e.fail(err)
 	}
+	if e.pos == e.size {
+		// The checksum is told by the read after the last byte, or along with it, where ReadFull drops it.
+		if _, err := io.ReadFull(e.rc, make([]byte, 1)); err != nil && !errors.Is(err, io.EOF) {
+			return n, e.fail(err)
+		}
+	}
 	return n, nil
 }
 

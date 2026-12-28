@@ -142,3 +142,33 @@ func TestAMissingFileIsAnErrorNotUnsupported(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// A wrong hash would be cached, and the game taken for one RetroAchievements does not know.
+func TestADamagedArchiveIsNotHashed(t *testing.T) {
+	rom := bytes.Repeat([]byte{0xA5}, 0x8000)
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	e, err := w.CreateHeader(&zip.FileHeader{Name: "game.sfc", Method: zip.Store}) // only its checksum can tell
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Write(rom); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	data := buf.Bytes()
+	data[bytes.Index(data, rom)+100] ^= 0xFF
+	sevenZip := archivetest.SevenZip(t, "copy.7z") // uncompressed too
+	sevenZip[len(sevenZip)/2] ^= 0xFF
+	for name, damaged := range map[string][]byte{"game.zip": data, "game.7z": sevenZip} {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, damaged, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if hash, err := retroachievements.HashGame(systems.SNESID, path); err == nil {
+			t.Errorf("%s: hashed as %s", name, hash)
+		}
+	}
+}

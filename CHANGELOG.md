@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file. The format is b
 - Cartridge and DS games in a `.7z` (LZMA, LZMA2 or uncompressed) holding one file, as in a `.zip`: listed, played and
   hashed for RetroAchievements.
 
+### Fixed
+
+- A damaged ROM in an archive is `ra_unhashable` instead of getting a wrong RetroAchievements hash, which was then cached.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added
