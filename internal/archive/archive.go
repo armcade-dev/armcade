@@ -1,4 +1,5 @@
-// Package archive reads the game an archive holds: a ROM kept zipped, one to an archive, as emulators open it.
+// Package archive reads the game an archive holds: a ROM kept in a zip or a 7z, one to an archive, as emulators
+// open it.
 package archive
 
 import (
@@ -10,11 +11,16 @@ import (
 	"strings"
 )
 
+const (
+	zipExt      = ".zip"
+	sevenZipExt = ".7z"
+)
+
 // ErrNotOneFile is an archive that holds no regular file, or several: not one game.
 var ErrNotOneFile = errors.New("archive: not exactly one file")
 
 // Extensions returns the lowercase extensions of the archives Open reads, with the dot.
-func Extensions() []string { return []string{".zip"} }
+func Extensions() []string { return []string{zipExt, sevenZipExt} }
 
 // Is reports whether path's name says it is an archive: a container, not a system's file.
 func Is(path string) bool { return slices.Contains(Extensions(), strings.ToLower(filepath.Ext(path))) }
@@ -31,6 +37,13 @@ type File struct {
 // Open opens the archive at path and finds its only regular file, or gives ErrNotOneFile; folders do not count. It
 // reads the archive's directory alone: nothing is decompressed until the file is opened.
 func Open(path string) (*File, error) {
+	if strings.EqualFold(filepath.Ext(path), sevenZipExt) {
+		return openSevenZip(path)
+	}
+	return openZip(path)
+}
+
+func openZip(path string) (*File, error) {
 	r, err := zip.OpenReader(path)
 	if err != nil {
 		return nil, err

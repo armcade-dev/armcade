@@ -32,6 +32,21 @@
   "problems": []
 }
 {
+  "path": "$ROMS/Mario Kart DS (Japan).7z",
+  "system": "nds",
+  "systems": [
+    "nds"
+  ],
+  "title": "Mario Kart DS",
+  "kind": "game",
+  "identity": "nds:AMCP",
+  "files": [
+    "$ROMS/Mario Kart DS (Japan).7z"
+  ],
+  "size": 177,
+  "problems": []
+}
+{
   "path": "$ROMS/gone",
   "reason": "missing"
 }
@@ -46,6 +61,6 @@
 {
   "ok": true,
   "data": {
-    "count": 5
+    "count": 6
   }
 }

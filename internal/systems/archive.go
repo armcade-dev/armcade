@@ -7,11 +7,12 @@ import (
 	"path/filepath"
 
 	"github.com/armcade-dev/armcade/internal/archive"
+	"github.com/armcade-dev/armcade/internal/errs"
 )
 
-// Archived is a system whose games may come in an archive (a zip), one game to each. ArchiveHeader is how many bytes
-// from the start of the game its Match needs: only those are decompressed, so an archive is recognised without
-// unpacking it. Systems whose Match needs random access into large images (ISO, CHD) are not Archived.
+// Archived is a system whose games may come in an archive (a zip or a 7z), one game to each. ArchiveHeader is how
+// many bytes from the start of the game its Match needs: only those are decompressed, so an archive is recognised
+// without unpacking it. Systems whose Match needs random access into large images (ISO, CHD) are not Archived.
 type Archived interface {
 	System
 	ArchiveHeader() int64
@@ -58,8 +59,8 @@ func recogniseArchive(among []System, path string) (File, error) {
 		n = max(n, s.ArchiveHeader())
 	}
 	head, err := readHead(f, n)
-	if err != nil {
-		return File{}, err
+	if err != nil { // damaged, or a 7z compressed or encrypted as armcade does not read
+		return File{}, errs.New(errs.CodeIOFailed, errs.Params{"path": path, "op": "read"}, err.Error())
 	}
 
 	inner := filepath.Join(path, f.Name)

@@ -51,12 +51,12 @@ the player's progress, its story and each achievement, for the plugin to show on
 that hash and, signed in, the account's data; `list` makes the library's view (one request per console), `show` the
 game page's (one game, all its achievements).
 
-- RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`.
-  Armcade links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, zipped
-  ROMs (read without inflating them whole), a disc's executable, a ROM without its header. RVZ, which `rc_hash` does
-  not read, is hashed as the ISO it holds (`internal/rvz`, as Dolphin reads it: Wii partitions hashed and encrypted
-  again with the key the image carries, so no console key is needed); only Zstandard and uncompressed RVZs, Dolphin's
-  default and the only ones seen.
+- RetroAchievements knows a game by the hash of its dump, which emulators compute with `rcheevos`' `rc_hash`. Armcade
+  links the same `rc_hash` (`internal/rahash`), so its hash is the emulators': CHD and CSO images, ROMs in a zip or 7z
+  (read without decompressing them whole), a disc's executable, a ROM without its header. RVZ, which `rc_hash` does not
+  read, is hashed as the ISO it holds (`internal/rvz`, as Dolphin reads it: Wii partitions hashed and encrypted again
+  with the key the image carries, so no console key is needed); only Zstandard and uncompressed RVZs, Dolphin's default
+  and the only ones seen.
 - Not hashed, `ra_unsupported`: systems RetroAchievements has no sets for (Switch, PS3, 3DS, Xbox, Xbox 360) and
   formats `rc_hash` cannot read (WIA, GCZ, WBFS, CISO for GameCube and Wii; `.cdi`). A dump it cannot hash
   (a disc whose executable it cannot find) is `ra_unhashable`.

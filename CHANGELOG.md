@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Cartridge and DS games in a `.7z` (LZMA, LZMA2 or uncompressed) holding one file, as in a `.zip`: listed, played and
+  hashed for RetroAchievements.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

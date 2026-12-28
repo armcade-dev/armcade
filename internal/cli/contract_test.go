@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/archive/archivetest"
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
@@ -26,9 +27,10 @@ func TestJSONContract(t *testing.T) {
 	dirs := testDirs(t)
 	roms := gameDir(t)
 	mk8 := filepath.Join(roms, "Mario Kart 8 Deluxe (Europe).nsp")
-	// Zips are screened even in the fast listing: a DS game's zip is listed, a zip of anything else is not.
+	// Archives are screened even in the fast listing: a DS game's is listed, one of anything else is not.
 	write(t, filepath.Join(roms, "Mario Kart DS (Europe).zip"), string(systemstest.Zip(map[string]string{
 		"Mario Kart DS (Europe).nds": string(systemstest.NDSHeader("AMCP", "MARIOKARTDS", 0))})))
+	write(t, filepath.Join(roms, "Mario Kart DS (Japan).7z"), string(archivetest.SevenZip(t, "lzma2.7z")))
 	write(t, filepath.Join(roms, "manuals.zip"), string(systemstest.Zip(map[string]string{"manual.pdf": "pdf"})))
 	// An update and a DLC of Mario Kart 8 Deluxe: items of their own, under its extras in games show.
 	write(t, filepath.Join(roms, "Mario Kart 8 Deluxe [0100152000022800][v393216].nsp"),

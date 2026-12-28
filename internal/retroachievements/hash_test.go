@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/armcade-dev/armcade/internal/archive/archivetest"
 	"github.com/armcade-dev/armcade/internal/retroachievements"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -79,7 +80,7 @@ func TestAFamicomDiskSystemDiskHasItsOwnConsole(t *testing.T) {
 	}
 }
 
-func TestAZippedGameIsHashedByItsEntry(t *testing.T) {
+func TestAnArchivedGameIsHashedByItsOnlyFile(t *testing.T) {
 	body := bytes.Repeat([]byte{0xA5}, 0x8000)
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
@@ -98,13 +99,17 @@ func TestAZippedGameIsHashedByItsEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := retroachievements.HashGame(systems.SNESID, path)
-	if err != nil {
+	sevenZip := filepath.Join(t.TempDir(), "game.7z") // the same ROM
+	if err := os.WriteFile(sevenZip, archivetest.SevenZip(t, "snes.7z"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	sum := md5.Sum(body)
-	if want := hex.EncodeToString(sum[:]); got != want {
-		t.Errorf("hash %s, want %s", got, want)
+	want := hex.EncodeToString(sum[:])
+	for _, p := range []string{path, sevenZip} {
+		if got, err := retroachievements.HashGame(systems.SNESID, p); err != nil || got != want {
+			t.Errorf("%s: hash %s, %v; want %s", filepath.Base(p), got, err, want)
+		}
 	}
 }
 

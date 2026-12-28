@@ -189,16 +189,15 @@ Without `--json`, nothing.
 {"type": "progress", "step": "scan", "item": "/run/media/armada/WD/ROMs/switch2/0100A3D008C5C000", "progress": 0}
 ```
 
-Without `--long` the only files opened are 3DS folder markers and zips. For a zip, only the directory
-is read. A zip holding one file is listed with the systems
-that take that file zipped (a `.nds`: `nds`); other zips are left out. The other files are listed when a system takes
-their extension, with those `systems` (what the name allows, not a verdict), the `title` of the name and the
-`kind` it tells: a Switch title ID in brackets (`[0100152000022800]`) gives `update` or `dlc` with its game's `base`
-and the `version` in its name, a 3DS title ID (`0004000E00164800 Pokemon Sun.cia`) `update` or `dlc` with its game's
-`base`, and a PSP DLC folder (below) `dlc`, with its game's `base` when its name starts with the game's ID. An installed
-3DS title's folder without an ID in its name has its TMD read. Anything else is a `game`, and so is any `.nup`, whose
-name says neither its kind nor its console (`systems`: `switch` and `switch2`). `--system <s>` keeps the ones `s`
-takes; `--kind` (below) works on the name's kind.
+Without `--long` the only files opened are 3DS folder markers and archives (`.zip`, `.7z`). Of an archive, only the
+directory is read. One holding one file is listed with the systems that take that file archived (a `.nds`: `nds`);
+others are left out. The other files are listed when a system takes their extension, with those `systems` (what the name
+allows, not a verdict), the `title` of the name and the `kind` it tells: a Switch title ID in brackets
+(`[0100152000022800]`) gives `update` or `dlc` with its game's `base` and the `version` in its name, a 3DS title ID
+(`0004000E00164800 Pokemon Sun.cia`) `update` or `dlc` with its game's `base`, and a PSP DLC folder (below) `dlc`, with
+its game's `base` when its name starts with the game's ID. An installed 3DS title's folder without an ID in its name has
+its TMD read. Anything else is a `game`, and so is any `.nup`, whose name says neither its kind nor its console
+(`systems`: `switch` and `switch2`). `--system <s>` keeps the ones `s` takes; `--kind` (below) works on the name's kind.
 
 ```json
 {"path": "/run/media/armada/SD/ROMs/psp/Patapon (Europe).chd", "title": "Patapon", "systems": ["ps2", "psp", "psx"],
@@ -461,7 +460,7 @@ corrupt image) has `ra_unhashable`, its `console` given and nothing cached; the 
 
 Hashing can read a whole disc, so each hash is cached in `~/.local/share/armcade/cache/retroachievements/hashes/`,
 one file per game named after its path (as `games use` names its choice), with the mtime of the game's data file (a
-`.cue`'s data track, the file itself for a CHD or zip). It is used while both mtimes are equal; anything else hashes
+`.cue`'s data track, the file itself for a CHD or archive). It is used while both mtimes are equal; anything else hashes
 the game again. `games move` and `games remove` forget it.
 
 ### `ra list`
@@ -618,7 +617,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `disk_low` | `path`, `free`, `needed`; `emulator` | Less free space than armcade needs for its data (doctor), a game's copy (`games copy`, `games move`) or, with `emulator`, preparing a game (`path`: the home folder) |
 | `build_unavailable` | `emulator`, `version`, `arch`; `core` for a core | The release has no build for the device's architecture (`emulator` is `armcade` for `self update`); with `core`, the newest release of a core's own project has none, or not yet its checksum (`emulator` is the frontend) |
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
-| `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions) |
+| `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions; a damaged archive, or a 7z in a codec other than LZMA and LZMA2 or with a password) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
 | `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.wbfs`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |

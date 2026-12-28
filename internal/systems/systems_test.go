@@ -184,6 +184,7 @@ func TestMayTakeByNameAlone(t *testing.T) {
 		{All(), "/roms/Mario Kart.NSP", true},
 		{All(), "/roms/notes.txt", false},
 		{All(), "/roms/Tetris.zip", true}, // not opened: it may hold a cartridge
+		{All(), "/roms/Tetris.7z", true},
 		{[]System{PS2{}}, "/roms/Tetris.zip", false},
 		{[]System{PS2{}}, "/roms/Mario Kart.nsp", false},
 	} {
