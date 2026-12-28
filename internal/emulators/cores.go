@@ -30,6 +30,9 @@ type Core struct {
 	// Origin is where its builds come from when not the buildbot: the releases of its own project (hakuX-lr), read
 	// as an emulator's. Its files name the arches it is built for.
 	Origin *catalog.Origin `json:"origin,omitempty"`
+	// Library is the name the core gives itself (its library_name), after which RetroArch names its folders, when
+	// the corename of its .info is another: read from RetroArch's log of a run.
+	Library string `json:"library,omitempty"`
 	// NoPlaylists says it loads no .m3u (ClownMDEmu): a disc set runs as its first disc alone.
 	NoPlaylists bool `json:"no_playlists,omitempty"`
 }
@@ -51,6 +54,17 @@ func RecommendedCores(f Frontend, system systems.ID) []Core {
 		}
 	}
 	return out
+}
+
+// LaunchedFile returns the file of game that e is handed to run it with core: the game's own (a disc set's
+// playlist), or the first disc of a set for a core that loads no playlist (Core.NoPlaylists).
+func LaunchedFile(e Emulator, core string, game systems.File) string {
+	f, ok := e.(Frontend)
+	if len(game.Discs) > 0 && ok &&
+		slices.ContainsFunc(f.Cores(), func(c Core) bool { return c.ID == core && c.NoPlaylists }) {
+		return game.Discs[0].Path
+	}
+	return game.Path
 }
 
 // A frontend's cores are kept in its CoresDir, in <core>-<version>-<arch>/<core>_libretro.so: one version of each,

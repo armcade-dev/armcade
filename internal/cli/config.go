@@ -15,14 +15,16 @@ import (
 
 func newConfigCmd(env *Env) *cobra.Command {
 	return newGroupCmd("config", "Read and change an emulator's settings, in its own config",
-		newConfigSpecsCmd(env), newConfigGetCmd(env), logged(newConfigSetCmd(env)), logged(newConfigUnsetCmd(env)))
+		newConfigSpecsCmd(env), newConfigOptionsCmd(env), newConfigGetCmd(env), logged(newConfigSetCmd(env)),
+		logged(newConfigUnsetCmd(env)))
 }
 
 // targetFlag adds the required --emulator and the optional --system, --core and --game to cmd and returns a
 // function resolving where the setting is: the config of the build --emulator names (Env.target), and its place in
 // three dimensions: the emulator's adapter; one of its systems, for a setting each holds on its own (without it,
 // all); and for a frontend (RetroArch), one of its cores, which has settings of its own. The game's identity names
-// its own settings, on the game's system, in the config of the build that runs it.
+// its own settings, on the game's system, in the config of the build that runs it; a game a frontend runs has them
+// on the core it runs on.
 func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, emulators.Home, error) {
 	var emulator, system, core, game string
 	cmd.Flags().StringVar(&emulator, "emulator", "", "a build, for its own config, or an emulator, for its active build's")
@@ -38,9 +40,16 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, emulators.H
 				return config.Target{}, emulators.Home{}, err
 			}
 		}
-		b, err := env.target(cmd.Context(), emulator, f)
+		b, runsOn, err := env.target(cmd.Context(), emulator, f)
 		if err != nil {
 			return config.Target{}, emulators.Home{}, err
+		}
+		if runsOn != "" {
+			if core != "" && core != runsOn {
+				return config.Target{}, emulators.Home{}, errs.UsageOf(
+					fmt.Sprintf("--core %s, but the game runs on %s", core, runsOn))
+			}
+			core = runsOn
 		}
 		t, err := placeOf(b.Emulator, system, core, f)
 		return t, env.homeOf(b), err
@@ -48,6 +57,8 @@ func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, emulators.H
 }
 
 // placeOf returns where a setting of e is: one of its systems, one of its cores and game's (when its Path is set).
+// A game needs an identity to have settings of its own, but on a core: a frontend keeps a game's by its file, the
+// one it is handed.
 func placeOf(e emulators.Emulator, system, core string, game systems.File) (config.Target, error) {
 	t := config.EmulatorTarget(e.ID())
 	runs := e.Systems()
@@ -74,12 +85,12 @@ func placeOf(e emulators.Emulator, system, core string, game systems.File) (conf
 		return config.Target{}, unsupported(e, game.System)
 	case t.System != "" && t.System != game.System:
 		return config.Target{}, errs.UsageOf(fmt.Sprintf("--system %s, but the game is a %s game", t.System, game.System))
-	case game.Identity == "":
+	case game.Identity == "" && core == "":
 		return config.Target{}, errs.New(errs.CodeGameUnidentified, errs.Params{"path": game.Path},
 			"cannot tell which game this is, to keep its own settings: "+game.Path)
 	}
 	t = config.GameTarget(e.ID(), game.Identity)
-	t.System, t.Path = game.System, game.Path
+	t.System, t.Core, t.Path = game.System, core, emulators.LaunchedFile(e, core, game)
 	return t, nil
 }
 
@@ -147,6 +158,47 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		return env.Print(out)
 	}
 	return cmd
+}
+
+func newConfigOptionsCmd(env *Env) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "options <key>",
+		Short: "List the presets an emulator has installed for a setting of kind preset (a shader), its values",
+		Long: "List the presets an emulator has installed for a setting of kind preset (a shader), its values.\n" +
+			"Those recommended come first: with --game its system's, with --core those of the systems it runs.",
+		Args: cobra.ExactArgs(1),
+	}
+	target := targetFlag(cmd, env)
+	cmd.RunE = func(_ *cobra.Command, args []string) error {
+		t, home, err := target()
+		if err != nil {
+			return err
+		}
+		options, err := settings.Options(home, t, args[0])
+		if err != nil {
+			return err
+		}
+		return env.Print(optionsOutput{Emulator: t.ID, Key: args[0], Options: options})
+	}
+	return cmd
+}
+
+// optionsOutput is the values of a setting of kind preset, besides off: what the emulator has installed.
+type optionsOutput struct {
+	Emulator string             `json:"emulator"`
+	Key      string             `json:"key"`
+	Options  []emulators.Preset `json:"options"`
+}
+
+func (o optionsOutput) String() string {
+	rows := make([][]string, len(o.Options))
+	for i, p := range o.Options {
+		rows[i] = []string{p.Value, ""}
+		if p.Recommended {
+			rows[i][1] = "yes"
+		}
+	}
+	return table([]string{"VALUE", "RECOMMENDED"}, rows)
 }
 
 func newConfigGetCmd(env *Env) *cobra.Command {

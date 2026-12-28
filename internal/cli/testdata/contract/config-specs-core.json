@@ -53,6 +53,21 @@
         ],
         "native": "config/SwanStation/SwanStation.opt swanstation_Display_AspectRatio, swanstation_GPU_WidescreenHack",
         "value": ""
+      },
+      {
+        "key": "video_shader",
+        "kind": "preset",
+        "scopes": [
+          "emulator",
+          "game"
+        ],
+        "default": "off",
+        "help": "filter the picture is drawn with, as a CRT's scanlines or a handheld's LCD grid",
+        "cores": [
+          "swanstation"
+        ],
+        "native": "config/{core}/{core}.slangp, a game's config/{core}/{game}.slangp",
+        "value": "crt/zfast-crt.slangp"
       }
     ]
   }

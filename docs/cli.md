@@ -23,7 +23,8 @@ armcade
 │                                                 eden's); a Flatpak keeps its own. specs: what it takes, the values
 │                                                 each accepts and the one it has (one call for a settings screen);
 │                                                 one set in the emulator's menu to a value armcade has none for
-│                                                 gives value "" and stored: the emulator's own text, as it holds it.
+│                                                 gives value "" and stored: the emulator's own text, as it holds it
+│                                                 (a preset's: its file's name).
 │                                                 --game: the game's own, over the emulator's, in the config of the
 │                                                 build that runs it, which --emulator names or is the emulator of
 │                                                 (else a usage error); each value says where it comes from (from:
@@ -32,9 +33,12 @@ armcade
 │                                                 languages); without it, set writes every system that takes the
 │                                                 value and get fails when they differ.
 │                                                 --core: a frontend's core (RetroArch's), whose settings are its
-│                                                 own (cores: [<c>]); without it, the frontend's. A setting is found
-│                                                 by emulator, system and core. A value set while the emulator
-│                                                 runs may be lost: most rewrite their config when they exit
+│                                                 own (cores: [<c>]); without it, the frontend's. A game's is the one
+│                                                 it runs on (another is a usage error). A setting is found by
+│                                                 emulator, system and core. A value set while the emulator runs may
+│                                                 be lost: most rewrite their config when they exit
+├── config options <key> --emulator <e> [--core <c>] [--game <path>]
+│                                             v1  the values of a setting of kind preset (see below)
 │
 ├── games
 │   ├── list (ls) <path>... [--long] [--recursive] [--system <s>] [--kind <k>,…] [--all] [--group-discs]
@@ -164,6 +168,25 @@ one path only. A path that does not resolve (a missing game) stays as given, mad
 The CLI knows nothing about Steam: shortcuts, artwork and the folders a user picked belong to the plugin.
 
 Later candidates: `saves backup|restore`, CHD conversion, RetroAchievements hash check in `games show`.
+
+### `config options`
+
+`config specs` gives each setting's `kind`: `dir`, a folder's path; `enum`, one of its `options`; or `preset`, `off` or
+a file the emulator has installed (RetroArch's `video_shader`). A preset comes without `options`: this
+lists them, read from the emulator's files.
+
+```json
+{"ok": true, "data": {"emulator": "retroarch", "key": "video_shader", "options": [
+  {"value": "crt/zfast-crt.slangp", "recommended": true}, {"value": "handheld/dot.slangp"}]}}
+```
+
+- `value` is the path under the emulator's preset folder, what `config set` takes. The recommended come first, the best
+  first, then the rest by value; `off` is not listed. Empty until the emulator's presets are installed.
+- Which are recommended depends on the place: with `--game`, those that suit its system; with `--core`, those of every
+  system the core runs; without either, none.
+- A key of another kind is `setting_unsupported`.
+- `video_shader` is a core's (`--core`, any core) or a game's (`--game`), `setting_scope` without either. RetroArch
+  keeps a game's by its file, so a game without identity (a SNES cartridge) takes it too.
 
 ### `games list`
 
@@ -311,7 +334,8 @@ and a listing writes nothing.
   nothing changes: discs are games and no `.m3u` is listed. `--group-discs` needs `--long`.
 - `games show`, `use`, `copy`, `move`, `remove`, `run`, `config --game` and `ra show` take a set by its `.m3u` path,
   there or not; given a disc's path they take that disc alone, as before. `games show` gives its `discs` too. A set's
-  choice (`games use`) is its `.m3u` path's; its settings, by identity, are its first disc's.
+  choice (`games use`) is its `.m3u` path's; its settings, by identity, are its first disc's (RetroArch's, by file, are
+  those of [the file it is handed](emulators.md#retroarch)).
 - `ra hash` and `ra list` take `--group-discs` too, with the same items; a set's hash is its first disc's, as emulators
   send for a playlist.
 
@@ -587,10 +611,10 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `disc_key_missing` | `path` | An encrypted PS3 ISO (a Redump dump) with no `<name>.dkey` or `.key` next to it nor a 3k3y watermark: RPCS3 cannot read it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_encrypted` | `path` | A 3DS dump, CIA or installed title still encrypted (as dumped from a cartridge or downloaded): Azahar runs only decrypted ones (a problem of `games list --long` and `games show`; fails `run`, and `games copy` of a CIA) |
 | `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/`, or a PSP DLC or 3DS title into its system's folder, next to others): it is not copied, moved or removed |
-| `game_unidentified` | `path`; from `games prepare` also `emulator` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own, and cannot be prepared |
+| `game_unidentified` | `path`; from `games prepare` also `emulator` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own (but on RetroArch, which keeps them by file), and cannot be prepared |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
 | `emulator_missing` | `emulator` | Emulator not installed |
-| `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`) |
+| `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`); from `config set`, one with no `.info` to tell where its shader is kept (it reads as unset) |
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
@@ -607,10 +631,10 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `version_invalid` | `version` | A version name that cannot name a file |
 | `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
-| `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec (`options` only for an enum) |
+| `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec, or a preset not installed (`options` only for an enum: a preset's are in `config options`) |
 | `setting_differs` | `key`, `values` (by system) | A setting the emulator's systems hold differently, read without `--system` |
-| `setting_unsupported` | `key`, `emulator` | The emulator has no such setting |
-| `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game) |
+| `setting_unsupported` | `key`, `emulator`; `core` with `--core` | The emulator, or its core, has no such setting; from `config options`, or it is not a preset |
+| `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game, or a core's without `--core`) |
 | `download_failed` | `url`, `status`; or `path`, `emulator` | Network or HTTP error (`status` only for HTTP errors); with `path`, an emulator's first-use download in `games prepare` of that game |
 | `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
 | `vulkan_missing` | — | No Vulkan driver installed (doctor) |

@@ -197,12 +197,8 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 			return Plan{}, found[0]
 		}
 	}
-	launched := game.Path
-	switch {
-	case len(game.Discs) == 0:
-	case noPlaylists(build, pick.Core): // its first disc alone: the core would load nothing
-		launched = game.Discs[0].Path
-	default: // a disc set: its playlist, which the emulator is given, is written now
+	launched := emulators.LaunchedFile(build.Emulator, pick.Core, game)
+	if len(game.Discs) > 0 && launched == game.Path { // a disc set: its playlist, which the emulator is given, is written now
 		if err := systems.WriteSet(game); err != nil {
 			return Plan{}, err
 		}
@@ -269,12 +265,6 @@ func (r Runner) core(b emulators.Build, core string) (string, error) {
 		}
 	}
 	return emulators.CoresOf(f, r.HomeOf(b), r.Arch).Path(core)
-}
-
-// noPlaylists reports whether core, of b's frontend, loads no playlist (emulators.Core.NoPlaylists).
-func noPlaylists(b emulators.Build, core string) bool {
-	f, ok := b.Emulator.(emulators.Frontend)
-	return ok && slices.ContainsFunc(f.Cores(), func(c emulators.Core) bool { return c.ID == core && c.NoPlaylists })
 }
 
 // executable returns what runs b's installed version, tidying up first what an older armcade installed (Ready).

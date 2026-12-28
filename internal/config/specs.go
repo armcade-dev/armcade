@@ -23,7 +23,13 @@ type Kind string
 const (
 	KindDir  Kind = "dir"  // a folder's absolute path; a relative one is resolved against the working directory
 	KindEnum Kind = "enum" // one of the options
+	// KindPreset is PresetOff, or one of the presets the emulator has installed, by its path under the emulator's
+	// preset folder ("crt/zfast-crt.slangp"): the emulator lists them (emulators.PresetLister), not the spec.
+	KindPreset Kind = "preset"
 )
+
+// PresetOff is the value of a KindPreset setting that turns it off.
+const PresetOff = "off"
 
 // Spec declares one setting.
 type Spec struct {
@@ -38,11 +44,13 @@ type Spec struct {
 // Setting is a spec as an emulator supports it: options narrowed to the values it takes on Systems (all of its
 // systems when empty), its default, and the native key it is written to. A frontend's setting of one of its cores
 // names them in Cores: it is set with the core, and the frontend's own settings have none. A key no other emulator
-// has is declared whole by its emulator, with no entry in the vocabulary.
+// has is declared whole by its emulator, with no entry in the vocabulary. AnyCore is a setting every core has, the
+// frontend's cores it knows or not: it is offered with Cores holding the core asked for.
 type Setting struct {
 	Spec
 	Systems []systems.ID `json:"systems,omitempty"`
 	Cores   []string     `json:"cores,omitempty"`
+	AnyCore bool         `json:"-"`
 	Native  string       `json:"native,omitempty"` // for people: "qt-config.ini [System] language_index"
 }
 
@@ -57,6 +65,7 @@ const (
 	AspectRatio  = "aspect_ratio"
 	Widescreen   = "widescreen"
 	ConsoleMode  = "console_mode"
+	VideoShader  = "video_shader"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -98,6 +107,8 @@ func Specs() []Spec {
 		{Key: ConsoleMode, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame},
 			Options: []string{"docked", "handheld"},
 			Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld"},
+		{Key: VideoShader, Kind: KindPreset, Scopes: []Scope{ScopeEmulator, ScopeGame}, Default: PresetOff,
+			Help: "filter the picture is drawn with, as a CRT's scanlines or a handheld's LCD grid"},
 	}
 }
 
@@ -111,7 +122,8 @@ func FindSpec(key string) (Spec, bool) {
 	return specs[i], true
 }
 
-// Normalise validates raw for the spec and returns its stored form.
+// Normalise validates raw for the spec and returns its stored form. Of a preset it knows PresetOff alone: the
+// others are the emulator's to tell (settings.Set).
 func (s Spec) Normalise(raw string) (string, bool) {
 	switch s.Kind {
 	case KindDir:
@@ -122,6 +134,8 @@ func (s Spec) Normalise(raw string) (string, bool) {
 		return abs, err == nil
 	case KindEnum:
 		return raw, slices.Contains(s.Options, raw)
+	case KindPreset:
+		return raw, raw == PresetOff
 	}
 	return "", false
 }

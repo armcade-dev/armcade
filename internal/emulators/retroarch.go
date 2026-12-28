@@ -143,9 +143,12 @@ var retroarchUnattended = map[string]string{
 	"input_menu_toggle_gamepad_combo": "4",
 }
 
-// retroarchPinned returns the keys of armcade.cfg that Prepare sets, whatever they held.
+// retroarchPinned returns the keys of armcade.cfg that Prepare sets, whatever they held: with shaders on and loaded
+// by themselves, a core's or a game's preset in config/ is drawn (video_shader).
 func retroarchPinned(home Home) map[string]string {
 	pinned := maps.Clone(retroarchUnattended)
+	pinned["video_shader_enable"] = "true"
+	pinned["auto_shaders_enable"] = "true"
 	for key, dir := range retroarchFolders {
 		pinned[key] = filepath.Join(retroarchRoot(home), dir)
 	}
@@ -279,27 +282,36 @@ var retroarchSteamPad = map[string]string{
 	"input_player1_r_y_minus_axis": "-3",
 }
 
-// Settings: player 1's pad, for every core, and the options of the cores armcade knows (retroarchOptions).
+// Settings: player 1's pad, for every core, the options of the cores armcade knows (retroarchOptions), and the
+// shader of any core, or of a game.
 func (RetroArch) Settings() []config.Setting {
-	return append([]config.Setting{{Spec: vocabulary(config.Controller),
-		Native: "armcade.cfg input_joypad_driver, input_autodetect_enable, input_player1_*"}}, retroarchCoreSettings()...)
+	pad := config.Setting{Spec: vocabulary(config.Controller),
+		Native: "armcade.cfg input_joypad_driver, input_autodetect_enable, input_player1_*"}
+	return append(append([]config.Setting{pad}, retroarchCoreSettings()...), retroarchShaderSetting())
 }
 
-func retroarchNoGame(at Place) error {
-	if at.Game != "" {
-		return fmt.Errorf("retroarch has no per-game settings: %q", at.Game)
-	}
-	return nil
+// retroarchOfGame says whether at is a game's config, which RetroArch keeps by the game's file and for its core: a
+// game given without them has none.
+func retroarchOfGame(at Place) (game, found bool) {
+	return at.Game != "" || at.Path != "", at.Path != "" && at.Core != ""
 }
 
-// ReadSettings reads armcade.cfg, or a core's options file. The pad reads as steam only when every key of
-// retroarchSteamPad is there.
+// ReadSettings reads armcade.cfg, or a core's options file and its shader, or a game's shader. The pad reads as
+// steam only when every key of retroarchSteamPad is there.
 func (RetroArch) ReadSettings(home Home, at Place) (map[string]string, error) {
-	if err := retroarchNoGame(at); err != nil {
-		return nil, err
+	if game, found := retroarchOfGame(at); game {
+		values := map[string]string{}
+		if !found {
+			return values, nil
+		}
+		return values, readRetroarchShader(home, at, values)
 	}
 	if at.Core != "" {
-		return readCoreSettings(home, at.Core)
+		values, err := readCoreSettings(home, at.Core)
+		if err != nil {
+			return nil, err
+		}
+		return values, readRetroarchShader(home, at, values)
 	}
 	f, err := readRetroarchCfg(retroarchArmcadeCfg(home))
 	if err != nil {
@@ -318,14 +330,24 @@ func (RetroArch) ReadSettings(home Home, at Place) (map[string]string, error) {
 	return values, nil
 }
 
-// ApplySettings writes the pad into armcade.cfg, or a core's options into its file. Unset, it removes exactly the keys of retroarchSteamPad, from
-// base.cfg too, where RetroArch saved them when it last exited: RetroArch's own binding applies again.
+// ApplySettings writes the pad into armcade.cfg, or a core's options into its file, or a core's or a game's
+// shader. Unset, the pad's are exactly the keys of retroarchSteamPad, removed from base.cfg too, where RetroArch
+// saved them when it last exited: RetroArch's own binding applies again.
 func (RetroArch) ApplySettings(home Home, at Place, values map[string]string) error {
-	if err := retroarchNoGame(at); err != nil {
-		return err
+	game, found := retroarchOfGame(at)
+	if game && !found {
+		return fmt.Errorf("retroarch keeps a game's settings by its file and core: %+v", at)
 	}
 	if at.Core != "" {
-		return applyCoreSettings(home, at.Core, values)
+		if !game {
+			if err := applyCoreSettings(home, at.Core, values); err != nil {
+				return err
+			}
+		}
+		if shader, ok := values[config.VideoShader]; ok {
+			return applyRetroarchShader(home, at, shader)
+		}
+		return nil
 	}
 	pad, ok := values[config.Controller]
 	if !ok {

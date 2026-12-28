@@ -776,15 +776,18 @@ func TestRunCarriesTheSaveBetweenASetAndItsFirstDisc(t *testing.T) {
 	}
 }
 
-func TestACoreWithoutPlaylistsIsToldSo(t *testing.T) {
-	retroarch := emulators.Build{ID: "retroarch", Emulator: emulators.RetroArch{}}
-	for core, want := range map[string]bool{"clownmdemu": true, "genesis_plus_gx": false, "": false} {
-		if got := noPlaylists(retroarch, core); got != want {
-			t.Errorf("%q: %v, want %v", core, got, want)
+func TestACoreWithoutPlaylistsIsHandedTheFirstDisc(t *testing.T) {
+	set := systems.File{Path: "/roms/Sonic CD.m3u", Discs: []systems.File{{Path: "/roms/Sonic CD (Disc 1).chd"}}}
+	for core, want := range map[string]string{"clownmdemu": set.Discs[0].Path, "genesis_plus_gx": set.Path, "": set.Path} {
+		if got := emulators.LaunchedFile(emulators.RetroArch{}, core, set); got != want {
+			t.Errorf("%q: %s, want %s", core, got, want)
 		}
 	}
-	if noPlaylists(fake, "clownmdemu") {
-		t.Error("an emulator that is no frontend has cores")
+	if got := emulators.LaunchedFile(fake.Emulator, "clownmdemu", set); got != set.Path {
+		t.Errorf("an emulator that is no frontend has cores: %s", got)
+	}
+	if got := emulators.LaunchedFile(emulators.RetroArch{}, "clownmdemu", systems.File{Path: "/roms/Sonic.md"}); got != "/roms/Sonic.md" {
+		t.Errorf("a game of one file: %s", got)
 	}
 }
 

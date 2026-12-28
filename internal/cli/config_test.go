@@ -314,8 +314,8 @@ func TestConfigOfRetroArch(t *testing.T) {
 	}
 }
 
-// A game RetroArch runs through a core is RetroArch's: it has no settings of its own yet, not "RetroArch does not run
-// it" (emulator_unsupported, which the plugin showed for every RetroArch game's settings).
+// A game RetroArch runs through a core is RetroArch's: it has the settings RetroArch keeps per game, on the core it
+// runs on, not "RetroArch does not run it" (emulator_unsupported).
 func TestConfigOfARetroArchGame(t *testing.T) {
 	dirs := testDirs(t)
 	halo := filepath.Join(t.TempDir(), "Halo (USA).iso")
@@ -325,8 +325,9 @@ func TestConfigOfARetroArchGame(t *testing.T) {
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
 		t.Fatalf("specs: %v: %s", err, r.stdout)
 	}
-	if len(out.Settings) != 0 {
-		t.Errorf("specs: %+v, want none", out.Settings)
+	if len(out.Settings) != 1 || out.Settings[0].Key != config.VideoShader ||
+		!slices.Equal(out.Settings[0].Cores, []string{"hakux-lr"}) || out.Settings[0].From != config.SourceEmulator {
+		t.Errorf("specs: %+v, want the shader alone, on the game's core", out.Settings)
 	}
 	r = runIn(t, dirs, "--json", "config", "get", "--emulator", "retroarch", "--game", halo, "controller")
 	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeSettingScope {
@@ -357,7 +358,7 @@ func TestConfigOfARetroArchCore(t *testing.T) {
 	if err := json.Unmarshal(decode(t, run("specs").stdout).Data, &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Core != "swanstation" || len(out.Settings) != 2 || out.Settings[1].Key != config.Widescreen ||
+	if out.Core != "swanstation" || len(out.Settings) != 3 || out.Settings[1].Key != config.Widescreen ||
 		out.Settings[1].Value != "on" {
 		t.Errorf("specs: %+v", out)
 	}
@@ -379,6 +380,130 @@ func TestConfigOfARetroArchCore(t *testing.T) {
 	r := runIn(t, dirs, "--json", "config", "specs", "--emulator", "eden", "--core", "swanstation")
 	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeUsage {
 		t.Errorf("a core of an emulator that loads none: %+v", d.Error)
+	}
+}
+
+// shaderDirs is armcade's folders with two slang presets installed and the .info of Snes9x.
+func shaderDirs(t *testing.T) paths.Dirs {
+	t.Helper()
+	dirs := testDirs(t)
+	data := filepath.Join(dirs.UserData, "retroarch")
+	write(t, filepath.Join(data, "info", "snes9x_libretro.info"), "corename = \"Snes9x\"\n")
+	write(t, filepath.Join(data, "shaders", "crt", "zfast-crt.slangp"), "shaders = \"1\"\n")
+	write(t, filepath.Join(data, "shaders", "handheld", "dot.slangp"), "shaders = \"1\"\n")
+	return dirs
+}
+
+// The shader is a setting of any core, and of a game over its core's: a game takes it by its file, so one without
+// identity (a SNES cartridge) has it too.
+func TestConfigVideoShaderOfACoreAndAGame(t *testing.T) {
+	dirs := shaderDirs(t)
+	smw := filepath.Join(t.TempDir(), "Super Mario World (Europe).sfc")
+	write(t, smw, string(make([]byte, 0x8000)))
+	core := []string{"--emulator", "retroarch", "--core", "snes9x"}
+	game := []string{"--emulator", "retroarch", "--game", smw}
+	run := func(args ...string) config.Value {
+		t.Helper()
+		return configValue(t, runIn(t, dirs, append([]string{"--json", "config"}, args...)...))
+	}
+	if v := run(append(core, "get", "video_shader")...); v.Value != "" || v.Stored != "" {
+		t.Errorf("before: %+v", v)
+	}
+	if v := run(append(core, "set", "video_shader", "crt/zfast-crt.slangp")...); v.Value != "crt/zfast-crt.slangp" {
+		t.Errorf("the core's: %+v", v)
+	}
+	if v := run(append(game, "get", "video_shader")...); v.Value != "crt/zfast-crt.slangp" || v.From != config.SourceEmulator {
+		t.Errorf("the game takes its core's: %+v", v)
+	}
+	if v := run(append(game, "set", "video_shader", "off")...); v.Value != "off" || v.From != config.SourceGame {
+		t.Errorf("the game's own: %+v", v)
+	}
+	preset := filepath.Join(dirs.UserConfig, "retroarch", "config", "Snes9x", "Super Mario World (Europe).slangp")
+	if data, err := os.ReadFile(preset); err != nil || !strings.Contains(string(data), "stock.slang") {
+		t.Errorf("%s: %q, %v", preset, data, err)
+	}
+	if v := run(append(core, "get", "video_shader")...); v.Value != "crt/zfast-crt.slangp" {
+		t.Errorf("the core's, after the game's: %+v", v)
+	}
+	// What RetroArch's menu saved for the game is not armcade's value: it is told by its file.
+	write(t, preset, "shaders = \"2\"\n")
+	var out specsOutput
+	r := runIn(t, dirs, append([]string{"--json", "config", "specs"}, game...)...)
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
+		t.Fatalf("specs: %v: %s", err, r.stdout)
+	}
+	if len(out.Settings) != 1 || out.Settings[0].Value != "" || out.Settings[0].Stored != filepath.Base(preset) ||
+		out.Settings[0].From != config.SourceGame || !slices.Equal(out.Settings[0].Cores, []string{"snes9x"}) {
+		t.Errorf("specs of the game: %+v", out.Settings)
+	}
+	if v := run(append(game, "unset", "video_shader")...); v.Value != "crt/zfast-crt.slangp" || v.From != config.SourceEmulator {
+		t.Errorf("after unset, its core's again: %+v", v)
+	}
+	// The game's core is the one it runs on: naming it changes nothing, another is refused.
+	if v := run(append(game, "--core", "snes9x", "get", "video_shader")...); v.Value != "crt/zfast-crt.slangp" {
+		t.Errorf("with its own core named: %+v", v)
+	}
+	for name, tt := range map[string]struct {
+		args []string
+		code errs.Code
+	}{
+		"another core than the game's": {append(game, "--core", "bsnes", "get", "video_shader"), errs.CodeUsage},
+		"without a core or a game":     {[]string{"--emulator", "retroarch", "get", "video_shader"}, errs.CodeSettingScope},
+		"a preset not installed":       {append(core, "set", "video_shader", "crt/gone.slangp"), errs.CodeSettingInvalid},
+		"a path out of the presets":    {append(core, "set", "video_shader", "../info/snes9x_libretro.info"), errs.CodeSettingInvalid},
+		"a core without .info":         {[]string{"--emulator", "retroarch", "--core", "bsnes", "set", "video_shader", "off"}, errs.CodeCoreMissing},
+	} {
+		r := runIn(t, dirs, append([]string{"--json", "config"}, tt.args...)...)
+		d := decode(t, r.stdout)
+		if d.Error == nil || d.Error.Code != tt.code {
+			t.Errorf("%s: %+v, want %s", name, d.Error, tt.code)
+		} else if _, has := d.Error.Params["options"]; has {
+			t.Errorf("%s: a preset's options are not the error's: %+v", name, d.Error.Params)
+		}
+	}
+}
+
+func TestConfigOptions(t *testing.T) {
+	dirs := shaderDirs(t)
+	var out optionsOutput
+	r := runIn(t, dirs, "--json", "config", "options", "video_shader", "--emulator", "retroarch", "--core", "snes9x")
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
+		t.Fatalf("%v: %s", err, r.stdout)
+	}
+	want := []emulators.Preset{{Value: "crt/zfast-crt.slangp", Recommended: true}, {Value: "handheld/dot.slangp"}}
+	if out.Emulator != "retroarch" || out.Key != config.VideoShader || !slices.Equal(out.Options, want) {
+		t.Errorf("options: %+v, want %+v", out, want)
+	}
+	// Which are recommended depends on the core's systems: none for a core of 3D games, nor without a core.
+	for _, args := range [][]string{{"--core", "swanstation"}, nil} {
+		r := runIn(t, dirs, append([]string{"--json", "config", "options", "video_shader", "--emulator", "retroarch"}, args...)...)
+		if strings.Contains(r.stdout, "recommended") || !strings.Contains(r.stdout, "crt/zfast-crt.slangp") {
+			t.Errorf("options %v: %s", args, r.stdout)
+		}
+	}
+	// Before RetroArch's resources are installed: none, as a list.
+	if r := armcade(t, "--json", "config", "options", "video_shader", "--emulator", "retroarch"); !strings.Contains(
+		r.stdout, `"options":[]`) {
+		t.Errorf("without shaders: %s", r.stdout)
+	}
+	if r := runIn(t, dirs, "config", "options", "video_shader", "--emulator", "retroarch"); !strings.Contains(
+		r.stdout, "crt/zfast-crt.slangp") {
+		t.Errorf("as text: %q", r.stdout)
+	}
+	for name, tt := range map[string]struct {
+		args []string
+		code errs.Code
+	}{
+		"an enum":             {[]string{"render_scale", "--emulator", "eden"}, errs.CodeSettingUnsupported},
+		"an emulator without": {[]string{"video_shader", "--emulator", "eden"}, errs.CodeSettingUnsupported},
+		"an unknown key":      {[]string{"nope", "--emulator", "retroarch"}, errs.CodeNotFound},
+		"an unknown emulator": {[]string{"video_shader", "--emulator", "cemu"}, errs.CodeNotFound},
+		"no emulator":         {[]string{"video_shader"}, errs.CodeUsage},
+	} {
+		r := runIn(t, dirs, append([]string{"--json", "config", "options"}, tt.args...)...)
+		if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != tt.code {
+			t.Errorf("%s: %+v, want %s", name, d.Error, tt.code)
+		}
 	}
 }
 

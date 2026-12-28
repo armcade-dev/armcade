@@ -15,16 +15,23 @@ import (
 
 // Offered returns the settings that can be set at t, one entry per group of the emulator's systems with values of
 // their own; only those of t's system when it names one. With a core, a frontend's, its own; without, the
-// frontend's.
+// frontend's. A setting every core has (AnyCore) names t's core as its own.
 func Offered(t config.Target) ([]config.Setting, error) {
 	e, ok := emulators.Find(t.ID)
 	if !ok {
 		return nil, errs.NotFoundOf("emulator", t.ID)
 	}
-	return slices.DeleteFunc(Supported(e), func(s config.Setting) bool {
+	offered := slices.DeleteFunc(Supported(e), func(s config.Setting) bool {
+		ofCore := s.AnyCore || slices.Contains(s.Cores, t.Core)
 		return !slices.Contains(s.Scopes, t.Scope) || (t.System != "" && !covers(s, t.System)) ||
-			(t.Core == "" && len(s.Cores) > 0) || (t.Core != "" && !slices.Contains(s.Cores, t.Core))
-	}), nil
+			(t.Core == "" && (s.AnyCore || len(s.Cores) > 0)) || (t.Core != "" && !ofCore)
+	})
+	for i, s := range offered {
+		if s.AnyCore {
+			offered[i].Cores = []string{t.Core}
+		}
+	}
+	return offered, nil
 }
 
 // covers tells whether s is the entry of system: one for all of the emulator's systems, or for system's group.
@@ -48,9 +55,19 @@ func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, e
 		return config.Value{}, err
 	}
 	v, ok := spec.Normalise(raw)
+	if !ok && spec.Kind == config.KindPreset {
+		presets, err := Options(home, t, key)
+		if err != nil {
+			return config.Value{}, err
+		}
+		ok = slices.ContainsFunc(presets, func(p emulators.Preset) bool { return p.Value == raw })
+	}
 	if !ok {
-		return config.Value{}, errs.New(errs.CodeSettingInvalid,
-			errs.Params{"key": key, "value": raw, "kind": spec.Kind, "options": spec.Options},
+		params := errs.Params{"key": key, "value": raw, "kind": spec.Kind}
+		if spec.Kind != config.KindPreset { // a preset's are not the spec's: config options lists them
+			params["options"] = spec.Options
+		}
+		return config.Value{}, errs.New(errs.CodeSettingInvalid, params,
 			fmt.Sprintf("invalid value %q for %s (want %s)", raw, key, wanted(spec)))
 	}
 	for _, system := range systemsOf(t) {
@@ -73,10 +90,33 @@ func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, e
 }
 
 func wanted(spec config.Spec) string {
-	if spec.Kind == config.KindEnum {
+	switch spec.Kind {
+	case config.KindEnum:
 		return fmt.Sprintf("one of %v", spec.Options)
+	case config.KindPreset:
+		return config.PresetOff + ", or one that config options lists"
+	case config.KindDir:
 	}
 	return "a " + string(spec.Kind)
+}
+
+// Options returns the presets t's emulator has installed under home for key, a setting of kind preset: its values
+// besides off, those recommended at t (its game's system, or its core's) first. A key of another kind, whose
+// options are its spec's, is setting_unsupported.
+func Options(home emulators.Home, t config.Target, key string) ([]emulators.Preset, error) {
+	e := emulatorOf(t)
+	lister, ok := e.(emulators.PresetLister)
+	ofPreset := slices.ContainsFunc(Supported(e), func(s config.Setting) bool {
+		return s.Key == key && s.Kind == config.KindPreset
+	})
+	switch {
+	case ok && ofPreset:
+		return lister.Presets(home, place(t, t.System), key)
+	case known(key):
+		return nil, errs.New(errs.CodeSettingUnsupported, errs.Params{"key": key, "emulator": e.ID()},
+			fmt.Sprintf("%s has no presets to list for %s: config specs gives a setting's options", e.Name(), key))
+	}
+	return nil, errs.NotFoundOf("setting", key)
 }
 
 // Unset resets key at t to the emulator's default, or for a game to the emulator's value, on t's system or all.
@@ -265,7 +305,7 @@ func spec(t config.Target, key string) (config.Spec, error) {
 func unavailable(t config.Target, key string) error {
 	e, _ := emulators.Find(t.ID)
 	switch {
-	case t.Core != "" && known(key):
+	case t.Core != "" && t.Scope == config.ScopeEmulator && known(key):
 		return errs.New(errs.CodeSettingUnsupported, errs.Params{"key": key, "emulator": t.ID, "core": t.Core},
 			fmt.Sprintf("%s's core %s has no %s setting", e.Name(), t.Core, key))
 	case slices.Contains(keys(Supported(e)), key):
