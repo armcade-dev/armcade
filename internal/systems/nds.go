@@ -18,8 +18,8 @@ type NDS struct{}
 func (NDS) ID() ID               { return NDSID }
 func (NDS) Extensions() []string { return []string{".nds"} }
 
-// ZipHeader covers the whole 0x200-byte header, more than Match reads.
-func (NDS) ZipHeader() int64 { return 0x200 }
+// ArchiveHeader covers the whole 0x200-byte header, more than Match reads.
+func (NDS) ArchiveHeader() int64 { return 0x200 }
 
 // Header layout (GBATEK "DS Cartridge Header").
 const (

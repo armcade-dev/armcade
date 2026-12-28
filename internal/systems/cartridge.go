@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// cartridge is a console whose games are ROM dumps, plain or zipped: recognised by the first bytes of the ROM, or by
+// cartridge is a console whose games are ROM dumps, plain or archived: recognised by the first bytes of the ROM, or by
 // the extension alone when its ROMs carry nothing to check. No title is read: the ones in headers are truncated
 // and uppercase, so the file name gives a better one.
 type cartridge struct {
@@ -22,7 +22,7 @@ type cartridge struct {
 
 func (c cartridge) ID() ID               { return c.id }
 func (c cartridge) Extensions() []string { return c.extensions }
-func (c cartridge) ZipHeader() int64     { return c.header }
+func (c cartridge) ArchiveHeader() int64 { return c.header }
 
 // Match reads only the header. An empty file is no game; one that is not this console's is not a match, not an
 // error.

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/archive"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/switchfs"
 )
@@ -156,8 +157,8 @@ func classic() []System {
 		[]System{SegaCD{}, Dreamcast{}, Xbox{}})
 }
 
-// Recognise identifies the game at path among the given systems: a file, a zip holding a Zipped system's file, or a
-// folder a FolderSystem's marker says is a game.
+// Recognise identifies the game at path among the given systems: a file, an archive holding an Archived system's file,
+// or a folder a FolderSystem's marker says is a game.
 func Recognise(among []System, path string) (File, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -169,8 +170,8 @@ func Recognise(among []System, path string) (File, error) {
 	if info.IsDir() {
 		return recogniseDir(among, path)
 	}
-	if isZip(path) {
-		return recogniseZip(among, path)
+	if archive.Is(path) {
+		return recogniseArchive(among, path)
 	}
 
 	candidates := slices.DeleteFunc(slices.Clone(among), func(s System) bool { return !takes(s, path) })
@@ -197,12 +198,12 @@ func Recognise(among []System, path string) (File, error) {
 }
 
 // Candidates returns the systems among whose extensions take path's, in among's order: what the name allows, not
-// what the file is. A zip is opened, its directory alone: it is a candidate of the Zipped systems that take the one
-// file it holds, and of none otherwise.
+// what the file is. An archive is opened, its directory alone: it is a candidate of the Archived systems that
+// take the one file it holds, and of none otherwise.
 func Candidates(among []System, path string) []ID {
 	ids := []ID{}
-	if isZip(path) {
-		for _, s := range zipCandidates(among, path) {
+	if archive.Is(path) {
+		for _, s := range archiveCandidates(among, path) {
 			ids = append(ids, s.ID())
 		}
 		return ids
@@ -216,16 +217,18 @@ func Candidates(among []System, path string) []ID {
 }
 
 // MayTake returns a test of a path's name alone: whether a system among could take it, Candidates without opening
-// anything, so a zip may when a system among is Zipped. A listing drops what none may take before reading it; the
-// extensions are gathered once, as a listing tests every file it walks.
+// anything, so an archive may when a system among is Archived. A listing drops what none may take before reading it;
+// the extensions are gathered once, as a listing tests every file it walks.
 func MayTake(among []System) func(path string) bool {
 	exts := map[string]bool{}
 	for _, s := range among {
 		for _, ext := range s.Extensions() {
 			exts[ext] = true
 		}
-		if _, ok := s.(Zipped); ok {
-			exts[".zip"] = true
+		if _, ok := s.(Archived); ok {
+			for _, ext := range archive.Extensions() {
+				exts[ext] = true
+			}
 		}
 	}
 	return func(path string) bool { return exts[strings.ToLower(filepath.Ext(path))] }

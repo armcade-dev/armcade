@@ -1,10 +1,10 @@
 package retroachievements
 
 import (
-	"archive/zip"
 	"path/filepath"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/archive"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
@@ -30,24 +30,22 @@ func ConsoleOf(s systems.ID) (uint32, bool) {
 const famicomDiskSystem = 81
 
 // ConsoleOfFile returns the console the game at path of system s is hashed and looked up under: its system's, but
-// RetroAchievements lists a Famicom Disk System disk (.fds, bare or the only file of a zip) under a console of its
-// own. A zip that cannot be read gives its system's console; hashing it then fails.
+// RetroAchievements lists a Famicom Disk System disk (.fds, bare or the only file of an archive) under a console of
+// its own. An archive that cannot be read gives its system's console; hashing it then fails.
 func ConsoleOfFile(s systems.ID, path string) (uint32, bool) {
-	if !strings.EqualFold(filepath.Ext(path), ".zip") {
+	if !archive.Is(path) {
 		return consoleOfName(s, path)
 	}
-	r, err := zip.OpenReader(path)
+	f, err := archive.Open(path)
 	if err != nil {
 		return ConsoleOf(s)
 	}
-	defer func() { _ = r.Close() }()
-	if entry, ok := systems.OnlyFile(&r.Reader); ok {
-		return consoleOfName(s, entry.Name)
-	}
-	return ConsoleOf(s)
+	defer func() { _ = f.Close() }() // read only
+	return consoleOfName(s, f.Name)
 }
 
-// consoleOfName returns the console of a game of system s whose file (a zip's entry, for a zip) is named name.
+// consoleOfName returns the console of a game of system s whose file (the one inside, for an archive) is named
+// name.
 func consoleOfName(s systems.ID, name string) (uint32, bool) {
 	if s == systems.NESID && strings.EqualFold(filepath.Ext(name), ".fds") {
 		return famicomDiskSystem, true

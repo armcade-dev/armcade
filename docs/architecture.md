@@ -75,6 +75,7 @@ Planned layout; each package is created with the first feature that needs it.
 | `internal/state` | Atomic JSON files |
 | `internal/systems` | One per system: recognise games by content |
 | `internal/titles` | Clean game titles from file names: region, revision and disc tags |
+| `internal/archive` | The game an archive holds (a zip with one file): recognising and hashing read it through here |
 | `internal/chd` | CHD disc images through libchdr (vendored, BSD-3, cgo): an `io.ReaderAt` of their 2048-byte sectors, whatever the disc (DVD, CD track) |
 | `internal/rahash` | RetroAchievements hashes of game files through rcheevos' `rc_hash` (vendored, MIT, cgo): the hash emulators send, computed by the same code; CHD discs read through `internal/chd`'s libchdr, CSO and RVZ discs and zip entries (any `io.ReaderAt`) through a Go filereader |
 | `internal/switchfs`, `internal/nup`, `internal/gcdisc`, `internal/iso9660`, `internal/xdvdfs` | Read-only file formats a system reads its games' identity from (Switch containers and NCA headers; a NUP file's packages; GameCube/Wii disc headers in Dolphin's formats; the file systems of CDs and DVDs and of Xbox discs, each an `fs.FS` built on `internal/imagefs`); they know nothing of armcade, so formats shared by several systems (ISO 9660, CSO, CHD) get one reader each; `internal/rvz` reads Dolphin's RVZ as the ISO it holds, for hashing |
