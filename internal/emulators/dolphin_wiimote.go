@@ -42,7 +42,7 @@ const dolphinWiiFirst = "nunchuk"
 
 func dolphinWiiSpec() config.Spec {
 	return config.Spec{
-		Key: dolphinWiiController, Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
+		Key: dolphinWiiController, Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeSystem, config.ScopeGame},
 		Options: []string{"nunchuk", "nunchuk_relative", "remote", "remote_relative", "sideways", "classic"},
 		Default: dolphinWiiFirst,
 		Help: "the Wii Remote on Steam's pad: pointed at the screen with a Nunchuk (nunchuk) or alone (remote), " +

@@ -27,11 +27,11 @@ armcade
 │                                                 (a preset's: its file's name).
 │                                                 --game: the game's own, over the emulator's, in the config of the
 │                                                 build that runs it, which --emulator names or is the emulator of
-│                                                 (else a usage error); each value says where it comes from (from:
-│                                                 game|emulator). --system: one of the emulator's systems, for a
-│                                                 setting each holds on its own (Dolphin's GameCube and Wii
-│                                                 languages); without it, set writes every system that takes the
-│                                                 value and get fails when they differ.
+│                                                 (else a usage error). --system: one of the emulator's
+│                                                 systems, for a setting each holds on its own (Dolphin's
+│                                                 GameCube and Wii languages), which needs it or --game
+│                                                 (setting_scope). Each value says the level it comes from
+│                                                 (from; see the levels below).
 │                                                 --core: a frontend's core (RetroArch's), whose settings are its
 │                                                 own (cores: [<c>]); without it, the frontend's. A game's is the one
 │                                                 it runs on (another is a usage error). A setting is found by
@@ -185,8 +185,18 @@ lists them, read from the emulator's files.
 - Which are recommended depends on the place: with `--game`, those that suit its system; with `--core`, those of every
   system the core runs; without either, none.
 - A key of another kind is `setting_unsupported`.
-- `video_shader` is a core's (`--core`, any core) or a game's (`--game`), `setting_scope` without either. RetroArch
-  keeps a game's by its file, so a game without identity (a SNES cartridge) takes it too.
+
+### `config`: levels
+
+A setting is set for the whole emulator, for one of its systems (`--system wii`) or of a frontend's cores (`--core
+snes9x`), or for a game (`--game <path>`: over its system's, or the core's it runs on). Its `scopes` in `config specs`,
+`emulator`, `system`, `core` and `game`, are the levels its emulator reads it at; `config specs` lists those of the
+level asked for, and any other command at a level the setting lacks is `setting_scope`.
+
+`value` is what applies there, and `from` the level it comes from, absent for the emulator's own; unset at every level,
+`value` is `""` and `from` the widest. `systems` or `cores` name the ones that have the setting. Unsetting one lets the
+next wider level's apply. RetroArch keeps a game's by its file, so a game without identity (a SNES cartridge) takes
+them too.
 
 ### `games list`
 
@@ -632,9 +642,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec, or a preset not installed (`options` only for an enum: a preset's are in `config options`) |
-| `setting_differs` | `key`, `values` (by system) | A setting the emulator's systems hold differently, read without `--system` |
 | `setting_unsupported` | `key`, `emulator`; `core` with `--core` | The emulator, or its core, has no such setting; from `config options`, or it is not a preset |
-| `setting_scope` | `key`, `scope` | Setting not taken at that layer (e.g. one an emulator takes only per game, or a core's without `--core`) |
+| `setting_scope` | `key`, `scope` | Setting not taken at that level (see [levels](#config-levels)) |
 | `download_failed` | `url`, `status`; or `path`, `emulator` | Network or HTTP error (`status` only for HTTP errors); with `path`, an emulator's first-use download in `games prepare` of that game |
 | `cancelled` | — | The user stopped armcade (Ctrl-C, SIGTERM) |
 | `vulkan_missing` | — | No Vulkan driver installed (doctor) |

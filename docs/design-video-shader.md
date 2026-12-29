@@ -1,7 +1,8 @@
 # Design: `video_shader`, RetroArch's shader as a setting
 
 Status: implemented in the CLI and the plugin, not released; what is left is at the end. Its content is in `cli.md`
-and `emulators.md`: this file goes once the rest is done.
+and `emulators.md`: this file goes once the rest is done. Levels came later (`emulators.md`, "Settings"): the shader
+has one for all of RetroArch too, and a core's is `core`, not `emulator`.
 
 ## Goal
 
@@ -19,7 +20,7 @@ per game, without opening RetroArch's menu.
   lands in the same place.
 
 Not in scope: a shader's parameters (RetroArch's menu: Start+Select → Quick Menu → Shaders), a live preview, other
-emulators' post-processing, a layer for all cores (`global.slangp`).
+emulators' post-processing. The layer for all cores (`global.slangp`) came later, with the setting levels.
 
 ## Contract
 
@@ -107,7 +108,7 @@ It stops at the first file: a game's preset hides its core's whatever it holds.
 
 Done on the Odin 3 (RetroArch 1.22.2, glcore): a core's `#reference` loads; a preset with `shaders = "0"` crashes
 RetroArch, so `off` is a stock pass, which loads over the core's preset; `corename` is the folder for the eight
-cores run there, and is not for ten others (`library` in `retroarch_cores.json`, read from RetroArch's log).
+cores run there, and is not for 13 others (`library` in `retroarch_cores.json`, read from RetroArch's log or the core).
 
 The recommended CRT presets run a SNES game at 549 fps or more there. The picker works from Steam,
 and a game started there shows its core's shader.

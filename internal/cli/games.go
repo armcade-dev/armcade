@@ -190,8 +190,8 @@ func newListing(ctx context.Context, env *Env) (listing, error) {
 
 // of returns g as a listing's item: what stops g alone from running (check.Checker.GameOnly, or UnrunnableOnly for
 // one nothing runs: a game's page gives the same and adds what stops every game of its emulator), what runs it when
-// it is a game, and whether it has its own emulator choice or settings (own). Only a game (not an update or DLC)
-// with an identity can have settings.
+// it is a game, and whether it has its own emulator choice or settings (own). Only a game (not an update or DLC) can
+// have settings: by its identity, or in RetroArch by its file.
 func (l listing) of(ctx context.Context, g games.Game) (gameItem, error) {
 	it := gameItem{Game: g}
 	p, ok, err := l.pick(g.File)
@@ -213,12 +213,10 @@ func (l listing) of(ctx context.Context, g games.Game) (gameItem, error) {
 	case p.Source == choices.SourceGame:
 		it.Own = true
 		return it, nil
-	case g.Identity == "":
+	case g.Identity == "" && p.Core == "":
 		return it, nil
 	}
-	t := config.GameTarget(p.Build.Emulator.ID(), g.Identity)
-	t.System = g.System
-	it.Own, err = settings.Own(l.homeOf(p.Build), t)
+	it.Own, err = settings.Own(l.homeOf(p.Build), gameTarget(p.Build.Emulator, p.Core, g.File))
 	return it, err
 }
 
@@ -472,7 +470,7 @@ func newGamesShowCmd(env *Env) *cobra.Command {
 				out.ExtrasSize += x.Size
 			}
 			if b, ok := builds.Find(out.Emulator); ok {
-				if out.Settings, err = gameSettings(env, b, out.Identity, out.System); err != nil {
+				if out.Settings, err = settings.All(env.homeOf(b), gameTarget(b.Emulator, out.Core, out.File)); err != nil {
 					return err
 				}
 			}
@@ -562,26 +560,4 @@ func extrasIn(env *Env, g games.Game, dir string, recursive bool) []games.Game {
 		}
 	}
 	return found
-}
-
-// gameSettings returns the settings a game runs with in b, in b's config: its own over b's, or b's alone for a game
-// without identity, which cannot have its own.
-func gameSettings(env *Env, b emulators.Build, identity string, system systems.ID) ([]config.Value, error) {
-	e := b.Emulator
-	if _, ok := e.(emulators.Configurable); !ok {
-		return []config.Value{}, nil
-	}
-	t := config.EmulatorTarget(e.ID())
-	if identity != "" {
-		t = config.GameTarget(e.ID(), identity)
-	}
-	t.System = system
-	values, err := settings.All(env.homeOf(b), t)
-	if identity != "" {
-		return values, err
-	}
-	for i := range values {
-		values[i].From = config.SourceEmulator
-	}
-	return values, err
 }

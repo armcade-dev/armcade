@@ -32,7 +32,6 @@ const (
 	CodeSettingInvalid      Code = "setting_invalid"
 	CodeSettingScope        Code = "setting_scope"
 	CodeSettingUnsupported  Code = "setting_unsupported"
-	CodeSettingDiffers      Code = "setting_differs"
 	CodeExecFailed          Code = "exec_failed"
 	CodeDownloadFailed      Code = "download_failed"
 	CodeBuildUnavailable    Code = "build_unavailable"

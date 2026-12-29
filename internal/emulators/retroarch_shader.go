@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/config"
-	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -77,8 +76,8 @@ func retroarchRecommended(at Place) []string {
 }
 
 func retroarchShaderSetting() config.Setting {
-	return config.Setting{Spec: vocabulary(config.VideoShader), AnyCore: true,
-		Native: "config/{core}/{core}.slangp, a game's config/{core}/{game}.slangp"}
+	return config.Setting{Spec: vocabulary(config.VideoShader),
+		Native: "config/global.slangp, a core's config/{core}/{core}.slangp, a game's config/{core}/{game}.slangp"}
 }
 
 // retroarchShaders is where the slang presets are: the resource video_shader_dir names.
@@ -149,29 +148,20 @@ func retroarchLibrary(home Home, core string) (string, error) {
 	return name, nil
 }
 
-// retroarchPresetFile is the preset RetroArch loads for at: its core's, or with a game's file (Path) the game's.
+// retroarchPresetFile is the preset RetroArch loads for at: every core's, its core's or its game's. It loads the
+// narrowest there is alone.
 func retroarchPresetFile(home Home, at Place) (string, error) {
-	library, err := retroarchLibrary(home, at.Core)
-	if err != nil {
-		return "", err
+	if at.Core == "" {
+		return filepath.Join(retroarchConfigDir(home), "global"+retroarchPresetExt), nil
 	}
-	name := library
-	if at.Path != "" {
-		name = strings.TrimSuffix(filepath.Base(at.Path), filepath.Ext(at.Path))
-	}
-	return filepath.Join(retroarchRoot(home), retroarchFolders["rgui_config_directory"], library,
-		name+retroarchPresetExt), nil
+	return retroarchCoreFile(home, at, retroarchPresetExt)
 }
 
 // readRetroarchShader reads the preset of at into values: nothing without a file, the preset under shaders/ it
 // refers to and nothing else, off for retroarchNoShader; anything else, as saved from RetroArch's menu with
-// parameters of its own, is stored under the file's name. A core without .info has no folder to hold one: a
-// settings screen still reads, and only setting a shader fails.
+// parameters of its own, is stored under the file's name.
 func readRetroarchShader(home Home, at Place, values map[string]string) error {
 	file, err := retroarchPresetFile(home, at)
-	if errs.CodeOf(err) == errs.CodeCoreMissing {
-		return nil
-	}
 	if err != nil {
 		return err
 	}
@@ -217,8 +207,8 @@ func retroarchPresetValue(home Home, file, text string) (string, bool) {
 	return filepath.ToSlash(rel), true
 }
 
-// applyRetroarchShader writes value as the preset of at; "" removes the file, whatever it held: a game takes its
-// core's again, a core none.
+// applyRetroarchShader writes value as the preset of at; "" removes the file, whatever it held: the next
+// wider level's is drawn again.
 func applyRetroarchShader(home Home, at Place, value string) error {
 	file, err := retroarchPresetFile(home, at)
 	if err != nil {

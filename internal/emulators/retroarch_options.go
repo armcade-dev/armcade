@@ -1,7 +1,10 @@
 package emulators
 
 import (
+	"errors"
+	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -12,7 +15,8 @@ import (
 
 // retroarchCoreOptions are the settings of a core armcade offers: each of the vocabulary, written as the core's own
 // options. RetroArch keeps a core's options in config/<library>/<library>.opt (global_core_options off, which
-// Prepare pins), library being the name the core gives itself; a missing option is at the core's default.
+// Prepare pins), library being the name the core gives itself; a missing option is at the core's default. A game with
+// options of its own has them all in config/<library>/<game>.opt, read instead of the core's (readCoreSettings).
 // Keys and values are the cores' (libretro_core_options.h in each core's source).
 type retroarchCoreOptions struct {
 	library string
@@ -37,7 +41,38 @@ var retroarchOptions = map[string]retroarchCoreOptions{
 			"on":  {"swanstation_GPU_WidescreenHack": "true", "swanstation_Display_AspectRatio": "16:9"},
 			"off": {"swanstation_GPU_WidescreenHack": "false"},
 		}, nil},
+		{config.GeometryCorrection, "off", oneOption("swanstation_GPU_PGXPEnable", retroarchOnOff), nil},
 	}},
+	"mednafen_psx_hw": {"Beetle PSX HW", []retroarchOption{
+		{config.RenderScale, "1", beetleScales("beetle_psx_hw_internal_resolution"), nil},
+		{config.GeometryCorrection, "off", map[string]map[string]string{
+			"on":  {"beetle_psx_hw_pgxp_mode": "memory only", "beetle_psx_hw_pgxp_texture": "enabled"},
+			"off": {"beetle_psx_hw_pgxp_mode": "disabled"},
+		}, nil},
+	}},
+	// PGXP is left out: this one draws in software.
+	"mednafen_psx": {"Beetle PSX", []retroarchOption{
+		{config.RenderScale, "1", beetleScales("beetle_psx_internal_resolution"), nil},
+	}},
+	// Twice the resolution is all its NEON renderer draws.
+	"pcsx_rearmed": {"PCSX-ReARMed", []retroarchOption{
+		{config.RenderScale, "1", oneOption("pcsx_rearmed_neon_enhancement_enable",
+			map[string]string{"1": "disabled", "2": "enabled"}), nil},
+	}},
+	"gambatte": {"Gambatte", []retroarchOption{
+		{"gb_colorization", "off", oneOption("gambatte_gb_colorization",
+			map[string]string{"off": "disabled", "auto": "auto", "gbc": "GBC", "sgb": "SGB"}), nil},
+		{config.ColorCorrection, "on", oneOption("gambatte_gbc_color_correction",
+			map[string]string{"on": "GBC only", "off": "disabled"}), nil},
+	}},
+	"mgba": {"mGBA", []retroarchOption{
+		{config.ColorCorrection, "off", oneOption("mgba_color_correction",
+			map[string]string{"on": "Auto", "off": "OFF"}), nil},
+	}},
+	"fceumm":            noSpriteLimit("FCEUmm", "fceumm_nospritelimit"),
+	"genesis_plus_gx":   noSpriteLimit("Genesis Plus GX", "genesis_plus_gx_no_sprite_limit"),
+	"picodrive":         noSpriteLimit("PicoDrive", "picodrive_sprlim"),
+	"mednafen_pce_fast": noSpriteLimit("Beetle PCE Fast", "pce_fast_nospritelimit"),
 	// GLideN64's options, its default renderer: at factor 0 (its default) it draws at a fixed 640x480.
 	"mupen64plus_next": {"Mupen64Plus-Next", []retroarchOption{
 		{config.RenderScale, "", scaleOptions("mupen64plus-EnableNativeResFactor", 8),
@@ -68,10 +103,32 @@ var retroarchOptions = map[string]retroarchCoreOptions{
 		{config.Region, "", oneOption("hakux_video_region", map[string]string{
 			"usa": "ntsc-m", "japan": "ntsc-j", "europe": "pal",
 		}), map[string]string{"hakux_video_region": "auto"}},
-		{config.AspectRatio, "auto", oneOption("hakux_screen_format", map[string]string{
+		{"screen_format", "auto", oneOption("hakux_screen_format", map[string]string{
 			"auto": "auto", "4:3": "normal", "16:9": "widescreen",
 		}), nil},
 	}},
+}
+
+// retroarchCoreSpecs are the settings a single core has, which are in no vocabulary.
+var retroarchCoreSpecs = map[string]config.Spec{
+	"gb_colorization": {Key: "gb_colorization", Kind: config.KindEnum, Options: []string{"off", "auto", "gbc", "sgb"},
+		Help: "colour a Game Boy's games: as a Game Boy Color (gbc) or a Super Game Boy (sgb) did, or the best of " +
+			"both (auto)"},
+	// Not aspect_ratio, RetroArch's own: this one is what the console tells the game.
+	"screen_format": {Key: "screen_format", Kind: config.KindEnum, Options: []string{"auto", "4:3", "16:9"},
+		Help: "the television the Xbox tells its games it has; auto is 16:9 for the games known to draw in it"},
+}
+
+// beetleScales are Beetle PSX's internal resolutions, under key.
+func beetleScales(key string) map[string]map[string]string {
+	return oneOption(key, map[string]string{"1": "1x(native)", "2": "2x", "4": "4x", "8": "8x", "16": "16x"})
+}
+
+// noSpriteLimit is a core whose one option here, key, lifts the console's limit of sprites per line.
+func noSpriteLimit(library, key string) retroarchCoreOptions {
+	return retroarchCoreOptions{library, []retroarchOption{
+		{config.ReduceFlicker, "off", oneOption(key, map[string]string{"on": "enabled", "off": "disabled"}), nil},
+	}}
 }
 
 // oneOption maps each of armcade's values onto one core option, key, set to the core's value for it.
@@ -107,19 +164,17 @@ func flycastResolutions() map[string]map[string]string {
 	return out
 }
 
-// retroarchOptionsFile is where RetroArch keeps the options of a core named library.
-func retroarchOptionsFile(home Home, library string) string {
-	return filepath.Join(retroarchRoot(home), retroarchFolders["rgui_config_directory"], library, library+".opt")
-}
-
 // retroarchCoreSettings declares the settings of every core with options, each for its core.
 func retroarchCoreSettings() []config.Setting {
 	var out []config.Setting
 	for _, core := range slices.Sorted(maps.Keys(retroarchOptions)) {
 		c := retroarchOptions[core]
 		for _, o := range c.options {
-			spec := vocabulary(o.setting)
-			spec.Scopes = []config.Scope{config.ScopeEmulator}
+			spec, ok := retroarchCoreSpecs[o.setting]
+			if !ok {
+				spec = vocabulary(o.setting)
+			}
+			spec.Scopes = []config.Scope{config.ScopeCore, config.ScopeGame}
 			spec.Options = slices.DeleteFunc(slices.Clone(spec.Options), func(v string) bool {
 				_, ok := o.values[v]
 				return !ok
@@ -211,38 +266,201 @@ func (o retroarchOption) write(f *retroarchCfg, value string) {
 	}
 }
 
-// readCoreSettings reads core's options file.
-func readCoreSettings(home Home, core string) (map[string]string, error) {
-	values := map[string]string{}
-	c, ok := retroarchOptions[core]
-	if !ok {
-		return values, nil
+// held returns what f holds of the setting: a value of armcade's, or what the core holds when it has none for it;
+// ok is false when f holds neither, or the core's default (auto).
+func (o retroarchOption) held(f *retroarchCfg) (value, stored string, ok bool) {
+	if v, ok := o.read(f); ok {
+		return v, "", true
 	}
-	f, err := readRetroarchCfg(retroarchOptionsFile(home, c.library))
-	if err != nil {
-		return nil, err
-	}
-	for _, o := range c.options {
-		if v, ok := o.read(f); ok {
-			values[o.setting] = v
-		} else if raw, ok := o.stored(f); ok {
-			values[config.StoredKey(o.setting)] = raw
-		}
-	}
-	return values, nil
+	raw, ok := o.stored(f)
+	return "", raw, ok
 }
 
-// applyCoreSettings writes values into core's options file.
-func applyCoreSettings(home Home, core string, values map[string]string) error {
-	c, ok := retroarchOptions[core]
-	if !ok {
+// alike says whether the core runs the same with a and b: a missing option is at the core's default.
+func (o retroarchOption) alike(a, b *retroarchCfg) bool {
+	of := func(f *retroarchCfg) [2]string {
+		value, stored, ok := o.held(f)
+		if !ok {
+			value = o.def
+		}
+		return [2]string{value, stored}
+	}
+	return of(a) == of(b)
+}
+
+// follow gives f the setting as from has it. As write, it leaves alone an option that only some value sets and neither
+// file's value does: it was set in the core's menu on its own.
+func (o retroarchOption) follow(f, from *retroarchCfg) {
+	old, _ := o.read(f)
+	value, _ := o.read(from)
+	for _, key := range o.keys() {
+		_, replaced := o.values[old][key]
+		_, written := o.values[value][key]
+		if !replaced && !written && !o.everyValueSets(key) {
+			continue
+		}
+		if v, ok := from.get(key); ok {
+			f.set(key, v)
+		} else {
+			f.delete(key)
+		}
+	}
+}
+
+// retroarchOwnKey is armcade's line in a game's options: the settings set for that game, which stay its own when the
+// core comes to have the same value. RetroArch keeps a line it does not know when it rewrites the file.
+const retroarchOwnKey = "armcade_own"
+
+// retroarchOwned returns the settings f says are its game's own.
+func retroarchOwned(f *retroarchCfg) []string {
+	line, _ := f.get(retroarchOwnKey)
+	return strings.Fields(line)
+}
+
+// own says whether the setting is the game's whose options are f: set for it, or in its menu to other than core's.
+func (o retroarchOption) own(f, core *retroarchCfg) bool {
+	return slices.Contains(retroarchOwned(f), o.setting) || !o.alike(f, core)
+}
+
+// readCoreSettings reads the options of at's core, or its game's. A game's file is a copy of the core's, which
+// RetroArch reads instead of it and completes when it exits: own tells the game's options from the core's.
+func readCoreSettings(home Home, at Place, values map[string]string) error {
+	c := retroarchOptions[at.Core]
+	if len(c.options) == 0 {
 		return nil
 	}
-	return editRetroarchCfg(retroarchOptionsFile(home, c.library), func(f *retroarchCfg) {
-		for _, o := range c.options {
-			if v, ok := values[o.setting]; ok {
-				o.write(f, v)
+	f, core, err := retroarchOptionFiles(home, at)
+	if err != nil || f == nil {
+		return err
+	}
+	for _, o := range c.options {
+		if core != nil && !o.own(f, core) {
+			continue
+		}
+		value, stored, ok := o.held(f)
+		switch {
+		case ok && stored == "":
+			values[o.setting] = value
+		case ok:
+			values[config.StoredKey(o.setting)] = stored
+		case core != nil && o.def != "": // a game back at the default of a core set to something else
+			values[o.setting] = o.def
+		case core != nil: // or at a default armcade has no value for
+			values[config.StoredKey(o.setting)] = strings.Join(slices.Sorted(maps.Values(o.auto)), ", ")
+		}
+	}
+	return nil
+}
+
+// retroarchOptionFiles returns the options at's level reads: the core's, or a game's and the core's it is a copy of;
+// a game's is nil without a file.
+func retroarchOptionFiles(home Home, at Place) (f, core *retroarchCfg, err error) {
+	path, err := retroarchCoreFile(home, at, retroarchOptionsExt)
+	if err != nil {
+		return nil, nil, err
+	}
+	if at.Path == "" {
+		f, err = readRetroarchCfg(path)
+		return f, nil, err
+	}
+	if !exists(path) {
+		return nil, nil, nil
+	}
+	if f, err = readRetroarchCfg(path); err != nil {
+		return nil, nil, err
+	}
+	core, _, err = retroarchOptionFiles(home, Place{Scope: config.ScopeCore, Core: at.Core})
+	return f, core, err
+}
+
+const retroarchOptionsExt = ".opt"
+
+// applyCoreSettings writes values into the options of at's core, or its game's: a copy of the core's when the game
+// has none yet, removed once nothing in it is its own. A core's change goes to the copies that followed it too, as
+// RetroArch does not read the core's file for those games.
+func applyCoreSettings(home Home, at Place, values map[string]string) error {
+	options := slices.DeleteFunc(slices.Clone(retroarchOptions[at.Core].options), func(o retroarchOption) bool {
+		_, ok := values[o.setting]
+		return !ok
+	})
+	if len(options) == 0 {
+		return nil
+	}
+	path, err := retroarchCoreFile(home, at, retroarchOptionsExt)
+	if err != nil {
+		return err
+	}
+	core, _, err := retroarchOptionFiles(home, Place{Scope: config.ScopeCore, Core: at.Core})
+	if err != nil {
+		return err
+	}
+	if at.Path != "" {
+		// RetroArch reads one file: the game's, else the one its menu saved for the game's folder, else the core's. The
+		// game's starts as the one it takes the place of.
+		folder := filepath.Join(filepath.Dir(path), filepath.Base(filepath.Dir(at.Path))+retroarchOptionsExt)
+		if folder != path && exists(folder) {
+			if core, err = readRetroarchCfg(folder); err != nil {
+				return err
 			}
 		}
-	})
+		return applyGameOptions(path, core, options, values)
+	}
+	files, err := os.ReadDir(filepath.Dir(path))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	changed := parseRetroarchCfg(core.bytes())
+	for _, o := range options {
+		o.write(changed, values[o.setting])
+	}
+	for _, entry := range files {
+		file := filepath.Join(filepath.Dir(path), entry.Name())
+		if file == path || filepath.Ext(file) != retroarchOptionsExt {
+			continue
+		}
+		err := editRetroarchCfg(file, func(f *retroarchCfg) {
+			for _, o := range options {
+				if !o.own(f, core) {
+					o.follow(f, changed)
+				}
+			}
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return editRetroarchCfg(path, func(f *retroarchCfg) { f.lines = changed.lines })
+}
+
+// applyGameOptions writes values into a game's options at path; wider is the file RetroArch reads without it.
+func applyGameOptions(path string, wider *retroarchCfg, options []retroarchOption, values map[string]string) error {
+	f := parseRetroarchCfg(wider.bytes())
+	if exists(path) {
+		var err error
+		if f, err = readRetroarchCfg(path); err != nil {
+			return err
+		}
+	}
+	owned := retroarchOwned(f)
+	for _, o := range options {
+		owned = slices.DeleteFunc(owned, func(s string) bool { return s == o.setting })
+		if value := values[o.setting]; value != "" {
+			o.write(f, value)
+			owned = append(owned, o.setting)
+		} else {
+			o.follow(f, wider)
+		}
+	}
+	f.delete(retroarchOwnKey)
+	if len(owned) > 0 {
+		slices.Sort(owned)
+		f.set(retroarchOwnKey, strings.Join(owned, " "))
+	}
+	if slices.Equal(f.pairs(), wider.pairs()) {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return editRetroarchCfg(path, func(file *retroarchCfg) { file.lines = f.lines })
 }

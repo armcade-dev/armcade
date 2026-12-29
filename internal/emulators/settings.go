@@ -46,10 +46,11 @@ type Preset struct {
 	Recommended bool   `json:"recommended,omitempty"` // one armcade knows to suit the place and run well
 }
 
-// Place is the config a setting is read from or written to: the emulator's for one of its systems, a game's (its
-// identity) when Game is set, or a frontend's core's when Core is. A game a frontend runs has its core too, and may
-// have no identity: the frontend keeps its config by Path.
+// Place is the config a setting is read from or written to: the one of a level (Scope), and at each what it is of,
+// a system, a core or a game. A game (its identity) has its system too, or the core it runs on; one a frontend runs
+// may have no identity: the frontend keeps its config by Path.
 type Place struct {
+	Scope  config.Scope
 	Game   string
 	Path   string // the game's file, the one its emulator is handed, when the caller has it (config.Target.Path)
 	System systems.ID
@@ -179,6 +180,14 @@ func vocabulary(key string) config.Spec {
 		panic("no setting " + key + " in the vocabulary")
 	}
 	return spec
+}
+
+// optionsIn returns the options an emulator takes: those it has a value for, in the options' order.
+func optionsIn(options []string, values map[string]string) []string {
+	return slices.DeleteFunc(slices.Clone(options), func(o string) bool {
+		_, ok := values[o]
+		return !ok
+	})
 }
 
 // ReadSettings reads Eden's qt-config.ini, or a game's file. Eden marks a value at its default with a "\default=true"

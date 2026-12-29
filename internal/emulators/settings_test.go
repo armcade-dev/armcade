@@ -600,7 +600,7 @@ func TestARMSX2AspectRatioIsItsName(t *testing.T) {
 	}
 }
 
-func TestDolphinWidescreenIsItsHackForAGameCubeGame(t *testing.T) {
+func TestDolphinWidescreenIsItsHack(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
 	if err := (Dolphin{}).ApplySettings(home, Place{Game: "gc:GALE01", System: systems.GameCubeID},
 		map[string]string{config.Widescreen: "on"}); err != nil {
@@ -613,11 +613,20 @@ func TestDolphinWidescreenIsItsHackForAGameCubeGame(t *testing.T) {
 	if got, _ := (Dolphin{}).ReadSettings(home, Place{Game: "gc:GALE01", System: systems.GameCubeID}); got[config.Widescreen] != "on" {
 		t.Errorf("read back %v", got)
 	}
-	// GFX.ini is shared with the Wii, whose games are 16:9 already: only a GameCube game takes it.
+}
+
+// Dolphin keeps a console's language and the Wii Remote per system, and everything else for both or for a game.
+func TestDolphinSettingsAreAtTheLevelsItHas(t *testing.T) {
 	for _, s := range (Dolphin{}).Settings() {
-		if s.Key == config.Widescreen && (!slices.Equal(s.Scopes, []config.Scope{config.ScopeGame}) ||
-			!slices.Equal(s.Systems, []systems.ID{systems.GameCubeID})) {
-			t.Errorf("widescreen offered at %v for %v, want only for a GameCube game", s.Scopes, s.Systems)
+		want := []config.Scope{config.ScopeEmulator, config.ScopeGame}
+		switch s.Key {
+		case config.Controller:
+			want = []config.Scope{config.ScopeEmulator}
+		case config.Language, dolphinWiiController:
+			want = []config.Scope{config.ScopeSystem, config.ScopeGame}
+		}
+		if !slices.Equal(s.Scopes, want) || slices.Contains(want, config.ScopeSystem) != (len(s.Systems) == 1) {
+			t.Errorf("%s at %v for %v, want %v", s.Key, s.Scopes, s.Systems, want)
 		}
 	}
 }

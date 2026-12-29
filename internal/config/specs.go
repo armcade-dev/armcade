@@ -9,12 +9,16 @@ import (
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// Scope is a layer a setting can be set at: an emulator, or a game within it.
+// Scope is a level a setting can be set at. A setting declares those its emulator reads it at, no more and no less;
+// a narrower level wins over a wider one.
 type Scope string
 
+// The levels, from the widest.
 const (
-	ScopeEmulator Scope = "emulator"
-	ScopeGame     Scope = "game" // only for the game, over the emulator's value
+	ScopeEmulator Scope = "emulator" // everything the emulator runs
+	ScopeSystem   Scope = "system"   // one of its systems, for an emulator that tells them apart
+	ScopeCore     Scope = "core"     // one of a frontend's cores
+	ScopeGame     Scope = "game"
 )
 
 // Kind is a setting's value type. It validates and normalises what the user types.
@@ -44,13 +48,12 @@ type Spec struct {
 // Setting is a spec as an emulator supports it: options narrowed to the values it takes on Systems (all of its
 // systems when empty), its default, and the native key it is written to. A frontend's setting of one of its cores
 // names them in Cores: it is set with the core, and the frontend's own settings have none. A key no other emulator
-// has is declared whole by its emulator, with no entry in the vocabulary. AnyCore is a setting every core has, the
-// frontend's cores it knows or not: it is offered with Cores holding the core asked for.
+// has is declared whole by its emulator, with no entry in the vocabulary. A
+// frontend's setting without Cores and with ScopeCore is one it keeps for any core.
 type Setting struct {
 	Spec
 	Systems []systems.ID `json:"systems,omitempty"`
 	Cores   []string     `json:"cores,omitempty"`
-	AnyCore bool         `json:"-"`
 	Native  string       `json:"native,omitempty"` // for people: "qt-config.ini [System] language_index"
 }
 
@@ -66,6 +69,10 @@ const (
 	Widescreen   = "widescreen"
 	ConsoleMode  = "console_mode"
 	VideoShader  = "video_shader"
+	// GeometryCorrection and what follows are of several of RetroArch's cores.
+	GeometryCorrection = "geometry_correction"
+	ColorCorrection    = "color_correction"
+	ReduceFlicker      = "reduce_flicker"
 )
 
 // Languages are the values of language: BCP 47 tags of the languages consoles offer.
@@ -107,7 +114,14 @@ func Specs() []Spec {
 		{Key: ConsoleMode, Kind: KindEnum, Scopes: []Scope{ScopeEmulator, ScopeGame},
 			Options: []string{"docked", "handheld"},
 			Help:    "run games as on a Switch docked to a TV (higher resolution) or handheld"},
-		{Key: VideoShader, Kind: KindPreset, Scopes: []Scope{ScopeEmulator, ScopeGame}, Default: PresetOff,
+		{Key: GeometryCorrection, Kind: KindEnum, Scopes: []Scope{ScopeCore, ScopeGame}, Options: []string{"on", "off"},
+			Help: "draw a PlayStation's 3D steady, without its wobbling polygons and warped textures (PGXP); a few " +
+				"games glitch"},
+		{Key: ColorCorrection, Kind: KindEnum, Scopes: []Scope{ScopeCore, ScopeGame}, Options: []string{"on", "off"},
+			Help: "colours as the handheld's own screen showed them, softer than the game's"},
+		{Key: ReduceFlicker, Kind: KindEnum, Scopes: []Scope{ScopeCore, ScopeGame}, Options: []string{"on", "off"},
+			Help: "draw every sprite of a line, beyond the console's limit: less flicker; a few games glitch"},
+		{Key: VideoShader, Kind: KindPreset, Scopes: []Scope{ScopeEmulator, ScopeCore, ScopeGame}, Default: PresetOff,
 			Help: "filter the picture is drawn with, as a CRT's scanlines or a handheld's LCD grid"},
 	}
 }

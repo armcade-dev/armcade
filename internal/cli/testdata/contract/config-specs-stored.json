@@ -17,29 +17,6 @@
         "value": ""
       },
       {
-        "key": "wii_controller",
-        "kind": "enum",
-        "scopes": [
-          "emulator",
-          "game"
-        ],
-        "options": [
-          "nunchuk",
-          "nunchuk_relative",
-          "remote",
-          "remote_relative",
-          "sideways",
-          "classic"
-        ],
-        "default": "nunchuk",
-        "help": "the Wii Remote on Steam's pad: pointed at the screen with a Nunchuk (nunchuk) or alone (remote), held sideways, or a Classic Controller; _relative pointers stay where the right stick leaves them (R3 recentres). Set for a game, the game sees no GameCube controller, which games such as Mario Kart Wii take over the Wii Remote",
-        "systems": [
-          "wii"
-        ],
-        "native": "WiimoteNew.ini [Wiimote1]; for a game, GameSettings [Controls] WiimoteProfile1",
-        "value": ""
-      },
-      {
         "key": "render_scale",
         "kind": "enum",
         "scopes": [
@@ -117,53 +94,19 @@
         "stored": "4"
       },
       {
-        "key": "language",
+        "key": "widescreen",
         "kind": "enum",
         "scopes": [
           "emulator",
           "game"
         ],
         "options": [
-          "en-US",
-          "fr-FR",
-          "de-DE",
-          "it-IT",
-          "es-ES",
-          "nl-NL"
+          "on",
+          "off"
         ],
-        "default": "en-US",
-        "help": "language of the console's system and of games that follow it",
-        "systems": [
-          "gc"
-        ],
-        "native": "Dolphin.ini [Core] SelectedLanguage",
-        "value": ""
-      },
-      {
-        "key": "language",
-        "kind": "enum",
-        "scopes": [
-          "emulator",
-          "game"
-        ],
-        "options": [
-          "ja",
-          "en-US",
-          "fr-FR",
-          "de-DE",
-          "it-IT",
-          "es-ES",
-          "nl-NL",
-          "ko-KR",
-          "zh-CN",
-          "zh-TW"
-        ],
-        "default": "en-US",
-        "help": "language of the console's system and of games that follow it",
-        "systems": [
-          "wii"
-        ],
-        "native": "the Wii NAND's SYSCONF IPL.LNG",
+        "default": "off",
+        "help": "draw 4:3 games in 16:9, showing more of the scene; some games glitch at the edges",
+        "native": "GFX.ini [Settings] wideScreenHack",
         "value": ""
       }
     ]

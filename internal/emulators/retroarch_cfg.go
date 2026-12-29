@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/state"
@@ -65,6 +66,18 @@ func (f *retroarchCfg) set(key, value string) {
 		}
 	}
 	f.lines = append(f.lines, line)
+}
+
+// pairs returns what f holds, sorted.
+func (f *retroarchCfg) pairs() []string {
+	var out []string
+	for _, l := range f.lines {
+		if k, v, ok := retroarchKeyValue(l); ok {
+			out = append(out, k+"="+v)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (f *retroarchCfg) delete(key string) {

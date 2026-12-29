@@ -10,33 +10,24 @@ import (
 	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
-	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// Offered returns the settings that can be set at t, one entry per group of the emulator's systems with values of
-// their own; only those of t's system when it names one. With a core, a frontend's, its own; without, the
-// frontend's. A setting every core has (AnyCore) names t's core as its own.
+// Offered returns the settings that can be set at t: those whose emulator reads them at t's level, for t's system or
+// core. Without a system, one each system holds on its own comes once per system.
 func Offered(t config.Target) ([]config.Setting, error) {
 	e, ok := emulators.Find(t.ID)
 	if !ok {
 		return nil, errs.NotFoundOf("emulator", t.ID)
 	}
-	offered := slices.DeleteFunc(Supported(e), func(s config.Setting) bool {
-		ofCore := s.AnyCore || slices.Contains(s.Cores, t.Core)
-		return !slices.Contains(s.Scopes, t.Scope) || (t.System != "" && !covers(s, t.System)) ||
-			(t.Core == "" && (s.AnyCore || len(s.Cores) > 0)) || (t.Core != "" && !ofCore)
-	})
-	for i, s := range offered {
-		if s.AnyCore {
-			offered[i].Cores = []string{t.Core}
-		}
-	}
-	return offered, nil
+	return slices.DeleteFunc(Supported(e), func(s config.Setting) bool {
+		return !slices.Contains(s.Scopes, t.Scope) || !covers(s, t)
+	}), nil
 }
 
-// covers tells whether s is the entry of system: one for all of the emulator's systems, or for system's group.
-func covers(s config.Setting, system systems.ID) bool {
-	return len(s.Systems) == 0 || slices.Contains(s.Systems, system)
+// covers tells whether s is about t's system and core: a setting that names none is about them all.
+func covers(s config.Setting, t config.Target) bool {
+	return (t.System == "" || len(s.Systems) == 0 || slices.Contains(s.Systems, t.System)) &&
+		(len(s.Cores) == 0 || slices.Contains(s.Cores, t.Core))
 }
 
 // Supported returns every setting e takes, whatever the layer it is set at.
@@ -47,8 +38,7 @@ func Supported(e emulators.Emulator) []config.Setting {
 	return nil
 }
 
-// Set validates raw for key at t and writes it into the emulator's config, under home: for t's system, or for each
-// of the emulator's systems that takes the value (a language one console lacks is written to the others).
+// Set validates raw for key at t and writes it into the emulator's config, under home.
 func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, error) {
 	spec, err := spec(t, key)
 	if err != nil {
@@ -70,23 +60,10 @@ func Set(home emulators.Home, t config.Target, key, raw string) (config.Value, e
 		return config.Value{}, errs.New(errs.CodeSettingInvalid, params,
 			fmt.Sprintf("invalid value %q for %s (want %s)", raw, key, wanted(spec)))
 	}
-	for _, system := range systemsOf(t) {
-		s, ok := entry(t, key, system)
-		if !ok || (s.Kind == config.KindEnum && !slices.Contains(s.Options, v)) {
-			continue
-		}
-		if err := configurable(t).ApplySettings(home, place(t, system), map[string]string{key: v}); err != nil {
-			return config.Value{}, err
-		}
+	if err := configurable(t).ApplySettings(home, place(t, t.Scope), map[string]string{key: v}); err != nil {
+		return config.Value{}, err
 	}
-	got, err := Get(home, t, key)
-	if errs.CodeOf(err) == errs.CodeSettingDiffers { // written where it is taken; another system keeps its own
-		got, err = config.Value{Key: key, Value: v}, nil
-		if t.Scope == config.ScopeGame {
-			got.From = config.SourceGame
-		}
-	}
-	return got, err
+	return Get(home, t, key)
 }
 
 func wanted(spec config.Spec) string {
@@ -101,7 +78,7 @@ func wanted(spec config.Spec) string {
 }
 
 // Options returns the presets t's emulator has installed under home for key, a setting of kind preset: its values
-// besides off, those recommended at t (its game's system, or its core's) first. A key of another kind, whose
+// besides off, those recommended at t (its system, or those its core runs) first. A key of another kind, whose
 // options are its spec's, is setting_unsupported.
 func Options(home emulators.Home, t config.Target, key string) ([]emulators.Preset, error) {
 	e := emulatorOf(t)
@@ -111,7 +88,9 @@ func Options(home emulators.Home, t config.Target, key string) ([]emulators.Pres
 	})
 	switch {
 	case ok && ofPreset:
-		return lister.Presets(home, place(t, t.System), key)
+		at := place(t, t.Scope)
+		at.System = t.System // also at a core's level: it runs several, for different screens
+		return lister.Presets(home, at, key)
 	case known(key):
 		return nil, errs.New(errs.CodeSettingUnsupported, errs.Params{"key": key, "emulator": e.ID()},
 			fmt.Sprintf("%s has no presets to list for %s: config specs gives a setting's options", e.Name(), key))
@@ -119,147 +98,110 @@ func Options(home emulators.Home, t config.Target, key string) ([]emulators.Pres
 	return nil, errs.NotFoundOf("setting", key)
 }
 
-// Unset resets key at t to the emulator's default, or for a game to the emulator's value, on t's system or all.
+// Unset removes key at t: the value of the next wider level that sets it applies again, or the emulator's default.
 func Unset(home emulators.Home, t config.Target, key string) error {
 	if _, err := spec(t, key); err != nil {
 		return err
 	}
-	for _, system := range systemsOf(t) {
-		if _, ok := entry(t, key, system); ok {
-			if err := configurable(t).ApplySettings(home, place(t, system), map[string]string{key: ""}); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return configurable(t).ApplySettings(home, place(t, t.Scope), map[string]string{key: ""})
 }
 
-// Get returns key's value at t, read from the emulator's config: for a game, its own, else the emulator's. Without
-// a system, systems that hold it differently are setting_differs: there is no one value to give.
+// Get returns key's value at t, read from the emulator's config: its own, else the one of the level it follows.
 func Get(home emulators.Home, t config.Target, key string) (config.Value, error) {
 	if _, err := spec(t, key); err != nil {
 		return config.Value{}, err
 	}
-	var got []config.Value
-	bySystem := map[systems.ID]string{}
-	for _, system := range systemsOf(t) {
-		if _, ok := entry(t, key, system); !ok {
-			continue
-		}
-		values, err := read(home, t, system)
-		if err != nil {
-			return config.Value{}, err
-		}
-		got = append(got, values[key])
-		bySystem[system] = values[key].Value + values[key].Stored
+	values, err := All(home, t)
+	if err != nil {
+		return config.Value{}, err
 	}
-	for _, v := range got[1:] {
-		if v.Value != got[0].Value || v.Stored != got[0].Stored {
-			return config.Value{}, errs.New(errs.CodeSettingDiffers, errs.Params{"key": key, "values": bySystem},
-				fmt.Sprintf("%s differs between systems (%v): ask for one with --system", key, bySystem))
-		}
-	}
-	return got[0], nil
+	return values[slices.IndexFunc(values, func(v config.Value) bool { return v.Key == key })], nil
 }
 
-// All returns every setting t offers, with its value: one per entry, so a setting each system holds on its own
-// comes once per system, saying which.
+// All returns every setting t offers, with its value, in Offered's order: what applies at t, from the narrowest of
+// its levels that sets it.
 func All(home emulators.Home, t config.Target) ([]config.Value, error) {
 	offered, err := Offered(t)
 	if err != nil || len(offered) == 0 {
 		return []config.Value{}, err
 	}
-	bySystem := map[systems.ID]map[string]config.Value{}
+	type level struct {
+		scope  config.Scope
+		values map[string]string
+	}
+	var levels []level
+	for _, scope := range scopesOf(t) {
+		values, err := configurable(t).ReadSettings(home, place(t, scope))
+		if err != nil {
+			return nil, err
+		}
+		levels = append(levels, level{scope, values})
+	}
 	out := make([]config.Value, 0, len(offered))
 	for _, s := range offered {
-		system := t.System
-		if system == "" {
-			system = systemsOf(t)[0]
-			if len(s.Systems) > 0 {
-				system = s.Systems[0]
+		v := config.Value{Key: s.Key}
+		for _, l := range levels {
+			if !slices.Contains(s.Scopes, l.scope) {
+				continue
+			}
+			value, ok := l.values[s.Key]
+			stored, custom := l.values[config.StoredKey(s.Key)]
+			v.Value, v.Stored, v.From = value, stored, l.scope // the widest one's when none sets it
+			if ok || custom {
+				break
 			}
 		}
-		if bySystem[system] == nil {
-			if bySystem[system], err = read(home, t, system); err != nil {
-				return nil, err
-			}
-		}
-		v := bySystem[system][s.Key]
-		if len(s.Systems) > 0 && t.System == "" {
-			v.Systems = s.Systems
+		if t.Scope == config.ScopeEmulator {
+			v.From = "" // there is no other
 		}
 		out = append(out, v)
 	}
 	return out, nil
 }
 
-// Own reports whether the game of t, a game target, sets any setting itself on t's system (all the emulator's
-// without one). It reads the game's config alone, not the emulator's.
+// Own reports whether the game of t, a game target, sets any setting itself. It reads the game's config alone.
 func Own(home emulators.Home, t config.Target) (bool, error) {
 	if offered, err := Offered(t); err != nil || len(offered) == 0 {
 		return false, err
 	}
-	for _, system := range systemsOf(t) {
-		values, err := configurable(t).ReadSettings(home, place(t, system))
-		if err != nil || len(values) > 0 {
-			return len(values) > 0, err
-		}
-	}
-	return false, nil
+	values, err := configurable(t).ReadSettings(home, place(t, t.Scope))
+	return len(values) > 0, err
 }
 
-// read returns the values at t on system, by key. A game's is its own when it sets one, else the emulator's: what
-// the game runs with.
-func read(home emulators.Home, t config.Target, system systems.ID) (map[string]config.Value, error) {
-	c := configurable(t)
-	emulator, err := c.ReadSettings(home, emulators.Place{System: system, Core: t.Core})
-	if err != nil {
-		return nil, err
+// scopesOf returns the levels that say what applies at t: its own, then the wider ones. A game neither an identity
+// nor a core tells where to keep settings has none of its own.
+func scopesOf(t config.Target) []config.Scope {
+	var scopes []config.Scope
+	if t.Scope != config.ScopeGame || t.Game != "" || t.Core != "" {
+		scopes = append(scopes, t.Scope)
 	}
-	var game map[string]string
 	if t.Scope == config.ScopeGame {
-		if game, err = c.ReadSettings(home, place(t, system)); err != nil {
-			return nil, err
+		switch {
+		case t.Core != "":
+			scopes = append(scopes, config.ScopeCore)
+		case t.System != "":
+			scopes = append(scopes, config.ScopeSystem)
 		}
 	}
-	supported := keys(Supported(emulatorOf(t)))
-	out := make(map[string]config.Value, len(supported))
-	for _, key := range supported {
-		v := config.Value{Key: key, Value: emulator[key], Stored: emulator[config.StoredKey(key)]}
-		if t.Scope == config.ScopeGame {
-			v.From = config.SourceEmulator
-			own, ok := game[key]
-			stored, set := game[config.StoredKey(key)]
-			if ok || set {
-				v.Value, v.Stored, v.From = own, stored, config.SourceGame
-			}
-		}
-		out[key] = v
+	if t.Scope != config.ScopeEmulator {
+		scopes = append(scopes, config.ScopeEmulator)
 	}
-	return out, nil
+	return scopes
 }
 
-// systemsOf returns the systems t is about: its own, or all of the emulator's. An emulator that runs none itself
-// (RetroArch, whose cores do) holds its settings once, under no system.
-func systemsOf(t config.Target) []systems.ID {
-	if all := emulatorOf(t).Systems(); t.System == "" && len(all) > 0 {
-		return all
+// place returns where t's emulator keeps scope, t's level or a wider one.
+func place(t config.Target, scope config.Scope) emulators.Place {
+	at := emulators.Place{Scope: scope}
+	switch scope {
+	case config.ScopeGame:
+		at.Game, at.Path, at.System, at.Core = t.Game, t.Path, t.System, t.Core
+	case config.ScopeCore:
+		at.Core = t.Core
+	case config.ScopeSystem:
+		at.System = t.System
+	case config.ScopeEmulator:
 	}
-	return []systems.ID{t.System}
-}
-
-// entry returns the setting key offered at t for system.
-func entry(t config.Target, key string, system systems.ID) (config.Setting, bool) {
-	offered, _ := Offered(t)
-	i := slices.IndexFunc(offered, func(s config.Setting) bool { return s.Key == key && covers(s, system) })
-	if i < 0 {
-		return config.Setting{}, false
-	}
-	return offered[i], true
-}
-
-func place(t config.Target, system systems.ID) emulators.Place {
-	return emulators.Place{Game: t.Game, Path: t.Path, System: system, Core: t.Core}
+	return at
 }
 
 func emulatorOf(t config.Target) emulators.Emulator {
@@ -273,44 +215,31 @@ func configurable(t config.Target) emulators.Configurable {
 	return e.(emulators.Configurable)
 }
 
-// spec returns the spec key is validated with at t, with the emulator's options on all its systems. Errors say
-// why a key cannot be set there: another layer (setting_scope), an emulator without it (setting_unsupported), or
-// a key no one has (not_found).
+// spec returns the spec key is validated with at t. Errors say why a key cannot be set there: another level
+// (setting_scope), an emulator or a core without it (setting_unsupported), or a key no one has (not_found).
 func spec(t config.Target, key string) (config.Spec, error) {
 	offered, err := Offered(t)
 	if err != nil {
 		return config.Spec{}, err
 	}
-	var spec config.Spec
-	for _, s := range offered {
-		switch {
-		case s.Key != key:
-		case spec.Key == "":
-			spec = s.Spec
-			spec.Options = slices.Clone(s.Options)
-		default:
-			for _, o := range s.Options {
-				if !slices.Contains(spec.Options, o) {
-					spec.Options = append(spec.Options, o)
-				}
-			}
-		}
-	}
-	if spec.Key != "" {
-		return spec, nil
+	if i := slices.IndexFunc(offered, func(s config.Setting) bool { return s.Key == key }); i >= 0 {
+		return offered[i].Spec, nil
 	}
 	return config.Spec{}, unavailable(t, key)
 }
 
 func unavailable(t config.Target, key string) error {
-	e, _ := emulators.Find(t.ID)
+	e := emulatorOf(t)
+	elsewhere := slices.ContainsFunc(Supported(e), func(s config.Setting) bool {
+		return s.Key == key && (covers(s, t) || t.Core == "" && len(s.Cores) > 0)
+	})
 	switch {
-	case t.Core != "" && t.Scope == config.ScopeEmulator && known(key):
+	case elsewhere:
+		return errs.New(errs.CodeSettingScope, errs.Params{"key": key, "scope": t.Scope},
+			fmt.Sprintf("%s cannot be set at the %s level", key, t.Scope))
+	case known(key) && t.Core != "":
 		return errs.New(errs.CodeSettingUnsupported, errs.Params{"key": key, "emulator": t.ID, "core": t.Core},
 			fmt.Sprintf("%s's core %s has no %s setting", e.Name(), t.Core, key))
-	case slices.Contains(keys(Supported(e)), key):
-		return errs.New(errs.CodeSettingScope, errs.Params{"key": key, "scope": t.Scope},
-			fmt.Sprintf("%s cannot be set at the %s layer", key, t.Scope))
 	case known(key):
 		return errs.New(errs.CodeSettingUnsupported, errs.Params{"key": key, "emulator": t.ID},
 			fmt.Sprintf("%s has no %s setting", e.Name(), key))

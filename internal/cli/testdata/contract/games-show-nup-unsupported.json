@@ -50,12 +50,12 @@
       {
         "key": "console_mode",
         "value": "",
-        "from": "emulator"
+        "from": "system"
       },
       {
         "key": "fps_limit",
         "value": "",
-        "from": "emulator"
+        "from": "system"
       }
     ]
   }

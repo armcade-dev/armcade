@@ -4,19 +4,20 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
-	"errors"
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/state"
 	"github.com/armcade-dev/armcade/internal/systems"
-	"io/fs"
-	"strings"
 )
 
 // RetroArch is the libretro frontend (https://www.retroarch.com). It runs no system itself: it loads a libretro
@@ -76,6 +77,16 @@ func retroarchArmcadeCfg(home Home) string {
 // retroarchSeed is what a new base.cfg starts with, RetroArch's to change afterwards: the glcore video driver, which
 // slang shaders and hardware-rendered cores need, and the Ozone menu, made for a pad.
 const retroarchSeed = "video_driver = \"glcore\"\nmenu_driver = \"ozone\"\n"
+
+// seedRetroarchBase creates base.cfg when there is none: before the first game, and before a setting is written there.
+func seedRetroarchBase(home Home) error {
+	base := retroarchBaseCfg(home)
+	if exists(base) {
+		return nil
+	}
+	// For its user alone: RetroArch saves the appended values there, the RetroAchievements token included.
+	return state.WriteFile(base, []byte(retroarchSeed), 0o600)
+}
 
 // retroarchFolders are the keys naming the folders RetroArch keeps its files in, each under its config folder:
 // BIOS files, saves, savestates, and the overrides and options of cores and games.
@@ -141,6 +152,10 @@ var retroarchUnattended = map[string]string{
 	"config_save_on_exit":             "true",
 	"global_core_options":             "false", // each core's options in a file of its own (retroarchOptions)
 	"input_menu_toggle_gamepad_combo": "4",
+	// A core's and a game's own settings, options and shader in config/ are read, and without a notice on each start.
+	"auto_overrides_enable":                  "true",
+	"game_specific_options":                  "true",
+	"notification_show_config_override_load": "false",
 }
 
 // retroarchPinned returns the keys of armcade.cfg that Prepare sets, whatever they held: with shaders on and loaded
@@ -196,7 +211,8 @@ func (RetroArch) CarrySave(home Home, game, other string) error {
 	return nil
 }
 
-// Prepare creates RetroArch's folders and base.cfg when missing, gives it the .info of the cores that bring their
+// Prepare creates RetroArch's folders and base.cfg when missing, with the defaults a core's or a game's own settings
+// need there (addRetroarchDefaults), gives it the .info of the cores that bring their
 // own, and pins armcade.cfg's keys.
 func (RetroArch) Prepare(home Home) error {
 	for _, dir := range retroarchFolders {
@@ -204,13 +220,13 @@ func (RetroArch) Prepare(home Home) error {
 			return err
 		}
 	}
-	if base := retroarchBaseCfg(home); !exists(base) {
-		// For its user alone: RetroArch saves the appended values there, the RetroAchievements token included.
-		if err := state.WriteFile(base, []byte(retroarchSeed), 0o600); err != nil {
-			return err
-		}
+	if err := seedRetroarchBase(home); err != nil {
+		return err
 	}
 	if err := retroarchCoreInfos(home); err != nil {
+		return err
+	}
+	if err := editRetroarchCfg(retroarchBaseCfg(home), addRetroarchDefaults); err != nil {
 		return err
 	}
 	pinned := retroarchPinned(home)
@@ -282,77 +298,88 @@ var retroarchSteamPad = map[string]string{
 	"input_player1_r_y_minus_axis": "-3",
 }
 
-// Settings: player 1's pad, for every core, the options of the cores armcade knows (retroarchOptions), and the
-// shader of any core, or of a game.
+// Settings: player 1's pad, RetroArch's own (retroarchSettings) and the shader, for all of it, a core or a game; and
+// the options of the cores armcade knows (retroarchOptions), for the core or a game.
 func (RetroArch) Settings() []config.Setting {
 	pad := config.Setting{Spec: vocabulary(config.Controller),
 		Native: "armcade.cfg input_joypad_driver, input_autodetect_enable, input_player1_*"}
-	return append(append([]config.Setting{pad}, retroarchCoreSettings()...), retroarchShaderSetting())
+	return slices.Concat([]config.Setting{pad}, retroarchCoreSettings(), []config.Setting{retroarchShaderSetting()},
+		retroarchOwnSettings())
 }
 
-// retroarchOfGame says whether at is a game's config, which RetroArch keeps by the game's file and for its core: a
-// game given without them has none.
-func retroarchOfGame(at Place) (game, found bool) {
-	return at.Game != "" || at.Path != "", at.Path != "" && at.Core != ""
-}
-
-// ReadSettings reads armcade.cfg, or a core's options file and its shader, or a game's shader. The pad reads as
-// steam only when every key of retroarchSteamPad is there.
+// ReadSettings reads what RetroArch keeps at at's level: its config and, for a core or a game, their overrides; the
+// core's options; and the shader. A game given without its file and core has none, and neither does a core whose
+// name armcade cannot tell, not installed: a settings screen still reads.
 func (RetroArch) ReadSettings(home Home, at Place) (map[string]string, error) {
-	if game, found := retroarchOfGame(at); game {
-		values := map[string]string{}
-		if !found {
+	values := map[string]string{}
+	if at.Core != "" {
+		_, err := retroarchLibrary(home, at.Core)
+		if errs.CodeOf(err) == errs.CodeCoreMissing {
 			return values, nil
 		}
-		return values, readRetroarchShader(home, at, values)
-	}
-	if at.Core != "" {
-		values, err := readCoreSettings(home, at.Core)
 		if err != nil {
 			return nil, err
 		}
-		return values, readRetroarchShader(home, at, values)
 	}
-	f, err := readRetroarchCfg(retroarchArmcadeCfg(home))
-	if err != nil {
-		return nil, err
-	}
-	values := map[string]string{}
-	steam := true
-	for key, want := range retroarchSteamPad {
-		if got, ok := f.get(key); !ok || got != want {
-			steam = false
+	switch {
+	case at.Core == "" && (at.Game != "" || at.Path != ""):
+		return values, nil
+	case at.Core == "":
+		if err := readRetroarchPad(home, values); err != nil {
+			return nil, err
+		}
+	default:
+		if err := readCoreSettings(home, at, values); err != nil {
+			return nil, err
 		}
 	}
-	if steam {
-		values[config.Controller] = "steam"
+	if err := readRetroarchSettings(home, at, values); err != nil {
+		return nil, err
 	}
-	return values, nil
+	return values, readRetroarchShader(home, at, values)
 }
 
-// ApplySettings writes the pad into armcade.cfg, or a core's options into its file, or a core's or a game's
-// shader. Unset, the pad's are exactly the keys of retroarchSteamPad, removed from base.cfg too, where RetroArch
-// saved them when it last exited: RetroArch's own binding applies again.
+// readRetroarchPad reads player 1's pad: steam only when every key of retroarchSteamPad is there.
+func readRetroarchPad(home Home, values map[string]string) error {
+	f, err := readRetroarchCfg(retroarchArmcadeCfg(home))
+	if err != nil {
+		return err
+	}
+	for key, want := range retroarchSteamPad {
+		if got, ok := f.get(key); !ok || got != want {
+			return nil
+		}
+	}
+	values[config.Controller] = "steam"
+	return nil
+}
+
+// ApplySettings writes values where RetroArch keeps them at at's level (ReadSettings).
 func (RetroArch) ApplySettings(home Home, at Place, values map[string]string) error {
-	game, found := retroarchOfGame(at)
-	if game && !found {
+	if at.Core == "" && (at.Game != "" || at.Path != "") || at.Game != "" && at.Path == "" {
 		return fmt.Errorf("retroarch keeps a game's settings by its file and core: %+v", at)
 	}
 	if at.Core != "" {
-		if !game {
-			if err := applyCoreSettings(home, at.Core, values); err != nil {
-				return err
-			}
+		if err := applyCoreSettings(home, at, values); err != nil {
+			return err
 		}
-		if shader, ok := values[config.VideoShader]; ok {
-			return applyRetroarchShader(home, at, shader)
+	} else if pad, ok := values[config.Controller]; ok {
+		if err := applyRetroarchPad(home, pad); err != nil {
+			return err
 		}
-		return nil
 	}
-	pad, ok := values[config.Controller]
-	if !ok {
-		return nil
+	if err := applyRetroarchSettings(home, at, values); err != nil {
+		return err
 	}
+	if shader, ok := values[config.VideoShader]; ok {
+		return applyRetroarchShader(home, at, shader)
+	}
+	return nil
+}
+
+// applyRetroarchPad writes the pad into armcade.cfg. Unset, exactly the keys of retroarchSteamPad are removed, from
+// base.cfg too, where RetroArch saved them when it last exited: its own binding applies again.
+func applyRetroarchPad(home Home, pad string) error {
 	keys := slices.Sorted(maps.Keys(retroarchSteamPad))
 	if pad == "" {
 		return retroarchForget(home, keys)

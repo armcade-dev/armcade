@@ -124,8 +124,25 @@ func TestAValueArmcadeHasNoneForReadsAsStoredNotDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err := Get(home, config.GameTarget("dolphin", "gc:GALE01"), config.AspectRatio)
-	want := config.Value{Key: config.AspectRatio, Stored: "4", From: config.SourceGame}
+	want := config.Value{Key: config.AspectRatio, Stored: "4", From: config.ScopeGame}
 	if err != nil || v.Key != want.Key || v.Value != "" || v.Stored != want.Stored || v.From != want.From {
 		t.Errorf("got %+v, %v; want %+v", v, err, want)
+	}
+}
+
+// A setting of another of the emulator's systems is not one at another level.
+func TestASettingOfAnotherSystemIsUnsupported(t *testing.T) {
+	home := emulators.Home{Config: t.TempDir(), Data: t.TempDir()}
+	for scope, want := range map[config.Scope]errs.Code{
+		config.ScopeSystem:   errs.CodeSettingUnsupported, // the GameCube has no Wii Remote
+		config.ScopeEmulator: errs.CodeSettingScope,
+	} {
+		at := config.EmulatorTarget("dolphin")
+		if at.Scope = scope; scope == config.ScopeSystem {
+			at.System = "gc"
+		}
+		if _, err := Set(home, at, "wii_controller", "remote"); errs.CodeOf(err) != want {
+			t.Errorf("at %s: %v, want %s", scope, err, want)
+		}
 	}
 }
