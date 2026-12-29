@@ -35,7 +35,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
-- A damaged ROM in an archive is `ra_unhashable` instead of getting a wrong RetroAchievements hash, which was then cached.
+- A damaged cartridge ROM in an archive is `ra_unhashable` instead of getting a wrong RetroAchievements hash, which was
+  then cached (one cached before stays until the file changes). A DS game's is hashed from parts of the ROM, so damage
+  to it is not told.
 
 ## [0.9.0] - 2026-12-27
 

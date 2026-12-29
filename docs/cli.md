@@ -650,7 +650,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `disk_low` | `path`, `free`, `needed`; `emulator` | Less free space than armcade needs for its data (doctor), a game's copy (`games copy`, `games move`) or, with `emulator`, preparing a game (`path`: the home folder) |
 | `build_unavailable` | `emulator`, `version`, `arch`; `core` for a core | The release has no build for the device's architecture (`emulator` is `armcade` for `self update`); with `core`, the newest release of a core's own project has none, or not yet its checksum (`emulator` is the frontend) |
 | `state_corrupt` | `file` | One of armcade's own files cannot be read |
-| `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions; a damaged archive, or a 7z in a codec other than LZMA and LZMA2 or with a password) |
+| `io_failed` | `path`, `op` | A file could not be read or written (full disk, read-only folder, permissions; an archive whose game is damaged, in a 7z codec other than LZMA and LZMA2 or behind a password. One whose list of files cannot be read is `game_unknown`) |
 | `auth_failed` | `service` | RetroAchievements rejected the credentials |
 | `ra_unsupported` | `system`, `format` | RetroAchievements cannot identify the game: its system has no sets (`format` empty) or rcheevos cannot read files of `format` (`.wbfs`) for it (a problem of `ra hash`, `ra list` and `ra show`) |
 | `ra_unhashable` | `path` | rcheevos could not hash the game, which RetroAchievements could identify: a disc whose executable it cannot find, a corrupt image; `message` says why (a problem of `ra hash`, `ra list` and `ra show`) |
