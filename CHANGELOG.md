@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-29
+
 ### Added
 
 - Cartridge and DS games in a `.7z` (LZMA, LZMA2 or uncompressed) holding one file, as in a `.zip`: listed, played and
@@ -28,6 +30,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- The settings screens of the Decky plugin need its 0.9.0 with this release: an older one misses the settings below.
 - **Breaking**, with `api` still 1: Dolphin's `language` and `wii_controller` and Banana Native's `console_mode` and
   `fps_limit` are each system's: `config` needs `--system` or `--game` (`setting_scope`), and with `--system` it takes
   those alone. `setting_differs` is gone.
