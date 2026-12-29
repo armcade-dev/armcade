@@ -317,6 +317,14 @@ func retroarchOwned(f *retroarchCfg) []string {
 	return strings.Fields(line)
 }
 
+// setRetroarchOwned makes owned the settings f says are its game's own.
+func setRetroarchOwned(f *retroarchCfg, owned []string) {
+	f.delete(retroarchOwnKey)
+	if len(owned) > 0 {
+		f.set(retroarchOwnKey, strings.Join(slices.Compact(slices.Sorted(slices.Values(owned))), " "))
+	}
+}
+
 // own says whether the setting is the game's whose options are f: set for it, or in its menu to other than core's.
 func (o retroarchOption) own(f, core *retroarchCfg) bool {
 	return slices.Contains(retroarchOwned(f), o.setting) || !o.alike(f, core)
@@ -420,8 +428,11 @@ func applyCoreSettings(home Home, at Place, values map[string]string) error {
 		}
 		err := editRetroarchCfg(file, func(f *retroarchCfg) {
 			for _, o := range options {
-				if !o.own(f, core) {
+				switch {
+				case !o.own(f, core):
 					o.follow(f, changed)
+				case o.alike(f, changed): // set in the core's menu, it would stop telling itself from the core's
+					setRetroarchOwned(f, append(retroarchOwned(f), o.setting))
 				}
 			}
 		})
@@ -434,6 +445,8 @@ func applyCoreSettings(home Home, at Place, values map[string]string) error {
 
 // applyGameOptions writes values into a game's options at path; wider is the file RetroArch reads without it.
 func applyGameOptions(path string, wider *retroarchCfg, options []retroarchOption, values map[string]string) error {
+	wider = parseRetroarchCfg(wider.bytes())
+	wider.delete(retroarchOwnKey) // a folder's file may be that of a game named as the folder
 	f := parseRetroarchCfg(wider.bytes())
 	if exists(path) {
 		var err error
@@ -451,11 +464,7 @@ func applyGameOptions(path string, wider *retroarchCfg, options []retroarchOptio
 			o.follow(f, wider)
 		}
 	}
-	f.delete(retroarchOwnKey)
-	if len(owned) > 0 {
-		slices.Sort(owned)
-		f.set(retroarchOwnKey, strings.Join(owned, " "))
-	}
+	setRetroarchOwned(f, owned)
 	if slices.Equal(f.pairs(), wider.pairs()) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
