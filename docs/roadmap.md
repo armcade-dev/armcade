@@ -104,9 +104,13 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
     RetroAchievements, started with Beetle Saturn and closed leaving its saves; a missing BIOS told and added.
   - [ ] Saturn on the Odin: Beetle Saturn at full speed in a demanding game (else YabaSanshiro is the default), both
     cores quitting on SIGTERM, YabaSanshiro under gamescope (it has run on no device), changing discs from the pad.
-  - [ ] Saturn: the BIOS of the game's region asked for (Beetle Saturn loads a game with no other); the saves
-    Beetle Saturn names after the content besides its `.srm` (`.bcr`, `.smpc`) carried to a set; `psx_bios` told by
-    content, not size (a `saturn_bios.bin` in `system/` is taken for one).
+  - [ ] System files a core needs for one of its platforms alone (a Mega-CD BIOS: required by no core today, as
+    its cores run other platforms), in `doctor` and `emulators files list --system`.
+  - [ ] System files a game needs of its own, among `games show`'s problems: the BIOS of its region (Beetle Saturn
+    loads a game with no other), an arcade game's.
+  - [ ] Each game's core and problems in `games list --long`: the plugin joins `doctor` and the listing itself.
+  - [ ] Saturn: the saves Beetle Saturn names after the content besides its `.srm` (`.bcr`, `.smpc`) carried to a
+    set; `psx_bios` told by content, not size (a `saturn_bios.bin` in `system/` is taken for one).
   - [ ] Saturn: `render_scale` for YabaSanshiro, a recommended shader, the ROM cartridges, ST-V.
   - [ ] Cores that ignore SIGTERM (melonDS DS hangs unloading itself) before they are recommended.
   - [ ] Try `retroarch-system` with a distribution's package; a nightly build (`retroarch-nightly`), which shares
