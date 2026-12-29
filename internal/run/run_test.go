@@ -88,7 +88,7 @@ func newFixture(t *testing.T, installEden bool, execErr error) fixture {
 	}
 }
 
-func noProblems(emulators.Build, string) ([]*errs.Error, error) { return nil, nil }
+func noProblems(emulators.Build, string, systems.ID) ([]*errs.Error, error) { return nil, nil }
 
 func noGameProblems(emulators.Build, string, systems.File) ([]*errs.Error, error) { return nil, nil }
 
@@ -354,8 +354,16 @@ func TestRunBIOSBootsItWithTheSystemsEmulator(t *testing.T) {
 	f.runner.PickSystem = func(system systems.ID) (choices.Pick, bool, error) {
 		return choices.Pick{Build: armsx2}, system == systems.PS2ID, nil
 	}
+	var checked []systems.ID
+	f.runner.Check = func(_ emulators.Build, _ string, system systems.ID) ([]*errs.Error, error) {
+		checked = append(checked, system)
+		return nil, nil
+	}
 	if err := f.runner.RunBIOS(systems.PS2ID); err != nil {
 		t.Fatal(err)
+	}
+	if len(checked) == 0 || slices.ContainsFunc(checked, func(s systems.ID) bool { return s != systems.PS2ID }) {
+		t.Errorf("checked what stops %v, want ps2", checked)
 	}
 	exe := f.runner.Emulators.Store.Executable("armsx2", "2.9.7")
 	want := []string{exe, "-nogui", "-batch", "-fullscreen", "-bios"}
@@ -382,7 +390,9 @@ func TestRunBIOSRefusesAnEmulatorThatCannotBootOne(t *testing.T) {
 func TestRunEmulatorOpensItsInterfaceWhateverAGameLacks(t *testing.T) {
 	f := newFixture(t, true, nil)
 	missing := errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": "eden"}, "Eden needs system files")
-	f.runner.Check = func(emulators.Build, string) ([]*errs.Error, error) { return []*errs.Error{missing}, nil }
+	f.runner.Check = func(emulators.Build, string, systems.ID) ([]*errs.Error, error) {
+		return []*errs.Error{missing}, nil
+	}
 	f.runner.CheckGame = problemsOf(missing)
 	var prepared []string
 	f.runner.Prepare = func(b emulators.Build) error { prepared = append(prepared, b.ID); return nil }

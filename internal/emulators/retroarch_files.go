@@ -21,8 +21,7 @@ type retroarchFile struct {
 	name string
 	size int64 // a file of another size is not this one; 0 checks none
 	// requiredBy are the cores that run no game of the file's system without it, or without one of its set
-	// (SystemFile.Set). A core running several systems requires none: a Mega-CD BIOS is needed by Mega-CD games
-	// only, and by its region.
+	// (SystemFile.Set). Their games of other systems need none: see requires.
 	requiredBy []string
 	system     systems.ID // the system it is of: the cores running it read it
 }
@@ -37,14 +36,25 @@ const (
 // does not read; YabaSanshiro takes any. So one is required, whichever.
 var saturnCores = []string{"mednafen_saturn", "yabasanshiro"}
 
+// segacdBIOSSet is the set the Mega-CD BIOSes of its regions make.
+const segacdBIOSSet = "segacd_bios"
+
+// segacdCores load no Mega-CD game without the BIOS of its region, which armcade does not read: one is required,
+// whichever. PicoDrive also reads older names (us_scd2_9306.bin, or zipped), which armcade does not look for: a BIOS
+// put there by hand under one is missing until files add. ClownMDEmu has a boot ROM of its own.
+var segacdCores = []string{"genesis_plus_gx", "genesis_plus_gx_wide", "picodrive"}
+
 // retroarchFiles are the system files of the cores armcade recommends, keyed by the system they are for.
 var retroarchFiles = []retroarchFile{
 	{SystemFile{Key: "psx_bios", Help: "a PlayStation BIOS dumped from a console (SCPH-*.bin, 512 KB), for " +
 		"SwanStation, which needs one, and PCSX-ReARMed, which finds it only named scph5500.bin (Japan), " +
 		"scph5501.bin (USA) or scph5502.bin (Europe)"}, "", psxBIOSSize, []string{"swanstation"}, systems.PSXID},
-	{SystemFile{Key: "segacd_bios_us", Help: "a Sega CD BIOS (USA), for Sega CD games"}, "bios_CD_U.bin", 0, nil, systems.SegaCDID},
-	{SystemFile{Key: "segacd_bios_eu", Help: "a Mega-CD BIOS (Europe), for Mega-CD games"}, "bios_CD_E.bin", 0, nil, systems.SegaCDID},
-	{SystemFile{Key: "segacd_bios_jp", Help: "a Mega-CD BIOS (Japan), for Mega-CD games"}, "bios_CD_J.bin", 0, nil, systems.SegaCDID},
+	{SystemFile{Key: "segacd_bios_us", Set: segacdBIOSSet, Help: "a Sega CD BIOS (USA), for Sega CD games"},
+		"bios_CD_U.bin", 0, segacdCores, systems.SegaCDID},
+	{SystemFile{Key: "segacd_bios_eu", Set: segacdBIOSSet, Help: "a Mega-CD BIOS (Europe), for Mega-CD games"},
+		"bios_CD_E.bin", 0, segacdCores, systems.SegaCDID},
+	{SystemFile{Key: "segacd_bios_jp", Set: segacdBIOSSet, Help: "a Mega-CD BIOS (Japan), for Mega-CD games"},
+		"bios_CD_J.bin", 0, segacdCores, systems.SegaCDID},
 	{SystemFile{Key: "saturn_bios_jp", Set: saturnBIOSSet, Help: "a Saturn BIOS (Japan; sega_101.bin, 512 KB), " +
 		"for Japanese Saturn games"}, "sega_101.bin", saturnBIOSSize, saturnCores, systems.SaturnID},
 	{SystemFile{Key: "saturn_bios_us_eu", Set: saturnBIOSSet, Help: "a Saturn BIOS (USA and Europe; " +
@@ -56,29 +66,47 @@ var retroarchFiles = []retroarchFile{
 
 func retroarchSystem(home Home) string { return filepath.Join(retroarchRoot(home), "system") }
 
-// SystemFiles: those of every core armcade recommends. None is required of RetroArch: each is of the cores in
-// CoreSystemFiles.
-func (RetroArch) SystemFiles() []SystemFile {
+// requires reports whether core, which runs the systems runs, runs no game of system without f; with no system
+// (""), whatever the game: a core running others too runs those.
+func (f retroarchFile) requires(core string, runs []systems.ID, system systems.ID) bool {
+	return slices.Contains(f.requiredBy, core) && (system == f.system || system == "" && len(runs) == 1)
+}
+
+// SystemFiles: those of every core armcade recommends, each with its system. None is required of RetroArch: each is
+// of the cores in CoreSystemFiles.
+func (r RetroArch) SystemFiles() []SystemFile {
 	out := make([]SystemFile, len(retroarchFiles))
 	for i, f := range retroarchFiles {
 		out[i] = f.SystemFile
+		out[i].Systems = []systems.ID{f.system}
+		// The search over every core only keeps what files list gave before it took a system: a set is told here
+		// when a core requires it whatever it runs (Saturn's), not when it does for one system (Mega-CD's).
+		if !slices.ContainsFunc(r.Cores(), func(c Core) bool { return f.requires(c.ID, c.Systems, "") }) {
+			out[i].Set = ""
+		}
 	}
 	return out
 }
 
-// CoreSystemFiles: those of the systems core is recommended for, required when it runs no game without them.
-func (r RetroArch) CoreSystemFiles(core string) []SystemFile {
+// CoreSystemFiles: those of the systems core is recommended for, or of system alone.
+func (r RetroArch) CoreSystemFiles(core string, system systems.ID) []SystemFile {
 	var runs []systems.ID
 	if i := slices.IndexFunc(r.Cores(), func(c Core) bool { return c.ID == core }); i >= 0 {
 		runs = r.Cores()[i].Systems
 	}
 	var out []SystemFile
 	for _, f := range retroarchFiles {
-		if slices.Contains(runs, f.system) {
-			file := f.SystemFile
-			file.Required = slices.Contains(f.requiredBy, core)
-			out = append(out, file)
+		if !slices.Contains(runs, f.system) || system != "" && system != f.system {
+			continue
 		}
+		file := f.SystemFile
+		if file.Required = f.requires(core, runs, system); !file.Required {
+			file.Set = "" // it says how a file is required
+		}
+		if system == "" && len(runs) > 1 {
+			file.Systems = []systems.ID{f.system}
+		}
+		out = append(out, file)
 	}
 	return out
 }

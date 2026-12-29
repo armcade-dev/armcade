@@ -867,15 +867,17 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
     opens RetroArch's menu.
   - `video_shader_enable` and `auto_shaders_enable` are `true`: without them no preset in `config/` is loaded.
 - System files (`CoreFilesUser`): the cores read them from `system/`, which they all share, so `emulators files add
-  retroarch <key> <file>` installs one for every core. Which a core cannot run without depends on the core, so
-  none is required of RetroArch itself: a core's missing ones are `system_files_missing` with `core` in its params.
+  retroarch <key> <file>` installs one for every core. Which a core cannot run without depends on the core and
+  on the system it runs, so none is required of RetroArch itself: a core's missing ones for the system at hand are
+  `system_files_missing` with `core` in its params. Asked about with no system, a core that runs
+  several requires none.
   Files that share a `set` are required as one: any of them serves, and `missing` says which are still to add.
   A file kept under its own name (`psx_bios`) is refused when it is named as another key's.
 
   | Key | Copied as | Required by |
   |---|---|---|
   | `psx_bios` | its own name, found by size (512 KB): PCSX-ReARMed only finds `scph5500/5501/5502.bin` | SwanStation (PCSX-ReARMed has its own) |
-  | `segacd_bios_us`, `segacd_bios_eu`, `segacd_bios_jp` | `bios_CD_U.bin`, `bios_CD_E.bin`, `bios_CD_J.bin` | none: only Mega-CD games of that region |
+  | `segacd_bios_us`, `segacd_bios_eu`, `segacd_bios_jp` | `bios_CD_U.bin`, `bios_CD_E.bin`, `bios_CD_J.bin` | Genesis Plus GX, Genesis Plus GX Wide and PicoDrive, for `segacd` alone, one of the three (`set`: `segacd_bios`): they load a Mega-CD game with the BIOS of its region only, which armcade does not read. PicoDrive also reads older names (`us_scd2_9306`, `eu_mcd2_9306`, `jp_mcd2_921222`…, `.bin` or `.zip`), which armcade does not look for: a BIOS put there by hand under one is reported missing until added with `files add`. ClownMDEmu has a boot ROM of its own |
   | `saturn_bios_jp`, `saturn_bios_us_eu` | `sega_101.bin`, `mpr-17933.bin` (512 KB each): the same size as a `psx_bios`, but never taken for one | Beetle Saturn and YabaSanshiro, one of the two (`set`: `saturn_bios`): neither loads a game without a BIOS. Beetle Saturn wants the one of the game's region, which armcade does not read; YabaSanshiro takes either, after its own `saturn_bios.bin` |
   | `dc_bios` | `dc/dc_boot.bin` (2 MB) | none: Flycast boots with its own, less compatible |
 - `controller steam` → `input_joypad_driver = "sdl2"`, `input_autodetect_enable = "false"` (armcade installs no

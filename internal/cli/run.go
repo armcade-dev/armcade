@@ -84,7 +84,9 @@ func newRunner(cmd *cobra.Command, env *Env) (run.Runner, error) {
 		return run.Runner{}, err
 	}
 	// A checker per question: it caches what it reads, and a run asks again once it installed a build.
-	check := func(b emulators.Build, core string) ([]*errs.Error, error) { return env.checker().Pick(b, core) }
+	check := func(b emulators.Build, core string, system systems.ID) ([]*errs.Error, error) {
+		return env.checker().Pick(b, core, system)
+	}
 	checkGame := func(b emulators.Build, core string, game systems.File) ([]*errs.Error, error) {
 		if _, ok := b.Emulator.(emulators.GamePreparer); ok {
 			busy, err := env.preparing(b)

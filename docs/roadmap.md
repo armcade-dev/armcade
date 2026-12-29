@@ -104,10 +104,12 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
     RetroAchievements, started with Beetle Saturn and closed leaving its saves; a missing BIOS told and added.
   - [ ] Saturn on the Odin: Beetle Saturn at full speed in a demanding game (else YabaSanshiro is the default), both
     cores quitting on SIGTERM, YabaSanshiro under gamescope (it has run on no device), changing discs from the pad.
-  - [ ] System files a core needs for one of its platforms alone (a Mega-CD BIOS: required by no core today, as
-    its cores run other platforms), in `doctor` and `emulators files list --system`.
+  - [x] System files a core needs for one of its platforms alone (a Mega-CD BIOS), in `doctor` and
+    `emulators files list --system`.
+  - [ ] File names a single core accepts (PicoDrive's older Mega-CD BIOS names): the lookup does not know the core, so
+    adding them for all would report Genesis Plus GX ready with a file it cannot read.
   - [ ] System files a game needs of its own, among `games show`'s problems: the BIOS of its region (Beetle Saturn
-    loads a game with no other), an arcade game's.
+    and the Mega-CD cores load a game with no other), an arcade game's.
   - [ ] Each game's core and problems in `games list --long`: the plugin joins `doctor` and the listing itself.
   - [ ] Saturn: the saves Beetle Saturn names after the content besides its `.srm` (`.bcr`, `.smpc`) carried to a
     set; `psx_bios` told by content, not size (a `saturn_bios.bin` in `system/` is taken for one).

@@ -31,7 +31,8 @@ type systemFile struct {
 
 type filesOutput struct {
 	Emulator string       `json:"emulator"`
-	Core     string       `json:"core,omitempty"` // with --core: the files of that core only
+	Core     string       `json:"core,omitempty"`   // with --core: the files of that core only
+	System   systems.ID   `json:"system,omitempty"` // with --system: those it reads for that system only
 	Files    []systemFile `json:"files"`
 }
 
@@ -55,8 +56,8 @@ func requiredText(f emulators.SystemFile) string {
 }
 
 // files reports the system files b reads and which it has, in its own folders; with a core, a frontend's, those it
-// reads.
-func files(env *Env, b emulators.Build, core string) (filesOutput, error) {
+// reads, for one system when one is given.
+func files(env *Env, b emulators.Build, core, system string) (filesOutput, error) {
 	e := b.Emulator
 	out := filesOutput{Emulator: e.ID(), Core: core, Files: []systemFile{}}
 	user, ok := e.(emulators.SystemFilesUser)
@@ -69,7 +70,7 @@ func files(env *Env, b emulators.Build, core string) (filesOutput, error) {
 	}
 	list := user.SystemFiles()
 	if core != "" {
-		if list, err = coreFiles(e, core); err != nil {
+		if list, out.System, err = coreFiles(e, core, system); err != nil {
 			return filesOutput{}, err
 		}
 	}
@@ -81,30 +82,43 @@ func files(env *Env, b emulators.Build, core string) (filesOutput, error) {
 	return out, nil
 }
 
-// coreFiles returns the system files core, one of frontend e's, reads.
-func coreFiles(e emulators.Emulator, core string) ([]emulators.SystemFile, error) {
+// coreFiles returns the system files core, one of frontend e's, reads, and the system they are for: the one named
+// system, or "" for every one the core runs. A system can be given any core (systems use): one not recommended for it
+// has no files.
+func coreFiles(e emulators.Emulator, core, system string) ([]emulators.SystemFile, systems.ID, error) {
 	if err := emulators.CheckCore(core); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	user, ok := e.(emulators.CoreFilesUser)
 	if !ok {
-		return nil, errs.UsageOf(e.Name() + " loads no cores")
+		return nil, "", errs.UsageOf(e.Name() + " loads no cores")
 	}
-	return user.CoreSystemFiles(core), nil
+	var only systems.ID
+	if system != "" {
+		s, err := findSystem(system)
+		if err != nil {
+			return nil, "", err
+		}
+		only = s.ID()
+	}
+	return user.CoreSystemFiles(core, only), only, nil
 }
 
 func newFilesListCmd(env *Env) *cobra.Command {
-	var core string
+	var core, system string
 	cmd := &cobra.Command{
-		Use:   "list <name> [--core <c>]",
+		Use:   "list <name> [--core <c> [--system <s>]]",
 		Short: "List the system files an emulator reads: their keys, which are required and which it has",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if system != "" && core == "" {
+				return errs.UsageOf("--system needs --core: the files a core reads for one system")
+			}
 			b, _, err := env.target(cmd.Context(), args[0], systems.File{})
 			if err != nil {
 				return err
 			}
-			out, err := files(env, b, core)
+			out, err := files(env, b, core, system)
 			if err != nil {
 				return err
 			}
@@ -112,6 +126,8 @@ func newFilesListCmd(env *Env) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&core, "core", "", "a core of a frontend (RetroArch): the files it reads, required when it needs them")
+	cmd.Flags().StringVar(&system, "system", "",
+		"with --core, one system: the files the core reads for that one, required when its games need them")
 	return cmd
 }
 
@@ -146,7 +162,7 @@ func newFilesAddCmd(env *Env) *cobra.Command {
 					return err
 				}
 			}
-			out, err := files(env, b, "")
+			out, err := files(env, b, "", "")
 			if err != nil {
 				return err
 			}

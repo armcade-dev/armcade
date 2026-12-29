@@ -31,8 +31,9 @@ type Runner struct {
 	Pick    func(game systems.File) (choices.Pick, bool, error) // what runs the game (package choices)
 	// PickSystem is what runs games of a system with no choice of their own: what boots its BIOS.
 	PickSystem func(system systems.ID) (choices.Pick, bool, error)
-	// Check is what stops a build, with the core it loads ("" for none), from booting a BIOS (check.Checker.Pick).
-	Check func(b emulators.Build, core string) ([]*errs.Error, error)
+	// Check is what stops a build, with the core it loads ("" for none), from booting a system's BIOS
+	// (check.Checker.Pick).
+	Check func(b emulators.Build, core string, system systems.ID) ([]*errs.Error, error)
 	// CheckGame is everything that stops a game from running with a build and its core (check.Checker.Game). It is
 	// asked again once a run installed something, so each call must read the device anew.
 	CheckGame func(b emulators.Build, core string, game systems.File) ([]*errs.Error, error)
@@ -63,7 +64,7 @@ type Runner struct {
 // New returns the runner of this process: the systems games are recognised with (with the installed keys), the
 // emulators chosen for them, the real environment and exec. check and checkGame are Runner's Check and CheckGame.
 func New(among []systems.System, store emulators.Store, homeOf func(emulators.Build) emulators.Home,
-	chosen choices.Store, check func(emulators.Build, string) ([]*errs.Error, error),
+	chosen choices.Store, check func(emulators.Build, string, systems.ID) ([]*errs.Error, error),
 	checkGame func(emulators.Build, string, systems.File) ([]*errs.Error, error), install func(emulators.Build) error,
 	installCore func(emulators.Build, string) error, prepare func(emulators.Build) error, logs string) Runner {
 	return Runner{
@@ -158,7 +159,7 @@ func (r Runner) PlanBIOS(system systems.ID) (Plan, error) {
 		command = booter.BIOSCommand
 	}
 	return r.plan(systems.File{System: system}, pick, ok, command, func() ([]*errs.Error, error) {
-		return r.Check(pick.Build, pick.Core)
+		return r.Check(pick.Build, pick.Core, system)
 	})
 }
 

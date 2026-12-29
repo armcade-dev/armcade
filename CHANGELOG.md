@@ -15,6 +15,13 @@ All notable changes to this project are documented in this file. The format is b
   list`, and `one_of`, the sets missing, in `system_files_missing`'s params.
 - `build` in the params of `emulator_missing`, `core_missing` and `system_files_missing`: the build the problem is
   about, which `emulator` does not always tell (`retroarch` for `retroarch-system`).
+- `emulators files list --core <c> --system <s>`: the system files a core reads for one of its systems, required when
+  that system's games need them; `systems` in the other lists says which ones a file is for.
+
+### Fixed
+
+- A Mega-CD game without a BIOS failed to start with no message: `doctor`, `games show` and `run` give
+  `system_files_missing` for `segacd` with the cores that need one (one of `segacd_bios_us|eu|jp`).
 
 ## [0.10.0] - 2026-12-29
 

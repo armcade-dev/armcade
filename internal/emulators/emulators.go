@@ -331,8 +331,10 @@ type SystemFile struct {
 	Required bool   `json:"required"`
 	// Set names the files any of which serves ("saturn_bios": a Saturn BIOS of either region): Required of them
 	// means that one of the set is, not each. "" for a file on its own.
-	Set  string `json:"set,omitempty"`
-	Help string `json:"help"` // what to give it: a file, a folder, a zip
+	Set string `json:"set,omitempty"`
+	// Systems are the only ones it is for, of those asked about; empty when it is for all of them.
+	Systems []systems.ID `json:"systems,omitempty"`
+	Help    string       `json:"help"` // what to give it: a file, a folder, a zip
 }
 
 // SystemFilesUser is an emulator that reads system files from folders of its own: armcade copies the user's dumps
@@ -347,12 +349,13 @@ type SystemFilesUser interface {
 }
 
 // CoreFilesUser is a frontend whose cores read system files from its folders: which a core cannot run without
-// depends on the core (SwanStation needs a PlayStation BIOS, PCSX-ReARMed does not), so none is Required of the
-// frontend itself.
+// depends on the core (SwanStation needs a PlayStation BIOS, PCSX-ReARMed does not) and on the system it runs
+// (Genesis Plus GX needs a Mega-CD BIOS for Mega-CD games alone), so none is Required of the frontend itself.
 type CoreFilesUser interface {
 	SystemFilesUser
-	// CoreSystemFiles returns the files core reads, Required when it runs no game without them.
-	CoreSystemFiles(core string) []SystemFile
+	// CoreSystemFiles returns the files core reads for system, Required when it runs none of its games without them;
+	// with no system (""), those it reads for any, Required when it runs no game at all without them.
+	CoreSystemFiles(core string, system systems.ID) []SystemFile
 }
 
 // SystemFileRunner is a SystemFilesUser that installs its files by running itself (RPCS3 installs the PS3 firmware
@@ -411,13 +414,13 @@ func MissingSystemFiles(b Build, installed map[string]string) *errs.Error {
 }
 
 // MissingCoreFiles returns a system_files_missing problem, with the core in its params, when installed lacks a
-// file b's core requires, else nil.
-func MissingCoreFiles(b Build, core string, installed map[string]string) *errs.Error {
+// file b's core requires for system's games (for any game, with no system), else nil.
+func MissingCoreFiles(b Build, core string, system systems.ID, installed map[string]string) *errs.Error {
 	user, ok := b.Emulator.(CoreFilesUser)
 	if !ok || core == "" {
 		return nil
 	}
-	return systemFilesMissing(b, core, user.CoreSystemFiles(core), installed)
+	return systemFilesMissing(b, core, user.CoreSystemFiles(core, system), installed)
 }
 
 // systemFilesMissing returns the system_files_missing problem of b, or of its core when one is given, for the

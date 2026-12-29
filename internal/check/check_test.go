@@ -292,7 +292,7 @@ func TestCoreProblems(t *testing.T) {
 	core := func() []errs.Code {
 		t.Helper()
 		problems, err := New(emulators.NewInstallations(f.store), func(emulators.Build) emulators.Home { return home }).
-			Core(retroarch, "swanstation")
+			Core(retroarch, "swanstation", systems.PSXID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -325,21 +325,22 @@ func TestPickProblemsNameTheirBuild(t *testing.T) {
 	f := newFixture(t)
 	c := New(emulators.NewInstallations(f.store), f.home)
 	for _, tt := range []struct {
-		build emulators.Build
-		core  string
-		want  []errs.Params // but keys, one_of
+		build  emulators.Build
+		core   string
+		system systems.ID
+		want   []errs.Params // but keys, one_of
 	}{
-		{emulators.Build{ID: "eden-nightly", Name: "Eden nightly", Emulator: emulators.Eden{}}, "", []errs.Params{
+		{emulators.Build{ID: "eden-nightly", Name: "Eden nightly", Emulator: emulators.Eden{}}, "", systems.SwitchID, []errs.Params{
 			{"emulator": "eden-nightly", "build": "eden-nightly"},
 			{"emulator": "eden", "build": "eden-nightly"},
 		}},
-		{emulators.Build{ID: "retroarch-system", Name: "RetroArch", Emulator: emulators.RetroArch{}}, "swanstation", []errs.Params{
+		{emulators.Build{ID: "retroarch-system", Name: "RetroArch", Emulator: emulators.RetroArch{}}, "swanstation", systems.PSXID, []errs.Params{
 			{"emulator": "retroarch-system", "build": "retroarch-system"},
 			{"emulator": "retroarch", "build": "retroarch-system", "core": "swanstation"},
 			{"emulator": "retroarch", "build": "retroarch-system", "core": "swanstation"},
 		}},
 	} {
-		problems, err := c.Pick(tt.build, tt.core)
+		problems, err := c.Pick(tt.build, tt.core, tt.system)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -350,6 +351,26 @@ func TestPickProblemsNameTheirBuild(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: got %v (%v), want %v", tt.build.ID, got, codesOf(problems), tt.want)
+		}
+	}
+}
+
+// A core running several systems needs a file for the one at hand alone.
+func TestProblemsAreOfTheSystemAtHand(t *testing.T) {
+	f := newFixture(t)
+	c := New(emulators.NewInstallations(f.store), f.home)
+	retroarch := emulators.Build{ID: "retroarch", Name: "RetroArch", Emulator: emulators.RetroArch{}}
+	for system, want := range map[systems.ID][]errs.Code{
+		systems.MegaDriveID: {errs.CodeEmulatorMissing, errs.CodeCoreMissing},
+		systems.SegaCDID:    {errs.CodeEmulatorMissing, errs.CodeCoreMissing, errs.CodeSystemFilesMissing},
+	} {
+		pick, err := c.Pick(retroarch, "genesis_plus_gx", system)
+		if err != nil || !slices.Equal(codesOf(pick), want) {
+			t.Errorf("%s: got %v, %v; want %v", system, codesOf(pick), err, want)
+		}
+		game, err := c.Game(t.Context(), retroarch, "genesis_plus_gx", systems.File{Path: "/roms/Sonic", System: system})
+		if err != nil || !slices.Equal(codesOf(game), want) {
+			t.Errorf("a %s game: got %v, %v; want %v", system, codesOf(game), err, want)
 		}
 	}
 }

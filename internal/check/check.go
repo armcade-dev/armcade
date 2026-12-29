@@ -58,9 +58,9 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 	return problems, nil
 }
 
-// Core returns what stops b's core from running games: core_missing when it is not installed, and the system files
-// it needs; empty when it is ready, or for no core ("").
-func (c *Checker) Core(b emulators.Build, core string) ([]*errs.Error, error) {
+// Core returns what stops b's core from running system's games: core_missing when it is not installed, and the system
+// files it needs for them; empty when it is ready, or for no core ("").
+func (c *Checker) Core(b emulators.Build, core string, system systems.ID) ([]*errs.Error, error) {
 	f, ok := b.Emulator.(emulators.Frontend)
 	if core == "" || !ok {
 		return nil, nil
@@ -75,19 +75,19 @@ func (c *Checker) Core(b emulators.Build, core string) ([]*errs.Error, error) {
 	if err != nil {
 		return nil, err
 	}
-	if missing := emulators.MissingCoreFiles(b, core, installed); missing != nil {
+	if missing := emulators.MissingCoreFiles(b, core, system, installed); missing != nil {
 		problems = append(problems, missing)
 	}
 	return problems, nil
 }
 
-// Pick returns what stops b, and its core when it loads one, from running games: a new list, never nil.
-func (c *Checker) Pick(b emulators.Build, core string) ([]*errs.Error, error) {
+// Pick returns what stops b, and its core when it loads one, from running system's games: a new list, never nil.
+func (c *Checker) Pick(b emulators.Build, core string, system systems.ID) ([]*errs.Error, error) {
 	emulator, err := c.Emulator(b)
 	if err != nil {
 		return nil, err
 	}
-	cores, err := c.Core(b, core)
+	cores, err := c.Core(b, core, system)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (c *Checker) SystemFiles(b emulators.Build) (map[string]string, error) {
 // format b does not read, b's problems (Emulator), the core's (Core), the dump's own and what b's adapter needs of
 // the game (emulators.GameChecker). A new list, never nil. It is the one question a run and a game's page ask.
 func (c *Checker) Game(ctx context.Context, b emulators.Build, core string, game systems.File) ([]*errs.Error, error) {
-	pick, err := c.Pick(b, core)
+	pick, err := c.Pick(b, core, game.System)
 	if err != nil {
 		return nil, err
 	}

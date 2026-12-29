@@ -750,6 +750,27 @@
               "emulator": "retroarch"
             },
             "message": "RetroArch's core genesis_plus_gx is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "build": "retroarch",
+              "core": "genesis_plus_gx",
+              "emulator": "retroarch",
+              "keys": [
+                "segacd_bios_us",
+                "segacd_bios_eu",
+                "segacd_bios_jp"
+              ],
+              "one_of": [
+                [
+                  "segacd_bios_us",
+                  "segacd_bios_eu",
+                  "segacd_bios_jp"
+                ]
+              ]
+            },
+            "message": "RetroArch's core genesis_plus_gx needs system files: one of segacd_bios_us, segacd_bios_eu, segacd_bios_jp"
           }
         ]
       },
