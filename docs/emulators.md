@@ -777,7 +777,8 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   (without one, `core_missing`). `<game>` is the file `run` hands RetroArch, without extension: a set's `.m3u`, or its
   first disc for a core that loads no playlist. A file holding anything else (a preset saved from the menu with its
   own parameters) reads as `stored`, and setting or unsetting replaces or removes it. The presets RetroArch's menu saves
-  for a content folder (which wins over the core's) are not read; nor are a folder's overrides and options.
+  for a content folder (which wins over the core's) are not read; nor are a folder's overrides and options:
+  a game with a file of its own shows what it took from its folder's as its own, and unsetting one goes back to that.
   Two games of one core whose files share a name (`Sonic.md`, `Sonic.gg`) share every file of theirs: RetroArch tells
   them by it. A preset no longer under `shaders/` keeps its value, though `config options` does not list it.
   The values are the `.slangp` files under `shaders/`. The recommended (`retroarch_shader.go`, in the adapter as the

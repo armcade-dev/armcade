@@ -37,7 +37,7 @@ armcade
 │                                                 it runs on (another is a usage error). A setting is found by
 │                                                 emulator, system and core. A value set while the emulator runs may
 │                                                 be lost: most rewrite their config when they exit
-├── config options <key> --emulator <e> [--core <c>] [--game <path>]
+├── config options <key> --emulator <e> [--core <c> [--system <s>]] [--game <path>]
 │                                             v1  the values of a setting of kind preset (see below)
 │
 ├── games

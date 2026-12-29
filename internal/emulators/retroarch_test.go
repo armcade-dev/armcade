@@ -537,6 +537,12 @@ func TestRetroArchKeepsAGamesOwnOptionsWhenItsCoreChanges(t *testing.T) {
 		apply(core, config.RenderScale, scale)
 		check("the core at "+scale, game, map[string]string{config.RenderScale: "4"})
 	}
+	menuGame := Place{Scope: config.ScopeGame, Core: "swanstation", Path: "/roms/psx/Wipeout.chd"}
+	writeFile(t, filepath.Join(dir, "Wipeout.opt"), "swanstation_GPU_ResolutionScale = \"4\"\n")
+	for _, scale := range []string{"4", "2"} {
+		apply(core, config.RenderScale, scale)
+		check("set in the menu, the core at "+scale, menuGame, map[string]string{config.RenderScale: "4"})
+	}
 	apply(follower, config.GeometryCorrection, "off") // as its core
 	check("set to what the core has", follower, map[string]string{config.GeometryCorrection: "off"})
 	menu := filepath.Join(dir, "Ridge Racer.opt")
@@ -569,6 +575,30 @@ func TestRetroArchStartsAGamesOptionsFromItsFolders(t *testing.T) {
 		if strings.Contains(string(data), "PatchFastBoot = \"true\"") != there {
 			t.Errorf("set to %q:\n%s", value, data)
 		}
+	}
+}
+
+// The folder's file may be the one of a game named as its folder: what is that game's own is not the next one's.
+func TestRetroArchAGameDoesNotTakeWhatIsAnothersOwn(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	named := Place{Scope: config.ScopeGame, Core: "swanstation", Path: "/roms/FF7/FF7.m3u"}
+	other := Place{Scope: config.ScopeGame, Core: "swanstation", Path: "/roms/FF7/Bonus.chd"}
+	file := filepath.Join(home.Config, "retroarch", "config", "SwanStation", "Bonus.opt")
+	for _, step := range []struct {
+		at         Place
+		key, value string
+	}{{named, config.RenderScale, "4"}, {other, config.Widescreen, "on"}, {other, config.Widescreen, ""}} {
+		if err := (RetroArch{}).ApplySettings(home, step.at, map[string]string{step.key: step.value}); err != nil {
+			t.Fatal(err)
+		}
+		if step.at == other && step.value != "" {
+			if got := readFile(t, file); !strings.Contains(got, `armcade_own = "widescreen"`) {
+				t.Errorf("the other game's file:\n%s", got)
+			}
+		}
+	}
+	if exists(file) {
+		t.Errorf("a copy with nothing of its own stays:\n%s", readFile(t, file))
 	}
 }
 

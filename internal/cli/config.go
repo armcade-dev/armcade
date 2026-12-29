@@ -182,8 +182,8 @@ func newConfigOptionsCmd(env *Env) *cobra.Command {
 		Use:   "options <key>",
 		Short: "List the presets an emulator has installed for a setting of kind preset (a shader), its values",
 		Long: "List the presets an emulator has installed for a setting of kind preset (a shader), its values.\n" +
-			"Those recommended come first: with --game or --system its system's, with --core those of the\n" +
-			"systems it runs.",
+			"Those recommended come first: with --game its system's, with --core those of the systems it\n" +
+			"runs, or of the one --system names.",
 		Args: cobra.ExactArgs(1),
 	}
 	target := targetFlag(cmd, env)
