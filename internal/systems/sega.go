@@ -94,6 +94,16 @@ func segaSerial(code string) string {
 	return code
 }
 
+// segaDiscProduct returns the product number a Saturn's or a Dreamcast's disc gives in field, without its padding
+// ("MK-51058", "T-12705H"), or "" when the field holds none.
+func segaDiscProduct(field string) string {
+	product := strings.TrimSpace(field)
+	if !segaSerialForm.MatchString(product) {
+		return ""
+	}
+	return product
+}
+
 // Master System header layout: 16 bytes at the end of the ROM's first 32, 16 or 8 KiB, which many dumps lack.
 const (
 	smsMagic     = "TMR SEGA"

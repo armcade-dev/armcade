@@ -1,13 +1,6 @@
 package systems
 
-import (
-	"errors"
-	"io"
-	"path/filepath"
-	"strings"
-
-	"github.com/armcade-dev/armcade/internal/cue"
-)
+import "io"
 
 // SegaCDID is the Sega CD (Mega-CD), by ES-DE's folder name.
 const SegaCDID ID = "segacd"
@@ -25,19 +18,13 @@ func (SegaCD) Match(r io.ReaderAt, _ int64, path string) (File, bool, error) {
 
 // matchSegaCD is Match of the disc r, the image at path.
 func matchSegaCD(r io.ReaderAt, path string) (File, bool, error) {
-	f := File{Path: path, System: SegaCDID, Kind: KindGame}
-	if strings.EqualFold(filepath.Ext(path), ".cue") {
-		tracks, err := cue.Files(path)
-		if err != nil {
-			return File{}, false, err
-		}
-		f.Parts = tracks
-	}
-	magic := make([]byte, len(segaCDMagic))
-	if _, err := r.ReadAt(magic, 0); errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return File{}, false, nil // shorter than the magic
-	} else if err != nil {
+	parts, err := sheetTracks(path)
+	if err != nil {
 		return File{}, false, err
 	}
-	return f, string(magic) == segaCDMagic, nil
+	magic, ok, err := discStart(r, len(segaCDMagic))
+	if err != nil || !ok || string(magic) != segaCDMagic {
+		return File{}, false, err
+	}
+	return File{Path: path, System: SegaCDID, Kind: KindGame, Parts: parts}, true, nil
 }
