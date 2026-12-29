@@ -238,21 +238,25 @@ joins both:
 
 ```go
 type Setting struct { // config.Setting
-	Spec                       // Key, Kind (dir, enum), Scopes, Options, Default, Help
+	Spec                       // Key, Kind (dir, enum, preset), Scopes, Options, Default, Help
 	Systems []systems.ID       // empty: all of the emulator's systems
+	Cores   []string           // a frontend's cores it is set with; empty: the frontend's own
+	AnyCore bool               // every core has it, known to armcade or not
 	Native  string             // for people: "qt-config.ini [System] language_index"
 }
 ```
 
 `config specs --emulator <e>` lists them; a value is validated against the emulator's own values, exactly. A key
 the emulator takes at another layer is `setting_scope`; a vocabulary key it lacks, `setting_unsupported`; a key no
-one has, `not_found`.
+one has, `not_found`. A `preset`'s values are files the emulator has installed, not armcade's to know: the adapter lists
+them (`PresetLister`), for `config set` to check and [`config options`](cli.md#config-options) to print.
 
 | Setting | Layers |
 |---|---|
 | `updates.dir`, `controller`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
 | `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler`; Banana Native's `fps_limit` | Emulator, game |
 | `widescreen` | Emulator, game (Dolphin: a GameCube game only) |
+| `video_shader` (RetroArch) | Core, game: the layers RetroArch loads presets by, so systems sharing a core share its shader |
 
 A build's first install (`emulators install`, or `run` installing a missing one) sets `controller steam`: games
 Steam launches see only its virtual pad, so they are playable before any settings screen. Later installs and updates
@@ -294,8 +298,9 @@ Rules:
   (ARMSX2 and PCSX2 `gamesettings/<serial>_<ELF CRC>.ini`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini`
   and Azahar `custom/<program ID>.ini` with `key\use_global=false`, Xenia Edge `config/<title ID>.config.toml`): the
   emulator's config stays as it is and starting the emulator by hand respects them. A game armcade cannot identify has
-  none (`game_unidentified`). A setting the emulator cannot store per game is passed as a launch argument when the
-  emulator allows it (Dolphin `-C`); otherwise it is not offered per game.
+  none (`game_unidentified`), but on RetroArch, which names them after the game's file. A setting the emulator
+  cannot store per game is passed as a launch argument when the emulator allows it (Dolphin `-C`); otherwise it is not
+  offered per game.
 - A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
   `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
   file stays, as Eden writes it too).
@@ -729,11 +734,34 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   cheats), with the keys and values of each core's source; the
   rest are set in the game, in RetroArch's menu (Start+Select → Quick Menu → Options). RetroArch rewrites the file
   when the core unloads, so one set while a game runs is lost. The
-  core is not a `config` setting: game settings go by the game's identity, which SNES or NES games lack, and a core
-  is chosen for any game. Its builds are the
+  core is not a `config` setting but a choice, kept by the game's path as an emulator's is. Its builds are the
   catalog's like any other's (`retroarch`, `retroarch-system`); what it downloads from the libretro buildbot is the
   adapter's (`Frontend`), kept in `~/.local/share/retroarch/` and shared by all of them, so a build added or removed
   downloads nothing again. `emulators remove` leaves it, as saves.
+- Shader (`video_shader`, any core's or a game's): the preset RetroArch loads by itself from `config/`, where its menu
+  saves them too, so armcade keeps no state. It loads the first file it finds and stops, whatever it holds: a game's
+  hides its core's, and `off` is a file.
+
+  | | Core | Game |
+  |---|---|---|
+  | File | `config/<Core>/<Core>.slangp` | `config/<Core>/<game>.slangp` |
+  | A preset | `#reference "<its absolute path>"` | the same |
+  | `off` | one pass of `shaders/stock.slang` | the same |
+  | Unset | no file: no shader | no file: its core's |
+
+  `<Core>` is the name the core gives itself: `retroarch_options.go`'s or its `library` in `retroarch_cores.json`
+  (ten cores whose `.info` says another), else the `corename` of its `.info` in `info/`
+  (without one, `core_missing`). `<game>` is the file `run` hands RetroArch, without extension: a set's `.m3u`, or its
+  first disc for a core that loads no playlist. A file holding anything else (a preset saved from the menu with its
+  own parameters) reads as `stored`, and setting or unsetting replaces or removes it. The presets RetroArch's menu saves
+  for a content folder (which wins over the core's) or for every core are not read.
+  The values are the `.slangp` files under `shaders/`. The recommended (`retroarch_shader.go`, in the adapter as the
+  cores are) are those guides to RetroArch name today, best first; on an Odin 3 at 1080p each CRT one runs a SNES game
+  at 549 fps or more, but `crt-royale`, the last of them, adds some 3.5 s to every start. They go by the screen a system's games were drawn for: a television's (NES, SNES, Mega Drive and the other
+  home consoles of pixel art) takes CRT presets, a handheld's (Game Boy to WonderSwan, Game Gear, Lynx) LCD ones, and
+  both a sharp scaler. A system of 3D games (N64, PlayStation, Dreamcast, Xbox) has none: a CRT's mask undoes what
+  `render_scale` gives. A game takes its system's, a core those of every system it runs. A shader's parameters are set
+  in RetroArch's menu (Start+Select → Quick Menu → Shaders).
 - Disc sets: the core is given the `.m3u`, and the disc is changed in RetroArch's menu (Start+Select → Quick Menu →
   Disc Control). RetroArch names a save after the file it is given (`saves/<core>/<name>.srm`), so a game played
   from disc 1 and then as its set would start with an empty memory card: before a run (`SaveCarrier`), when the
@@ -808,6 +836,7 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
     `menu_show_core_updater` and `pause_nonactive` (Steam's overlay takes the focus) are `false`.
   - `video_fullscreen` and `config_save_on_exit` are `true`; `input_menu_toggle_gamepad_combo = "4"`: Start+Select
     opens RetroArch's menu.
+  - `video_shader_enable` and `auto_shaders_enable` are `true`: without them no preset in `config/` is loaded.
 - System files (`CoreFilesUser`): the cores read them from `system/`, which they all share, so `emulators files add
   retroarch <key> <file>` installs one for every core. Which a core cannot run without depends on the core, so
   none is required of RetroArch itself: a core's missing ones are `system_files_missing` with `core` in its params.

@@ -32,11 +32,26 @@ type Configurable interface {
 	ApplySettings(home Home, at Place, values map[string]string) error
 }
 
+// PresetLister is an emulator with a setting of kind preset (config.KindPreset): it lists the presets it has
+// installed, which are that setting's values besides config.PresetOff.
+type PresetLister interface {
+	// Presets returns the presets installed for key, those recommended at the place (its system or its core's)
+	// first, the best first, then the rest by value; none before the emulator has any.
+	Presets(home Home, at Place, key string) ([]Preset, error)
+}
+
+// Preset is a value of a setting of kind preset: a file's path under the emulator's preset folder.
+type Preset struct {
+	Value       string `json:"value"`
+	Recommended bool   `json:"recommended,omitempty"` // one armcade knows to suit the place and run well
+}
+
 // Place is the config a setting is read from or written to: the emulator's for one of its systems, a game's (its
-// identity) when Game is set, or a frontend's core's when Core is.
+// identity) when Game is set, or a frontend's core's when Core is. A game a frontend runs has its core too, and may
+// have no identity: the frontend keeps its config by Path.
 type Place struct {
 	Game   string
-	Path   string // the game's file, when the caller has it (config.Target.Path)
+	Path   string // the game's file, the one its emulator is handed, when the caller has it (config.Target.Path)
 	System systems.ID
 	Core   string
 }

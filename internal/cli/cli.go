@@ -133,15 +133,17 @@ func (e *Env) choices(builds emulators.Builds) (choices.Store, error) {
 
 // target returns the build whose config and system files emulator names (docs/cli.md): a build's ID names that
 // build; an adapter's name, always the adapter, names its active build, or with none installed the adapter alone
-// (no ID), in armcade's Home. With game, the build that runs it, which emulator must name or be the adapter of.
-func (e *Env) target(ctx context.Context, emulator string, game systems.File) (emulators.Build, error) {
+// (no ID), in armcade's Home. With game, the build that runs it, which emulator must name or be the adapter of,
+// and the core it runs on, of a frontend's build.
+func (e *Env) target(ctx context.Context, emulator string, game systems.File) (emulators.Build, string, error) {
+	none := emulators.Build{}
 	builds, err := e.builds(ctx)
 	if err != nil {
-		return emulators.Build{}, err
+		return none, "", err
 	}
 	chosen, err := e.choices(builds)
 	if err != nil {
-		return emulators.Build{}, err
+		return none, "", err
 	}
 	var named emulators.Build
 	if a, ok := emulators.Find(emulator); ok {
@@ -149,21 +151,21 @@ func (e *Env) target(ctx context.Context, emulator string, game systems.File) (e
 			named = emulators.Build{Emulator: a}
 		}
 	} else if named, ok = builds.Find(emulator); !ok {
-		return emulators.Build{}, errs.NotFoundOf("emulator", emulator)
+		return none, "", errs.NotFoundOf("emulator", emulator)
 	}
 	if game.Path == "" {
-		return named, nil
+		return named, "", nil
 	}
 	pick, ok, err := chosen.Pick(game)
 	switch {
 	case err != nil:
-		return emulators.Build{}, err
+		return none, "", err
 	case !ok || !runsSystem(named.Emulator, game.System): // nothing runs it, or not this one: the caller says so
-		return named, nil
+		return named, "", nil
 	case pick.Build.ID == emulator || pick.Build.Emulator.ID() == emulator:
-		return pick.Build, nil
+		return pick.Build, pick.Core, nil
 	}
-	return emulators.Build{}, errs.UsageOf(fmt.Sprintf("--emulator %s, but %s runs the game", emulator, pick.Build.ID))
+	return none, "", errs.UsageOf(fmt.Sprintf("--emulator %s, but %s runs the game", emulator, pick.Build.ID))
 }
 
 // checker returns a checker of what stops emulators and games from running, for one command.

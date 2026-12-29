@@ -70,6 +70,10 @@ func TestJSONContract(t *testing.T) {
 	write(t, keys, "header_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")
 	// Set in Dolphin's own menu to a value armcade has none for (Custom): it reads as native, not as the default.
 	write(t, filepath.Join(dirs.UserConfig, "dolphin-emu", "GFX.ini"), "[Settings]\nAspectRatio = 4\n")
+	// RetroArch's slang presets, as its resources bring them: the values of video_shader.
+	for _, preset := range []string{"crt/zfast-crt.slangp", "handheld/dot.slangp"} {
+		write(t, filepath.Join(dirs.UserData, "retroarch", "shaders", preset), "shaders = \"1\"\n")
+	}
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +101,10 @@ func TestJSONContract(t *testing.T) {
 		{"config-get-stored", []string{"config", "get", "--emulator", "dolphin", "aspect_ratio"}},
 		{"config-specs-stored", []string{"config", "specs", "--emulator", "dolphin"}},
 		{"config-set-core", []string{"config", "set", "--emulator", "retroarch", "--core", "swanstation", "render_scale", "4"}},
+		{"config-set-preset", []string{"config", "set", "--emulator", "retroarch", "--core", "swanstation", "video_shader",
+			"crt/zfast-crt.slangp"}},
 		{"config-specs-core", []string{"config", "specs", "--emulator", "retroarch", "--core", "swanstation"}},
+		{"config-options", []string{"config", "options", "video_shader", "--emulator", "retroarch", "--core", "snes9x"}},
 		{"config-set-game", []string{"config", "set", "--emulator", "eden", "--game", mk8, "render_scale", "2"}},
 		{"config-specs-game", []string{"config", "specs", "--emulator", "eden", "--game", mk8}},
 		{"systems-use", []string{"systems", "use", "switch", "eden-nightly"}}, // a system's own choice, not the catalog default
@@ -126,6 +133,8 @@ func TestJSONContract(t *testing.T) {
 		{"games-copy-n3ds", []string{"games", "copy", sunUpdate, filepath.Join(n3ds, "updates")}},
 		{"run-last-none", []string{"run", "--last"}},
 		{"error-setting-invalid", []string{"config", "set", "--emulator", "eden", "language", "klingon"}},
+		{"error-setting-invalid-preset", []string{"config", "set", "--emulator", "retroarch", "--core", "swanstation",
+			"video_shader", "crt/gone.slangp"}},
 		{"error-system-file-unknown", []string{"emulators", "files", "add", "eden", "bios=" + roms}},
 	}
 	for _, s := range steps {

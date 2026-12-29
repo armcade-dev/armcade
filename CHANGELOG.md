@@ -10,6 +10,12 @@ All notable changes to this project are documented in this file. The format is b
 
 - Cartridge and DS games in a `.7z` (LZMA, LZMA2 or uncompressed) holding one file, as in a `.zip`: listed, played and
   hashed for RetroAchievements.
+- RetroArch: `video_shader`, the shader preset a core's games are drawn with (`--core`, any core) or one game's
+  (`--game`, also a game without identity): `off` or an installed preset (`crt/zfast-crt.slangp`), a setting of the new
+  kind `preset`.
+- `config options <key> --emulator <e>`: the values of a `preset` setting, those installed, the recommended for the
+  game's system (`--game`) or the core's (`--core`) first.
+- `config --game` of a game RetroArch runs is on the core it runs on.
 
 ### Fixed
 

@@ -1,0 +1,12 @@
+{
+  "ok": false,
+  "error": {
+    "code": "setting_invalid",
+    "params": {
+      "key": "video_shader",
+      "kind": "preset",
+      "value": "crt/gone.slangp"
+    },
+    "message": "invalid value \"crt/gone.slangp\" for video_shader (want off, or one that config options lists)"
+  }
+}

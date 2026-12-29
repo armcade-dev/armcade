@@ -53,6 +53,7 @@ func TestRetroArchPrepareSeedsBaseAndPinsArmcadesKeys(t *testing.T) {
 		t.Errorf("base.cfg %q", got)
 	}
 	want := `assets_directory = "/data/retroarch/assets"
+auto_shaders_enable = "true"
 config_save_on_exit = "true"
 global_core_options = "false"
 input_menu_toggle_gamepad_combo = "4"
@@ -68,6 +69,7 @@ savestate_directory = "` + root + `/states"
 system_directory = "` + root + `/system"
 video_fullscreen = "true"
 video_shader_dir = "/data/retroarch/shaders"
+video_shader_enable = "true"
 `
 	if got := readFile(t, retroarchArmcadeCfg(home)); got != want {
 		t.Errorf("armcade.cfg:\n%s\nwant:\n%s", got, want)

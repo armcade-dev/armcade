@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "retroarch",
+    "key": "video_shader",
+    "options": [
+      {
+        "value": "crt/zfast-crt.slangp",
+        "recommended": true
+      },
+      {
+        "value": "handheld/dot.slangp"
+      }
+    ]
+  }
+}
