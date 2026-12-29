@@ -202,6 +202,13 @@
         "core_choice": "default"
       },
       {
+        "system": "saturn",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_saturn",
+        "core_choice": "default"
+      },
+      {
         "system": "dreamcast",
         "emulator": "retroarch",
         "choice": "default",

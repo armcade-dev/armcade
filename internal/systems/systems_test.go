@@ -165,7 +165,7 @@ func TestRecogniseAFolderThroughItsMarker(t *testing.T) {
 
 func TestCandidatesAreTheSystemsTheNameAllows(t *testing.T) {
 	for path, want := range map[string][]ID{
-		"/roms/Patapon (Europe).chd": {PS2ID, PSPID, PSXID, SegaCDID, DreamcastID, XboxID},
+		"/roms/Patapon (Europe).chd": {PS2ID, PSPID, PSXID, SegaCDID, SaturnID, DreamcastID, XboxID},
 		"/roms/Mario Kart.NSP":       {SwitchID},
 		"/roms/notes.txt":            {},
 	} {

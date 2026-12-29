@@ -95,7 +95,7 @@ armcade
 │                                                 answering) and the others go on, a frontend's upstreams sharing
 │                                                 the 5 s of --check; the frontend's, that its cores could not be
 │                                                 read
-│   ├── files list <name> [--core <c>]        v1  system files it reads (key, required, accepts) and where it has them;
+│   ├── files list <name> [--core <c>]        v1  its system files (key, required, set, accepts) and where it has them;
 │                                                 --core: those a frontend's core reads, required when it needs them.
 │                                                 <name>: a build, in its own folders, or an emulator, its active
 │                                                 build's, as config --emulator
@@ -327,9 +327,9 @@ and a listing writes nothing.
   (N ≥ 2, and what `of N` says), each a regular file (not a link) and a game of that system, a GameCube disc saying the
   same number and game in its header (a PlayStation's discs have a serial each: the set's identity is its first disc's).
 - No set, each disc its own game, as before: a system whose emulators do not take a playlist (GameCube, PlayStation,
-  Dreamcast and Sega CD do); a folder that cannot be written and has no `.m3u`; another file named as the set would be,
-  whatever its extension (`Game (USA).iso` next to `Game (USA) (Disc 1).iso`: they would share saves); a disc name
-  starting with `#` or holding `|`.
+  Dreamcast, Sega CD and Saturn do); a folder that cannot be written and has no `.m3u`; another file named as the set
+  would be, whatever its extension (`Game (USA).iso` next to `Game (USA) (Disc 1).iso`: they would share saves); a
+  disc name starting with `#` or holding `|`.
 - A `.m3u` the user wrote (any without armcade's first line, `# armcade: …`) is the set as written, under its own name,
   and is never changed: its lines are file names in its folder (no paths), games of one such system (GameCube discs: of
   one game); `#` lines and blank ones are skipped. The discs it names join no other set. One that is not that is
@@ -378,7 +378,7 @@ A `size` is left out, and the total with it, when the files could not be counted
 | Case | Result |
 |---|---|
 | BIN/CUE | The `.cue`, with its `.bin` files in `files`; they are not listed on their own |
-| Multi-disc | Each disc is its own game; with `--group-discs`, where the emulator changes discs (GameCube, PlayStation, Dreamcast, Sega CD), the game is one item, its `.m3u`: see [disc sets](#disc-sets) |
+| Multi-disc | Each disc is its own game; with `--group-discs`, where the emulator changes discs (GameCube, PlayStation, Dreamcast, Sega CD, Saturn), the game is one item, its `.m3u`: see [disc sets](#disc-sets) |
 | Switch update / DLC | Items of their own, with `base` (title ID suffix `000` = base), whether their game is there or not; an XCI needs keys for its ID; under the game's `extras` in `games show` |
 | PSP DLC | A folder game of kind `dlc`, as on the memory stick: `<ID>/PARAM.PBP` (its marker), `base` the `DISC_ID` in it (`psp:ULUS10418`), else the ID its name starts with; `title` its own, no `identity`. Copied, moved and removed whole; under the game's `extras` in `games show` |
 | 3DS update / DLC | Its CIA, or the folder of the title installed as Azahar does (`content/00000000.tmd` its marker, and its `.app` contents), by its TMD: `identity` its title ID (`n3ds:0004000E00164800`), `base` its game's (`n3ds:0004000000164800`), `version` the TMD's (2112 = v2.4.0: 6 bits major, 6 minor, 4 micro). A game's CIA, and an update's or DLC's `.cxi`/`.app` alone, are not listed: Azahar runs neither. Encrypted, `game_encrypted`. Under the game's `extras` in `games show` |
@@ -639,7 +639,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |
-| `system_files_missing` | `emulator`, `keys`; `core` when the core needs them | BIOS / keys / firmware required and absent |
+| `system_files_missing` | `emulator`, `keys`; `core` when the core needs them; `one_of`, the sets among them, each a list of keys of which one is enough | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec, or a preset not installed (`options` only for an enum: a preset's are in `config options`) |
 | `setting_unsupported` | `key`, `emulator`; `core` with `--core` | The emulator, or its core, has no such setting; from `config options`, or it is not a preset |

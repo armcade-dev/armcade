@@ -3,6 +3,7 @@ package emulators
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -29,6 +30,17 @@ func TestRetroArchsCoresShareItsSystemFolder(t *testing.T) {
 	if err := ra.InstallSystemFile(home, "psx_bios", file("scph5501.bin", psxBIOSSize)); err != nil {
 		t.Fatal(err)
 	}
+	err = ra.InstallSystemFile(home, "saturn_bios_jp", file("sega_101.bin", 1000))
+	if errs.CodeOf(err) != errs.CodeInvalidFile {
+		t.Errorf("a Saturn BIOS of another size: %v", err)
+	}
+	err = ra.InstallSystemFile(home, "psx_bios", file("sega_101.bin", psxBIOSSize))
+	if errs.CodeOf(err) != errs.CodeInvalidFile {
+		t.Errorf("a file named as a Saturn BIOS, given as a PlayStation's: %v", err)
+	}
+	if err := ra.InstallSystemFile(home, "saturn_bios_us_eu", file("Saturn BIOS (USA).bin", saturnBIOSSize)); err != nil {
+		t.Fatal(err)
+	}
 	if err := ra.InstallSystemFile(home, "dc_bios", file("dc_boot.bin", 2<<20)); err != nil {
 		t.Fatal(err)
 	}
@@ -37,9 +49,10 @@ func TestRetroArchsCoresShareItsSystemFolder(t *testing.T) {
 	}
 	got, err := ra.InstalledSystemFiles(home)
 	want := map[string]string{
-		"psx_bios":       filepath.Join(system, "scph5501.bin"), // its own name: PCSX-ReARMed looks for it
-		"dc_bios":        filepath.Join(system, "dc", "dc_boot.bin"),
-		"segacd_bios_eu": filepath.Join(system, "bios_CD_E.bin"),
+		"psx_bios":          filepath.Join(system, "scph5501.bin"), // its own name: PCSX-ReARMed looks for it
+		"dc_bios":           filepath.Join(system, "dc", "dc_boot.bin"),
+		"segacd_bios_eu":    filepath.Join(system, "bios_CD_E.bin"),
+		"saturn_bios_us_eu": filepath.Join(system, "mpr-17933.bin"),
 	}
 	if err != nil || len(got) != len(want) {
 		t.Fatalf("installed %v, %v", got, err)
@@ -69,6 +82,8 @@ func TestACoreReadsTheFilesOfItsSystems(t *testing.T) {
 		"pcsx_rearmed":    {{"psx_bios"}, nil}, // HLE BIOS
 		"genesis_plus_gx": {{"segacd_bios_us", "segacd_bios_eu", "segacd_bios_jp"}, nil},
 		"flycast":         {{"dc_bios"}, nil},
+		"mednafen_saturn": {{"saturn_bios_jp", "saturn_bios_us_eu"}, {"saturn_bios_jp", "saturn_bios_us_eu"}},
+		"yabasanshiro":    {{"saturn_bios_jp", "saturn_bios_us_eu"}, {"saturn_bios_jp", "saturn_bios_us_eu"}},
 		"snes9x":          {nil, nil},
 		"2048":            {nil, nil}, // recommended for nothing
 	} {
@@ -101,6 +116,22 @@ func TestRetroArchsCoresRequireTheirOwnFiles(t *testing.T) {
 		if missing := MissingCoreFiles(RetroArch{}, core, installed); missing != nil {
 			t.Errorf("%q: %v", core, missing)
 		}
+	}
+	saturn := []string{"saturn_bios_jp", "saturn_bios_us_eu"}
+	for _, core := range []string{"mednafen_saturn", "yabasanshiro"} {
+		missing := MissingCoreFiles(RetroArch{}, core, map[string]string{"psx_bios": "/x"})
+		if missing == nil || !slices.Equal(missing.Params["keys"].([]string), saturn) ||
+			!reflect.DeepEqual(missing.Params["one_of"], [][]string{saturn}) {
+			t.Errorf("%s without a BIOS: %+v", core, missing)
+		}
+		for _, key := range saturn { // either serves
+			if missing := MissingCoreFiles(RetroArch{}, core, map[string]string{key: "/x"}); missing != nil {
+				t.Errorf("%s with %s alone: %v", core, key, missing)
+			}
+		}
+	}
+	if missing := MissingCoreFiles(RetroArch{}, "swanstation", nil); missing.Params["one_of"] != nil {
+		t.Errorf("a file required on its own is one of none: %+v", missing)
 	}
 	if MissingCoreFiles(DuckStation{}, "swanstation", nil) != nil {
 		t.Error("DuckStation loads no core")

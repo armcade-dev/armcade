@@ -24,7 +24,9 @@ func newEmulatorsFilesCmd(env *Env) *cobra.Command {
 // systemFile is one system file an emulator reads, and where it has it when installed.
 type systemFile struct {
 	emulators.SystemFile
-	Path string `json:"path,omitempty"` // where the emulator reads it; "" when missing
+	Path string `json:"path,omitempty"` // where the emulator reads it; "" when it is not there
+	// Missing says it is to be added: required and not there, nor another file of its set.
+	Missing bool `json:"missing"`
 }
 
 type filesOutput struct {
@@ -36,13 +38,20 @@ type filesOutput struct {
 func (o filesOutput) String() string {
 	rows := make([][]string, len(o.Files))
 	for i, f := range o.Files {
-		required := "no"
-		if f.Required {
-			required = "yes"
-		}
-		rows[i] = []string{f.Key, required, f.Path, f.Help}
+		rows[i] = []string{f.Key, requiredText(f.SystemFile), f.Path, f.Help}
 	}
 	return table([]string{"KEY", "REQUIRED", "INSTALLED", "ACCEPTS"}, rows)
+}
+
+// requiredText says in a word whether f is required: on its own, or as one of a set any file of which serves.
+func requiredText(f emulators.SystemFile) string {
+	switch {
+	case !f.Required:
+		return "no"
+	case f.Set != "":
+		return "one of " + f.Set
+	}
+	return "yes"
 }
 
 // files reports the system files b reads and which it has, in its own folders; with a core, a frontend's, those it
@@ -64,8 +73,10 @@ func files(env *Env, b emulators.Build, core string) (filesOutput, error) {
 			return filesOutput{}, err
 		}
 	}
+	missing := emulators.MissingKeys(list, installed)
 	for _, f := range list {
-		out.Files = append(out.Files, systemFile{SystemFile: f, Path: installed[f.Key]})
+		out.Files = append(out.Files, systemFile{SystemFile: f, Path: installed[f.Key],
+			Missing: slices.Contains(missing, f.Key)})
 	}
 	return out, nil
 }

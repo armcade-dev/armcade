@@ -700,6 +700,48 @@
         ]
       },
       {
+        "system": "saturn",
+        "emulator": "retroarch",
+        "choice": "default",
+        "core": "mednafen_saturn",
+        "core_choice": "default",
+        "problems": [
+          {
+            "code": "emulator_missing",
+            "params": {
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch is not installed"
+          },
+          {
+            "code": "core_missing",
+            "params": {
+              "core": "mednafen_saturn",
+              "emulator": "retroarch"
+            },
+            "message": "RetroArch's core mednafen_saturn is not installed"
+          },
+          {
+            "code": "system_files_missing",
+            "params": {
+              "core": "mednafen_saturn",
+              "emulator": "retroarch",
+              "keys": [
+                "saturn_bios_jp",
+                "saturn_bios_us_eu"
+              ],
+              "one_of": [
+                [
+                  "saturn_bios_jp",
+                  "saturn_bios_us_eu"
+                ]
+              ]
+            },
+            "message": "RetroArch's core mednafen_saturn needs system files: one of saturn_bios_jp, saturn_bios_us_eu"
+          }
+        ]
+      },
+      {
         "system": "dreamcast",
         "emulator": "retroarch",
         "choice": "default",

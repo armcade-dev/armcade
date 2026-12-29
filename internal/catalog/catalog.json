@@ -324,6 +324,7 @@
     "sg-1000": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "segacd": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "sega32x": {"aarch64": "retroarch", "x86_64": "retroarch"},
+    "saturn": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "dreamcast": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "xbox": {"aarch64": "retroarch", "x86_64": "retroarch"},
     "pcengine": {"aarch64": "retroarch", "x86_64": "retroarch"},

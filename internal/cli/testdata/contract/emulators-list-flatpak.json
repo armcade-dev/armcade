@@ -344,6 +344,7 @@
           "sg-1000",
           "segacd",
           "sega32x",
+          "saturn",
           "dreamcast",
           "xbox",
           "psx",
@@ -726,6 +727,20 @@
               "gamegear",
               "sg-1000",
               "segacd"
+            ]
+          },
+          {
+            "id": "mednafen_saturn",
+            "name": "Beetle Saturn",
+            "systems": [
+              "saturn"
+            ]
+          },
+          {
+            "id": "yabasanshiro",
+            "name": "YabaSanshiro",
+            "systems": [
+              "saturn"
             ]
           },
           {
