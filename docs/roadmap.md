@@ -155,6 +155,14 @@ runs them without managing them, as it does system builds.
 - [x] Flatpak builds (`<name>-flatpak`, by app ID) of Dolphin, PPSSPP, melonDS, Azahar, Eden and DuckStation, found
   by their deploy and run with `flatpak run`; install, update and remove are the other tool's (`emulator_unmanaged`).
   Not RetroArch (its cores) nor RPCS3 (its firmware install runs outside `run`).
+- [ ] Commands that act on the build a problem names (its `build`), whoever installed it:
+  - `emulators install <build> --core` for a build armcade does not manage (a system or Flatpak RetroArch): refused
+    today, and through the program's name it downloads armcade's own AppImage, which becomes the active build; only
+    `run` installs such a core.
+  - `emulators files add <id>` where the id is also the program's name (`eden`): with that build not installed it
+    falls to the program's active one, so it reports ok and writes to another build's folder.
+  - `emulators files add rpcs3-system firmware=…` with the build named: today it runs armcade's own RPCS3, downloading
+    it if absent.
 - [ ] Installing Flatpaks from armcade. Not planned until an emulator needs it.
 - [ ] AppImages in `~/Applications` as external builds, by the names Armada Emulation installs them under
   (`Cemu.AppImage`, `melonDS.AppImage`); version unknown, as for system builds.
