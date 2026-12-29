@@ -1,0 +1,116 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "retroarch",
+    "settings": [
+      {
+        "key": "controller",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "steam"
+        ],
+        "help": "the pad player 1 plays with: steam is the virtual gamepad Steam gives the games it launches",
+        "native": "armcade.cfg input_joypad_driver, input_autodetect_enable, input_player1_*",
+        "value": ""
+      },
+      {
+        "key": "video_shader",
+        "kind": "preset",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "default": "off",
+        "help": "filter the picture is drawn with, as a CRT's scanlines or a handheld's LCD grid",
+        "native": "config/global.slangp, a core's config/{core}/{core}.slangp, a game's config/{core}/{game}.slangp",
+        "value": ""
+      },
+      {
+        "key": "aspect_ratio",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "options": [
+          "auto",
+          "4:3",
+          "16:9",
+          "stretch"
+        ],
+        "default": "auto",
+        "help": "shape of the picture: the game's own (auto), forced 4:3 or 16:9, or stretched to the screen",
+        "native": "retroarch.cfg aspect_ratio_index",
+        "value": ""
+      },
+      {
+        "key": "integer_scale",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "enlarge the picture by whole multiples only, so every pixel is the same size; it may leave a border",
+        "native": "retroarch.cfg video_scale_integer",
+        "value": ""
+      },
+      {
+        "key": "smoothing",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "blur the edges between pixels when the picture is enlarged; a filter (video_shader) may do its own",
+        "native": "retroarch.cfg video_smooth",
+        "value": ""
+      },
+      {
+        "key": "menu_language",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "options": [
+          "ja",
+          "en-US",
+          "en-GB",
+          "fr-FR",
+          "de-DE",
+          "it-IT",
+          "es-ES",
+          "nl-NL",
+          "pt-PT",
+          "pt-BR",
+          "ru-RU",
+          "pl-PL",
+          "ko-KR",
+          "zh-CN",
+          "zh-TW"
+        ],
+        "help": "language of RetroArch's menu, and of the cores and games that follow it",
+        "native": "retroarch.cfg user_language",
+        "value": ""
+      }
+    ]
+  }
+}

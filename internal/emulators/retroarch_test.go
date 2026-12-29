@@ -49,17 +49,21 @@ func TestRetroArchPrepareSeedsBaseAndPinsArmcadesKeys(t *testing.T) {
 	if err := (RetroArch{}).Prepare(home); err != nil {
 		t.Fatal(err)
 	}
-	if got := readFile(t, retroarchBaseCfg(home)); got != "video_driver = \"glcore\"\nmenu_driver = \"ozone\"\n" {
+	if got := readFile(t, retroarchBaseCfg(home)); got != "video_driver = \"glcore\"\nmenu_driver = \"ozone\"\n"+
+		"aspect_ratio_index = \"22\"\nvideo_scale_integer = \"false\"\nvideo_smooth = \"false\"\n" {
 		t.Errorf("base.cfg %q", got)
 	}
 	want := `assets_directory = "/data/retroarch/assets"
+auto_overrides_enable = "true"
 auto_shaders_enable = "true"
 config_save_on_exit = "true"
+game_specific_options = "true"
 global_core_options = "false"
 input_menu_toggle_gamepad_combo = "4"
 libretro_info_path = "/data/retroarch/info"
 menu_show_core_updater = "false"
 menu_show_online_updater = "false"
+notification_show_config_override_load = "false"
 pause_nonactive = "false"
 quit_press_twice = "false"
 rgui_config_directory = "` + root + `/config"
@@ -147,7 +151,7 @@ func TestRetroArchPrepareWritesOnlyWhatChanged(t *testing.T) {
 
 func TestRetroArchPrepareKeepsWhatItDoesNotPin(t *testing.T) {
 	home := retroarchHome(t)
-	base := "video_driver = \"vulkan\"\nmenu_driver = \"xmb\"\npause_nonactive = \"true\"\n"
+	base := "video_driver = \"vulkan\"\nmenu_driver = \"xmb\"\npause_nonactive = \"true\"\nvideo_smooth = \"true\"\n"
 	armcade := "# mine\npause_nonactive = \"true\"\naudio_volume = \"-3.0\"\nvideo_fullscreen=false\n"
 	for path, content := range map[string]string{retroarchBaseCfg(home): base, retroarchArmcadeCfg(home): armcade} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -160,7 +164,8 @@ func TestRetroArchPrepareKeepsWhatItDoesNotPin(t *testing.T) {
 	if err := (RetroArch{}).Prepare(home); err != nil {
 		t.Fatal(err)
 	}
-	if got := readFile(t, retroarchBaseCfg(home)); got != base {
+	if got := readFile(t, retroarchBaseCfg(home)); got != base+
+		"aspect_ratio_index = \"22\"\nvideo_scale_integer = \"false\"\n" {
 		t.Errorf("base.cfg is RetroArch's to write, got %q", got)
 	}
 	got := readFile(t, retroarchArmcadeCfg(home))
@@ -383,7 +388,7 @@ func TestRetroArchWritesHakuXsConsoleSettings(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
 	at := Place{Core: "hakux-lr"}
 	file := filepath.Join(home.Config, "retroarch", "config", "hakuX-lr", "hakuX-lr.opt")
-	set := map[string]string{"language": "es-ES", "region": "europe", "aspect_ratio": "16:9"}
+	set := map[string]string{"language": "es-ES", "region": "europe", "screen_format": "16:9"}
 	if err := (RetroArch{}).ApplySettings(home, at, set); err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +408,7 @@ func TestRetroArchWritesHakuXsConsoleSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := RetroArch{}.ReadSettings(home, at)
-	if want := map[string]string{"aspect_ratio": "auto"}; err != nil || !maps.Equal(got, want) {
+	if want := map[string]string{"screen_format": "auto"}; err != nil || !maps.Equal(got, want) {
 		t.Errorf("defaults read %v, %v; want %v", got, err, want)
 	}
 }
@@ -451,5 +456,167 @@ func TestRetroArchCarriesASaveBetweenASetAndItsFirstDisc(t *testing.T) {
 	}
 	if got := readFile(t, disc("Beetle PSX")); got != "older" {
 		t.Errorf("disc 1's own save was written over: %q", got)
+	}
+}
+
+// RetroArch reads a game's options file instead of its core's, whole: the game's own are those that differ, and a
+// change of the core's reaches the games that followed it.
+func TestRetroArchOptionsOfAGame(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	core := Place{Scope: config.ScopeCore, Core: "swanstation"}
+	game := Place{Scope: config.ScopeGame, Core: "swanstation", Path: "/roms/Tekken 3 (Europe).chd"}
+	dir := filepath.Join(home.Config, "retroarch", "config", "SwanStation")
+	apply := func(at Place, key, value string) {
+		t.Helper()
+		if err := (RetroArch{}).ApplySettings(home, at, map[string]string{key: value}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(what string, at Place, want map[string]string) {
+		t.Helper()
+		if got, err := (RetroArch{}).ReadSettings(home, at); err != nil || !maps.Equal(got, want) {
+			t.Errorf("%s: %v, %v; want %v", what, got, err, want)
+		}
+	}
+	file := filepath.Join(dir, "Tekken 3 (Europe).opt")
+	writeFile(t, filepath.Join(dir, "SwanStation.opt"), "swanstation_BIOS_PatchFastBoot = \"true\"\n")
+	apply(core, config.RenderScale, "2")
+	apply(game, config.Widescreen, "on")
+	check("the game's own alone", game, map[string]string{config.Widescreen: "on"})
+	if data, _ := os.ReadFile(file); !strings.Contains(string(data), "PatchFastBoot = \"true\"") ||
+		!strings.Contains(string(data), "ResolutionScale = \"2\"") {
+		t.Errorf("the core's options are not in the game's file:\n%s", data)
+	}
+
+	// RetroArch completes the file with every option, at its default too, when it exits.
+	data, _ := os.ReadFile(file)
+	writeFile(t, file, string(data)+"swanstation_GPU_PGXPEnable = \"false\"\n")
+	check("after a run", game, map[string]string{config.Widescreen: "on"})
+
+	apply(core, config.RenderScale, "4")
+	check("the core's change reaches the game", game, map[string]string{config.Widescreen: "on"})
+	if data, _ := os.ReadFile(file); !strings.Contains(string(data), "ResolutionScale = \"4\"") {
+		t.Errorf("the game's file kept the old scale:\n%s", data)
+	}
+	apply(game, config.RenderScale, "1")
+	apply(core, config.RenderScale, "8")
+	check("a value of its own stays", game, map[string]string{config.Widescreen: "on", config.RenderScale: "1"})
+
+	apply(core, config.Widescreen, "on")
+	apply(game, config.Widescreen, "off")
+	check("off over the core's on", game, map[string]string{config.Widescreen: "off", config.RenderScale: "1"})
+	apply(game, config.RenderScale, "")
+	apply(game, config.Widescreen, "")
+	check("all unset", game, map[string]string{})
+	check("the core's", core, map[string]string{config.Widescreen: "on", config.RenderScale: "8"})
+}
+
+// What was set for a game stays when its core comes to have the same value, and then another; what the user set in the
+// core's menu for a game stays when the core changes something else.
+func TestRetroArchKeepsAGamesOwnOptionsWhenItsCoreChanges(t *testing.T) {
+	home := Home{Config: filepath.Join(t.TempDir(), "a [b]"), Data: t.TempDir()} // not a pattern
+	core := Place{Scope: config.ScopeCore, Core: "swanstation"}
+	game := Place{Scope: config.ScopeGame, Core: "swanstation", Path: "/roms/psx/Tekken 3.chd"}
+	follower := Place{Scope: config.ScopeGame, Core: "swanstation", Path: "/roms/psx/Ridge Racer.chd"}
+	apply := func(at Place, key, value string) {
+		t.Helper()
+		if err := (RetroArch{}).ApplySettings(home, at, map[string]string{key: value}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(what string, at Place, want map[string]string) {
+		t.Helper()
+		if got, err := (RetroArch{}).ReadSettings(home, at); err != nil || !maps.Equal(got, want) {
+			t.Errorf("%s: %v, %v; want %v", what, got, err, want)
+		}
+	}
+	dir := filepath.Join(home.Config, "retroarch", "config", "SwanStation")
+	apply(core, config.RenderScale, "2")
+	apply(game, config.RenderScale, "4")
+	for _, scale := range []string{"4", "2"} {
+		apply(core, config.RenderScale, scale)
+		check("the core at "+scale, game, map[string]string{config.RenderScale: "4"})
+	}
+	apply(follower, config.GeometryCorrection, "off") // as its core
+	check("set to what the core has", follower, map[string]string{config.GeometryCorrection: "off"})
+	menu := filepath.Join(dir, "Ridge Racer.opt")
+	data, _ := os.ReadFile(menu)
+	writeFile(t, menu, string(data)+"swanstation_Display_AspectRatio = \"4:3\"\n")
+	apply(core, config.Widescreen, "off")
+	apply(core, config.RenderScale, "8")
+	if data, _ := os.ReadFile(menu); !strings.Contains(string(data), "AspectRatio = \"4:3\"") ||
+		!strings.Contains(string(data), "ResolutionScale = \"8\"") {
+		t.Errorf("the follower's file:\n%s", data)
+	}
+	apply(game, config.RenderScale, "")
+	check("unset", game, map[string]string{})
+}
+
+// RetroArch reads a game's options instead of those its menu saved for the game's folder.
+func TestRetroArchStartsAGamesOptionsFromItsFolders(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	dir := filepath.Join(home.Config, "retroarch", "config", "SwanStation")
+	writeFile(t, filepath.Join(dir, "psx.opt"), "swanstation_BIOS_PatchFastBoot = \"true\"\n")
+	game := Place{Scope: config.ScopeGame, Core: "swanstation", Path: "/roms/psx/Tekken 3.chd"}
+	for value, there := range map[string]bool{"4": true, "": false} {
+		if err := (RetroArch{}).ApplySettings(home, game, map[string]string{config.RenderScale: "4"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := (RetroArch{}).ApplySettings(home, game, map[string]string{config.RenderScale: value}); err != nil {
+			t.Fatal(err)
+		}
+		data, _ := os.ReadFile(filepath.Join(dir, "Tekken 3.opt"))
+		if strings.Contains(string(data), "PatchFastBoot = \"true\"") != there {
+			t.Errorf("set to %q:\n%s", value, data)
+		}
+	}
+}
+
+// A game at the core's own automatic value, which armcade has none for, does not read as following its core.
+func TestRetroArchReadsAGameAtAutoOverItsCore(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	core := Place{Scope: config.ScopeCore, Core: "hakux-lr"}
+	game := Place{Scope: config.ScopeGame, Core: "hakux-lr", Path: "/roms/Halo.iso"}
+	if err := (RetroArch{}).ApplySettings(home, core, map[string]string{config.Language: "es-ES"}); err != nil {
+		t.Fatal(err)
+	}
+	file, err := retroarchCoreFile(home, game, retroarchOptionsExt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, file, "hakux_language = \"auto\"\n")
+	got, err := (RetroArch{}).ReadSettings(home, game)
+	if err != nil || got[config.StoredKey(config.Language)] != "auto" {
+		t.Errorf("got %v, %v", got, err)
+	}
+}
+
+// A setting written before the first game does not leave base.cfg without what it starts with.
+func TestRetroArchSeedsBaseBeforeASetting(t *testing.T) {
+	home := retroarchHome(t)
+	at := Place{Scope: config.ScopeEmulator}
+	if err := (RetroArch{}).ApplySettings(home, at, map[string]string{config.AspectRatio: "4:3"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (RetroArch{}).Prepare(home); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, retroarchBaseCfg(home)); !strings.HasPrefix(got, retroarchSeed+"aspect_ratio_index = \"0\"\n") {
+		t.Errorf("base.cfg %q", got)
+	}
+}
+
+// A game whose file goes with its core's options unchanged has nothing of its own: the file goes too.
+func TestRetroArchRemovesAGamesOptionsWhenNoneDiffers(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	game := Place{Scope: config.ScopeGame, Core: "mgba", Path: "/roms/Metroid Fusion.gba"}
+	file := filepath.Join(home.Config, "retroarch", "config", "mGBA", "Metroid Fusion.opt")
+	for _, value := range []string{"on", ""} {
+		if err := (RetroArch{}).ApplySettings(home, game, map[string]string{config.ColorCorrection: value}); err != nil {
+			t.Fatal(err)
+		}
+		if exists(file) != (value != "") {
+			t.Errorf("after %q the file is there: %t", value, exists(file))
+		}
 	}
 }

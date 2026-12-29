@@ -20,17 +20,15 @@ func newConfigCmd(env *Env) *cobra.Command {
 }
 
 // targetFlag adds the required --emulator and the optional --system, --core and --game to cmd and returns a
-// function resolving where the setting is: the config of the build --emulator names (Env.target), and its place in
-// three dimensions: the emulator's adapter; one of its systems, for a setting each holds on its own (without it,
-// all); and for a frontend (RetroArch), one of its cores, which has settings of its own. The game's identity names
-// its own settings, on the game's system, in the config of the build that runs it; a game a frontend runs has them
-// on the core it runs on.
+// function resolving where the setting is: the config of the build --emulator names (Env.target), and its level
+// there: the emulator's own; one of its systems (--system) or, for a frontend (RetroArch), one of its cores
+// (--core); or a game's, over its system's or the core's it runs on.
 func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, emulators.Home, error) {
 	var emulator, system, core, game string
 	cmd.Flags().StringVar(&emulator, "emulator", "", "a build, for its own config, or an emulator, for its active build's")
-	cmd.Flags().StringVar(&system, "system", "", "one of the emulator's systems (default: all of them)")
-	cmd.Flags().StringVar(&core, "core", "", "a core of a frontend (RetroArch): its own settings")
-	cmd.Flags().StringVar(&game, "game", "", "a game file: the game's own settings, over the emulator's")
+	cmd.Flags().StringVar(&system, "system", "", "one of the emulator's systems: its own settings, over the emulator's")
+	cmd.Flags().StringVar(&core, "core", "", "a core of a frontend (RetroArch): its own settings, over the frontend's")
+	cmd.Flags().StringVar(&game, "game", "", "a game file: the game's own settings, over its system's or core's")
 	_ = cmd.MarkFlagRequired("emulator") // the flag exists: cannot fail
 	return func() (config.Target, emulators.Home, error) {
 		var f systems.File
@@ -79,6 +77,12 @@ func placeOf(e emulators.Emulator, system, core string, game systems.File) (conf
 		}
 	}
 	switch {
+	case core != "":
+		t.Scope = config.ScopeCore
+	case system != "" && tellsSystems(e):
+		t.Scope = config.ScopeSystem
+	}
+	switch {
 	case game.Path == "":
 		return t, nil
 	case !runsSystem(e, game.System):
@@ -89,9 +93,22 @@ func placeOf(e emulators.Emulator, system, core string, game systems.File) (conf
 		return config.Target{}, errs.New(errs.CodeGameUnidentified, errs.Params{"path": game.Path},
 			"cannot tell which game this is, to keep its own settings: "+game.Path)
 	}
-	t = config.GameTarget(e.ID(), game.Identity)
+	return gameTarget(e, core, game), nil
+}
+
+// gameTarget returns where the settings of game are in e, on core when e is a frontend.
+func gameTarget(e emulators.Emulator, core string, game systems.File) config.Target {
+	t := config.GameTarget(e.ID(), game.Identity)
 	t.System, t.Core, t.Path = game.System, core, emulators.LaunchedFile(e, core, game)
-	return t, nil
+	return t
+}
+
+// tellsSystems reports whether e has settings of one of its systems; where it has none, naming the system is naming
+// the emulator.
+func tellsSystems(e emulators.Emulator) bool {
+	return slices.ContainsFunc(settings.Supported(e), func(s config.Setting) bool {
+		return slices.Contains(s.Scopes, config.ScopeSystem)
+	})
 }
 
 // runsSystem reports whether e runs system's games: one of its own, or for a frontend (RetroArch), which runs none
@@ -165,7 +182,8 @@ func newConfigOptionsCmd(env *Env) *cobra.Command {
 		Use:   "options <key>",
 		Short: "List the presets an emulator has installed for a setting of kind preset (a shader), its values",
 		Long: "List the presets an emulator has installed for a setting of kind preset (a shader), its values.\n" +
-			"Those recommended come first: with --game its system's, with --core those of the systems it runs.",
+			"Those recommended come first: with --game or --system its system's, with --core those of the\n" +
+			"systems it runs.",
 		Args: cobra.ExactArgs(1),
 	}
 	target := targetFlag(cmd, env)
@@ -246,7 +264,7 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 func newConfigUnsetCmd(env *Env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "unset <key>",
-		Short: "Remove a setting: the emulator's default applies again, or for a game the emulator's value",
+		Short: "Remove a setting: the next wider level's value applies again, or the emulator's default",
 		Args:  cobra.ExactArgs(1),
 	}
 	target := targetFlag(cmd, env)
@@ -258,7 +276,7 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 		if err := settings.Unset(home, t, args[0]); err != nil {
 			return err
 		}
-		v, err := settings.Get(home, t, args[0]) // the default, or for a game the emulator's
+		v, err := settings.Get(home, t, args[0]) // what applies now
 		if err != nil {
 			return err
 		}
@@ -276,15 +294,16 @@ type specsOutput struct {
 }
 
 // specValue is a setting and its value in the emulator's config; "" when at the emulator's default, or when it holds
-// one armcade has none for (Stored). For a game, From says whether the value is the game's own or the emulator's.
+// one armcade has none for (Stored). Under the emulator's level, From says which level the value comes from.
 type specValue struct {
 	config.Setting
-	Value  string        `json:"value"`
-	Stored string        `json:"stored,omitempty"`
-	From   config.Source `json:"from,omitempty"`
+	Value  string       `json:"value"`
+	Stored string       `json:"stored,omitempty"`
+	From   config.Scope `json:"from,omitempty"`
 }
 
 func (o specsOutput) String() string {
+	leveled := len(o.Settings) > 0 && o.Settings[0].From != ""
 	rows := make([][]string, len(o.Settings))
 	for i, s := range o.Settings {
 		key := s.Key
@@ -300,11 +319,11 @@ func (o specsOutput) String() string {
 			value = s.Stored + " (the emulator's own)"
 		}
 		rows[i] = []string{key, value, s.Help, accepts}
-		if o.Game != "" {
+		if leveled {
 			rows[i] = []string{key, value, string(s.From), s.Help, accepts}
 		}
 	}
-	if o.Game != "" {
+	if leveled {
 		return table([]string{"KEY", "VALUE", "FROM", "DESCRIPTION", "ACCEPTS"}, rows)
 	}
 	return table([]string{"KEY", "VALUE", "DESCRIPTION", "ACCEPTS"}, rows)
@@ -320,8 +339,8 @@ func (o valueOutput) String() string {
 	case value == "":
 		value = "(emulator's default)"
 	}
-	if o.From == config.SourceEmulator {
-		value += " (the emulator's)"
+	if o.From != "" {
+		value += " (" + string(o.From) + ")"
 	}
 	return fmt.Sprintf("%s = %s", o.Key, value)
 }

@@ -97,12 +97,8 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Games on Demand and XBLA packages (STFS), title updates and DLC into `content/`.
   - [ ] Titles from a title database (an XEX holds none).
 - **RetroArch**
-  - [ ] Per game, in RetroArch's game options files; more cores and settings (`aspect_ratio`), their tables checked
-    against each core's options dumped offline.
-  - [ ] `video_shader`: a core's folder in `config/` checked for the cores not run yet (only those with `library`
-    in `retroarch_cores.json` and the eight run on the Odin are).
+  - [ ] More cores' options, their tables checked against each core's options dumped offline.
   - [ ] The recommended shaders on a device weaker than the Odin 3, where only the CRT ones were timed.
-  - [ ] A game's own shader in `games list`'s `own` and `games show`'s `settings`: neither reads it yet.
   - [ ] Saturn, arcade and Neo Geo, PC Engine CD.
   - [ ] Cores that ignore SIGTERM (melonDS DS hangs unloading itself) before they are recommended.
   - [ ] Try `retroarch-system` with a distribution's package; a nightly build (`retroarch-nightly`), which shares

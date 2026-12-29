@@ -2,6 +2,7 @@
   "ok": true,
   "data": {
     "key": "video_shader",
-    "value": "crt/zfast-crt.slangp"
+    "value": "crt/zfast-crt.slangp",
+    "from": "core"
   }
 }

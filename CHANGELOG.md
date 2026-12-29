@@ -13,9 +13,25 @@ All notable changes to this project are documented in this file. The format is b
 - RetroArch: `video_shader`, the shader preset a core's games are drawn with (`--core`, any core) or one game's
   (`--game`, also a game without identity): `off` or an installed preset (`crt/zfast-crt.slangp`), a setting of the new
   kind `preset`.
+- Settings have levels, those each emulator has: `scopes` and `from` take `system` (`--system`) and `core` (`--core`)
+  besides `emulator` and `game`, and `from` comes at each level under the emulator's.
+- RetroArch: `aspect_ratio`, `integer_scale`, `smoothing`, `menu_language` and `video_shader` for all of it, for a core
+  or for a game.
+- RetroArch's core options per game too, and new ones: `geometry_correction` (SwanStation, Beetle PSX HW),
+  `render_scale` for Beetle PSX, Beetle PSX HW and PCSX-ReARMed, `color_correction` (Gambatte, mGBA), `gb_colorization`
+  (Gambatte), `reduce_flicker` (FCEUmm, Genesis Plus GX, PicoDrive, Beetle PCE Fast).
+- Dolphin: `widescreen` for the emulator and for Wii games, not only per GameCube game.
+- `games list` and `games show` tell the settings of a game RetroArch runs.
 - `config options <key> --emulator <e>`: the values of a `preset` setting, those installed, the recommended for the
   game's system (`--game`) or the core's (`--core`) first.
 - `config --game` of a game RetroArch runs is on the core it runs on.
+
+### Changed
+
+- **Breaking**, with `api` still 1: Dolphin's `language` and `wii_controller` and Banana Native's `console_mode` and
+  `fps_limit` are each system's: `config` needs `--system` or `--game` (`setting_scope`), and with `--system` it takes
+  those alone. `setting_differs` is gone.
+- **Breaking**: hakuX-lr's `aspect_ratio` is `screen_format`; `aspect_ratio` is RetroArch's own.
 
 ### Fixed
 

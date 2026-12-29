@@ -86,7 +86,7 @@
       {
         "key": "language",
         "value": "",
-        "from": "emulator"
+        "from": "system"
       }
     ]
   }

@@ -338,7 +338,7 @@ func TestGamesShow(t *testing.T) {
 	}
 	i := slices.IndexFunc(g.Settings, func(v config.Value) bool { return v.Key == config.RenderScale })
 	if g.Identity != "switch:0100152000022000" || len(g.Extras) != 1 || g.Emulator == "" || i < 0 ||
-		g.Settings[i].Value != "3" || g.Settings[i].From != config.SourceGame {
+		g.Settings[i].Value != "3" || g.Settings[i].From != config.ScopeGame {
 		t.Errorf("got %+v", g)
 	}
 	for code, path := range map[errs.Code]string{
@@ -820,7 +820,7 @@ func TestGameConfigGoesToTheBuildRunningIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	if i := slices.IndexFunc(show.Settings, func(v config.Value) bool { return v.Key == config.RenderScale }); i < 0 ||
-		show.Settings[i].Value != "3" || show.Settings[i].From != config.SourceGame {
+		show.Settings[i].Value != "3" || show.Settings[i].From != config.ScopeGame {
 		t.Errorf("games show: %+v, want the Flatpak's render_scale 3", show.Settings)
 	}
 }

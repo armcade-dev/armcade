@@ -8,7 +8,8 @@
         "key": "render_scale",
         "kind": "enum",
         "scopes": [
-          "emulator"
+          "core",
+          "game"
         ],
         "options": [
           "1",
@@ -34,13 +35,15 @@
           "swanstation"
         ],
         "native": "config/SwanStation/SwanStation.opt swanstation_GPU_ResolutionScale",
-        "value": "4"
+        "value": "4",
+        "from": "core"
       },
       {
         "key": "widescreen",
         "kind": "enum",
         "scopes": [
-          "emulator"
+          "core",
+          "game"
         ],
         "options": [
           "on",
@@ -52,22 +55,128 @@
           "swanstation"
         ],
         "native": "config/SwanStation/SwanStation.opt swanstation_Display_AspectRatio, swanstation_GPU_WidescreenHack",
-        "value": ""
+        "value": "",
+        "from": "core"
+      },
+      {
+        "key": "geometry_correction",
+        "kind": "enum",
+        "scopes": [
+          "core",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "draw a PlayStation's 3D steady, without its wobbling polygons and warped textures (PGXP); a few games glitch",
+        "cores": [
+          "swanstation"
+        ],
+        "native": "config/SwanStation/SwanStation.opt swanstation_GPU_PGXPEnable",
+        "value": "",
+        "from": "core"
       },
       {
         "key": "video_shader",
         "kind": "preset",
         "scopes": [
           "emulator",
+          "core",
           "game"
         ],
         "default": "off",
         "help": "filter the picture is drawn with, as a CRT's scanlines or a handheld's LCD grid",
-        "cores": [
-          "swanstation"
+        "native": "config/global.slangp, a core's config/{core}/{core}.slangp, a game's config/{core}/{game}.slangp",
+        "value": "crt/zfast-crt.slangp",
+        "from": "core"
+      },
+      {
+        "key": "aspect_ratio",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
         ],
-        "native": "config/{core}/{core}.slangp, a game's config/{core}/{game}.slangp",
-        "value": "crt/zfast-crt.slangp"
+        "options": [
+          "auto",
+          "4:3",
+          "16:9",
+          "stretch"
+        ],
+        "default": "auto",
+        "help": "shape of the picture: the game's own (auto), forced 4:3 or 16:9, or stretched to the screen",
+        "native": "retroarch.cfg aspect_ratio_index",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "integer_scale",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "enlarge the picture by whole multiples only, so every pixel is the same size; it may leave a border",
+        "native": "retroarch.cfg video_scale_integer",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "smoothing",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "blur the edges between pixels when the picture is enlarged; a filter (video_shader) may do its own",
+        "native": "retroarch.cfg video_smooth",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "menu_language",
+        "kind": "enum",
+        "scopes": [
+          "emulator",
+          "core",
+          "game"
+        ],
+        "options": [
+          "ja",
+          "en-US",
+          "en-GB",
+          "fr-FR",
+          "de-DE",
+          "it-IT",
+          "es-ES",
+          "nl-NL",
+          "pt-PT",
+          "pt-BR",
+          "ru-RU",
+          "pl-PL",
+          "ko-KR",
+          "zh-CN",
+          "zh-TW"
+        ],
+        "help": "language of RetroArch's menu, and of the cores and games that follow it",
+        "native": "retroarch.cfg user_language",
+        "value": "",
+        "from": "emulator"
       }
     ]
   }

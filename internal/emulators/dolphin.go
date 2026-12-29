@@ -62,10 +62,11 @@ var dolphinOverrides = []string{
 
 // dolphinSetting is a setting Dolphin keeps, for both its systems or one: where Dolphin's own config has it, and
 // where a game's file has it (GameSettings/<game ID>.ini under ~/.local/share/dolphin-emu, in the legacy section
-// and key Dolphin maps onto the same setting: Core/ConfigLoaders/GameConfigLoader.cpp).
+// and key Dolphin maps onto the same setting: Core/ConfigLoaders/GameConfigLoader.cpp). A setting of one system is
+// that system's (config.ScopeSystem): Dolphin keeps no other settings per system.
 type dolphinSetting struct {
 	setting  string
-	system   systems.ID        // "" for both
+	system   systems.ID        // the one whose setting it is, in Dolphin's config too; "" for both
 	values   map[string]string // armcade's value → what Dolphin stores; nil stores it as is
 	def      string            // Dolphin's default, in armcade's values
 	emulator dolphinPlace
@@ -97,19 +98,17 @@ var dolphinSettings = []dolphinSetting{
 	{"precompile_shaders", "", map[string]string{"on": "True", "off": "False"}, "off",
 		dolphinPlace{"GFX.ini", "Settings", "WaitForShadersBeforeStarting"},
 		dolphinPlace{"", "Video_Settings", "WaitForShadersBeforeStarting"}, &config.Spec{
-			Key: "precompile_shaders", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
-			Options: []string{"on", "off"},
-			Help:    "build the shaders cached by earlier runs before the game starts: a longer start, less stutter",
+			Key: "precompile_shaders", Kind: config.KindEnum, Options: []string{"on", "off"},
+			Help: "build the shaders cached by earlier runs before the game starts: a longer start, less stutter",
 		}},
 	// AspectMode (VideoCommon/VideoConfig.h): Auto, ForceWide, ForceStandard, Stretch.
 	{config.AspectRatio, "", map[string]string{"auto": "0", "16:9": "1", "4:3": "2", "stretch": "3"}, "auto",
 		dolphinPlace{"GFX.ini", "Settings", "AspectRatio"},
 		dolphinPlace{"", "Video_Settings", "AspectRatio"}, nil},
-	// Its widescreen hack, for a GameCube game only: GFX.ini is shared with the Wii, whose games are 16:9 already
-	// (its own SYSCONF setting).
-	{config.Widescreen, systems.GameCubeID, map[string]string{"on": "True", "off": "False"}, "off",
+	// Its widescreen hack. A Wii game that is 16:9 by itself (the console's own setting) needs none.
+	{config.Widescreen, "", map[string]string{"on": "True", "off": "False"}, "off",
 		dolphinPlace{"GFX.ini", "Settings", "wideScreenHack"},
-		dolphinPlace{"", "Video_Settings", "wideScreenHack"}, gameOnly(config.Widescreen)},
+		dolphinPlace{"", "Video_Settings", "wideScreenHack"}, nil},
 	// The GameCube IPL's languages.
 	{config.Language, systems.GameCubeID, map[string]string{
 		"en-US": "0", "de-DE": "1", "fr-FR": "2", "es-ES": "3", "it-IT": "4", "nl-NL": "5",
@@ -132,6 +131,10 @@ func (Dolphin) Settings() []config.Setting {
 		Native: "WiimoteNew.ini [Wiimote1]; for a game, GameSettings [Controls] WiimoteProfile1"})
 	for _, s := range dolphinSettings {
 		spec := s.spec()
+		spec.Scopes = []config.Scope{config.ScopeEmulator, config.ScopeGame}
+		if s.system != "" {
+			spec.Scopes = []config.Scope{config.ScopeSystem, config.ScopeGame}
+		}
 		spec.Default = s.def
 		if s.values != nil {
 			spec.Options = slices.DeleteFunc(slices.Clone(spec.Options), func(o string) bool {
@@ -152,13 +155,6 @@ func (Dolphin) Settings() []config.Setting {
 	return out
 }
 
-// gameOnly returns the vocabulary's spec of key, offered for a game only.
-func gameOnly(key string) *config.Spec {
-	spec := vocabulary(key)
-	spec.Scopes = []config.Scope{config.ScopeGame}
-	return &spec
-}
-
 // spec returns the setting's spec: Dolphin's own, or the vocabulary's.
 func (s dolphinSetting) spec() config.Spec {
 	if s.own != nil {
@@ -167,7 +163,8 @@ func (s dolphinSetting) spec() config.Spec {
 	return vocabulary(s.setting)
 }
 
-// where returns the file and the setting's place in it for at: Dolphin's config, or the game's file.
+// where returns the file and the setting's place in it for at: the game's file, or Dolphin's config, which is also
+// where a system's own setting is.
 func (s dolphinSetting) where(home Home, at Place) (string, dolphinPlace, error) {
 	if at.Game == "" {
 		if s.emulator.file == dolphinSysconf {
@@ -199,11 +196,10 @@ func dolphinSettingsOf(system systems.ID) iter.Seq[dolphinSetting] {
 	}
 }
 
-// ReadSettings reads Dolphin's config, or a game's file, for at's system: a key it does not hold is at Dolphin's
-// default, or for a game follows Dolphin's.
+// ReadSettings reads the files of at's level: a key they do not hold follows the next wider one.
 func (Dolphin) ReadSettings(home Home, at Place) (map[string]string, error) {
 	values := map[string]string{}
-	if at.Game == "" {
+	if at.Game == "" && at.Scope != config.ScopeSystem {
 		pad, err := readDolphinPad(home)
 		if err != nil {
 			return nil, err
@@ -258,8 +254,8 @@ func readDolphin(path string, place dolphinPlace) (string, bool, error) {
 	return strconv.Itoa(int(b)), ok, nil
 }
 
-// ApplySettings writes values into Dolphin's config, or a game's file, for at's system; an empty value removes
-// the key (Dolphin's default applies, or for a game Dolphin's value). Dolphin reads them when it starts.
+// ApplySettings writes values into the files of at's level; an empty value removes the key, so the next wider level's
+// applies, or Dolphin's default. Dolphin reads them when it starts.
 func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) error {
 	if pad, ok := values[config.Controller]; ok && at.Game == "" {
 		if err := setDolphinPad(home, pad); err != nil {

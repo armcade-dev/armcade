@@ -19,6 +19,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/choices"
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/emulators/emulatorstest"
 	"github.com/armcade-dev/armcade/internal/errs"
@@ -462,6 +463,18 @@ func TestChooseTheCoreOfASystemAndOfAGame(t *testing.T) {
 			got.CoreChoice)
 	}
 	ok("systems", "use", "psx", "retroarch")
+	// A setting of the game's own is found by its file and core, and told in the list and on its page.
+	own := func() bool {
+		return strings.Contains(runEnv(t, env, nil, "--json", "games", "list", "--long", filepath.Dir(game)).stdout, `"own":true`)
+	}
+	ok("games", "use", game, "--default")
+	if own() {
+		t.Error("a game with nothing of its own says it has")
+	}
+	ok("config", "set", "--emulator", "retroarch", "--game", game, "render_scale", "4")
+	if !own() || !slices.Contains(show().Settings, config.Value{Key: "render_scale", Value: "4", From: config.ScopeGame}) {
+		t.Errorf("the game's own scale: own %t, settings %+v", own(), show().Settings)
+	}
 	r := runEnv(t, env, nil, "--json", "systems", "list")
 	if !strings.Contains(r.stdout, `{"system":"psx","emulator":"retroarch","choice":"system","core":"swanstation","core_choice":"default"}`) {
 		t.Errorf("systems list: %s", r.stdout)

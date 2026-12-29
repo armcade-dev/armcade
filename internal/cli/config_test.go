@@ -152,12 +152,12 @@ func TestConfigOfAGame(t *testing.T) {
 	steps := []struct {
 		args  []string
 		value string
-		from  config.Source
+		from  config.Scope
 	}{
-		{[]string{"get", "language"}, "es-ES", config.SourceEmulator},
-		{[]string{"set", "language", "ja"}, "ja", config.SourceGame},
-		{[]string{"get", "language"}, "ja", config.SourceGame},
-		{[]string{"unset", "language"}, "es-ES", config.SourceEmulator},
+		{[]string{"get", "language"}, "es-ES", config.ScopeEmulator},
+		{[]string{"set", "language", "ja"}, "ja", config.ScopeGame},
+		{[]string{"get", "language"}, "ja", config.ScopeGame},
+		{[]string{"unset", "language"}, "es-ES", config.ScopeEmulator},
 	}
 	for _, s := range steps {
 		args := append([]string{"--json", "config", s.args[0], "--emulator", "eden", "--game", mk8}, s.args[1:]...)
@@ -202,7 +202,7 @@ func TestConfigOfAGameCubeGame(t *testing.T) {
 	write(t, melee, string(systemstest.RVZ("RVZ\x01", systemstest.Disc("GALE01", false))))
 	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin", "--game", melee,
 		"render_scale", "2"))
-	if v.Value != "2" || v.From != config.SourceGame {
+	if v.Value != "2" || v.From != config.ScopeGame {
 		t.Errorf("got %+v", v)
 	}
 	if _, err := os.Stat(filepath.Join(dirs.UserData, "dolphin-emu", "GameSettings", "GALE01.ini")); err != nil {
@@ -216,17 +216,12 @@ func TestConfigLanguagePerSystemInDolphin(t *testing.T) {
 		t.Helper()
 		return runIn(t, dirs, append([]string{"--json", "config"}, args...)...)
 	}
-	get := func(system string) string {
-		t.Helper()
-		args := []string{"get", "--emulator", "dolphin", "language"}
-		if system != "" {
-			args = append(args, "--system", system)
+	for system, language := range map[string]string{"gc": "es-ES", "wii": "ja"} {
+		on := []string{"--emulator", "dolphin", "--system", system, "language"}
+		cfg(append(append([]string{"set"}, on...), language)...)
+		if v := configValue(t, cfg(append([]string{"get"}, on...)...)); v.Value != language || v.From != config.ScopeSystem {
+			t.Errorf("%s: %+v, want its own %s", system, v, language)
 		}
-		return configValue(t, cfg(args...)).Value
-	}
-	cfg("set", "--emulator", "dolphin", "language", "es-ES") // both systems
-	if get("") != "es-ES" || get("gc") != "es-ES" || get("wii") != "es-ES" {
-		t.Errorf("after es-ES for both: %s / %s / %s", get(""), get("gc"), get("wii"))
 	}
 	ini, _ := os.ReadFile(filepath.Join(dirs.UserConfig, "dolphin-emu", "Dolphin.ini"))
 	if !strings.Contains(string(ini), "SelectedLanguage=3") {
@@ -237,31 +232,79 @@ func TestConfigLanguagePerSystemInDolphin(t *testing.T) {
 		t.Errorf("the Wii's SYSCONF: %d bytes, %v", len(sys), err)
 	}
 
-	cfg("set", "--emulator", "dolphin", "language", "ja") // only the Wii has Japanese
-	if get("gc") != "es-ES" || get("wii") != "ja" {
-		t.Errorf("after ja: gc %s, wii %s", get("gc"), get("wii"))
-	}
-	if d := decode(t, cfg("get", "--emulator", "dolphin", "language").stdout); d.Error == nil ||
-		d.Error.Code != errs.CodeSettingDiffers {
-		t.Errorf("systems differ, want %s: %+v", errs.CodeSettingDiffers, d)
-	}
-	if d := decode(t, cfg("set", "--emulator", "dolphin", "--system", "gc", "language", "ja").stdout); d.Error == nil ||
-		d.Error.Code != errs.CodeSettingInvalid {
-		t.Errorf("Japanese for the GameCube: %+v", d)
-	}
-
-	var specs specsOutput
-	if err := jsonData(t, cfg("specs", "--emulator", "dolphin"), &specs); err != nil {
-		t.Fatal(err)
-	}
-	var langs []string
-	for _, s := range specs.Settings {
-		if s.Key == config.Language {
-			langs = append(langs, string(s.Systems[0])+"="+s.Value)
+	// Each level has what Dolphin keeps there: the languages are its systems', the rest its own.
+	for _, tt := range []struct {
+		args []string
+		code errs.Code
+	}{
+		{[]string{"get", "--emulator", "dolphin", "language"}, errs.CodeSettingScope},
+		{[]string{"get", "--emulator", "dolphin", "--system", "wii", "render_scale"}, errs.CodeSettingScope},
+		{[]string{"set", "--emulator", "dolphin", "--system", "gc", "language", "ja"}, errs.CodeSettingInvalid},
+	} {
+		if d := decode(t, cfg(tt.args...).stdout); d.Error == nil || d.Error.Code != tt.code {
+			t.Errorf("%v: %+v, want %s", tt.args, d.Error, tt.code)
 		}
 	}
-	if !slices.Equal(langs, []string{"gc=es-ES", "wii=ja"}) {
-		t.Errorf("specs, one language per system: %v", langs)
+	keys := func(args ...string) []string {
+		var specs specsOutput
+		if err := jsonData(t, cfg(append([]string{"specs", "--emulator", "dolphin"}, args...)...), &specs); err != nil {
+			t.Fatal(err)
+		}
+		out := make([]string, len(specs.Settings))
+		for i, s := range specs.Settings {
+			out[i] = s.Key
+		}
+		return out
+	}
+	if got := keys(); slices.Contains(got, "language") || !slices.Contains(got, "render_scale") {
+		t.Errorf("Dolphin's: %v", got)
+	}
+	if got := keys("--system", "gc"); !slices.Equal(got, []string{"language"}) {
+		t.Errorf("the GameCube's: %v", got)
+	}
+	if got := keys("--system", "wii"); !slices.Equal(got, []string{"wii_controller", "language"}) {
+		t.Errorf("the Wii's: %v", got)
+	}
+}
+
+// What RetroArch reads at three levels applies from the narrowest that sets it, which from tells.
+func TestConfigLevelsOfRetroArch(t *testing.T) {
+	dirs := shaderDirs(t)
+	smw := filepath.Join(t.TempDir(), "Super Mario World (Europe).sfc")
+	write(t, smw, string(make([]byte, 0x8000)))
+	emulator := []string{"--emulator", "retroarch"}
+	core := []string{"--emulator", "retroarch", "--core", "snes9x"}
+	game := []string{"--emulator", "retroarch", "--game", smw}
+	for _, setting := range []struct{ key, wide, middle, narrow string }{
+		{"aspect_ratio", "4:3", "16:9", "stretch"},
+		{"menu_language", "es-ES", "ja", "de-DE"},
+		{"video_shader", "handheld/dot.slangp", "crt/zfast-crt.slangp", "off"},
+	} {
+		run := func(verb string, at []string, value ...string) config.Value {
+			t.Helper()
+			args := append(append([]string{"--json", "config", verb}, at...), setting.key)
+			return configValue(t, runIn(t, dirs, append(args, value...)...))
+		}
+		run("set", emulator, setting.wide)
+		check := func(want string, from config.Scope) {
+			t.Helper()
+			if v := run("get", game); v.Value != want || v.From != from {
+				t.Errorf("the game's %s: %+v, want %s from %s", setting.key, v, want, from)
+			}
+		}
+		check(setting.wide, config.ScopeEmulator)
+		run("set", core, setting.middle)
+		check(setting.middle, config.ScopeCore)
+		run("set", game, setting.narrow)
+		check(setting.narrow, config.ScopeGame)
+		run("unset", core)
+		check(setting.narrow, config.ScopeGame)
+		run("unset", game)
+		check(setting.wide, config.ScopeEmulator)
+	}
+	left, _ := filepath.Glob(filepath.Join(dirs.UserConfig, "retroarch", "config", "Snes9x", "*"))
+	if len(left) != 0 {
+		t.Errorf("files left with nothing set: %v", left)
 	}
 }
 
@@ -271,7 +314,7 @@ func TestConfigLanguageOfAGameCubeGame(t *testing.T) {
 	write(t, melee, string(systemstest.Disc("GALE01", false)))
 	v := configValue(t, runIn(t, dirs, "--json", "config", "set", "--emulator", "dolphin", "--game", melee,
 		"language", "de-DE"))
-	if v.Value != "de-DE" || v.From != config.SourceGame {
+	if v.Value != "de-DE" || v.From != config.ScopeGame {
 		t.Errorf("got %+v", v)
 	}
 	game, _ := os.ReadFile(filepath.Join(dirs.UserData, "dolphin-emu", "GameSettings", "GALE01.ini"))
@@ -302,7 +345,8 @@ func TestConfigOfRetroArch(t *testing.T) {
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Settings) != 1 || out.Settings[0].Key != config.Controller || out.Settings[0].Value != "steam" {
+	if out.Settings[0].Key != config.Controller || out.Settings[0].Value != "steam" ||
+		slices.ContainsFunc(out.Settings, func(s specValue) bool { return len(s.Cores) > 0 }) {
 		t.Errorf("specs: %+v", out.Settings)
 	}
 	if v := get("unset", "--emulator", "retroarch", "controller"); v.Value != "" {
@@ -325,9 +369,12 @@ func TestConfigOfARetroArchGame(t *testing.T) {
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
 		t.Fatalf("specs: %v: %s", err, r.stdout)
 	}
-	if len(out.Settings) != 1 || out.Settings[0].Key != config.VideoShader ||
-		!slices.Equal(out.Settings[0].Cores, []string{"hakux-lr"}) || out.Settings[0].From != config.SourceEmulator {
-		t.Errorf("specs: %+v, want the shader alone, on the game's core", out.Settings)
+	from := map[string]config.Scope{}
+	for _, s := range out.Settings {
+		from[s.Key] = s.From
+	}
+	if from["screen_format"] != config.ScopeCore || from[config.VideoShader] != config.ScopeEmulator {
+		t.Errorf("specs: %v, want its core's and RetroArch's", from)
 	}
 	r = runIn(t, dirs, "--json", "config", "get", "--emulator", "retroarch", "--game", halo, "controller")
 	if d := decode(t, r.stdout); d.Error == nil || d.Error.Code != errs.CodeSettingScope {
@@ -358,7 +405,7 @@ func TestConfigOfARetroArchCore(t *testing.T) {
 	if err := json.Unmarshal(decode(t, run("specs").stdout).Data, &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Core != "swanstation" || len(out.Settings) != 3 || out.Settings[1].Key != config.Widescreen ||
+	if out.Core != "swanstation" || out.Settings[1].Key != config.Widescreen ||
 		out.Settings[1].Value != "on" {
 		t.Errorf("specs: %+v", out)
 	}
@@ -370,7 +417,8 @@ func TestConfigOfARetroArchCore(t *testing.T) {
 		args []string
 		code errs.Code
 	}{
-		{[]string{"get", "controller"}, errs.CodeSettingUnsupported}, // RetroArch's own
+		{[]string{"get", "controller"}, errs.CodeSettingScope},             // RetroArch's own
+		{[]string{"get", "color_correction"}, errs.CodeSettingUnsupported}, // other cores'
 		{[]string{"get", "--system", "snes", "widescreen"}, errs.CodeEmulatorUnsupported},
 	} {
 		if d := decode(t, run(tt.args...).stdout); d.Error == nil || d.Error.Code != tt.code {
@@ -412,10 +460,10 @@ func TestConfigVideoShaderOfACoreAndAGame(t *testing.T) {
 	if v := run(append(core, "set", "video_shader", "crt/zfast-crt.slangp")...); v.Value != "crt/zfast-crt.slangp" {
 		t.Errorf("the core's: %+v", v)
 	}
-	if v := run(append(game, "get", "video_shader")...); v.Value != "crt/zfast-crt.slangp" || v.From != config.SourceEmulator {
+	if v := run(append(game, "get", "video_shader")...); v.Value != "crt/zfast-crt.slangp" || v.From != config.ScopeCore {
 		t.Errorf("the game takes its core's: %+v", v)
 	}
-	if v := run(append(game, "set", "video_shader", "off")...); v.Value != "off" || v.From != config.SourceGame {
+	if v := run(append(game, "set", "video_shader", "off")...); v.Value != "off" || v.From != config.ScopeGame {
 		t.Errorf("the game's own: %+v", v)
 	}
 	preset := filepath.Join(dirs.UserConfig, "retroarch", "config", "Snes9x", "Super Mario World (Europe).slangp")
@@ -432,11 +480,11 @@ func TestConfigVideoShaderOfACoreAndAGame(t *testing.T) {
 	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
 		t.Fatalf("specs: %v: %s", err, r.stdout)
 	}
-	if len(out.Settings) != 1 || out.Settings[0].Value != "" || out.Settings[0].Stored != filepath.Base(preset) ||
-		out.Settings[0].From != config.SourceGame || !slices.Equal(out.Settings[0].Cores, []string{"snes9x"}) {
+	if out.Settings[0].Key != config.VideoShader || out.Settings[0].Value != "" ||
+		out.Settings[0].Stored != filepath.Base(preset) || out.Settings[0].From != config.ScopeGame {
 		t.Errorf("specs of the game: %+v", out.Settings)
 	}
-	if v := run(append(game, "unset", "video_shader")...); v.Value != "crt/zfast-crt.slangp" || v.From != config.SourceEmulator {
+	if v := run(append(game, "unset", "video_shader")...); v.Value != "crt/zfast-crt.slangp" || v.From != config.ScopeCore {
 		t.Errorf("after unset, its core's again: %+v", v)
 	}
 	// The game's core is the one it runs on: naming it changes nothing, another is refused.
@@ -448,7 +496,6 @@ func TestConfigVideoShaderOfACoreAndAGame(t *testing.T) {
 		code errs.Code
 	}{
 		"another core than the game's": {append(game, "--core", "bsnes", "get", "video_shader"), errs.CodeUsage},
-		"without a core or a game":     {[]string{"--emulator", "retroarch", "get", "video_shader"}, errs.CodeSettingScope},
 		"a preset not installed":       {append(core, "set", "video_shader", "crt/gone.slangp"), errs.CodeSettingInvalid},
 		"a path out of the presets":    {append(core, "set", "video_shader", "../info/snes9x_libretro.info"), errs.CodeSettingInvalid},
 		"a core without .info":         {[]string{"--emulator", "retroarch", "--core", "bsnes", "set", "video_shader", "off"}, errs.CodeCoreMissing},
