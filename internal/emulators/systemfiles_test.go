@@ -43,11 +43,11 @@ func TestMissingFilesTakesOneOfASet(t *testing.T) {
 func TestSystemFilesMissingSaysWhichOneIsEnough(t *testing.T) {
 	files := []SystemFile{{Key: "keys", Required: true}, {Key: "bios_jp", Required: true, Set: "bios"},
 		{Key: "bios_us", Required: true, Set: "bios"}}
-	missing := systemFilesMissing(RetroArch{}, "", files, nil)
+	missing := systemFilesMissing(Build{Emulator: RetroArch{}}, "", files, nil)
 	if want := "RetroArch needs system files: keys; one of bios_jp, bios_us"; missing.Message != want {
 		t.Errorf("message %q, want %q", missing.Message, want)
 	}
-	if systemFilesMissing(RetroArch{}, "", files, map[string]string{"keys": "/x", "bios_us": "/x"}) != nil {
+	if systemFilesMissing(Build{Emulator: RetroArch{}}, "", files, map[string]string{"keys": "/x", "bios_us": "/x"}) != nil {
 		t.Error("nothing missing is a problem")
 	}
 }

@@ -611,6 +611,10 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 
 ## Error codes
 
+`build` is always the id of the build the problem is about (`retroarch-system`). `emulator` is that same id in
+`emulator_missing`, and the program (`retroarch`) in `core_missing` and `system_files_missing`. `build` is absent when
+`config set` or `unset` names a program with no build installed, and from a `run --last` recorded by an older armcade.
+
 | Code | Params | When |
 |---|---|---|
 | `usage` | `detail` | Invalid command, flag or argument |
@@ -623,8 +627,8 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `holds_games` | `path`, `game` | A folder game holds another game (a dump unpacked into `ROMs/ps3/`, or a PSP DLC or 3DS title into its system's folder, next to others): it is not copied, moved or removed |
 | `game_unidentified` | `path`; from `games prepare` also `emulator` | A game whose identity cannot be read (no title ID, no keys to read it): it has no settings of its own (but on RetroArch, which keeps them by file), and cannot be prepared |
 | `not_a_game` | `path`, `kind` | An update or DLC: it is played through its game |
-| `emulator_missing` | `emulator` | Emulator not installed |
-| `core_missing` | `emulator`, `core` | A frontend's core not installed (`emulator` is the frontend: `retroarch`); from `config set`, one with no `.info` to tell where its shader is kept (it reads as unset) |
+| `emulator_missing` | `emulator`, `build` | Emulator not installed |
+| `core_missing` | `emulator`, `core`, `build` | A frontend's core not installed (`emulator` is the frontend: `retroarch`); from `config set`, one with no `.info` to tell where its shader is kept (it reads as unset) |
 | `emulator_unmanaged` | `emulator`, `install` (`system` or `flatpak`) | `install`, `update` or `remove` of an emulator installed outside armcade: where it was installed does that |
 | `emulator_unsupported` | `emulator` with `system` or `arch`; `system` and `arch` | The emulator does not run that system's games or on this device; without `emulator`, none runs the system on the device |
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
@@ -639,7 +643,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |
-| `system_files_missing` | `emulator`, `keys`; `core` when the core needs them; `one_of`, the sets among them, each a list of keys of which one is enough | BIOS / keys / firmware required and absent |
+| `system_files_missing` | `emulator`, `keys`, `build`; `core` when the core needs them; `one_of`, the sets among them, each a list of keys of which one is enough | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec, or a preset not installed (`options` only for an enum: a preset's are in `config options`) |
 | `setting_unsupported` | `key`, `emulator`; `core` with `--core` | The emulator, or its core, has no such setting; from `config options`, or it is not a preset |

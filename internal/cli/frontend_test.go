@@ -226,7 +226,7 @@ func TestEmulatorsInstallACoreAndUpdateIt(t *testing.T) {
 			t.Errorf("update %d: %+v, want %+v", i, got, want)
 		}
 	}
-	path, err := env.cores(emulators.RetroArch{}).Path("swanstation")
+	path, _, err := env.cores(emulators.RetroArch{}).Path("swanstation")
 	if err != nil || !strings.Contains(path, "swanstation-2026-12-05-") {
 		t.Errorf("swanstation after the update: %s, %v", path, err)
 	}
@@ -340,7 +340,7 @@ func TestACoreOfItsOwnProjectInstallsFromItsReleasesCheckedAndUpdates(t *testing
 	}
 	kept := func(when string) {
 		t.Helper()
-		if path, err := env.cores(emulators.RetroArch{}).Path("hakux-lr"); err != nil || !strings.Contains(path, "hakux-lr-0.39.1-") {
+		if path, _, err := env.cores(emulators.RetroArch{}).Path("hakux-lr"); err != nil || !strings.Contains(path, "hakux-lr-0.39.1-") {
 			t.Errorf("%s: %s, %v; want 0.39.1 kept", when, path, err)
 		}
 	}
@@ -486,5 +486,54 @@ func TestChooseTheCoreOfASystemAndOfAGame(t *testing.T) {
 	r = runEnv(t, env, nil, "--json", "games", "use", game, "eden", "--core", "swanstation")
 	if got := decode(t, r.stdout); got.Error == nil {
 		t.Errorf("a core for an emulator loading none: got %q", r.stdout)
+	}
+}
+
+// Where a program has two builds, a problem names the build the problem is about: emulator may be the
+// program, which both are.
+func TestProblemsNameTheBuildChosen(t *testing.T) {
+	env := newBuildbot(t).env(t)
+	game := filepath.Join(t.TempDir(), "Crash Bandicoot.iso")
+	if err := os.WriteFile(game, systemstest.PSXDisc("SCUS_944.26"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if r := runEnv(t, env, nil, "systems", "use", "psx", "retroarch-nightly", "--core", "swanstation"); r.code != ExitOK {
+		t.Fatalf("systems use: code %d, stderr %q", r.code, r.stderr)
+	}
+	var out gameShowOutput
+	r := runEnv(t, env, nil, "--json", "games", "show", game)
+	if err := json.Unmarshal(decode(t, r.stdout).Data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Problems) != 3 {
+		t.Errorf("games show: %+v, want the emulator, its core and the core's BIOS missing", out.Problems)
+	}
+	for _, p := range out.Problems {
+		if p.Params["build"] != "retroarch-nightly" {
+			t.Errorf("games show: %s of build %v, want retroarch-nightly", p.Code, p.Params["build"])
+		}
+	}
+
+	shader := func(emulator, verb string, value ...string) []string {
+		return append([]string{"config", verb, "--emulator", emulator, "--core", "bsnes", "video_shader"}, value...)
+	}
+	for _, tt := range []struct {
+		args            []string
+		code            errs.Code
+		emulator, build any
+	}{
+		{[]string{"run", game}, errs.CodeSystemFilesMissing, "retroarch", "retroarch-nightly"},
+		{[]string{"emulators", "update", "retroarch-nightly"}, errs.CodeEmulatorMissing, "retroarch-nightly", "retroarch-nightly"},
+		{[]string{"emulators", "remove", "retroarch-nightly"}, errs.CodeEmulatorMissing, "retroarch-nightly", "retroarch-nightly"},
+		{shader("retroarch-nightly", "set", "off"), errs.CodeCoreMissing, "retroarch", "retroarch-nightly"},
+		{shader("retroarch-nightly", "unset"), errs.CodeCoreMissing, "retroarch", "retroarch-nightly"},
+		{shader("retroarch", "set", "off"), errs.CodeCoreMissing, "retroarch", nil}, // none installed: the program alone
+	} {
+		r := runEnv(t, env, nil, append([]string{"--json"}, tt.args...)...)
+		d := decode(t, lastLine(r.stdout))
+		if d.Error == nil || d.Error.Code != tt.code || d.Error.Params["emulator"] != tt.emulator ||
+			d.Error.Params["build"] != tt.build {
+			t.Errorf("%v: got %+v, want %s of emulator %v, build %v", tt.args, d.Error, tt.code, tt.emulator, tt.build)
+		}
 	}
 }

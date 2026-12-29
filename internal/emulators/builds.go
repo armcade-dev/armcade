@@ -7,6 +7,7 @@ import (
 
 	"github.com/armcade-dev/armcade/internal/catalog"
 	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/platform"
 	"github.com/armcade-dev/armcade/internal/systems"
 )
@@ -25,6 +26,15 @@ type Build struct {
 	// Flatpak is where the current commit of a Flatpak build is deployed (catalog.InstallTypeFlatpak); Path is then
 	// the flatpak command.
 	Flatpak *FlatpakDeploy
+}
+
+// problemOf returns a problem about b, with b's ID as its build param: the emulator param may name only the program,
+// which other builds share. A program with no build installed (no ID) gives none.
+func problemOf(b Build, code errs.Code, params errs.Params, message string) *errs.Error {
+	if b.ID != "" {
+		params["build"] = b.ID
+	}
+	return errs.New(code, params, message)
 }
 
 // Builds are the catalog's builds this armcade can run, and each system's default one.

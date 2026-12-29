@@ -143,7 +143,7 @@ func retroarchLibrary(home Home, core string) (string, error) {
 	}
 	name, _ := info.get("corename")
 	if name == "" || name != filepath.Base(name) { // it names a folder
-		return "", CoreMissing(RetroArch{}, core)
+		return "", CoreMissing(Build{Emulator: RetroArch{}}, core)
 	}
 	return name, nil
 }

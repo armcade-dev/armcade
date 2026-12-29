@@ -195,7 +195,7 @@ func TestMissingSystemFiles(t *testing.T) {
 		"all required": {map[string]string{"prod_keys": "/k", "firmware": "/fw"}, nil},
 	}
 	for name, tt := range tests {
-		problem := MissingSystemFiles(Eden{}, tt.installed)
+		problem := MissingSystemFiles(Build{ID: "eden", Emulator: Eden{}}, tt.installed)
 		if tt.want == nil {
 			if problem != nil {
 				t.Errorf("%s: got %v, want no problem", name, problem)

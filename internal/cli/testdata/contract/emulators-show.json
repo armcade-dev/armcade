@@ -19,6 +19,7 @@
       {
         "code": "system_files_missing",
         "params": {
+          "build": "eden",
           "emulator": "eden",
           "keys": [
             "firmware"
