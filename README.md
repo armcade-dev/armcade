@@ -51,7 +51,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | **Launch** | Every game starts with `armcade run <path>`: it checks the game, its emulator and the system files, installs the emulator (and core) when missing, then hands over. Shortcuts keep working without the plugin. |
 | **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system or a Flatpak installed. Opened on its own menus, for what Armcade has no setting for, its game list shows your games. |
 | **Defaults** | Player 1 on Steam's controller, fullscreen, no dialog a controller cannot answer. |
-| **Settings** | In plain words, per emulator and per game: resolution, aspect ratio, widescreen, language, region. |
+| **Settings** | In plain words, per emulator, per platform or RetroArch core where the emulator tells them apart, and per game: resolution, aspect ratio, widescreen, language, region, and RetroArch's screen filters (CRT, LCD). |
 | **RetroAchievements** | Sign in once; every emulator that supports it uses the account, and the plugin shows each game's progress in Steam. |
 
 ## Systems
