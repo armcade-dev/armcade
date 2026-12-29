@@ -66,7 +66,7 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
   `Common/HttpRequest.cpp`). The Flatpak (`dolphin-flatpak`) already does: checked on the Odin.
 - **Disc sets** (multi-disc games as one game, [cli.md](cli.md#disc-sets)): choosing the disc to boot; a core
-  that takes no `.m3u` (ClownMDEmu) runs the first disc alone.
+  that takes no `.m3u` (ClownMDEmu, YabaSanshiro) runs the first disc alone.
 - **DuckStation**: PBP, ECM.
 - **PPSSPP**: ZSO (LZ4) and PSN `EBOOT.PBP`. Game updates (`PBOOT.PBP` in `PSP/GAME/<ID>/`) once a release
   loads them, which then share the DLC's folder; DLC packs as folders of their own, merged when copied.
@@ -100,8 +100,10 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] More cores' options, their tables checked against each core's options dumped offline.
   - [ ] The recommended shaders on a device weaker than the Odin 3, where only the CRT ones were timed.
   - [ ] Arcade and Neo Geo, PC Engine CD.
+  - [x] Saturn on the Retroid Nova: Panzer Dragoon Saga, a set of four discs, recognised, found by
+    RetroAchievements, started with Beetle Saturn and closed leaving its saves; a missing BIOS told and added.
   - [ ] Saturn on the Odin: Beetle Saturn at full speed in a demanding game (else YabaSanshiro is the default), both
-    cores quitting on SIGTERM, YabaSanshiro under gamescope, changing discs from the pad.
+    cores quitting on SIGTERM, YabaSanshiro under gamescope (it has run on no device), changing discs from the pad.
   - [ ] Saturn: the BIOS of the game's region asked for (Beetle Saturn loads a game with no other); the saves
     Beetle Saturn names after the content besides its `.srm` (`.bcr`, `.smpc`) carried to a set; `psx_bios` told by
     content, not size (a `saturn_bios.bin` in `system/` is taken for one).
