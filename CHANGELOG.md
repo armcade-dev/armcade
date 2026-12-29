@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Sega Saturn games (`saturn`), as `.chd` or `.cue`, through RetroArch with Beetle Saturn (the default) or
+  YabaSanshiro: recognised by content, with their product number as identity (`saturn:T-12705H`), multi-disc games as
+  one set, and hashed for RetroAchievements. The BIOS keys are `saturn_bios_jp` and `saturn_bios_us_eu`.
+- System files required as one of a set (a Saturn BIOS of either region): `set` and `missing` in `emulators files
+  list`, and `one_of`, the sets missing, in `system_files_missing`'s params.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

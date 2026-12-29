@@ -20,7 +20,7 @@ func TestEverySystemWithSetsHasAConsole(t *testing.T) {
 		"nes": 7, "snes": 3, "gb": 4, "gbc": 6, "gba": 5, "n64": 2, "virtualboy": 28, "nds": 18, "gc": 16,
 		"wii": 19, "megadrive": 1, "sega32x": 10, "mastersystem": 11, "gamegear": 15, "sg-1000": 33,
 		"segacd": 9, "pcengine": 8, "atari2600": 25, "atari7800": 51, "atarilynx": 13, "ngp": 14, "ngpc": 14,
-		"wonderswan": 53, "wonderswancolor": 53, "psx": 12, "ps2": 21, "psp": 41, "dreamcast": 40,
+		"wonderswan": 53, "wonderswancolor": 53, "psx": 12, "ps2": 21, "psp": 41, "dreamcast": 40, "saturn": 39,
 	}
 	for id, console := range want {
 		if got, ok := retroachievements.ConsoleOf(id); !ok || got != console {

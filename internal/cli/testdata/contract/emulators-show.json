@@ -32,17 +32,20 @@
         "key": "prod_keys",
         "required": true,
         "help": "prod.keys dumped from a Switch",
-        "path": "$HOME/data/eden/keys/prod.keys"
+        "path": "$HOME/data/eden/keys/prod.keys",
+        "missing": false
       },
       {
         "key": "firmware",
         "required": true,
-        "help": "Switch firmware: a folder of NCA files, or a zip of one"
+        "help": "Switch firmware: a folder of NCA files, or a zip of one",
+        "missing": true
       },
       {
         "key": "title_keys",
         "required": false,
-        "help": "title.keys, for games dumped without their ticket"
+        "help": "title.keys, for games dumped without their ticket",
+        "missing": false
       }
     ]
   }

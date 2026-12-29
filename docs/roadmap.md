@@ -99,7 +99,13 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
 - **RetroArch**
   - [ ] More cores' options, their tables checked against each core's options dumped offline.
   - [ ] The recommended shaders on a device weaker than the Odin 3, where only the CRT ones were timed.
-  - [ ] Saturn, arcade and Neo Geo, PC Engine CD.
+  - [ ] Arcade and Neo Geo, PC Engine CD.
+  - [ ] Saturn on the Odin: Beetle Saturn at full speed in a demanding game (else YabaSanshiro is the default), both
+    cores quitting on SIGTERM, YabaSanshiro under gamescope, changing discs from the pad.
+  - [ ] Saturn: the BIOS of the game's region asked for (Beetle Saturn loads a game with no other); the saves
+    Beetle Saturn names after the content besides its `.srm` (`.bcr`, `.smpc`) carried to a set; `psx_bios` told by
+    content, not size (a `saturn_bios.bin` in `system/` is taken for one).
+  - [ ] Saturn: `render_scale` for YabaSanshiro, a recommended shader, the ROM cartridges, ST-V.
   - [ ] Cores that ignore SIGTERM (melonDS DS hangs unloading itself) before they are recommended.
   - [ ] Try `retroarch-system` with a distribution's package; a nightly build (`retroarch-nightly`), which shares
     the cores and resources as any build does.

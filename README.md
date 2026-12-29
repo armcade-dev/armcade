@@ -47,7 +47,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 
 | | |
 |---|---|
-| **Library** | Recognises each game by its content, not its name or folder, and gives it a clean title; a multi-disc game (GameCube, PlayStation, Mega-CD, Dreamcast) is one game, its discs a playlist the emulator swaps. The plugin adds it to Steam, with artwork from [SteamGridDB](https://www.steamgriddb.com/) (an API key of your own). |
+| **Library** | Recognises each game by its content, not its name or folder, and gives it a clean title; a multi-disc game (GameCube, PlayStation, Mega-CD, Saturn, Dreamcast) is one game, its discs a playlist the emulator swaps. The plugin adds it to Steam, with artwork from [SteamGridDB](https://www.steamgriddb.com/) (an API key of your own). |
 | **Launch** | Every game starts with `armcade run <path>`: it checks the game, its emulator and the system files, installs the emulator (and core) when missing, then hands over. Shortcuts keep working without the plugin. |
 | **Emulators** | Installs and updates each emulator from its own releases, or uses the one your system or a Flatpak installed. Opened on its own menus, for what Armcade has no setting for, its game list shows your games. |
 | **Defaults** | Player 1 on Steam's controller, fullscreen, no dialog a controller cannot answer. |
@@ -69,7 +69,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | Nintendo Switch 2 | [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative), `.nup` files, the games its build supports |
 | Xbox | [hakuX-lr](https://github.com/portare-ch/hakuX-lr), a libretro core, in RetroArch |
 | Xbox 360 | [Xenia Edge](https://github.com/has207/xenia-edge) |
-| NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
+| NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Saturn, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
 
 Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, with touch. On x86_64, Armcade does not
 install a Nintendo DS or 3DS emulator yet.

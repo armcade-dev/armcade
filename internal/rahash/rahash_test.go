@@ -113,6 +113,7 @@ func TestADiscHashesTheSameAsISOAndAsCHD(t *testing.T) {
 		{"ps2", 21, ps2ISO, systemstest.CHD(ps2ISO, "")},
 		{"psp", 41, pspISO, systemstest.CHD(pspISO, "")},
 		{"segacd", 9, systemstest.SegaCDTrack(), systemstest.CHD(systemstest.SegaCDTrack(), "MODE1")},
+		{"saturn", 39, systemstest.SaturnTrack("T-12705H"), systemstest.CHD(systemstest.SaturnTrack("T-12705H"), "MODE1")},
 	}
 	for _, c := range cases {
 		fromISO, err := rahash.Hash(c.console, write(t, c.name+".iso", c.iso))

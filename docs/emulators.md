@@ -42,6 +42,7 @@ game: a `.bin` is one only with a Mega Drive header, so a CD's track or another 
 | `ngp`, `ngpc` | `.ngp` `.ngc` `.ngpc` | SNK's licence text at 0; `ngpc` when the colour flag (`0x23`) is `0x10`, whatever the extension | — |
 | `wonderswan`, `wonderswancolor` | `.ws`, `.wsc` | Extension: the header is the ROM's last bytes, not read from an archive | — |
 | `segacd` | `.chd` `.cue` `.iso` | `SEGADISCSYSTEM` at the start of the data track. Parts: a `.cue`'s tracks | — |
+| `saturn` | `.chd` `.cue` | `SEGA SEGASATURN ` at the start of the data track. Parts: a `.cue`'s tracks. No `.iso`: it holds the data track alone, without the music, and Beetle Saturn loads none | Product number of that first sector: `saturn:T-12705H` |
 | `dreamcast` | `.gdi` `.cue` `.chd` `.cdi` | `.gdi`: a sheet (a count, then a line a track), its track files the parts. `.cue`: its third file, the GD-ROM's data track, starts with `SEGA SEGAKATANA `. `.chd`: GD-ROM metadata (`CHGD`), which a CD's CHD lacks. `.cdi`: extension | Product number of the boot sector, from a `.gdi` or `.cue`: `dreamcast:MK-51058`; none from a `.chd` or `.cdi` |
 | `xbox` | `.iso` `.chd` | An XDVDFS image (`MICROSOFT*XBOX*MEDIA`) whose root holds `default.xbe`: an XISO, the game partition alone; a whole disc (Redump), where it starts at `0x18300000`; a DVD CHD of either. An Xbox 360 disc starts `default.xex` | Title ID of the XBE's certificate, in hexadecimal: `xbox:4D530004`, none for homebrew without one (`00000000`, `FFFFFFFF`); the title is the certificate's |
 
@@ -797,8 +798,8 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   becomes a set and one that stops being so; what is saved after that on one is not carried to the other.
   Savestates and the disc a playlist was left at (`.ldci`) are not carried. Carried: `.srm`, and `.brm`, the Sega CD
   backup RAM Genesis Plus GX keeps per game when set to; a Dreamcast's VMUs are shared by every game (`system/dc`).
-  A core that loads no `.m3u` (ClownMDEmu, `no_playlists` in `retroarch_cores.json`) is given the first disc
-  alone.
+  A core that loads no `.m3u` (ClownMDEmu, YabaSanshiro; `no_playlists` in `retroarch_cores.json`) is given the
+  first disc alone.
 - Source: GitHub releases of `pkgforge-dev/RetroArch-AppImage-Enhanced` (aarch64, x86_64), the stable RetroArch
   with its own Mesa. Its tags carry a build date (`1.22.2@2026-12-02_…`), so versions are publication times.
 - Resources: the AppImage holds no menu assets, core info or shaders, and RetroArch's Online Updater cannot run
@@ -835,6 +836,7 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   | `sg-1000` | Genesis Plus GX, PicoDrive, Gearsystem, Genesis Plus GX Wide |
   | `segacd` | Genesis Plus GX, PicoDrive, ClownMDEmu, Genesis Plus GX Wide |
   | `sega32x` | PicoDrive |
+  | `saturn` | Beetle Saturn, YabaSanshiro |
   | `dreamcast` | Flycast |
   | `xbox` | hakuX-lr (its own releases) |
   | `psx` | SwanStation, PCSX-ReARMed, Beetle PSX HW, Beetle PSX |
@@ -867,11 +869,14 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
 - System files (`CoreFilesUser`): the cores read them from `system/`, which they all share, so `emulators files add
   retroarch <key> <file>` installs one for every core. Which a core cannot run without depends on the core, so
   none is required of RetroArch itself: a core's missing ones are `system_files_missing` with `core` in its params.
+  Files that share a `set` are required as one: any of them serves, and `missing` says which are still to add.
+  A file kept under its own name (`psx_bios`) is refused when it is named as another key's.
 
   | Key | Copied as | Required by |
   |---|---|---|
   | `psx_bios` | its own name, found by size (512 KB): PCSX-ReARMed only finds `scph5500/5501/5502.bin` | SwanStation (PCSX-ReARMed has its own) |
   | `segacd_bios_us`, `segacd_bios_eu`, `segacd_bios_jp` | `bios_CD_U.bin`, `bios_CD_E.bin`, `bios_CD_J.bin` | none: only Mega-CD games of that region |
+  | `saturn_bios_jp`, `saturn_bios_us_eu` | `sega_101.bin`, `mpr-17933.bin` (512 KB each): the same size as a `psx_bios`, but never taken for one | Beetle Saturn and YabaSanshiro, one of the two (`set`: `saturn_bios`): neither loads a game without a BIOS. Beetle Saturn wants the one of the game's region, which armcade does not read; YabaSanshiro takes either, after its own `saturn_bios.bin` |
   | `dc_bios` | `dc/dc_boot.bin` (2 MB) | none: Flycast boots with its own, less compatible |
 - `controller steam` → `input_joypad_driver = "sdl2"`, `input_autodetect_enable = "false"` (armcade installs no
   autoconfig profiles) and player 1's 24 `input_player1_*` binds in SDL's GameController layout, RetroPad buttons by

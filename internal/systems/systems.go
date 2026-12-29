@@ -154,7 +154,7 @@ func modern(keys Keys) []System {
 // with the PlayStations', which are tried first.
 func classic() []System {
 	return slices.Concat(nintendoCartridges(), segaCartridges(), otherCartridges(),
-		[]System{SegaCD{}, Dreamcast{}, Xbox{}})
+		[]System{SegaCD{}, Saturn{}, Dreamcast{}, Xbox{}})
 }
 
 // Recognise identifies the game at path among the given systems: a file, an archive holding an Archived system's file,

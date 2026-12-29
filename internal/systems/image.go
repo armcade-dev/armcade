@@ -44,6 +44,26 @@ func matchImage(r io.ReaderAt, path string, match func(disc io.ReaderAt, path st
 	return match(r, path)
 }
 
+// sheetTracks returns the parts of the image at path that a BIN/CUE's sheet names: its track files (cue.Files).
+// Nil for any other image.
+func sheetTracks(path string) ([]string, error) {
+	if !strings.EqualFold(filepath.Ext(path), ".cue") {
+		return nil, nil
+	}
+	return cue.Files(path)
+}
+
+// discStart reads the first n bytes of disc; ok is false when it is shorter.
+func discStart(disc io.ReaderAt, n int) (start []byte, ok bool, err error) {
+	start = make([]byte, n)
+	if _, err := disc.ReadAt(start, 0); errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, false, nil
+	} else if err != nil {
+		return nil, false, err
+	}
+	return start, true, nil
+}
+
 // readSmall reads the file name of a disc whole; ok is false when the disc holds no such file, it is over limit bytes
 // (the files read here are small, so a big one is not what is wanted) or the disc is damaged.
 func readSmall(disc fs.FS, name string, limit int64) (data []byte, ok bool, err error) {

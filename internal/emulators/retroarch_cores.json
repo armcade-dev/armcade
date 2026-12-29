@@ -48,6 +48,8 @@
   {"id": "gearsystem", "name": "Gearsystem", "systems": ["mastersystem", "gamegear", "sg-1000"]},
   {"id": "smsplus", "name": "SMS Plus GX", "systems": ["mastersystem", "gamegear"]},
   {"id": "genesis_plus_gx_wide", "name": "Genesis Plus GX Wide", "systems": ["megadrive", "mastersystem", "gamegear", "sg-1000", "segacd"]},
+  {"id": "mednafen_saturn", "name": "Beetle Saturn", "systems": ["saturn"]},
+  {"id": "yabasanshiro", "name": "YabaSanshiro", "systems": ["saturn"], "no_playlists": true},
   {"id": "flycast", "name": "Flycast", "systems": ["dreamcast"]},
   {
     "id": "hakux-lr",

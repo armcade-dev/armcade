@@ -349,8 +349,11 @@ func TestSegaDiscsMakeSets(t *testing.T) {
 		"Code Veronica (USA) (Disc 2).chd": systemstest.GDROM(boot),
 		"Night Trap (USA) (Disc 1).iso":    systemstest.SegaCDTrack(),
 		"Night Trap (USA) (Disc 2).iso":    systemstest.SegaCDTrack(),
+		"Panzer Saga (USA) (Disc 1).chd":   systemstest.CHD(systemstest.SaturnTrack("MK-81307"), "MODE1_RAW"),
+		"Panzer Saga (USA) (Disc 2).chd":   systemstest.CHD(systemstest.SaturnTrack("MK-81307"), "MODE1_RAW"),
 	})
-	for name, system := range map[string]ID{"Code Veronica (USA).m3u": DreamcastID, "Night Trap (USA).m3u": SegaCDID} {
+	for name, system := range map[string]ID{"Code Veronica (USA).m3u": DreamcastID, "Night Trap (USA).m3u": SegaCDID,
+		"Panzer Saga (USA).m3u": SaturnID} {
 		set, err := Resolve(All(), filepath.Join(dir, name))
 		if err != nil || set.System != system || len(set.Discs) != 2 {
 			t.Errorf("%s: got %+v, %v", name, set, err)

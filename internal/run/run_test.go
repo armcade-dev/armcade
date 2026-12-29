@@ -778,7 +778,8 @@ func TestRunCarriesTheSaveBetweenASetAndItsFirstDisc(t *testing.T) {
 
 func TestACoreWithoutPlaylistsIsHandedTheFirstDisc(t *testing.T) {
 	set := systems.File{Path: "/roms/Sonic CD.m3u", Discs: []systems.File{{Path: "/roms/Sonic CD (Disc 1).chd"}}}
-	for core, want := range map[string]string{"clownmdemu": set.Discs[0].Path, "genesis_plus_gx": set.Path, "": set.Path} {
+	for core, want := range map[string]string{"clownmdemu": set.Discs[0].Path, "yabasanshiro": set.Discs[0].Path,
+		"genesis_plus_gx": set.Path, "mednafen_saturn": set.Path, "": set.Path} {
 		if got := emulators.LaunchedFile(emulators.RetroArch{}, core, set); got != want {
 			t.Errorf("%q: %s, want %s", core, got, want)
 		}

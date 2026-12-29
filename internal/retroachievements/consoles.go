@@ -17,7 +17,7 @@ var consoles = map[systems.ID]uint32{
 	systems.SG1000ID: 33, systems.SegaCDID: 9, systems.PCEngineID: 8, systems.Atari2600ID: 25,
 	systems.Atari7800ID: 51, systems.AtariLynxID: 13, systems.NGPID: 14, systems.NGPCID: 14,
 	systems.WonderSwanID: 53, systems.WonderSwanColorID: 53, systems.PSXID: 12, systems.PS2ID: 21,
-	systems.PSPID: 41, systems.DreamcastID: 40,
+	systems.PSPID: 41, systems.DreamcastID: 40, systems.SaturnID: 39,
 }
 
 // ConsoleOf returns the RetroAchievements console of a system, and false for one without sets.

@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "retroarch",
+    "core": "mednafen_saturn",
+    "files": [
+      {
+        "key": "saturn_bios_jp",
+        "required": true,
+        "set": "saturn_bios",
+        "help": "a Saturn BIOS (Japan; sega_101.bin, 512 KB), for Japanese Saturn games",
+        "missing": true
+      },
+      {
+        "key": "saturn_bios_us_eu",
+        "required": true,
+        "set": "saturn_bios",
+        "help": "a Saturn BIOS (USA and Europe; mpr-17933.bin, 512 KB), for Saturn games of those regions",
+        "missing": true
+      }
+    ]
+  }
+}

@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/armcade-dev/armcade/internal/cue"
 	"github.com/armcade-dev/armcade/internal/iso9660"
 )
 
@@ -64,13 +63,9 @@ func matchPSX(r io.ReaderAt, path string) (File, bool, error) {
 // psxParts returns the other files of the PlayStation game at path: a .cue's tracks, then the <name>.sbi next to it
 // (LibCrypt protection data) when there is one.
 func psxParts(path string) ([]string, error) {
-	var parts []string
-	if strings.EqualFold(filepath.Ext(path), ".cue") {
-		tracks, err := cue.Files(path)
-		if err != nil {
-			return nil, err
-		}
-		parts = tracks
+	parts, err := sheetTracks(path)
+	if err != nil {
+		return nil, err
 	}
 	sbi := strings.TrimSuffix(path, filepath.Ext(path)) + ".sbi"
 	if info, err := os.Stat(sbi); err == nil && info.Mode().IsRegular() {

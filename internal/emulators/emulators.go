@@ -329,7 +329,10 @@ func Find(id string) (Emulator, bool) {
 type SystemFile struct {
 	Key      string `json:"key"`
 	Required bool   `json:"required"`
-	Help     string `json:"help"` // what to give it: a file, a folder, a zip
+	// Set names the files any of which serves ("saturn_bios": a Saturn BIOS of either region): Required of them
+	// means that one of the set is, not each. "" for a file on its own.
+	Set  string `json:"set,omitempty"`
+	Help string `json:"help"` // what to give it: a file, a folder, a zip
 }
 
 // SystemFilesUser is an emulator that reads system files from folders of its own: armcade copies the user's dumps
@@ -404,17 +407,7 @@ func MissingSystemFiles(e Emulator, installed map[string]string) *errs.Error {
 	if !ok {
 		return nil
 	}
-	var missing []string
-	for _, f := range user.SystemFiles() {
-		if f.Required && installed[f.Key] == "" {
-			missing = append(missing, f.Key)
-		}
-	}
-	if len(missing) == 0 {
-		return nil
-	}
-	return errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": e.ID(), "keys": missing},
-		fmt.Sprintf("%s needs system files: %s", e.Name(), strings.Join(missing, ", ")))
+	return systemFilesMissing(e, "", user.SystemFiles(), installed)
 }
 
 // MissingCoreFiles returns a system_files_missing problem, with the core in its params, when installed lacks a
@@ -424,15 +417,75 @@ func MissingCoreFiles(e Emulator, core string, installed map[string]string) *err
 	if !ok || core == "" {
 		return nil
 	}
-	var missing []string
-	for _, f := range user.CoreSystemFiles(core) {
-		if f.Required && installed[f.Key] == "" {
-			missing = append(missing, f.Key)
-		}
-	}
-	if len(missing) == 0 {
+	return systemFilesMissing(e, core, user.CoreSystemFiles(core), installed)
+}
+
+// systemFilesMissing returns the system_files_missing problem of e, or of its core when one is given, for the
+// files of files that installed lacks; nil when it lacks none. Its keys are every file missing; one_of, the sets
+// among them, one file of each being enough.
+func systemFilesMissing(e Emulator, core string, files []SystemFile, installed map[string]string) *errs.Error {
+	keys, oneOf := missingFiles(files, installed)
+	if len(keys) == 0 {
 		return nil
 	}
-	return errs.New(errs.CodeSystemFilesMissing, errs.Params{"emulator": e.ID(), "core": core, "keys": missing},
-		fmt.Sprintf("%s's core %s needs system files: %s", e.Name(), core, strings.Join(missing, ", ")))
+	params, who := errs.Params{"emulator": e.ID(), "keys": keys}, e.Name()
+	if core != "" {
+		params["core"], who = core, e.Name()+"'s core "+core
+	}
+	if len(oneOf) > 0 {
+		params["one_of"] = oneOf
+	}
+	return errs.New(errs.CodeSystemFilesMissing, params,
+		fmt.Sprintf("%s needs system files: %s", who, missingText(keys, oneOf)))
+}
+
+// missingText lists missing keys for a message: those needed each, then each set's ("keys; one of bios_jp,
+// bios_us").
+func missingText(keys []string, oneOf [][]string) string {
+	each := slices.DeleteFunc(slices.Clone(keys), func(key string) bool {
+		return slices.ContainsFunc(oneOf, func(set []string) bool { return slices.Contains(set, key) })
+	})
+	parts := make([]string, 0, 1+len(oneOf))
+	if len(each) > 0 {
+		parts = append(parts, strings.Join(each, ", "))
+	}
+	for _, set := range oneOf {
+		parts = append(parts, "one of "+strings.Join(set, ", "))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// MissingKeys returns the keys of the files of files that installed lacks: the required ones that are not there,
+// but those of a set (SystemFile.Set) another file of which is.
+func MissingKeys(files []SystemFile, installed map[string]string) []string {
+	keys, _ := missingFiles(files, installed)
+	return keys
+}
+
+// missingFiles returns the keys MissingKeys does, and those among them that are sets, each with its keys: one
+// file of each is enough.
+func missingFiles(files []SystemFile, installed map[string]string) (keys []string, oneOf [][]string) {
+	served := make(map[string]bool, len(files)) // the sets with a file installed
+	for _, f := range files {
+		if f.Set != "" && installed[f.Key] != "" {
+			served[f.Set] = true
+		}
+	}
+	at := make(map[string]int, len(files)) // a missing set's place in oneOf
+	for _, f := range files {
+		if !f.Required || installed[f.Key] != "" || served[f.Set] {
+			continue
+		}
+		keys = append(keys, f.Key)
+		if f.Set == "" {
+			continue
+		}
+		i, ok := at[f.Set]
+		if !ok {
+			i, oneOf = len(oneOf), append(oneOf, nil)
+			at[f.Set] = i
+		}
+		oneOf[i] = append(oneOf[i], f.Key)
+	}
+	return keys, oneOf
 }

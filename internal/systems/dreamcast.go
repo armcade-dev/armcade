@@ -148,9 +148,5 @@ func dreamcastProduct(path string) (product string, ok bool, err error) {
 	if !strings.HasPrefix(string(b), dreamcastMagic) {
 		return "", false, nil
 	}
-	product = strings.TrimSpace(field(b, dreamcastProductAt, dreamcastProductLen))
-	if !segaSerialForm.MatchString(product) {
-		product = ""
-	}
-	return product, true, nil
+	return segaDiscProduct(field(b, dreamcastProductAt, dreamcastProductLen)), true, nil
 }

@@ -9,6 +9,16 @@ func SegaCDTrack() []byte {
 	return s
 }
 
+// SaturnTrack returns the first 2048-byte sector of a Saturn disc's data track: its system ID (IP.BIN), with the
+// product number product ("T-12705H") and a version after it.
+func SaturnTrack(product string) []byte {
+	s := make([]byte, 2048)
+	copy(s, "SEGA SEGASATURN SEGA ENTERPRISES")
+	copy(s[0x20:0x2A], product+"          ")
+	copy(s[0x2A:], "V1.000")
+	return s
+}
+
 // DreamcastBoot returns the start of a Dreamcast boot sector (IP.BIN) of product number product ("MK-51058"), as
 // the 2048 bytes of data of a sector, or as a raw 2352-byte one, its sync and header first.
 func DreamcastBoot(product string, raw bool) []byte {

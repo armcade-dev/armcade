@@ -29,6 +29,8 @@ const (
 	gdromCue = "FILE \"g (Track 1).bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n" +
 		"FILE \"g (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n" +
 		"FILE \"g (Track 3).bin\" BINARY\n  TRACK 03 MODE1/2352\n    INDEX 01 00:00:00\n"
+	saturnCue = "FILE \"g (Track 1).bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n" +
+		"FILE \"g (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n"
 	gdiSheet = "3\n1 0 4 2352 track01.bin 0\n2 756 0 2352 track02.raw 0\n3 45000 4 2352 \"track 03.bin\" 0\n"
 )
 
@@ -67,6 +69,55 @@ func TestSegaCDRejects(t *testing.T) {
 		"a gd-rom":                  write(t, "g.chd", systemstest.GDROM(systemstest.SegaCDTrack())),
 	} {
 		if _, err := Recognise([]System{SegaCD{}}, path); errs.CodeOf(err) != errs.CodeGameUnknown {
+			t.Errorf("%s: got %v, want game_unknown", name, err)
+		}
+	}
+}
+
+func TestSaturn(t *testing.T) {
+	track := systemstest.SaturnTrack("T-12705H")
+	dir := discFiles(t, map[string][]byte{"g.cue": []byte(dataCue), "g.bin": track,
+		"blank.cue": []byte(strings.Replace(dataCue, "g.bin", "blank.bin", 1)), "blank.bin": systemstest.SaturnTrack("")})
+	raw := discFiles(t, map[string][]byte{"g.cue": []byte(saturnCue), "g (Track 1).bin": systemstest.RawMode1Bin(track),
+		"g (Track 2).bin": make([]byte, 2352)})
+	rawParts := []string{filepath.Join(raw, "g (Track 1).bin"), filepath.Join(raw, "g (Track 2).bin")}
+	for name, tt := range map[string]struct {
+		path, identity string
+		parts          []string
+	}{
+		"a chd":                              {write(t, "g.chd", systemstest.CHD(track, "MODE1_RAW")), "saturn:T-12705H", nil},
+		"a bin/cue":                          {filepath.Join(dir, "g.cue"), "saturn:T-12705H", []string{filepath.Join(dir, "g.bin")}},
+		"a bin/cue of raw sectors and music": {filepath.Join(raw, "g.cue"), "saturn:T-12705H", rawParts},
+		"a disc without product number":      {filepath.Join(dir, "blank.cue"), "", []string{filepath.Join(dir, "blank.bin")}},
+	} {
+		f, err := Recognise(All(), tt.path)
+		want := File{Path: tt.path, System: SaturnID, Kind: KindGame, Identity: tt.identity, Parts: tt.parts}
+		if err != nil || !reflect.DeepEqual(f, want) {
+			t.Errorf("%s: got %+v, %v; want %+v", name, f, err, want)
+		}
+		if f, err := Recognise(modern(Keys{}), tt.path); errs.CodeOf(err) != errs.CodeGameUnknown {
+			t.Errorf("%s among the modern systems: got %+v, %v; want game_unknown", name, f, err)
+		}
+	}
+	if f, err := Recognise(All(), filepath.Join(dir, "g.bin")); err == nil {
+		t.Errorf("the track of a bin/cue on its own: recognised as %s", f.System)
+	}
+}
+
+func TestSaturnRejects(t *testing.T) {
+	track := systemstest.SaturnTrack("T-12705H")
+	short := discFiles(t, map[string][]byte{"g.cue": []byte(dataCue), "g.bin": []byte("SEGA SEGASATURN ")})
+	empty := discFiles(t, map[string][]byte{"g.cue": []byte(dataCue), "g.bin": nil})
+	for name, path := range map[string]string{
+		"a disc of another console": write(t, "g.chd", systemstest.CHD(systemstest.SegaCDTrack(), "MODE1_RAW")),
+		"too short":                 filepath.Join(short, "g.cue"),
+		"empty":                     filepath.Join(empty, "g.cue"),
+		"not a chd":                 write(t, "g.chd", track),
+		"not a sheet":               write(t, "g.cue", track),
+		"a gd-rom":                  write(t, "g.chd", systemstest.GDROM(track)),
+		"an iso, no format of its":  write(t, "g.iso", track),
+	} {
+		if _, err := Recognise([]System{Saturn{}}, path); errs.CodeOf(err) != errs.CodeGameUnknown {
 			t.Errorf("%s: got %v, want game_unknown", name, err)
 		}
 	}
@@ -164,8 +215,8 @@ func TestDiscsOfTheOtherSystemsAreStillTheirs(t *testing.T) {
 
 func TestCandidatesOfTheClassicSystems(t *testing.T) {
 	for path, want := range map[string][]ID{
-		"/roms/g.chd": {PS2ID, PSPID, PSXID, SegaCDID, DreamcastID, XboxID},
-		"/roms/g.cue": {PSXID, SegaCDID, DreamcastID},
+		"/roms/g.chd": {PS2ID, PSPID, PSXID, SegaCDID, SaturnID, DreamcastID, XboxID},
+		"/roms/g.cue": {PSXID, SegaCDID, SaturnID, DreamcastID},
 		"/roms/g.bin": {MegaDriveID, Sega32XID},
 		"/roms/g.gb":  {GBID, GBCID},
 		"/roms/g.gdi": {DreamcastID},
