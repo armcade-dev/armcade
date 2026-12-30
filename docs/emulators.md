@@ -259,7 +259,7 @@ them (`PresetLister`), for `config set` to check and [`config options`](cli.md#c
 | Setting | Levels |
 |---|---|
 | `updates.dir`, `controller`, `vsync`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler`; `widescreen` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler`, `accurate_rounding`; `widescreen` | Emulator, game |
 | Dolphin's `language` and `wii_controller`; Banana Native's `console_mode`, `fps_limit` | System, game: what the emulator keeps per system |
 | RetroArch's `video_shader`, `aspect_ratio`, `integer_scale`, `smoothing`, `menu_language` | Emulator, core, game |
 | RetroArch's core options: `render_scale`, `widescreen`, `geometry_correction`, `color_correction`, `reduce_flicker`, `gb_colorization`; hakuX-lr's `language`, `region`, `screen_format` | Core, game |
@@ -312,6 +312,9 @@ Rules:
 - A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
   `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
   file stays, as Eden writes it too).
+- A game known to need another value than its emulator's has it as its default (`GameDefaulter`): passed on the command
+  line, never written, and shown as the game's (`from: game`). It wins over the emulator's value, and the user's own for
+  the game wins over it.
 - INI editing preserves unmanaged keys, comments and order.
 - Armcade assumes the emulator is closed when it writes; an emulator rewriting its config on exit would undo it.
 
@@ -1052,8 +1055,7 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   XGD2 or XGD3, or an XISO); a ZArchive (`.zar`, Cemu's format, which Xenia mounts as a disc) holding one in its root,
   so a Wii U ZArchive is none; a folder of a disc's files, marked by its `default.xex` in any case (Xenia runs that
   file, as named on disk: it takes a bare folder for an XNA game). The identity is the title ID of the XEX's
-  execution info (`xbox360:4D5307E6`); a ZArchive has none, its files being compressed, so it has no per-game
-  settings. An XEX carries no title: the file name gives it. Not yet: Games on Demand and XBLA packages (STFS, files
+  execution info (`xbox360:4D5307E6`), in a ZArchive too, whose blocks are zstd. An XEX carries no title: the file name gives it. Not yet: Games on Demand and XBLA packages (STFS, files
   without an extension); Xenia reads no CHD.
 - Files: one storage root, `~/.local/share/Xenia`, given on the command line (Xenia reads it before its config):
   `xenia-edge.config.toml`, a game's own `config/<TITLE ID>.config.toml` (only what the game sets, read over it), and
@@ -1066,13 +1068,23 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   ships it, written whole or not at all). Xenia makes its own Live-enabled; armcade's is offline, which playing and
   saving do not need. When player 1 has none of the profiles signed in (`[Profiles] logged_profile_slot_0_xuid`),
   armcade signs in the first: a content folder copied from elsewhere plays at once. A profile the user signed in is
-  left alone. It also sets `[General] discord = false`.
+  left alone. It also sets `[General] discord = false` and `check_for_updates = false`: once a day, with a newer
+  release out, Xenia held the game behind an update dialog no pad answers.
 - Settings, for Xenia or a game: `render_scale` → `[GPU] draw_resolution_scale_x` and `_y` alike, 1–3 (Xenia takes
   up to 7; past 3 no handheld GPU keeps a game playable); `language` → `[Console] user_language` (13 languages:
   `pt-PT` is its one Portuguese, `zh-TW` and `zh-CN` its two Chinese); `aspect_ratio` (`4:3`, `16:9`) →
   `[Console] widescreen`, the console's own switch, which games follow. Own: `upscaler` (`bilinear`, `cas`, `fsr`)
-  → `[Display] postprocess_scaling_and_sharpening`, empty being its default, bilinear.
+  → `[Display] postprocess_scaling_and_sharpening`, empty being its default, bilinear. `async_shaders` → `[GPU]
+  async_shader_compilation`: while it builds a shader Xenia goes on drawing without it, which may show garbage; `off`
+  stops the game instead. Own: `accurate_rounding` → `[GPU] alu_round_toward_zero`, the console's rounding, which
+  Turnip has no mode for and Xenia then emulates; `off` breaks the geometry of some games.
 - Controller: none to set. Xenia gives player 1 the first SDL pad, which in a game Steam launched is its virtual
   one; its in-game menu opens on Guide, which Steam keeps.
 - Launch: `--storage_root=<root> --fullscreen=true <game>`. When the game exits, Xenia goes back to its game list
   (with `--unattended` it would exit, but that also dismisses every in-game dialog): Steam's "Exit game" closes it.
+- On an Adreno 8xx it runs with `TU_DEBUG=sysmem`, unless `TU_DEBUG` is already set: with Turnip's tiled drawing, on
+  the Odin 3, Forza Horizon 2 hung the GPU ("Graphics device lost") in half the starts of one round and Blur in 2 of 2;
+  without it, neither did (8 and 7 starts).
+- Games with defaults of their own (`xeniaGameDefaults`): Blur `async_shaders off` (noise over the picture for some
+  frames, its post-processing missing), Forza Horizon 2 `accurate_rounding off` (about 6 ms of GPU a frame on the
+  Odin 3). A game is added once seen to work so.

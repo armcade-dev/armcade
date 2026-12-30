@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/armcade-dev/armcade/internal/device"
 	"github.com/armcade-dev/armcade/internal/emulators"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/run"
@@ -100,8 +101,10 @@ func newRunner(cmd *cobra.Command, env *Env) (run.Runner, error) {
 		}
 		return env.checker().Game(cmd.Context(), b, core, game)
 	}
-	return run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.homeOf, chosen, check, checkGame,
-		install, installCore, prepare, env.Dirs.Logs()), nil
+	runner := run.New(env.systems(), emulators.NewStore(env.Dirs, env.Arch), env.homeOf, chosen, check, checkGame,
+		install, installCore, prepare, env.Dirs.Logs())
+	runner.Adreno = device.Adreno(env.Device.Root)
+	return runner, nil
 }
 
 type lastRunOutput run.Result

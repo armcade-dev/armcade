@@ -18,13 +18,24 @@ All notable changes to this project are documented in this file. The format is b
 - `vsync`, per emulator (Eden, Azahar, PPSSPP, Dolphin, DuckStation, PCSX2, ARMSX2, melonDS, RPCS3, RetroArch). Off on
   a first install of Eden, Azahar and PPSSPP, which had it on: gamescope shows whole frames, so it only adds input lag.
   Emulators already installed keep theirs.
+- `async_shaders` and `accurate_rounding` for Xenia Edge, or one of its games.
 - `emulators files list --core <c> --system <s>`: the system files a core reads for one of its systems, required when
   that system's games need them; `systems` in the other lists says which ones a file is for.
+- Xbox 360 games in a ZArchive (`.zar`) have an identity, and so settings of their own.
+
+### Changed
+
+- Forza Horizon 2 runs without `accurate_rounding` unless set for it: 22.5 to 25.7 fps on the Odin 3.
 
 ### Fixed
 
 - A Mega-CD game without a BIOS failed to start with no message: `doctor`, `games show` and `run` give
   `system_files_missing` for `segacd` with the cores that need one (one of `segacd_bios_us|eu|jp`).
+- Xbox 360 games could hang the GPU of an Adreno 8xx handheld ("Graphics device lost"): Xenia Edge draws without tiles
+  there.
+- Xbox 360 games did not start, once a day, while a newer Xenia Edge was out: its update dialog, which no pad answers,
+  is off.
+- Blur showed noise over the picture while shaders were built: it runs without `async_shaders` unless set for it.
 
 ## [0.10.0] - 2026-12-29
 

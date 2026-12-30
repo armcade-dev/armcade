@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/platform"
@@ -86,6 +87,26 @@ func vulkanDrivers(root fs.FS) []string {
 		}
 	}
 	return out
+}
+
+// Adreno returns the chip ID of the Qualcomm GPU, 0xGGMMmmpp (generation, major, minor, patch: 0x44050000 is an
+// Adreno 830), from the kernel's device tree ("qcom,adreno-44050000"); 0 when there is none.
+func Adreno(root fs.FS) uint32 {
+	nodes, _ := fs.Glob(root, "sys/bus/platform/devices/*.gpu/of_node/compatible")
+	for _, node := range nodes {
+		data, err := fs.ReadFile(root, node)
+		if err != nil {
+			continue
+		}
+		for name := range strings.SplitSeq(string(data), "\x00") {
+			if chip, ok := strings.CutPrefix(name, "qcom,adreno-"); ok {
+				if id, err := strconv.ParseUint(chip, 16, 32); err == nil {
+					return uint32(id)
+				}
+			}
+		}
+	}
+	return 0
 }
 
 // language returns the locale's language as BCP 47: "es_ES.UTF-8" → "es-ES". The C and POSIX locales have none.

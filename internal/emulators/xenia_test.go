@@ -37,6 +37,71 @@ func TestXeniaStartsTheGameFullscreenWithItsStorageRoot(t *testing.T) {
 	}
 }
 
+func TestXeniaDrawsWithoutTilesOnAdreno8xx(t *testing.T) {
+	for chip, want := range map[uint32][]string{
+		0:          nil,
+		0x43050a01: nil, // Adreno 740
+		0x44050000: {"TU_DEBUG=sysmem"},
+	} {
+		r := LaunchRequest{Executable: "/e/AppRun", Game: "/g/Halo 3.iso", Home: Home{Data: "/d"}, Adreno: chip}
+		for _, cmd := range []Command{XeniaEdge{}.Command(r), XeniaEdge{}.OpenCommand(r)} {
+			if !slices.Equal(cmd.Env, want) {
+				t.Errorf("chip %#x: environment %v, want %v", chip, cmd.Env, want)
+			}
+		}
+	}
+}
+
+func TestXeniaKeepsTheUsersTurnipOptions(t *testing.T) {
+	r := LaunchRequest{Executable: "/e/AppRun", Game: "/g/Halo 3.iso", Home: Home{Data: "/d"}, Adreno: 0x44050000,
+		Environ: []string{"HOME=/h", "TU_DEBUG=gmem"}}
+	if cmd := (XeniaEdge{}).Command(r); len(cmd.Env) != 0 {
+		t.Errorf("environment %v, want the user's TU_DEBUG left alone", cmd.Env)
+	}
+}
+
+func TestXeniaPassesAGamesDefaultsUnlessItsConfigSetsThem(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	args := func(identity string) []string {
+		cmd := XeniaEdge{}.Command(LaunchRequest{Executable: "/e/AppRun", Game: "/g/a.iso", Identity: identity, Home: home})
+		if cmd.Args[len(cmd.Args)-1] != "/g/a.iso" {
+			t.Errorf("%s: the game is not last: %v", identity, cmd.Args)
+		}
+		return cmd.Args[3 : len(cmd.Args)-1]
+	}
+	for identity, want := range map[string][]string{
+		"xbox360:41560845": {"--async_shader_compilation=false"},
+		"xbox360:4D530AA4": {"--alu_round_toward_zero=false"},
+		"xbox360:4D5307E6": nil,
+		"":                 nil,
+	} {
+		if got := args(identity); !slices.Equal(got, want) {
+			t.Errorf("%q: arguments %v, want %v", identity, got, want)
+		}
+	}
+	blur := Place{Scope: config.ScopeGame, Game: "xbox360:41560845"}
+	if err := (XeniaEdge{}).ApplySettings(home, blur, map[string]string{config.AsyncShaders: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := args(blur.Game); len(got) != 0 {
+		t.Errorf("the user's choice is overridden: %v", got)
+	}
+}
+
+func TestXeniaGameDefaultsAreValuesItOffers(t *testing.T) {
+	for game, defaults := range xeniaGameDefaults {
+		if _, err := xeniaFile(Home{}, game); err != nil {
+			t.Error(err)
+		}
+		for key, value := range defaults {
+			i := slices.IndexFunc(xeniaEnums, func(e xeniaEnum) bool { return e.key == key })
+			if i < 0 || xeniaEnums[i].values[value] == "" {
+				t.Errorf("%s: %s=%s is not offered", game, key, value)
+			}
+		}
+	}
+}
+
 // xeniaSignedIn returns the XUID Xenia's config signs in on player 1.
 func xeniaSignedIn(t *testing.T, home Home) string {
 	t.Helper()
@@ -72,7 +137,7 @@ func TestXeniaPrepareSignsInAProfileItMakes(t *testing.T) {
 		t.Errorf("account %q, decrypted %v", tag, ok)
 	}
 	config, _ := os.ReadFile(xeniaTOML(home))
-	want := "[General]\ndiscord = false\n\n[Profiles]\nlogged_profile_slot_0_xuid = \"" + profiles[0] + "\"\n"
+	want := "[General]\ndiscord = false\ncheck_for_updates = false\n\n[Profiles]\nlogged_profile_slot_0_xuid = \"" + profiles[0] + "\"\n"
 	if string(config) != want {
 		t.Errorf("config %q, want %q", config, want)
 	}
@@ -181,7 +246,9 @@ const xeniaConfig = "[Console]\n" +
 	"\n" +
 	"[GPU]\n" +
 	"draw_resolution_scale_x = 1                       \t# Integer pixel width scale.\n" +
-	"draw_resolution_scale_y = 1                       \t# Integer pixel height scale.\n"
+	"draw_resolution_scale_y = 1                       \t# Integer pixel height scale.\n" +
+	"async_shader_compilation = true                   \t# Compile shaders in background threads.\n" +
+	"alu_round_toward_zero = true                      \t# Round shader ALU results toward zero.\n"
 
 func TestXeniaReadsWhatItWrote(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
@@ -189,6 +256,7 @@ func TestXeniaReadsWhatItWrote(t *testing.T) {
 	got, err := XeniaEdge{}.ReadSettings(home, Place{})
 	want := map[string]string{
 		config.RenderScale: "1", config.Language: "en-US", config.AspectRatio: "16:9", xeniaUpscaler: "bilinear",
+		config.AsyncShaders: "on", xeniaRounding: "on",
 	}
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("read %v, %v; want %v", got, err, want)
@@ -200,6 +268,7 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 	writeXeniaFile(t, xeniaTOML(home), xeniaConfig)
 	set := map[string]string{
 		config.RenderScale: "2", config.Language: "es-ES", config.AspectRatio: "4:3", xeniaUpscaler: "fsr",
+		config.AsyncShaders: "off", xeniaRounding: "off",
 	}
 	if err := (XeniaEdge{}).ApplySettings(home, Place{}, set); err != nil {
 		t.Fatal(err)
@@ -213,6 +282,8 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 		"user_language = 1 ", "user_language = 5 ",
 		"widescreen = true ", "widescreen = false ",
 		`postprocess_scaling_and_sharpening = "" `, `postprocess_scaling_and_sharpening = "fsr" `,
+		"async_shader_compilation = true ", "async_shader_compilation = false ",
+		"alu_round_toward_zero = true ", "alu_round_toward_zero = false ",
 		"draw_resolution_scale_x = 1 ", "draw_resolution_scale_x = 2 ",
 		"draw_resolution_scale_y = 1 ", "draw_resolution_scale_y = 2 ",
 	).Replace(xeniaConfig)
@@ -220,7 +291,8 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 		t.Errorf("config:\n%s\nwant\n%s", data, want)
 	}
 
-	reset := map[string]string{config.RenderScale: "", config.Language: "", config.AspectRatio: "", xeniaUpscaler: ""}
+	reset := map[string]string{config.RenderScale: "", config.Language: "", config.AspectRatio: "", xeniaUpscaler: "",
+		config.AsyncShaders: "", xeniaRounding: ""}
 	if err := (XeniaEdge{}).ApplySettings(home, Place{}, reset); err != nil {
 		t.Fatal(err)
 	}

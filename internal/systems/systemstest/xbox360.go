@@ -24,11 +24,16 @@ func XEX(titleID uint32) []byte {
 // Xbox360Disc returns an XISO whose default.xex holds titleID.
 func Xbox360Disc(titleID uint32) []byte { return XISO("default.xex", XEX(titleID)) }
 
+// Xbox360ZAR returns a ZArchive whose default.xex, compressed, holds titleID.
+func Xbox360ZAR(titleID uint32) []byte { return zar(XEX(titleID), "$SystemUpdate/", "default.xex") }
+
 // ZAR returns a ZArchive (Cemu's format, which Xenia mounts as a disc) holding files by path: in its root, or in a
-// folder of it ("media/default.xex"); "media/" is an empty folder. Their data is left out: only the file tree and its
-// names are read.
-func ZAR(paths ...string) []byte {
-	const entrySize, footerSize, file = 16, 144, 0x80000000
+// folder of it ("media/default.xex"); "media/" is an empty folder. The files are empty.
+func ZAR(paths ...string) []byte { return zar(nil, paths...) }
+
+// zar returns the ZArchive of paths; every file holds content, under 256 bytes.
+func zar(content []byte, paths ...string) []byte {
+	const entrySize, footerSize, file, contentAt = 16, 144, 0x80000000, 0x20
 	be := binary.BigEndian
 	var top []string                // the root's entries, folders ending in "/"
 	inside := map[string][]string{} // a folder's files
@@ -59,6 +64,8 @@ func ZAR(paths ...string) []byte {
 		folder, ok := strings.CutSuffix(entry, "/")
 		if !ok {
 			be.PutUint32(e, file|name(entry))
+			be.PutUint32(e[4:], contentAt)
+			be.PutUint32(e[8:], uint32(len(content)))
 			continue
 		}
 		be.PutUint32(e, name(folder))
@@ -70,16 +77,23 @@ func ZAR(paths ...string) []byte {
 			tree = append(tree, child...)
 		}
 	}
-	data := []byte("compressed data")
-	zar := append(append(append([]byte{}, data...), table...), tree...)
+	// The files' data is one block: a zstd frame (its size in a byte) of a single raw block.
+	block := append(make([]byte, contentAt), content...)
+	data := []byte{0x28, 0xB5, 0x2F, 0xFD, 0x20, byte(len(block))}
+	header := 1 | len(block)<<3 // the last block, raw
+	data = append(append(data, byte(header), byte(header>>8), byte(header>>16)), block...)
+	records := make([]byte, 8+2*16)
+	be.PutUint16(records[8:], uint16(len(data)-1))
+	zar := slices.Concat(data, records, table, tree)
 	footer := make([]byte, footerSize)
 	section := func(i, offset, size int) {
 		be.PutUint64(footer[16*i:], uint64(offset))
 		be.PutUint64(footer[16*i+8:], uint64(size))
 	}
 	section(0, 0, len(data))
-	section(2, len(data), len(table))
-	section(3, len(data)+len(table), len(tree))
+	section(1, len(data), len(records))
+	section(2, len(data)+len(records), len(table))
+	section(3, len(data)+len(records)+len(table), len(tree))
 	be.PutUint64(footer[footerSize-16:], uint64(len(zar)+footerSize))
 	be.PutUint32(footer[footerSize-8:], 0x61BF3A01)
 	be.PutUint32(footer[footerSize-4:], 0x169F52D6)

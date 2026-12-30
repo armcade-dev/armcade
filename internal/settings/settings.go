@@ -136,6 +136,9 @@ func All(home emulators.Home, t config.Target) ([]config.Value, error) {
 			return nil, err
 		}
 		levels = append(levels, level{scope, values})
+		if d, ok := emulatorOf(t).(emulators.GameDefaulter); ok && scope == config.ScopeGame {
+			levels = append(levels, level{scope, d.GameDefaults(t.Game)})
+		}
 	}
 	out := make([]config.Value, 0, len(offered))
 	for _, s := range offered {

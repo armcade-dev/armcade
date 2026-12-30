@@ -36,18 +36,67 @@ func (XeniaEdge) Command(r LaunchRequest) Command {
 	if r.Marker != "" {
 		target = r.Marker
 	}
-	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true", target}}
+	args := []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true"}
+	args = append(args, xeniaGameArgs(r.Home, r.Identity)...)
+	return Command{Args: append(args, target), Env: xeniaEnv(r)}
+}
+
+// xeniaGameDefaults are the settings some games need other than Xenia's: only what was seen to work in the game.
+var xeniaGameDefaults = map[string]map[string]string{
+	"xbox360:41560845": {config.AsyncShaders: "off"}, // Blur: noise over the picture, its post-processing missing
+	"xbox360:4D530AA4": {xeniaRounding: "off"},       // Forza Horizon 2: 22.5 to 25.7 fps on the Odin 3
+}
+
+// GameDefaults returns what game runs with where its own config sets nothing.
+func (XeniaEdge) GameDefaults(game string) map[string]string { return xeniaGameDefaults[game] }
+
+// xeniaGameArgs passes game's defaults, but for those its config sets: an argument would win over it.
+func xeniaGameArgs(home Home, game string) []string {
+	defaults := xeniaGameDefaults[game]
+	if len(defaults) == 0 {
+		return nil
+	}
+	path, err := xeniaFile(home, game)
+	if err != nil {
+		return nil
+	}
+	f, err := toml.Load(path)
+	if err != nil {
+		return nil // Xenia is left to deal with it
+	}
+	var args []string
+	for _, e := range xeniaEnums {
+		option, ok := defaults[e.key]
+		if _, set := f.Get(e.table, e.name); ok && !set {
+			args = append(args, "--"+e.name+"="+e.values[option])
+		}
+	}
+	return args
+}
+
+// adreno8xx reports whether chip (LaunchRequest.Adreno) is an Adreno 8xx.
+func adreno8xx(chip uint32) bool { return chip>>24 == 0x44 }
+
+// xeniaEnv makes Turnip, Mesa's Adreno driver, draw straight to memory on an Adreno 8xx: drawing in tiles, its
+// default, games hang the GPU ("Graphics device lost"). A TU_DEBUG the user set (Steam's launch options) is kept.
+func xeniaEnv(r LaunchRequest) []string {
+	set := slices.ContainsFunc(r.Environ, func(kv string) bool { return strings.HasPrefix(kv, "TU_DEBUG=") })
+	if set || !adreno8xx(r.Adreno) {
+		return nil
+	}
+	return []string{"TU_DEBUG=sysmem"}
 }
 
 // OpenCommand opens Xenia's window on the storage root its games use: its config is read from there.
 func (XeniaEdge) OpenCommand(r LaunchRequest) Command {
-	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home)}}
+	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home)}, Env: xeniaEnv(r)}
 }
 
 // Prepare gives Xenia a profile signed in on player 1, so it neither asks for one with a dialog no pad answers nor runs
 // games that cannot save: when it has none, armcade makes one; when player 1 has none signed in (a content folder
 // copied from elsewhere, a profile gone), it signs in the first. A profile the user made and signed in is left alone.
-// It also turns Discord's rich presence off: no Discord runs on a handheld.
+// It also turns off Discord's rich presence, as no Discord runs on a handheld, and the daily check for a new Xenia,
+// whose dialog holds the game until answered, with no pad able to: armcade updates it.
 func (XeniaEdge) Prepare(home Home) error {
 	f, err := toml.Load(xeniaTOML(home))
 	if err != nil {
@@ -66,6 +115,7 @@ func (XeniaEdge) Prepare(home Home) error {
 		profiles = []string{xuid}
 	}
 	f.Set("General", "discord", "false")
+	f.Set("General", "check_for_updates", "false")
 	signed, _ := f.Get("Profiles", "logged_profile_slot_0_xuid")
 	if !slices.Contains(profiles, strings.ToUpper(toml.Unquote(signed))) {
 		f.Set("Profiles", "logged_profile_slot_0_xuid", toml.Quote(profiles[0]))
@@ -104,17 +154,23 @@ var xeniaAspectRatios = map[string]string{"4:3": "false", "16:9": "true"} // [Co
 var xeniaEnums = []xeniaEnum{
 	{config.Language, "Console", "user_language", xeniaLanguages},
 	{config.AspectRatio, "Console", "widescreen", xeniaAspectRatios},
+	{config.AsyncShaders, "GPU", "async_shader_compilation", onOff},
+	{xeniaRounding, "GPU", "alu_round_toward_zero", onOff},
 	{xeniaUpscaler, "Display", "postprocess_scaling_and_sharpening",
 		map[string]string{"bilinear": `"bilinear"`, "cas": `"cas"`, "fsr": `"fsr"`}},
 }
 
-const xeniaUpscaler = "upscaler"
+const (
+	xeniaUpscaler = "upscaler"
+	xeniaRounding = "accurate_rounding"
+)
 
 // xeniaScales are the render scales offered, both axes alike: Xenia goes to 7, but past 3 no handheld's GPU keeps a
 // game playable.
 var xeniaScales = []string{"1", "2", "3"}
 
-// Settings: the resolution, the console's language and picture shape, and the upscaler, for Xenia or a game. No
+// Settings: the resolution, the console's language and picture shape, the upscaler, how shaders are built and whether
+// they round as the console, for Xenia or a game. No
 // controller: Xenia gives player 1 the first SDL pad, Steam's virtual one in the games Steam launches.
 func (XeniaEdge) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
@@ -130,12 +186,17 @@ func (XeniaEdge) Settings() []config.Setting {
 		Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}, Options: []string{"bilinear", "cas", "fsr"},
 		Default: "bilinear",
 		Help:    "how the picture is scaled to the screen: bilinear, or sharpened by AMD's CAS or upscaled by its FSR"}
+	rounding := config.Spec{Key: xeniaRounding, Kind: config.KindEnum,
+		Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}, Options: []string{"on", "off"}, Default: "on",
+		Help: "round shader results as the console does: off is faster on some GPUs, but breaks some games' geometry"}
 	return []config.Setting{
 		{Spec: scale, Native: "xenia-edge.config.toml [GPU] draw_resolution_scale_x, draw_resolution_scale_y"},
 		{Spec: only(config.Language, "en-US", xeniaLanguages), Native: "xenia-edge.config.toml [Console] user_language"},
 		{Spec: only(config.AspectRatio, "16:9", xeniaAspectRatios),
 			Native: "xenia-edge.config.toml [Console] widescreen"},
 		{Spec: upscaler, Native: "xenia-edge.config.toml [Display] postprocess_scaling_and_sharpening"},
+		{Spec: only(config.AsyncShaders, "on", onOff), Native: "xenia-edge.config.toml [GPU] async_shader_compilation"},
+		{Spec: rounding, Native: "xenia-edge.config.toml [GPU] alu_round_toward_zero"},
 	}
 }
 

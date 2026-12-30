@@ -89,3 +89,19 @@ func TestUIScaleMakesADesktopInterfaceReadableOnTheScreen(t *testing.T) {
 		t.Errorf("a screen with no mode first: scale %v, want the next one's 2", got)
 	}
 }
+
+func TestAdrenoReadsTheChipFromTheDeviceTree(t *testing.T) {
+	for compatible, want := range map[string]uint32{
+		"qcom,adreno-44050000\x00qcom,adreno\x00": 0x44050000,
+		"arm,mali-valhall-csf\x00":                0,
+		"qcom,adreno\x00":                         0,
+	} {
+		root := fstest.MapFS{"sys/bus/platform/devices/3d00000.gpu/of_node/compatible": {Data: []byte(compatible)}}
+		if got := Adreno(root); got != want {
+			t.Errorf("%q: %#x, want %#x", compatible, got, want)
+		}
+	}
+	if got := Adreno(fstest.MapFS{}); got != 0 {
+		t.Errorf("no GPU: %#x", got)
+	}
+}

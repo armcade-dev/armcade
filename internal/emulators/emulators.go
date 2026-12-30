@@ -218,6 +218,12 @@ type BIOSBooter interface {
 	BIOSCommand(r LaunchRequest) Command
 }
 
+// GameDefaulter is an emulator some games run on with settings other than the emulator's, unless the game's own config
+// sets them: Command passes them on the command line, as they are not the user's to find in it.
+type GameDefaulter interface {
+	GameDefaults(game string) map[string]string // game is its identity
+}
+
 // LaunchRequest is everything an adapter may need to build its command; new needs (settings, device info) are
 // new fields, not new parameters.
 type LaunchRequest struct {
@@ -231,6 +237,8 @@ type LaunchRequest struct {
 	// UIScale is how many of the screen's pixels a pixel of the emulator's own interface should take (device.Info);
 	// 0 or 1 for none. Only for OpenCommand: a game draws to the screen's size.
 	UIScale float64
+	Environ []string // the environment the emulator inherits, "KEY=value"
+	Adreno  uint32   // the chip ID of the device's Adreno GPU (device.Adreno); 0 for none
 }
 
 // qtScale returns the environment that makes a Qt interface draw at r's scale. Steam's session gives it no scale:
