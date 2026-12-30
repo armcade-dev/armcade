@@ -118,17 +118,23 @@ var xeniaAspectRatios = map[string]string{"4:3": "false", "16:9": "true"} // [Co
 var xeniaEnums = []xeniaEnum{
 	{config.Language, "Console", "user_language", xeniaLanguages},
 	{config.AspectRatio, "Console", "widescreen", xeniaAspectRatios},
+	{config.AsyncShaders, "GPU", "async_shader_compilation", onOff},
+	{xeniaRounding, "GPU", "alu_round_toward_zero", onOff},
 	{xeniaUpscaler, "Display", "postprocess_scaling_and_sharpening",
 		map[string]string{"bilinear": `"bilinear"`, "cas": `"cas"`, "fsr": `"fsr"`}},
 }
 
-const xeniaUpscaler = "upscaler"
+const (
+	xeniaUpscaler = "upscaler"
+	xeniaRounding = "accurate_rounding"
+)
 
 // xeniaScales are the render scales offered, both axes alike: Xenia goes to 7, but past 3 no handheld's GPU keeps a
 // game playable.
 var xeniaScales = []string{"1", "2", "3"}
 
-// Settings: the resolution, the console's language and picture shape, and the upscaler, for Xenia or a game. No
+// Settings: the resolution, the console's language and picture shape, the upscaler, how shaders are built and whether
+// they round as the console, for Xenia or a game. No
 // controller: Xenia gives player 1 the first SDL pad, Steam's virtual one in the games Steam launches.
 func (XeniaEdge) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
@@ -144,12 +150,17 @@ func (XeniaEdge) Settings() []config.Setting {
 		Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}, Options: []string{"bilinear", "cas", "fsr"},
 		Default: "bilinear",
 		Help:    "how the picture is scaled to the screen: bilinear, or sharpened by AMD's CAS or upscaled by its FSR"}
+	rounding := config.Spec{Key: xeniaRounding, Kind: config.KindEnum,
+		Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}, Options: []string{"on", "off"}, Default: "on",
+		Help: "round shader results as the console does: off is faster on some GPUs, but breaks some games' geometry"}
 	return []config.Setting{
 		{Spec: scale, Native: "xenia-edge.config.toml [GPU] draw_resolution_scale_x, draw_resolution_scale_y"},
 		{Spec: only(config.Language, "en-US", xeniaLanguages), Native: "xenia-edge.config.toml [Console] user_language"},
 		{Spec: only(config.AspectRatio, "16:9", xeniaAspectRatios),
 			Native: "xenia-edge.config.toml [Console] widescreen"},
 		{Spec: upscaler, Native: "xenia-edge.config.toml [Display] postprocess_scaling_and_sharpening"},
+		{Spec: only(config.AsyncShaders, "on", onOff), Native: "xenia-edge.config.toml [GPU] async_shader_compilation"},
+		{Spec: rounding, Native: "xenia-edge.config.toml [GPU] alu_round_toward_zero"},
 	}
 }
 

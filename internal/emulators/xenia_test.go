@@ -204,7 +204,9 @@ const xeniaConfig = "[Console]\n" +
 	"\n" +
 	"[GPU]\n" +
 	"draw_resolution_scale_x = 1                       \t# Integer pixel width scale.\n" +
-	"draw_resolution_scale_y = 1                       \t# Integer pixel height scale.\n"
+	"draw_resolution_scale_y = 1                       \t# Integer pixel height scale.\n" +
+	"async_shader_compilation = true                   \t# Compile shaders in background threads.\n" +
+	"alu_round_toward_zero = true                      \t# Round shader ALU results toward zero.\n"
 
 func TestXeniaReadsWhatItWrote(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
@@ -212,6 +214,7 @@ func TestXeniaReadsWhatItWrote(t *testing.T) {
 	got, err := XeniaEdge{}.ReadSettings(home, Place{})
 	want := map[string]string{
 		config.RenderScale: "1", config.Language: "en-US", config.AspectRatio: "16:9", xeniaUpscaler: "bilinear",
+		config.AsyncShaders: "on", xeniaRounding: "on",
 	}
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("read %v, %v; want %v", got, err, want)
@@ -223,6 +226,7 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 	writeXeniaFile(t, xeniaTOML(home), xeniaConfig)
 	set := map[string]string{
 		config.RenderScale: "2", config.Language: "es-ES", config.AspectRatio: "4:3", xeniaUpscaler: "fsr",
+		config.AsyncShaders: "off", xeniaRounding: "off",
 	}
 	if err := (XeniaEdge{}).ApplySettings(home, Place{}, set); err != nil {
 		t.Fatal(err)
@@ -236,6 +240,8 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 		"user_language = 1 ", "user_language = 5 ",
 		"widescreen = true ", "widescreen = false ",
 		`postprocess_scaling_and_sharpening = "" `, `postprocess_scaling_and_sharpening = "fsr" `,
+		"async_shader_compilation = true ", "async_shader_compilation = false ",
+		"alu_round_toward_zero = true ", "alu_round_toward_zero = false ",
 		"draw_resolution_scale_x = 1 ", "draw_resolution_scale_x = 2 ",
 		"draw_resolution_scale_y = 1 ", "draw_resolution_scale_y = 2 ",
 	).Replace(xeniaConfig)
@@ -243,7 +249,8 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 		t.Errorf("config:\n%s\nwant\n%s", data, want)
 	}
 
-	reset := map[string]string{config.RenderScale: "", config.Language: "", config.AspectRatio: "", xeniaUpscaler: ""}
+	reset := map[string]string{config.RenderScale: "", config.Language: "", config.AspectRatio: "", xeniaUpscaler: "",
+		config.AsyncShaders: "", xeniaRounding: ""}
 	if err := (XeniaEdge{}).ApplySettings(home, Place{}, reset); err != nil {
 		t.Fatal(err)
 	}
