@@ -312,6 +312,9 @@ Rules:
 - A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
   `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
   file stays, as Eden writes it too).
+- A game known to need another value than its emulator's has it as its default (`GameDefaulter`): passed on the command
+  line, never written, and shown as the game's (`from: game`). It wins over the emulator's value, and the user's own for
+  the game wins over it.
 - INI editing preserves unmanaged keys, comments and order.
 - Armcade assumes the emulator is closed when it writes; an emulator rewriting its config on exit would undo it.
 
@@ -1082,3 +1085,6 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
 - On an Adreno 8xx it runs with `TU_DEBUG=sysmem`, unless `TU_DEBUG` is already set: with Turnip's tiled drawing, on
   the Odin 3, Forza Horizon 2 hung the GPU ("Graphics device lost") in half the starts of one round and Blur in 2 of 2;
   without it, neither did (8 and 7 starts).
+- Games with defaults of their own (`xeniaGameDefaults`): Blur `async_shaders off` (noise over the picture for some
+  frames, its post-processing missing), Forza Horizon 2 `accurate_rounding off` (about 6 ms of GPU a frame on the
+  Odin 3). A game is added once seen to work so.

@@ -60,6 +60,48 @@ func TestXeniaKeepsTheUsersTurnipOptions(t *testing.T) {
 	}
 }
 
+func TestXeniaPassesAGamesDefaultsUnlessItsConfigSetsThem(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	args := func(identity string) []string {
+		cmd := XeniaEdge{}.Command(LaunchRequest{Executable: "/e/AppRun", Game: "/g/a.iso", Identity: identity, Home: home})
+		if cmd.Args[len(cmd.Args)-1] != "/g/a.iso" {
+			t.Errorf("%s: the game is not last: %v", identity, cmd.Args)
+		}
+		return cmd.Args[3 : len(cmd.Args)-1]
+	}
+	for identity, want := range map[string][]string{
+		"xbox360:41560845": {"--async_shader_compilation=false"},
+		"xbox360:4D530AA4": {"--alu_round_toward_zero=false"},
+		"xbox360:4D5307E6": nil,
+		"":                 nil,
+	} {
+		if got := args(identity); !slices.Equal(got, want) {
+			t.Errorf("%q: arguments %v, want %v", identity, got, want)
+		}
+	}
+	blur := Place{Scope: config.ScopeGame, Game: "xbox360:41560845"}
+	if err := (XeniaEdge{}).ApplySettings(home, blur, map[string]string{config.AsyncShaders: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := args(blur.Game); len(got) != 0 {
+		t.Errorf("the user's choice is overridden: %v", got)
+	}
+}
+
+func TestXeniaGameDefaultsAreValuesItOffers(t *testing.T) {
+	for game, defaults := range xeniaGameDefaults {
+		if _, err := xeniaFile(Home{}, game); err != nil {
+			t.Error(err)
+		}
+		for key, value := range defaults {
+			i := slices.IndexFunc(xeniaEnums, func(e xeniaEnum) bool { return e.key == key })
+			if i < 0 || xeniaEnums[i].values[value] == "" {
+				t.Errorf("%s: %s=%s is not offered", game, key, value)
+			}
+		}
+	}
+}
+
 // xeniaSignedIn returns the XUID Xenia's config signs in on player 1.
 func xeniaSignedIn(t *testing.T, home Home) string {
 	t.Helper()

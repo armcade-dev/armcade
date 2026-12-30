@@ -36,8 +36,42 @@ func (XeniaEdge) Command(r LaunchRequest) Command {
 	if r.Marker != "" {
 		target = r.Marker
 	}
-	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true", target},
-		Env: xeniaEnv(r)}
+	args := []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true"}
+	args = append(args, xeniaGameArgs(r.Home, r.Identity)...)
+	return Command{Args: append(args, target), Env: xeniaEnv(r)}
+}
+
+// xeniaGameDefaults are the settings some games need other than Xenia's: only what was seen to work in the game.
+var xeniaGameDefaults = map[string]map[string]string{
+	"xbox360:41560845": {config.AsyncShaders: "off"}, // Blur: noise over the picture, its post-processing missing
+	"xbox360:4D530AA4": {xeniaRounding: "off"},       // Forza Horizon 2: 22.5 to 25.7 fps on the Odin 3
+}
+
+// GameDefaults returns what game runs with where its own config sets nothing.
+func (XeniaEdge) GameDefaults(game string) map[string]string { return xeniaGameDefaults[game] }
+
+// xeniaGameArgs passes game's defaults, but for those its config sets: an argument would win over it.
+func xeniaGameArgs(home Home, game string) []string {
+	defaults := xeniaGameDefaults[game]
+	if len(defaults) == 0 {
+		return nil
+	}
+	path, err := xeniaFile(home, game)
+	if err != nil {
+		return nil
+	}
+	f, err := toml.Load(path)
+	if err != nil {
+		return nil // Xenia is left to deal with it
+	}
+	var args []string
+	for _, e := range xeniaEnums {
+		option, ok := defaults[e.key]
+		if _, set := f.Get(e.table, e.name); ok && !set {
+			args = append(args, "--"+e.name+"="+e.values[option])
+		}
+	}
+	return args
 }
 
 // adreno8xx reports whether chip (LaunchRequest.Adreno) is an Adreno 8xx.

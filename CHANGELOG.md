@@ -22,12 +22,17 @@ All notable changes to this project are documented in this file. The format is b
 - `emulators files list --core <c> --system <s>`: the system files a core reads for one of its systems, required when
   that system's games need them; `systems` in the other lists says which ones a file is for.
 
+### Changed
+
+- Forza Horizon 2 runs without `accurate_rounding` unless set for it: 22.5 to 25.7 fps on the Odin 3.
+
 ### Fixed
 
 - A Mega-CD game without a BIOS failed to start with no message: `doctor`, `games show` and `run` give
   `system_files_missing` for `segacd` with the cores that need one (one of `segacd_bios_us|eu|jp`).
 - Xbox 360 games could hang the GPU of an Adreno 8xx handheld ("Graphics device lost"): Xenia Edge draws without tiles
   there.
+- Blur showed noise over the picture while shaders were built: it runs without `async_shaders` unless set for it.
 
 ## [0.10.0] - 2026-12-29
 
