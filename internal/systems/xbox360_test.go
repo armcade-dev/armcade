@@ -22,7 +22,9 @@ func TestXbox360(t *testing.T) {
 		{"homebrew without a title id", "game.iso", systemstest.Xbox360Disc(0), true, ""},
 		{"an execution info past the end", "game.iso", systemstest.XISO("default.xex", xexWithInfoAt(1<<20)), true,
 			""},
-		{"a zarchive of a disc", "halo3.zar", systemstest.ZAR("$SystemUpdate/", "DEFAULT.XEX", "media/"), true, ""},
+		{"a zarchive", "halo3.zar", systemstest.Xbox360ZAR(0x4D5307E6), true, "xbox360:4D5307E6"},
+		{"a zarchive whose data is damaged", "halo3.zar", damaged(systemstest.Xbox360ZAR(0x4D5307E6)), true, ""},
+		{"a zarchive of an empty executable", "halo3.zar", systemstest.ZAR("$SystemUpdate/", "DEFAULT.XEX", "media/"), true, ""},
 		{"a zarchive of a wii u game", "game.zar", systemstest.ZAR("code/", "content/", "meta/"), false, ""},
 		{"a zarchive whose start is cut", "game.zar", systemstest.ZAR("default.xex")[20:], false, ""},
 		{"a zarchive whose end is cut", "game.zar", cutEnd(systemstest.ZAR("default.xex"), 20), false, ""},
@@ -68,6 +70,12 @@ func TestXbox360AmongTheOtherDiscs(t *testing.T) {
 	if err != nil || f.System != Xbox360ID {
 		t.Errorf("got %+v, %v", f, err)
 	}
+}
+
+// damaged returns data with its first bytes gone.
+func damaged(data []byte) []byte {
+	clear(data[:4])
+	return data
 }
 
 // cutEnd returns data without its last n bytes.

@@ -1055,8 +1055,7 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   XGD2 or XGD3, or an XISO); a ZArchive (`.zar`, Cemu's format, which Xenia mounts as a disc) holding one in its root,
   so a Wii U ZArchive is none; a folder of a disc's files, marked by its `default.xex` in any case (Xenia runs that
   file, as named on disk: it takes a bare folder for an XNA game). The identity is the title ID of the XEX's
-  execution info (`xbox360:4D5307E6`); a ZArchive has none, its files being compressed, so it has no per-game
-  settings. An XEX carries no title: the file name gives it. Not yet: Games on Demand and XBLA packages (STFS, files
+  execution info (`xbox360:4D5307E6`), in a ZArchive too, whose blocks are zstd. An XEX carries no title: the file name gives it. Not yet: Games on Demand and XBLA packages (STFS, files
   without an extension); Xenia reads no CHD.
 - Files: one storage root, `~/.local/share/Xenia`, given on the command line (Xenia reads it before its config):
   `xenia-edge.config.toml`, a game's own `config/<TITLE ID>.config.toml` (only what the game sets, read over it), and

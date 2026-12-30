@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file. The format is b
 - `async_shaders` and `accurate_rounding` for Xenia Edge, or one of its games.
 - `emulators files list --core <c> --system <s>`: the system files a core reads for one of its systems, required when
   that system's games need them; `systems` in the other lists says which ones a file is for.
+- Xbox 360 games in a ZArchive (`.zar`) have an identity, and so settings of their own.
 
 ### Changed
 
