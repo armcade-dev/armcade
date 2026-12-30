@@ -12,51 +12,75 @@ import (
 	"github.com/armcade-dev/armcade/internal/toml"
 )
 
-// XeniaEdge is the Xbox 360 emulator Xenia Edge (https://github.com/has207/xenia-edge), a fork of Xenia Canary. Its
-// files live under one storage root, ~/.local/share/Xenia: its config, xenia-edge.config.toml, which it rewrites
-// whole on every start, from the settings it knows; a game's own config/<TITLE ID>.config.toml, holding only what the
-// game sets; and content/, its profiles, saves and installed content.
+// xeniaProgram is a Xenia this package runs: Xenia Edge or a fork of it. Its files live under one storage root: its
+// config, xenia-edge.config.toml, which it rewrites whole on every start, from the settings it knows; a game's own
+// config/<TITLE ID>.config.toml, holding only what the game sets; and content/, its profiles, saves and installed
+// content.
+type xeniaProgram struct {
+	id, name string
+	folder   string // its storage root, in ~/.local/share
+	// games are the settings some games need other than the program's: only what was seen to work in the game.
+	games map[string]map[string]string
+}
+
+// XeniaEdge is the Xbox 360 emulator Xenia Edge (https://github.com/has207/xenia-edge), a fork of Xenia Canary.
 type XeniaEdge struct{}
 
-func (XeniaEdge) ID() string { return "xenia-edge" }
+var xeniaEdge = xeniaProgram{id: "xenia-edge", name: "Xenia Edge", folder: "Xenia", games: map[string]map[string]string{
+	"xbox360:41560845": {config.AsyncShaders: "off"}, // Blur: noise over the picture, its post-processing missing
+	"xbox360:4D530AA4": {xeniaRounding: "off"},       // Forza Horizon 2: 22.5 to 25.7 fps on the Odin 3
+}}
 
-func (XeniaEdge) Name() string { return "Xenia Edge" }
+func (XeniaEdge) ID() string                                 { return xeniaEdge.ID() }
+func (XeniaEdge) Name() string                               { return xeniaEdge.Name() }
+func (XeniaEdge) Systems() []systems.ID                      { return xeniaEdge.Systems() }
+func (XeniaEdge) Command(r LaunchRequest) Command            { return xeniaEdge.Command(r) }
+func (XeniaEdge) OpenCommand(r LaunchRequest) Command        { return xeniaEdge.OpenCommand(r) }
+func (XeniaEdge) Prepare(home Home) error                    { return xeniaEdge.Prepare(home) }
+func (XeniaEdge) GameDefaults(game string) map[string]string { return xeniaEdge.GameDefaults(game) }
+func (XeniaEdge) Settings() []config.Setting                 { return xeniaEdge.Settings() }
+func (XeniaEdge) ReadSettings(home Home, at Place) (map[string]string, error) {
+	return xeniaEdge.ReadSettings(home, at)
+}
+func (XeniaEdge) ApplySettings(home Home, at Place, values map[string]string) error {
+	return xeniaEdge.ApplySettings(home, at, values)
+}
 
-func (XeniaEdge) Systems() []systems.ID { return []systems.ID{systems.Xbox360ID} }
+func (x xeniaProgram) ID() string { return x.id }
 
-func xeniaRoot(home Home) string { return filepath.Join(home.Data, "Xenia") }
+func (x xeniaProgram) Name() string { return x.name }
 
-func xeniaTOML(home Home) string { return filepath.Join(xeniaRoot(home), "xenia-edge.config.toml") }
+func (xeniaProgram) Systems() []systems.ID { return []systems.ID{systems.Xbox360ID} }
+
+func (x xeniaProgram) root(home Home) string { return filepath.Join(home.Data, x.folder) }
+
+func (x xeniaProgram) toml(home Home) string {
+	return filepath.Join(x.root(home), "xenia-edge.config.toml")
+}
 
 // Command starts the game fullscreen, with the storage root given, as Xenia reads it before its config. A disc image
 // or ZArchive is opened as it is; a folder by its default.xex as named on disk (its marker), as Xenia takes a folder
 // for an XNA game. When the game exits, Xenia goes back to its game list: Steam's "Exit game" closes it.
-func (XeniaEdge) Command(r LaunchRequest) Command {
+func (x xeniaProgram) Command(r LaunchRequest) Command {
 	target := r.Game
 	if r.Marker != "" {
 		target = r.Marker
 	}
-	args := []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true"}
-	args = append(args, xeniaGameArgs(r.Home, r.Identity)...)
+	args := []string{r.Executable, "--storage_root=" + x.root(r.Home), "--fullscreen=true"}
+	args = append(args, x.gameArgs(r.Home, r.Identity)...)
 	return Command{Args: append(args, target), Env: xeniaEnv(r)}
 }
 
-// xeniaGameDefaults are the settings some games need other than Xenia's: only what was seen to work in the game.
-var xeniaGameDefaults = map[string]map[string]string{
-	"xbox360:41560845": {config.AsyncShaders: "off"}, // Blur: noise over the picture, its post-processing missing
-	"xbox360:4D530AA4": {xeniaRounding: "off"},       // Forza Horizon 2: 22.5 to 25.7 fps on the Odin 3
-}
-
 // GameDefaults returns what game runs with where its own config sets nothing.
-func (XeniaEdge) GameDefaults(game string) map[string]string { return xeniaGameDefaults[game] }
+func (x xeniaProgram) GameDefaults(game string) map[string]string { return x.games[game] }
 
-// xeniaGameArgs passes game's defaults, but for those its config sets: an argument would win over it.
-func xeniaGameArgs(home Home, game string) []string {
-	defaults := xeniaGameDefaults[game]
+// gameArgs passes game's defaults, but for those its config sets: an argument would win over it.
+func (x xeniaProgram) gameArgs(home Home, game string) []string {
+	defaults := x.games[game]
 	if len(defaults) == 0 {
 		return nil
 	}
-	path, err := xeniaFile(home, game)
+	path, err := x.file(home, game)
 	if err != nil {
 		return nil
 	}
@@ -88,8 +112,8 @@ func xeniaEnv(r LaunchRequest) []string {
 }
 
 // OpenCommand opens Xenia's window on the storage root its games use: its config is read from there.
-func (XeniaEdge) OpenCommand(r LaunchRequest) Command {
-	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home)}, Env: xeniaEnv(r)}
+func (x xeniaProgram) OpenCommand(r LaunchRequest) Command {
+	return Command{Args: []string{r.Executable, "--storage_root=" + x.root(r.Home)}, Env: xeniaEnv(r)}
 }
 
 // Prepare gives Xenia a profile signed in on player 1, so it neither asks for one with a dialog no pad answers nor runs
@@ -97,12 +121,12 @@ func (XeniaEdge) OpenCommand(r LaunchRequest) Command {
 // copied from elsewhere, a profile gone), it signs in the first. A profile the user made and signed in is left alone.
 // It also turns off Discord's rich presence, as no Discord runs on a handheld, and the daily check for a new Xenia,
 // whose dialog holds the game until answered, with no pad able to: armcade updates it.
-func (XeniaEdge) Prepare(home Home) error {
-	f, err := toml.Load(xeniaTOML(home))
+func (x xeniaProgram) Prepare(home Home) error {
+	f, err := toml.Load(x.toml(home))
 	if err != nil {
 		return err
 	}
-	content := xeniaContent(home, f)
+	content := x.content(home, f)
 	profiles, err := xeniaProfiles(content)
 	if err != nil {
 		return err
@@ -123,10 +147,10 @@ func (XeniaEdge) Prepare(home Home) error {
 	return f.Save()
 }
 
-// xeniaContent returns Xenia's content folder: [Storage] content_root, relative to the storage root unless absolute,
+// content returns Xenia's content folder: [Storage] content_root, relative to the storage root unless absolute,
 // or content in it.
-func xeniaContent(home Home, f *toml.File) string {
-	root := xeniaRoot(home)
+func (x xeniaProgram) content(home Home, f *toml.File) string {
+	root := x.root(home)
 	raw, _ := f.Get("Storage", "content_root")
 	dir := toml.Unquote(raw)
 	if dir == "" {
@@ -172,7 +196,7 @@ var xeniaScales = []string{"1", "2", "3"}
 // Settings: the resolution, the console's language and picture shape, the upscaler, how shaders are built and whether
 // they round as the console, for Xenia or a game. No
 // controller: Xenia gives player 1 the first SDL pad, Steam's virtual one in the games Steam launches.
-func (XeniaEdge) Settings() []config.Setting {
+func (xeniaProgram) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
 	scale.Options = xeniaScales
 	scale.Default = "1"
@@ -214,22 +238,22 @@ func keepOptions(options []string, values map[string]string) []string {
 // xeniaTitleID is a title ID as Xenia names a game's config ({:08X}).
 var xeniaTitleID = regexp.MustCompile(`^[0-9A-F]{8}$`)
 
-// xeniaFile returns Xenia's config, or the config of game ("xbox360:4D5307E6"), read over it.
-func xeniaFile(home Home, game string) (string, error) {
+// file returns Xenia's config, or the config of game ("xbox360:4D5307E6"), read over it.
+func (x xeniaProgram) file(home Home, game string) (string, error) {
 	if game == "" {
-		return xeniaTOML(home), nil
+		return x.toml(home), nil
 	}
 	id, ok := strings.CutPrefix(game, string(systems.Xbox360ID)+":")
 	if !ok || !xeniaTitleID.MatchString(id) {
-		return "", fmt.Errorf("xenia-edge: %q is not an Xbox 360 game", game)
+		return "", fmt.Errorf("%s: %q is not an Xbox 360 game", x.id, game)
 	}
-	return filepath.Join(xeniaRoot(home), "config", id+".config.toml"), nil
+	return filepath.Join(x.root(home), "config", id+".config.toml"), nil
 }
 
 // ReadSettings reads Xenia's config, or a game's. Xenia writes every setting into its own, its defaults included:
 // an empty upscaler is its default, bilinear.
-func (XeniaEdge) ReadSettings(home Home, at Place) (map[string]string, error) {
-	path, err := xeniaFile(home, at.Game)
+func (x xeniaProgram) ReadSettings(home Home, at Place) (map[string]string, error) {
+	path, err := x.file(home, at.Game)
 	if err != nil {
 		return nil, err
 	}
@@ -259,8 +283,8 @@ func (XeniaEdge) ReadSettings(home Home, at Place) (map[string]string, error) {
 
 // ApplySettings writes Xenia's config, or a game's; an empty value removes the key, so Xenia's default, or for a game
 // Xenia's own value, applies.
-func (XeniaEdge) ApplySettings(home Home, at Place, values map[string]string) error {
-	path, err := xeniaFile(home, at.Game)
+func (x xeniaProgram) ApplySettings(home Home, at Place, values map[string]string) error {
+	path, err := x.file(home, at.Game)
 	if err != nil {
 		return err
 	}

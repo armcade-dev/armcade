@@ -1085,6 +1085,6 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
 - On an Adreno 8xx it runs with `TU_DEBUG=sysmem`, unless `TU_DEBUG` is already set: with Turnip's tiled drawing, on
   the Odin 3, Forza Horizon 2 hung the GPU ("Graphics device lost") in half the starts of one round and Blur in 2 of 2;
   without it, neither did (8 and 7 starts).
-- Games with defaults of their own (`xeniaGameDefaults`): Blur `async_shaders off` (noise over the picture for some
+- Games with defaults of their own (`xeniaProgram.games`): Blur `async_shaders off` (noise over the picture for some
   frames, its post-processing missing), Forza Horizon 2 `accurate_rounding off` (about 6 ms of GPU a frame on the
   Odin 3). A game is added once seen to work so.
