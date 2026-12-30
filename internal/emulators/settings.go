@@ -104,6 +104,8 @@ var edenEnums = []qtEnum{
 		nil},
 	{config.AsyncShaders, "Renderer", "use_asynchronous_shaders", map[string]string{"on": "true", "off": "false"},
 		"off", nil},
+	// VSyncMode: Immediate (Mailbox where the driver lacks it) and Fifo. Mailbox and FifoRelaxed read as stored.
+	{config.VSync, "Renderer", "use_vsync", map[string]string{"off": "0", "on": "2"}, "on", nil},
 	edenCPUBackend(runtime.GOARCH),
 	{"gpu_accuracy", "Renderer", "gpu_accuracy", map[string]string{"low": "0", "medium": "1", "high": "2"}, "medium",
 		&config.Spec{
@@ -188,6 +190,28 @@ func optionsIn(options []string, values map[string]string) []string {
 		_, ok := values[o]
 		return !ok
 	})
+}
+
+// InstallDefaults turns VSync off.
+func (Eden) InstallDefaults(home Home) (map[string]string, error) {
+	path, err := edenFile(home.Config, "")
+	if err != nil {
+		return nil, err
+	}
+	f, err := ini.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	return vsyncInstallDefault(f, "Renderer", "use_vsync"), nil
+}
+
+// vsyncInstallDefault is vsync off, as gamescope shows whole frames without it, while f lacks its key. One f holds
+// stays even at the emulator's default (on): saved, a user's choice of on looks the same.
+func vsyncInstallDefault(f *ini.File, section, key string) map[string]string {
+	if _, ok := f.Get(section, key); ok {
+		return map[string]string{}
+	}
+	return map[string]string{config.VSync: "off"}
 }
 
 // ReadSettings reads Eden's qt-config.ini, or a game's file. Eden marks a value at its default with a "\default=true"

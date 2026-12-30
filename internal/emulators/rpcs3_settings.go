@@ -53,7 +53,10 @@ const (
 	rpcs3PadDevice  = "Microsoft X-Box 360 pad 0" // Steam's virtual gamepad, as evdev names it
 )
 
-// Settings: the controller, for RPCS3 only; the resolution, the picture's shape, the console's language and
+// rpcs3VSync are vsync's values as RPCS3 names them; its third, Adaptive, reads as stored.
+var rpcs3VSync = map[string]string{"on": "Full", "off": "Disabled"}
+
+// Settings: the controller and VSync, for RPCS3 only; the resolution, the picture's shape, the console's language and
 // region, for RPCS3 or a game.
 func (RPCS3) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
@@ -74,6 +77,7 @@ func (RPCS3) Settings() []config.Setting {
 		{Spec: only(config.AspectRatio, "16:9", rpcs3AspectRatios), Native: "config.yml Video: Aspect ratio"},
 		{Spec: only(config.Language, "en-US", rpcs3Languages), Native: "config.yml System: Language"},
 		{Spec: only(config.Region, "usa", rpcs3Regions), Native: "config.yml System: License Area"},
+		{Spec: only(config.VSync, "off", rpcs3VSync), Native: "config.yml Video: VSync Mode"},
 	}
 }
 
@@ -119,6 +123,7 @@ func (RPCS3) ReadSettings(home Home, at Place) (map[string]string, error) {
 		{config.AspectRatio, "Video", "Aspect ratio", rpcs3AspectRatios},
 		{config.Language, "System", "Language", rpcs3Languages},
 		{config.Region, "System", "License Area", rpcs3Regions},
+		{config.VSync, "Video", "VSync Mode", rpcs3VSync},
 	} {
 		if raw, ok := yamlGet(doc, s.section, s.native); ok {
 			readOption(values, s.key, raw, s.values)
@@ -162,6 +167,9 @@ func (RPCS3) ApplySettings(home Home, at Place, values map[string]string) error 
 		}
 		if region, ok := values[config.Region]; ok {
 			yamlSet(doc, "System", "License Area", rpcs3Regions[region])
+		}
+		if vsync, ok := values[config.VSync]; ok {
+			yamlSet(doc, "Video", "VSync Mode", rpcs3VSync[vsync])
 		}
 	})
 	if err != nil {

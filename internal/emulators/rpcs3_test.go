@@ -156,7 +156,8 @@ func rpcs3Home(t *testing.T) Home {
 
 func TestRPCS3SettingsKeepTheRestOfConfigYML(t *testing.T) {
 	home := rpcs3Home(t)
-	want := map[string]string{"render_scale": "1.5", "aspect_ratio": "4:3", "language": "es-ES", "region": "europe"}
+	want := map[string]string{"render_scale": "1.5", "aspect_ratio": "4:3", "language": "es-ES", "region": "europe",
+		"vsync": "off"}
 	if err := (RPCS3{}).ApplySettings(home, Place{}, want); err != nil {
 		t.Fatal(err)
 	}

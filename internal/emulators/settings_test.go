@@ -620,7 +620,7 @@ func TestDolphinSettingsAreAtTheLevelsItHas(t *testing.T) {
 	for _, s := range (Dolphin{}).Settings() {
 		want := []config.Scope{config.ScopeEmulator, config.ScopeGame}
 		switch s.Key {
-		case config.Controller:
+		case config.Controller, config.VSync:
 			want = []config.Scope{config.ScopeEmulator}
 		case config.Language, dolphinWiiController:
 			want = []config.Scope{config.ScopeSystem, config.ScopeGame}
@@ -701,11 +701,12 @@ func TestARMSX2GameSettingsFollowItsFolder(t *testing.T) {
 	}
 }
 
-// The resolution, the aspect ratio and the widescreen patches are taken per game; player 1's pad is the emulator's.
+// The resolution, the aspect ratio and the widescreen patches are taken per game; player 1's pad and VSync are the
+// emulator's.
 func TestARMSX2SettingsPerGame(t *testing.T) {
 	for _, s := range (ARMSX2{}).Settings() {
 		game := slices.Contains(s.Scopes, config.ScopeGame)
-		if want := s.Key != config.Controller; game != want {
+		if want := s.Key != config.Controller && s.Key != config.VSync; game != want {
 			t.Errorf("%s per game: %v, want %v", s.Key, game, want)
 		}
 	}

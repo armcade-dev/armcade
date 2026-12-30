@@ -129,7 +129,8 @@ func TestAzaharDeclaresItsSettings(t *testing.T) {
 	for _, s := range (Azahar{}).Settings() {
 		got[s.Key] = s
 	}
-	want := []string{"async_shaders", "controller", "graphics_api", "region", "render_scale", "screen_layout", "updates.dir"}
+	want := []string{"async_shaders", "controller", "graphics_api", "region", "render_scale", "screen_layout", "updates.dir",
+		"vsync"}
 	if keys := slices.Sorted(maps.Keys(got)); !slices.Equal(keys, want) {
 		t.Fatalf("settings %v, want %v", keys, want)
 	}
@@ -323,7 +324,7 @@ func TestAzaharReadsItsOwnVariants(t *testing.T) {
 }
 
 func TestAzaharInstallDefaults(t *testing.T) {
-	want := map[string]string{config.RenderScale: "3", "screen_layout": "side"}
+	want := map[string]string{config.RenderScale: "3", "screen_layout": "side", config.VSync: "off"}
 	if got, err := (Azahar{}).InstallDefaults(Home{Config: t.TempDir()}); err != nil || !maps.Equal(got, want) {
 		t.Errorf("fresh home: got %v, %v; want %v", got, err, want)
 	}
@@ -331,13 +332,13 @@ func TestAzaharInstallDefaults(t *testing.T) {
 	writeFile(t, azaharConfigPath(home), "[Layout]\nlayout_option\\default=true\nlayout_option=0\n\n"+
 		"[Renderer]\nresolution_factor\\default=false\nresolution_factor=2\n")
 	if got, err := (Azahar{}).InstallDefaults(home); err != nil ||
-		!maps.Equal(got, map[string]string{"screen_layout": "side"}) {
+		!maps.Equal(got, map[string]string{"screen_layout": "side", config.VSync: "off"}) {
 		t.Errorf("chosen scale, default layout: got %v, %v", got, err)
 	}
 	writeFile(t, azaharConfigPath(home), "[Layout]\nlayout_option\\default=false\n"+
 		`layout_option=@Variant(\0\0\0\x84\0\0\0\0\0\0\0\x5)`+"\n")
 	if got, err := (Azahar{}).InstallDefaults(home); err != nil ||
-		!maps.Equal(got, map[string]string{config.RenderScale: "3"}) {
+		!maps.Equal(got, map[string]string{config.RenderScale: "3", config.VSync: "off"}) {
 		t.Errorf("chosen layout: got %v, %v", got, err)
 	}
 }

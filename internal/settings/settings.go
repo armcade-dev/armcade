@@ -159,13 +159,19 @@ func All(home emulators.Home, t config.Target) ([]config.Value, error) {
 	return out, nil
 }
 
-// Own reports whether the game of t, a game target, sets any setting itself. It reads the game's config alone.
+// Own reports whether the game of t, a game target, sets any setting offered for a game itself: its file may hold
+// others (PPSSPP writes there every key it keeps per game). It reads the game's config alone.
 func Own(home emulators.Home, t config.Target) (bool, error) {
-	if offered, err := Offered(t); err != nil || len(offered) == 0 {
+	offered, err := Offered(t)
+	if err != nil || len(offered) == 0 {
 		return false, err
 	}
 	values, err := configurable(t).ReadSettings(home, place(t, t.Scope))
-	return len(values) > 0, err
+	return slices.ContainsFunc(offered, func(s config.Setting) bool {
+		_, ok := values[s.Key]
+		_, stored := values[config.StoredKey(s.Key)]
+		return ok || stored
+	}), err
 }
 
 // scopesOf returns the levels that say what applies at t: its own, then the wider ones. A game neither an identity

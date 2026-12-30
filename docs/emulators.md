@@ -258,7 +258,7 @@ them (`PresetLister`), for `config set` to check and [`config options`](cli.md#c
 
 | Setting | Levels |
 |---|---|
-| `updates.dir`, `controller`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
+| `updates.dir`, `controller`, `vsync`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
 | `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler`; `widescreen` | Emulator, game |
 | Dolphin's `language` and `wii_controller`; Banana Native's `console_mode`, `fps_limit` | System, game: what the emulator keeps per system |
 | RetroArch's `video_shader`, `aspect_ratio`, `integer_scale`, `smoothing`, `menu_language` | Emulator, core, game |
@@ -269,8 +269,10 @@ Steam launches see only its virtual pad, so they are playable before any setting
 leave it alone; another build of the same program (`eden-nightly` after `eden`) sets it again. An adapter may also
 bring defaults of armcade's choosing (`InstallDefaulter`): Azahar gets `render_scale 3`, sharp and smooth on the
 Retroid Pocket Duo, and `screen_layout side`, both screens large enough to read and touch on one panel (its own
-hybrid adds a small copy of the top screen). They are set unless the user chose a value: a key the emulator's config
-holds at its default (Azahar writes every key, `\default=true`, on start) is not a choice.
+hybrid adds a small copy of the top screen). Eden, Azahar and PPSSPP get [`vsync off`](#vsync). They are set unless
+the user chose a value: a key the emulator's config holds at its default (Azahar writes every key, `\default=true`,
+on start) is not a choice. `vsync` alone is set only while the config lacks its key: one turned back on is saved as
+the emulator's default.
 
 `emulators open <name>` opens a build with no game, for what has no setting here: its executable alone
 (`OpenCommand`; RetroArch on armcade's config files, Xenia on its storage root, Dolphin told its usage statistics
@@ -312,6 +314,31 @@ Rules:
   file stays, as Eden writes it too).
 - INI editing preserves unmanaged keys, comments and order.
 - Armcade assumes the emulator is closed when it writes; an emulator rewriting its config on exit would undo it.
+
+#### VSync
+
+gamescope shows whole frames, so an emulator that waits for the screen adds input lag, and needs it only when it takes
+its pace from the screen, as RetroArch does. `vsync` is the emulator's alone: it is about how frames reach the screen,
+not about a game.
+
+| Emulator | Key | Its default | First install |
+|---|---|---|---|
+| Eden | `[Renderer] use_vsync`: `off` Immediate (0), `on` Fifo (2) | `on` | `off` |
+| Azahar | `[Renderer] use_vsync` | `on` | `off` |
+| PPSSPP | `[Graphics] VerticalSync` | `on` | `off` |
+| RetroArch | `video_vsync` | `on` | as it is: it adjusts the audio to the screen's pace, which it has from VSync |
+| Dolphin | `GFX.ini [Hardware] VSync` | `off` | as it is |
+| DuckStation | `[Display] VSync` | `off` | as it is |
+| PCSX2, ARMSX2 | `[EmuCore/GS] VsyncEnable` | `off` | as it is |
+| melonDS | `[Screen] VSync` | `off` | as it is |
+| RPCS3 | `Video: VSync Mode`: `Full`, `Disabled` | `off` | as it is |
+
+RetroArch without it paces unevenly: on the Retroid Nova (Super Mario World, Snes9x, 60 fps on a 120 Hz screen, 35 s,
+twice each) every frame came 16–18 ms after the last with VSync; without it, over a quarter took more than 25 ms.
+
+A PPSSPP game with a settings file of its own keeps the VSync it last ran with (see [PPSSPP](#ppsspp-psp)). Not
+offered: Xenia Edge, which already presents without waiting where the driver can, and Banana Native, which always
+waits (`FIFO`, with no option).
 
 ## System files (BIOS, keys, firmware)
 

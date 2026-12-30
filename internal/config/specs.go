@@ -69,6 +69,7 @@ const (
 	Widescreen   = "widescreen"
 	ConsoleMode  = "console_mode"
 	VideoShader  = "video_shader"
+	VSync        = "vsync"
 	// GeometryCorrection and what follows are of several of RetroArch's cores.
 	GeometryCorrection = "geometry_correction"
 	ColorCorrection    = "color_correction"
@@ -123,6 +124,9 @@ func Specs() []Spec {
 			Help: "draw every sprite of a line, beyond the console's limit: less flicker; a few games glitch"},
 		{Key: VideoShader, Kind: KindPreset, Scopes: []Scope{ScopeEmulator, ScopeCore, ScopeGame}, Default: PresetOff,
 			Help: "filter the picture is drawn with, as a CRT's scanlines or a handheld's LCD grid"},
+		// The emulator's alone: it is about how its frames reach the screen, whatever the game.
+		{Key: VSync, Kind: KindEnum, Scopes: []Scope{ScopeEmulator}, Options: []string{"on", "off"},
+			Help: "wait for the screen before showing each frame: adds input lag, but some emulators stutter without it"},
 	}
 }
 

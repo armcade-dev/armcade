@@ -44,6 +44,7 @@ func (Azahar) OpenCommand(r LaunchRequest) Command {
 // side, both large enough to read and the bottom one to touch on a single panel (Azahar's own default, hybrid,
 // adds a third, small copy of the top screen), unless the user chose them: Azahar rewrites its whole config on
 // start, so a key at \default=true is its default, not a choice. On a second panel the bottom screen goes there.
+// VSync goes off too.
 func (Azahar) InstallDefaults(home Home) (map[string]string, error) {
 	path, err := azaharFile(home.Config, "")
 	if err != nil {
@@ -54,7 +55,7 @@ func (Azahar) InstallDefaults(home Home) (map[string]string, error) {
 		return nil, err
 	}
 	f := ini.Parse(data)
-	defaults := map[string]string{}
+	defaults := vsyncInstallDefault(f, "Renderer", "use_vsync")
 	for _, d := range []struct{ setting, section, key, value string }{
 		{config.RenderScale, "Renderer", "resolution_factor", "3"},
 		{"screen_layout", "Layout", "layout_option", "side"},
@@ -139,6 +140,7 @@ var azaharEnums = []qtEnum{
 		"japan": "0", "usa": "1", "europe": "2", "australia": "3", "china": "4", "korea": "5", "taiwan": "6",
 	}, "", nil},
 	{config.AsyncShaders, "Renderer", "async_shader_compilation", onOff, "off", nil},
+	{config.VSync, "Renderer", "use_vsync", onOff, "on", nil},
 	azaharGraphicsAPI,
 	// Separate windows (4) and custom (6) are left out: the first is what the second panel uses on its own, the
 	// second needs coordinates armcade does not offer.

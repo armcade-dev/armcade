@@ -54,6 +54,7 @@ var ppssppSettings = []ppssppSetting{
 	{config.RenderScale, "Graphics", "InternalResolution", map[string]string{
 		"1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7", "8": "8", "9": "9", "10": "10",
 	}, "", "0"},
+	{config.VSync, "Graphics", "VerticalSync", map[string]string{"on": "True", "off": "False"}, "on", ""},
 	// The PSP's system language (PSP_SYSTEMPARAM_LANGUAGE_*); its -1, the default, follows PPSSPP's own UI
 	// language.
 	{config.Language, "SystemParam", "GameLanguage", map[string]string{
@@ -63,7 +64,7 @@ var ppssppSettings = []ppssppSetting{
 }
 
 // Settings: the updates folder, whose DLC it reads from its memory stick (see pspDLCLinks); the internal
-// resolution and the system language, for PPSSPP or a game.
+// resolution and the system language, for PPSSPP or a game; VSync, for PPSSPP.
 func (PPSSPP) Settings() []config.Setting {
 	out := make([]config.Setting, 0, 1+len(ppssppSettings))
 	out = append(out, config.Setting{Spec: vocabulary(config.UpdatesDir),
@@ -94,6 +95,19 @@ func ppssppFile(userConfig, game string) (string, error) {
 		return "", fmt.Errorf("ppsspp: %q is not a PSP game", game)
 	}
 	return filepath.Join(dir, id+"_ppsspp.ini"), nil
+}
+
+// InstallDefaults turns VSync off.
+func (PPSSPP) InstallDefaults(home Home) (map[string]string, error) {
+	path, err := ppssppFile(home.Config, "")
+	if err != nil {
+		return nil, err
+	}
+	f, err := ini.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	return vsyncInstallDefault(f, "Graphics", "VerticalSync"), nil
 }
 
 // ReadSettings reads ppsspp.ini, or a game's file: a key it does not hold is at PPSSPP's default, or for a game

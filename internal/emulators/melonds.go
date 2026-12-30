@@ -74,7 +74,7 @@ var melondsPadButtons = map[string]string{
 
 const melondsJoystick = "Instance0.Joystick"
 
-// melondsEnum is a setting stored as one number of the TOML file.
+// melondsEnum is a setting stored as one number or boolean of the TOML file.
 type melondsEnum struct {
 	key, table, name string
 	values           map[string]string // option -> stored
@@ -92,6 +92,8 @@ var melondsEnums = func() []melondsEnum {
 		return err != nil || n < 1 || n > 16
 	})
 	scale.Default = "1"
+	vsync := vocabulary(config.VSync)
+	vsync.Default = "off"
 	scales := make(map[string]string, len(scale.Options))
 	for _, o := range scale.Options {
 		scales[o] = o
@@ -104,6 +106,7 @@ var melondsEnums = func() []melondsEnum {
 			"ja": "0", "en-US": "1", "fr-FR": "2", "de-DE": "3", "it-IT": "4", "es-ES": "5", "zh-CN": "6"},
 			language, ""},
 		{config.RenderScale, "3D.GL", "ScaleFactor", scales, scale, "used by the opengl and compute renderers"},
+		{config.VSync, "Screen", "VSync", onOff, vsync, ""},
 		{"renderer", "3D", "Renderer", map[string]string{"software": "0", "opengl": "1", "compute": "2"},
 			own("renderer", "how 3D is drawn: software is the most accurate; opengl and compute draw at render_scale",
 				"software", "software", "opengl", "compute"), ""},
@@ -115,7 +118,7 @@ var melondsEnums = func() []melondsEnum {
 	}
 }()
 
-// Settings: player 1's pad, the firmware language, the 3D renderer and its scale, and the screen layout. melonDS
+// Settings: player 1's pad, the firmware language, the 3D renderer and its scale, VSync, and the screen layout. melonDS
 // has one config for all games, so none is per game.
 func (MelonDS) Settings() []config.Setting {
 	pad := vocabulary(config.Controller)

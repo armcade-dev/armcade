@@ -15,6 +15,9 @@ All notable changes to this project are documented in this file. The format is b
   list`, and `one_of`, the sets missing, in `system_files_missing`'s params.
 - `build` in the params of `emulator_missing`, `core_missing` and `system_files_missing`: the build the problem is
   about, which `emulator` does not always tell (`retroarch` for `retroarch-system`).
+- `vsync`, per emulator (Eden, Azahar, PPSSPP, Dolphin, DuckStation, PCSX2, ARMSX2, melonDS, RPCS3, RetroArch). Off on
+  a first install of Eden, Azahar and PPSSPP, which had it on: gamescope shows whole frames, so it only adds input lag.
+  Emulators already installed keep theirs.
 - `emulators files list --core <c> --system <s>`: the system files a core reads for one of its systems, required when
   that system's games need them; `systems` in the other lists says which ones a file is for.
 

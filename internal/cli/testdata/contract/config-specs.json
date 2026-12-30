@@ -139,6 +139,21 @@
         "value": ""
       },
       {
+        "key": "vsync",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "on",
+        "help": "wait for the screen before showing each frame: adds input lag, but some emulators stutter without it",
+        "native": "qt-config.ini [Renderer] use_vsync",
+        "value": "off"
+      },
+      {
         "key": "cpu_backend",
         "kind": "enum",
         "scopes": [
