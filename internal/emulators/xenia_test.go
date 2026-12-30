@@ -137,7 +137,7 @@ func TestXeniaPrepareSignsInAProfileItMakes(t *testing.T) {
 		t.Errorf("account %q, decrypted %v", tag, ok)
 	}
 	config, _ := os.ReadFile(xeniaTOML(home))
-	want := "[General]\ndiscord = false\n\n[Profiles]\nlogged_profile_slot_0_xuid = \"" + profiles[0] + "\"\n"
+	want := "[General]\ndiscord = false\ncheck_for_updates = false\n\n[Profiles]\nlogged_profile_slot_0_xuid = \"" + profiles[0] + "\"\n"
 	if string(config) != want {
 		t.Errorf("config %q, want %q", config, want)
 	}

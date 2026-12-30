@@ -33,6 +33,8 @@ All notable changes to this project are documented in this file. The format is b
   `system_files_missing` for `segacd` with the cores that need one (one of `segacd_bios_us|eu|jp`).
 - Xbox 360 games could hang the GPU of an Adreno 8xx handheld ("Graphics device lost"): Xenia Edge draws without tiles
   there.
+- Xbox 360 games did not start, once a day, while a newer Xenia Edge was out: its update dialog, which no pad answers,
+  is off.
 - Blur showed noise over the picture while shaders were built: it runs without `async_shaders` unless set for it.
 
 ## [0.10.0] - 2026-12-29

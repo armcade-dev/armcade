@@ -95,7 +95,8 @@ func (XeniaEdge) OpenCommand(r LaunchRequest) Command {
 // Prepare gives Xenia a profile signed in on player 1, so it neither asks for one with a dialog no pad answers nor runs
 // games that cannot save: when it has none, armcade makes one; when player 1 has none signed in (a content folder
 // copied from elsewhere, a profile gone), it signs in the first. A profile the user made and signed in is left alone.
-// It also turns Discord's rich presence off: no Discord runs on a handheld.
+// It also turns off Discord's rich presence, as no Discord runs on a handheld, and the daily check for a new Xenia,
+// whose dialog holds the game until answered, with no pad able to: armcade updates it.
 func (XeniaEdge) Prepare(home Home) error {
 	f, err := toml.Load(xeniaTOML(home))
 	if err != nil {
@@ -114,6 +115,7 @@ func (XeniaEdge) Prepare(home Home) error {
 		profiles = []string{xuid}
 	}
 	f.Set("General", "discord", "false")
+	f.Set("General", "check_for_updates", "false")
 	signed, _ := f.Get("Profiles", "logged_profile_slot_0_xuid")
 	if !slices.Contains(profiles, strings.ToUpper(toml.Unquote(signed))) {
 		f.Set("Profiles", "logged_profile_slot_0_xuid", toml.Quote(profiles[0]))

@@ -1068,7 +1068,8 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   ships it, written whole or not at all). Xenia makes its own Live-enabled; armcade's is offline, which playing and
   saving do not need. When player 1 has none of the profiles signed in (`[Profiles] logged_profile_slot_0_xuid`),
   armcade signs in the first: a content folder copied from elsewhere plays at once. A profile the user signed in is
-  left alone. It also sets `[General] discord = false`.
+  left alone. It also sets `[General] discord = false` and `check_for_updates = false`: once a day, with a newer
+  release out, Xenia held the game behind an update dialog no pad answers.
 - Settings, for Xenia or a game: `render_scale` → `[GPU] draw_resolution_scale_x` and `_y` alike, 1–3 (Xenia takes
   up to 7; past 3 no handheld GPU keeps a game playable); `language` → `[Console] user_language` (13 languages:
   `pt-PT` is its one Portuguese, `zh-TW` and `zh-CN` its two Chinese); `aspect_ratio` (`4:3`, `16:9`) →
