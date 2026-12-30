@@ -21,6 +21,8 @@ type xeniaProgram struct {
 	folder   string // its storage root, in ~/.local/share
 	// games are the settings some games need other than the program's: only what was seen to work in the game.
 	games map[string]map[string]string
+	// contentOf is the program whose content folder (profiles, saves, installed content) this one uses; nil for its own.
+	contentOf *xeniaProgram
 }
 
 // XeniaEdge is the Xbox 360 emulator Xenia Edge (https://github.com/has207/xenia-edge), a fork of Xenia Canary.
@@ -125,6 +127,13 @@ func (x xeniaProgram) Prepare(home Home) error {
 	f, err := toml.Load(x.toml(home))
 	if err != nil {
 		return err
+	}
+	if root, _ := f.Get("Storage", "content_root"); x.contentOf != nil && toml.Unquote(root) == "" {
+		of, err := toml.Load(x.contentOf.toml(home))
+		if err != nil {
+			return err
+		}
+		f.Set("Storage", "content_root", toml.Quote(x.contentOf.content(home, of)))
 	}
 	content := x.content(home, f)
 	profiles, err := xeniaProfiles(content)
