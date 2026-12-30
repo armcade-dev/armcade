@@ -1,0 +1,36 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "retroarch",
+    "core": "genesis_plus_gx",
+    "files": [
+      {
+        "key": "segacd_bios_us",
+        "required": false,
+        "systems": [
+          "segacd"
+        ],
+        "help": "a Sega CD BIOS (USA), for Sega CD games",
+        "missing": false
+      },
+      {
+        "key": "segacd_bios_eu",
+        "required": false,
+        "systems": [
+          "segacd"
+        ],
+        "help": "a Mega-CD BIOS (Europe), for Mega-CD games",
+        "missing": false
+      },
+      {
+        "key": "segacd_bios_jp",
+        "required": false,
+        "systems": [
+          "segacd"
+        ],
+        "help": "a Mega-CD BIOS (Japan), for Mega-CD games",
+        "missing": false
+      }
+    ]
+  }
+}

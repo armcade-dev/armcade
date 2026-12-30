@@ -76,7 +76,7 @@ func newDoctorCmd(env *Env) *cobra.Command {
 					c.Problems = append(c.Problems, check.NoEmulator(s.ID(), env.Arch))
 				default:
 					c.Emulator, c.Choice, c.Core, c.CoreChoice = pick.Build.ID, pick.Source, pick.Core, pick.CoreSource
-					if c.Problems, err = checker.Pick(pick.Build, pick.Core); err != nil {
+					if c.Problems, err = checker.Pick(pick.Build, pick.Core, s.ID()); err != nil {
 						return err
 					}
 				}

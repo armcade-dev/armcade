@@ -95,8 +95,13 @@ armcade
 │                                                 answering) and the others go on, a frontend's upstreams sharing
 │                                                 the 5 s of --check; the frontend's, that its cores could not be
 │                                                 read
-│   ├── files list <name> [--core <c>]        v1  its system files (key, required, set, accepts) and where it has them;
-│                                                 --core: those a frontend's core reads, required when it needs them.
+│   ├── files list <name> [--core <c> [--system <s>]]
+│                                             v1  its system files (key, required, set, accepts) and where it has them;
+│                                                 --core: those a frontend's core reads, required when it needs them
+│                                                 whatever it runs; systems: the only ones a file is for, absent when
+│                                                 for all the core runs. --system: those it reads for that system,
+│                                                 required when its games need them (a Mega-CD BIOS); none for a core
+│                                                 not recommended for it. set is only complete with --system.
 │                                                 <name>: a build, in its own folders, or an emulator, its active
 │                                                 build's, as config --emulator
 │   ├── files add <name> <key>=<path>...      v1  install copies of picked files/folders where it reads them
@@ -301,9 +306,9 @@ when none does). For a frontend, `core` and `core_choice` the same way: a game's
 system runs on any build of the same frontend (the core is the program's, not the build's), else the system's first
 recommended core (`emulators list` gives them). Its `problems` list everything `run` would have to solve or fail on
 today, the listing's and its emulator's (`emulator_missing`, which `run` installs; `core_missing`, likewise;
-`system_files_missing`; `emulator_unsupported` when no emulator runs the system on the device), with the same codes
-and params as the errors, so the user sees them before playing. Empty when the game is ready. `emulators list`
-reports each emulator's problems, who put it on the device in `install`: `appimage` (armcade, from its
+`system_files_missing`, of the game's system; `emulator_unsupported` when no emulator runs the system on the device),
+with the same codes and params as the errors, so the user sees them before playing. Empty when the game is ready.
+`emulators list` reports each emulator's problems, who put it on the device in `install`: `appimage` (armcade, from its
 releases), `system` (the system's package manager) or `flatpak` (found by its deploy; see
 [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)), and `openable`: false for
 one whose own interface no controller drives (Banana Native), which `emulators open` refuses (`open_unsupported`).
@@ -643,7 +648,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `arch_mismatch` | `emulator`, `expected`, `actual` | An emulator build for another CPU architecture |
 | `invalid_file` | `emulator` (and `core`), or `key` and `path`, or `file` | The file to install is not an AppImage (ELF executable), not a core's archive (`core`), or not what its system file key says; `file`: a downloaded file that does not match its checksum, of armcade's own release (its `SHA256SUMS`, or missing from it) or of a core's own project (its `.sha256`) |
 | `version_invalid` | `version` | A version name that cannot name a file |
-| `system_files_missing` | `emulator`, `keys`, `build`; `core` when the core needs them; `one_of`, the sets among them, each a list of keys of which one is enough | BIOS / keys / firmware required and absent |
+| `system_files_missing` | `emulator`, `keys`, `build`; `core` when the core needs them, for the system at hand; `one_of`, the sets among them, each a list of keys of which one is enough | BIOS / keys / firmware required and absent |
 | `system_file_unknown` | `emulator`, `key`, `keys` | A system file key the emulator does not read (`keys`: those it does) |
 | `setting_invalid` | `key`, `value`, `kind`, `options` | Value outside the spec, or a preset not installed (`options` only for an enum: a preset's are in `config options`) |
 | `setting_unsupported` | `key`, `emulator`; `core` with `--core` | The emulator, or its core, has no such setting; from `config options`, or it is not a preset |

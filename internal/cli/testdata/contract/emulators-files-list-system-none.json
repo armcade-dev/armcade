@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "data": {
+    "emulator": "retroarch",
+    "core": "genesis_plus_gx",
+    "system": "megadrive",
+    "files": []
+  }
+}
