@@ -5,8 +5,8 @@ repository ([armcade-decky](https://github.com/armcade-dev/armcade-decky)).
 
 ## 1. Settings
 
-- [ ] `vsync`, off by default in every emulator that has it, per emulator and per game: gamescope shows whole
-  frames, so the emulator's VSync only adds latency. A game that paces worse without it turns it back on.
+- [ ] `vsync` measured on and off: frame pacing in Eden, Azahar and PPSSPP, which a first install turns it off in, and
+  input lag. (RetroArch's pacing: done, it keeps it on.)
 - [ ] The console's language from Steam's by default, in every emulator with one (Eden, Dolphin, PPSSPP, melonDS,
   Azahar, RPCS3, Xenia, Vita3K), and the region where the console ties them (Switch, 3DS). Eden has neither setting
   yet. The CLI never calls Steam: the plugin passes the language.

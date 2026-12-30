@@ -203,8 +203,8 @@ var duckstationAspectRatios = map[string]string{
 	"auto": "Auto (Game Native)", "4:3": "4:3", "16:9": "16:9", "stretch": "Stretch To Fill",
 }
 
-// Settings: player 1's pad, the internal resolution and the aspect ratio, for DuckStation or a game
-// (gamesettings/<serial>.ini).
+// Settings: player 1's pad and VSync, for DuckStation; the internal resolution, the aspect ratio and the widescreen
+// hack, also for a game (gamesettings/<serial>.ini).
 func (DuckStation) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
 	scale.Default = "1"
@@ -216,11 +216,14 @@ func (DuckStation) Settings() []config.Setting {
 	ratio.Default = "auto"
 	widescreen := vocabulary(config.Widescreen)
 	widescreen.Default = "off"
+	vsync := vocabulary(config.VSync)
+	vsync.Default = "off"
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "settings.ini [Pad1]"},
 		{Spec: scale, Native: "settings.ini [GPU] ResolutionScale"},
 		{Spec: ratio, Native: "settings.ini [Display] AspectRatio"},
 		{Spec: widescreen, Native: "settings.ini [GPU] WidescreenHack"},
+		{Spec: vsync, Native: "settings.ini [Display] VSync"},
 	}
 }
 
@@ -253,6 +256,9 @@ func (DuckStation) ReadSettings(home Home, at Place) (map[string]string, error) 
 	if at.Game == "" {
 		if cross, _ := f.Get("Pad1", "Cross"); cross == duckstationPad["Cross"] {
 			values[config.Controller] = "steam"
+		}
+		if raw, ok := f.Get("Display", "VSync"); ok {
+			readOption(values, config.VSync, raw, onOff)
 		}
 	}
 	if raw, ok := f.Get("GPU", "ResolutionScale"); ok && duckstationScales[raw] != "" {
@@ -297,6 +303,9 @@ func (DuckStation) ApplySettings(home Home, at Place, values map[string]string) 
 	}
 	if wide, ok := values[config.Widescreen]; ok {
 		setOrDelete(f, "GPU", "WidescreenHack", onOff[wide])
+	}
+	if vsync, ok := values[config.VSync]; ok && at.Game == "" {
+		setOrDelete(f, "Display", "VSync", onOff[vsync])
 	}
 	return f.Save()
 }

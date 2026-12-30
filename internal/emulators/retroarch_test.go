@@ -50,7 +50,7 @@ func TestRetroArchPrepareSeedsBaseAndPinsArmcadesKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := readFile(t, retroarchBaseCfg(home)); got != "video_driver = \"glcore\"\nmenu_driver = \"ozone\"\n"+
-		"aspect_ratio_index = \"22\"\nvideo_scale_integer = \"false\"\nvideo_smooth = \"false\"\n" {
+		"aspect_ratio_index = \"22\"\nvideo_scale_integer = \"false\"\nvideo_smooth = \"false\"\nvideo_vsync = \"true\"\n" {
 		t.Errorf("base.cfg %q", got)
 	}
 	want := `assets_directory = "/data/retroarch/assets"
@@ -165,7 +165,7 @@ func TestRetroArchPrepareKeepsWhatItDoesNotPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := readFile(t, retroarchBaseCfg(home)); got != base+
-		"aspect_ratio_index = \"22\"\nvideo_scale_integer = \"false\"\n" {
+		"aspect_ratio_index = \"22\"\nvideo_scale_integer = \"false\"\nvideo_vsync = \"true\"\n" {
 		t.Errorf("base.cfg is RetroArch's to write, got %q", got)
 	}
 	got := readFile(t, retroarchArmcadeCfg(home))

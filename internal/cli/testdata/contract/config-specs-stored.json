@@ -108,6 +108,21 @@
         "help": "draw 4:3 games in 16:9, showing more of the scene; some games glitch at the edges",
         "native": "GFX.ini [Settings] wideScreenHack",
         "value": ""
+      },
+      {
+        "key": "vsync",
+        "kind": "enum",
+        "scopes": [
+          "emulator"
+        ],
+        "options": [
+          "on",
+          "off"
+        ],
+        "default": "off",
+        "help": "wait for the screen before showing each frame: adds input lag, but some emulators stutter without it",
+        "native": "GFX.ini [Hardware] VSync",
+        "value": ""
       }
     ]
   }

@@ -253,7 +253,8 @@ var pcsx2Pad = map[string]string{
 // 4:3, or 3:2 for progressive games, and the patch's ratio with a widescreen patch.
 var pcsx2AspectRatios = map[string]string{"auto": "Auto 4:3/3:2", "4:3": "4:3", "16:9": "16:9", "stretch": "Stretch"}
 
-// Settings: player 1's pad; the internal resolution, the aspect ratio and the widescreen patches, also per game.
+// Settings: player 1's pad and VSync; the internal resolution, the aspect ratio and the widescreen patches, also per
+// game.
 func (p pcsx2Program) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
 	scale.Default, scale.Options = "1", p.scales
@@ -261,11 +262,14 @@ func (p pcsx2Program) Settings() []config.Setting {
 	ratio.Default = "auto"
 	widescreen := vocabulary(config.Widescreen)
 	widescreen.Default = "off"
+	vsync := vocabulary(config.VSync)
+	vsync.Default = "off"
 	return []config.Setting{
 		{Spec: vocabulary(config.Controller), Native: "PCSX2.ini [Pad1]"},
 		{Spec: scale, Native: "PCSX2.ini [EmuCore/GS] upscale_multiplier"},
 		{Spec: ratio, Native: "PCSX2.ini [EmuCore/GS] AspectRatio"},
 		{Spec: widescreen, Native: "PCSX2.ini [EmuCore] EnableWideScreenPatches"},
+		{Spec: vsync, Native: "PCSX2.ini [EmuCore/GS] VsyncEnable"},
 	}
 }
 
@@ -286,6 +290,9 @@ func (p pcsx2Program) ReadSettings(home Home, at Place) (map[string]string, erro
 	p.readGraphics(f, values)
 	if raw, ok := f.Get("EmuCore", "EnableWideScreenPatches"); ok {
 		readOption(values, config.Widescreen, raw, onOff)
+	}
+	if raw, ok := f.Get("EmuCore/GS", "VsyncEnable"); ok {
+		readOption(values, config.VSync, raw, onOff)
 	}
 	return values, nil
 }
@@ -335,6 +342,9 @@ func (p pcsx2Program) ApplySettings(home Home, at Place, values map[string]strin
 	applyPCSX2Graphics(f, values)
 	if wide, ok := values[config.Widescreen]; ok {
 		setOrDelete(f, "EmuCore", "EnableWideScreenPatches", onOff[wide])
+	}
+	if vsync, ok := values[config.VSync]; ok {
+		setOrDelete(f, "EmuCore/GS", "VsyncEnable", onOff[vsync])
 	}
 	return f.Save()
 }

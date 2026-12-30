@@ -70,7 +70,7 @@ type dolphinSetting struct {
 	values   map[string]string // armcade's value → what Dolphin stores; nil stores it as is
 	def      string            // Dolphin's default, in armcade's values
 	emulator dolphinPlace
-	game     dolphinPlace
+	game     dolphinPlace // zero for a setting that is Dolphin's alone, not a game's
 	own      *config.Spec // Dolphin's own setting, or a vocabulary one Dolphin narrows; nil for the vocabulary's
 }
 
@@ -109,6 +109,8 @@ var dolphinSettings = []dolphinSetting{
 	{config.Widescreen, "", map[string]string{"on": "True", "off": "False"}, "off",
 		dolphinPlace{"GFX.ini", "Settings", "wideScreenHack"},
 		dolphinPlace{"", "Video_Settings", "wideScreenHack"}, nil},
+	{config.VSync, "", map[string]string{"on": "True", "off": "False"}, "off",
+		dolphinPlace{"GFX.ini", "Hardware", "VSync"}, dolphinPlace{}, nil},
 	// The GameCube IPL's languages.
 	{config.Language, systems.GameCubeID, map[string]string{
 		"en-US": "0", "de-DE": "1", "fr-FR": "2", "es-ES": "3", "it-IT": "4", "nl-NL": "5",
@@ -131,9 +133,12 @@ func (Dolphin) Settings() []config.Setting {
 		Native: "WiimoteNew.ini [Wiimote1]; for a game, GameSettings [Controls] WiimoteProfile1"})
 	for _, s := range dolphinSettings {
 		spec := s.spec()
-		spec.Scopes = []config.Scope{config.ScopeEmulator, config.ScopeGame}
+		spec.Scopes = []config.Scope{config.ScopeEmulator}
 		if s.system != "" {
-			spec.Scopes = []config.Scope{config.ScopeSystem, config.ScopeGame}
+			spec.Scopes = []config.Scope{config.ScopeSystem}
+		}
+		if s.game != (dolphinPlace{}) {
+			spec.Scopes = append(spec.Scopes, config.ScopeGame)
 		}
 		spec.Default = s.def
 		if s.values != nil {
@@ -185,11 +190,14 @@ func dolphinGameSettings(home Home, game string) (string, error) {
 	return filepath.Join(home.Data, "dolphin-emu", "GameSettings", id+".ini"), nil
 }
 
-// dolphinSettingsOf yields the settings of system.
-func dolphinSettingsOf(system systems.ID) iter.Seq[dolphinSetting] {
+// dolphinSettingsOf yields the settings Dolphin keeps at at's level.
+func dolphinSettingsOf(at Place) iter.Seq[dolphinSetting] {
 	return func(yield func(dolphinSetting) bool) {
 		for _, s := range dolphinSettings {
-			if (s.system == "" || s.system == system) && !yield(s) {
+			if s.system != "" && s.system != at.System || at.Game != "" && s.game == (dolphinPlace{}) {
+				continue
+			}
+			if !yield(s) {
 				return
 			}
 		}
@@ -213,7 +221,7 @@ func (Dolphin) ReadSettings(home Home, at Place) (map[string]string, error) {
 			return nil, err
 		}
 	}
-	for s := range dolphinSettingsOf(at.System) {
+	for s := range dolphinSettingsOf(at) {
 		path, place, err := s.where(home, at)
 		if err != nil {
 			return nil, err
@@ -267,7 +275,7 @@ func (Dolphin) ApplySettings(home Home, at Place, values map[string]string) erro
 			return err
 		}
 	}
-	for s := range dolphinSettingsOf(at.System) {
+	for s := range dolphinSettingsOf(at) {
 		value, ok := values[s.setting]
 		if !ok {
 			continue

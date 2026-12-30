@@ -31,6 +31,8 @@ var retroarchSettings = []retroarchSetting{
 		Key: "smoothing", Kind: config.KindEnum, Options: []string{"on", "off"},
 		Help: "blur the edges between pixels when the picture is enlarged; a filter (video_shader) may do its own",
 	}},
+	// Left on, unlike the other emulators': RetroArch adjusts the audio to the screen's pace, which it has from VSync.
+	{config.VSync, "video_vsync", "on", retroarchOnOff, nil},
 	// enum retro_language (libretro.h). Without it RetroArch takes the system's.
 	{"menu_language", "user_language", "", map[string]string{
 		"en-US": "0", "ja": "1", "fr-FR": "2", "es-ES": "3", "de-DE": "4", "it-IT": "5", "nl-NL": "6", "pt-BR": "7",
@@ -43,7 +45,8 @@ var retroarchSettings = []retroarchSetting{
 
 var retroarchOnOff = map[string]string{"on": "true", "off": "false"}
 
-// retroarchOwnSettings declares them: RetroArch reads any of its keys at every level.
+// retroarchOwnSettings declares them: RetroArch reads any of its keys at every level, though vsync is offered for all
+// of it alone.
 func retroarchOwnSettings() []config.Setting {
 	out := make([]config.Setting, len(retroarchSettings))
 	for i, s := range retroarchSettings {
@@ -53,7 +56,9 @@ func retroarchOwnSettings() []config.Setting {
 		} else {
 			spec = vocabulary(s.setting)
 		}
-		spec.Scopes = []config.Scope{config.ScopeEmulator, config.ScopeCore, config.ScopeGame}
+		if s.setting != config.VSync {
+			spec.Scopes = []config.Scope{config.ScopeEmulator, config.ScopeCore, config.ScopeGame}
+		}
 		spec.Options = optionsIn(spec.Options, s.values)
 		spec.Default = s.def
 		out[i] = config.Setting{Spec: spec, Native: "retroarch.cfg " + s.key}
