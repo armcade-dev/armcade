@@ -56,6 +56,7 @@ type Runner struct {
 	Logs      string // directory of last-run.json
 	// UIScale is the scale an emulator opened on its own interface draws it at (device.Info.UIScale); 0 for none.
 	UIScale float64
+	Adreno  uint32 // the chip ID of the device's Adreno GPU (device.Adreno); 0 for none
 	// GameDirs are the library's folders an emulator opened on its own interface lists games from
 	// (emulators.GameDirs); those missing are skipped.
 	GameDirs []string
@@ -205,7 +206,7 @@ func (r Runner) plan(game systems.File, pick choices.Pick, ok bool,
 		}
 	}
 	cmd := command(emulators.LaunchRequest{Executable: exe, Game: launched, Identity: game.Identity, Arch: r.Arch,
-		Core: core, Marker: game.Marker, Home: r.HomeOf(build)})
+		Core: core, Marker: game.Marker, Home: r.HomeOf(build), Environ: r.Environ, Adreno: r.Adreno})
 	cmd = build.Wrap(cmd, gameFolder(game)...)
 	return Plan{Game: game, Build: build, Emulator: build.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)},
 		nil
@@ -238,7 +239,7 @@ func (r Runner) PlanEmulator(b emulators.Build, gameDirs []string) (Plan, error)
 		return Plan{}, err
 	}
 	cmd := b.Wrap(openable.OpenCommand(emulators.LaunchRequest{Executable: exe, Arch: r.Arch, Home: r.HomeOf(b),
-		UIScale: r.UIScale}), gameDirs...)
+		UIScale: r.UIScale, Environ: r.Environ, Adreno: r.Adreno}), gameDirs...)
 	return Plan{Build: b, Emulator: b.ID, Args: cmd.Args, Env: environment(r.Environ, cmd.Env)}, nil
 }
 

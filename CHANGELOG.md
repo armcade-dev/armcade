@@ -25,6 +25,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - A Mega-CD game without a BIOS failed to start with no message: `doctor`, `games show` and `run` give
   `system_files_missing` for `segacd` with the cores that need one (one of `segacd_bios_us|eu|jp`).
+- Xbox 360 games could hang the GPU of an Adreno 8xx handheld ("Graphics device lost"): Xenia Edge draws without tiles
+  there.
 
 ## [0.10.0] - 2026-12-29
 

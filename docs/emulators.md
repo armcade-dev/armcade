@@ -1076,3 +1076,6 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   one; its in-game menu opens on Guide, which Steam keeps.
 - Launch: `--storage_root=<root> --fullscreen=true <game>`. When the game exits, Xenia goes back to its game list
   (with `--unattended` it would exit, but that also dismisses every in-game dialog): Steam's "Exit game" closes it.
+- On an Adreno 8xx it runs with `TU_DEBUG=sysmem`, unless `TU_DEBUG` is already set: with Turnip's tiled drawing, on
+  the Odin 3, Forza Horizon 2 hung the GPU ("Graphics device lost") in half the starts of one round and Blur in 2 of 2;
+  without it, neither did (8 and 7 starts).

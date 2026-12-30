@@ -37,6 +37,29 @@ func TestXeniaStartsTheGameFullscreenWithItsStorageRoot(t *testing.T) {
 	}
 }
 
+func TestXeniaDrawsWithoutTilesOnAdreno8xx(t *testing.T) {
+	for chip, want := range map[uint32][]string{
+		0:          nil,
+		0x43050a01: nil, // Adreno 740
+		0x44050000: {"TU_DEBUG=sysmem"},
+	} {
+		r := LaunchRequest{Executable: "/e/AppRun", Game: "/g/Halo 3.iso", Home: Home{Data: "/d"}, Adreno: chip}
+		for _, cmd := range []Command{XeniaEdge{}.Command(r), XeniaEdge{}.OpenCommand(r)} {
+			if !slices.Equal(cmd.Env, want) {
+				t.Errorf("chip %#x: environment %v, want %v", chip, cmd.Env, want)
+			}
+		}
+	}
+}
+
+func TestXeniaKeepsTheUsersTurnipOptions(t *testing.T) {
+	r := LaunchRequest{Executable: "/e/AppRun", Game: "/g/Halo 3.iso", Home: Home{Data: "/d"}, Adreno: 0x44050000,
+		Environ: []string{"HOME=/h", "TU_DEBUG=gmem"}}
+	if cmd := (XeniaEdge{}).Command(r); len(cmd.Env) != 0 {
+		t.Errorf("environment %v, want the user's TU_DEBUG left alone", cmd.Env)
+	}
+}
+
 // xeniaSignedIn returns the XUID Xenia's config signs in on player 1.
 func xeniaSignedIn(t *testing.T, home Home) string {
 	t.Helper()

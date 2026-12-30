@@ -231,6 +231,8 @@ type LaunchRequest struct {
 	// UIScale is how many of the screen's pixels a pixel of the emulator's own interface should take (device.Info);
 	// 0 or 1 for none. Only for OpenCommand: a game draws to the screen's size.
 	UIScale float64
+	Environ []string // the environment the emulator inherits, "KEY=value"
+	Adreno  uint32   // the chip ID of the device's Adreno GPU (device.Adreno); 0 for none
 }
 
 // qtScale returns the environment that makes a Qt interface draw at r's scale. Steam's session gives it no scale:

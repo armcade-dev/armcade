@@ -36,12 +36,26 @@ func (XeniaEdge) Command(r LaunchRequest) Command {
 	if r.Marker != "" {
 		target = r.Marker
 	}
-	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true", target}}
+	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home), "--fullscreen=true", target},
+		Env: xeniaEnv(r)}
+}
+
+// adreno8xx reports whether chip (LaunchRequest.Adreno) is an Adreno 8xx.
+func adreno8xx(chip uint32) bool { return chip>>24 == 0x44 }
+
+// xeniaEnv makes Turnip, Mesa's Adreno driver, draw straight to memory on an Adreno 8xx: drawing in tiles, its
+// default, games hang the GPU ("Graphics device lost"). A TU_DEBUG the user set (Steam's launch options) is kept.
+func xeniaEnv(r LaunchRequest) []string {
+	set := slices.ContainsFunc(r.Environ, func(kv string) bool { return strings.HasPrefix(kv, "TU_DEBUG=") })
+	if set || !adreno8xx(r.Adreno) {
+		return nil
+	}
+	return []string{"TU_DEBUG=sysmem"}
 }
 
 // OpenCommand opens Xenia's window on the storage root its games use: its config is read from there.
 func (XeniaEdge) OpenCommand(r LaunchRequest) Command {
-	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home)}}
+	return Command{Args: []string{r.Executable, "--storage_root=" + xeniaRoot(r.Home)}, Env: xeniaEnv(r)}
 }
 
 // Prepare gives Xenia a profile signed in on player 1, so it neither asks for one with a dialog no pad answers nor runs
