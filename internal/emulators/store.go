@@ -198,7 +198,7 @@ func (s Store) CurrentExecutable(b Build) (string, error) {
 
 // NotInstalled is the emulator_missing error of b.
 func NotInstalled(b Build) *errs.Error {
-	return errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
+	return problemOf(b, errs.CodeEmulatorMissing, errs.Params{"emulator": b.ID}, b.Name+" is not installed")
 }
 
 // InstallFile installs the AppImage at src as version of b, replacing the installed one. An empty version becomes

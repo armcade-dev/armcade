@@ -264,7 +264,11 @@ func (r Runner) core(b emulators.Build, core string) (string, error) {
 			return "", err
 		}
 	}
-	return emulators.CoresOf(f, r.HomeOf(b), r.Arch).Path(core)
+	path, ok, err := emulators.CoresOf(f, r.HomeOf(b), r.Arch).Path(core)
+	if err == nil && !ok {
+		err = emulators.CoreMissing(b, core)
+	}
+	return path, err
 }
 
 // executable returns what runs b's installed version, tidying up first what an older armcade installed (Ready).

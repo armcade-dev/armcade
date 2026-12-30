@@ -51,7 +51,7 @@ func (c *Checker) Emulator(b emulators.Build) ([]*errs.Error, error) {
 	if err != nil {
 		return nil, err
 	}
-	if missing := emulators.MissingSystemFiles(b.Emulator, installed); missing != nil {
+	if missing := emulators.MissingSystemFiles(b, installed); missing != nil {
 		problems = append(problems, missing)
 	}
 	c.problems[b.ID] = problems
@@ -69,13 +69,13 @@ func (c *Checker) Core(b emulators.Build, core string) ([]*errs.Error, error) {
 	if _, ok, err := emulators.CoresOf(f, c.homeOf(b), c.installed.Store.Arch).Find(core); err != nil {
 		return nil, err
 	} else if !ok {
-		problems = append(problems, emulators.CoreMissing(f, core))
+		problems = append(problems, emulators.CoreMissing(b, core))
 	}
 	installed, err := c.SystemFiles(b)
 	if err != nil {
 		return nil, err
 	}
-	if missing := emulators.MissingCoreFiles(b.Emulator, core, installed); missing != nil {
+	if missing := emulators.MissingCoreFiles(b, core, installed); missing != nil {
 		problems = append(problems, missing)
 	}
 	return problems, nil

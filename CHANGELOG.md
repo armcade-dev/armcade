@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file. The format is b
   one set, and hashed for RetroAchievements. The BIOS keys are `saturn_bios_jp` and `saturn_bios_us_eu`.
 - System files required as one of a set (a Saturn BIOS of either region): `set` and `missing` in `emulators files
   list`, and `one_of`, the sets missing, in `system_files_missing`'s params.
+- `build` in the params of `emulator_missing`, `core_missing` and `system_files_missing`: the build the problem is
+  about, which `emulator` does not always tell (`retroarch` for `retroarch-system`).
 
 ## [0.10.0] - 2026-12-29
 

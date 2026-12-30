@@ -482,7 +482,7 @@ func updateTargets(ctx context.Context, env *Env, args []string) ([]updateTarget
 		case s.Current != nil:
 			targets = append(targets, updateTarget{among[i], s.Current.Version})
 		case len(args) == 1:
-			return nil, errs.New(errs.CodeEmulatorMissing, errs.Params{"emulator": s.ID}, s.Name+" is not installed")
+			return nil, emulators.NotInstalled(among[i])
 		}
 	}
 	return targets, nil

@@ -3,6 +3,7 @@ package run
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -578,25 +579,27 @@ var retroarch = emulators.Build{ID: "retroarch", Name: "RetroArch", Emulator: em
 
 func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 	f := newFixture(t, false, nil)
+	nightly := retroarch
+	nightly.ID = "retroarch-nightly" // not the adapter's: a problem tells them apart
 	store := f.runner.Emulators.Store
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.InstallFile(retroarch, self, "v1"); err != nil {
+	if _, err := store.InstallFile(nightly, self, "v1"); err != nil {
 		t.Fatal(err)
 	}
 	game := filepath.Join(filepath.Dir(f.game), "Crash.iso")
 	write(t, game, systemstest.PSXDisc("SCUS_944.26"))
-	f.chosen.Builds = emulators.NewBuilds(catalog.Catalog{Emulators: map[string]catalog.Entry{"retroarch": retroarch.Entry},
-		Defaults: map[string]map[platform.Arch]string{"psx": {platform.Current(): "retroarch"}}}, emulators.Finder{})
-	if err := f.chosen.UseForSystem("psx", choices.Choice{Emulator: "retroarch", Core: "pcsx_rearmed"}); err != nil {
+	f.chosen.Builds = emulators.NewBuilds(catalog.Catalog{Emulators: map[string]catalog.Entry{nightly.ID: nightly.Entry},
+		Defaults: map[string]map[platform.Arch]string{"psx": {platform.Current(): nightly.ID}}}, emulators.Finder{})
+	if err := f.chosen.UseForSystem("psx", choices.Choice{Emulator: nightly.ID, Core: "pcsx_rearmed"}); err != nil {
 		t.Fatal(err)
 	}
 	f.runner.Pick = f.chosen.Pick
 	home := emulators.Home{Config: "/cfg", Data: t.TempDir()}
 	f.runner.HomeOf = func(b emulators.Build) emulators.Home { // the core is where the build that runs keeps it
-		if b.ID == "retroarch" {
+		if b.ID == nightly.ID {
 			return home
 		}
 		return emulators.Home{}
@@ -615,8 +618,8 @@ func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 	if err := f.runner.Run(game); err != nil || len(*f.calls) != 1 {
 		t.Fatalf("got %v and %d exec calls; want the game started", err, len(*f.calls))
 	}
-	core, err := cores.Path("pcsx_rearmed")
-	if err != nil || !slices.Equal(installed, []string{"retroarch/pcsx_rearmed"}) {
+	core, _, err := cores.Path("pcsx_rearmed")
+	if err != nil || !slices.Equal(installed, []string{"retroarch-nightly/pcsx_rearmed"}) {
 		t.Fatalf("installed %v: %v", installed, err)
 	}
 	argv := (*f.calls)[0].argv
@@ -628,8 +631,10 @@ func TestRunInstallsAndLoadsTheGamesCore(t *testing.T) {
 	if err := os.RemoveAll(cores.Dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.runner.Run(game); errs.CodeOf(err) != errs.CodeCoreMissing {
-		t.Errorf("without an installer: got %v, want core_missing", err)
+	missing, ok := errors.AsType[*errs.Error](f.runner.Run(game))
+	if want := (errs.Params{"emulator": "retroarch", "build": "retroarch-nightly", "core": "pcsx_rearmed"}); !ok ||
+		missing.Code != errs.CodeCoreMissing || !maps.Equal(missing.Params, want) {
+		t.Errorf("without an installer: got %+v, want core_missing with %v", missing, want)
 	}
 }
 

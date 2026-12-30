@@ -39,8 +39,8 @@ func TestCoresAreInstalledOneVersionEachInRetroArchsDataFolder(t *testing.T) {
 	if got, err := s.List(); err != nil || len(got) != 0 {
 		t.Errorf("none installed: got %v, %v", got, err)
 	}
-	if _, err := s.Path("snes9x"); errs.CodeOf(err) != errs.CodeCoreMissing {
-		t.Errorf("a core not installed: got %v, want core_missing", err)
+	if path, ok, err := s.Path("snes9x"); path != "" || ok || err != nil {
+		t.Errorf("a core not installed: got %q, %v, %v; want none", path, ok, err)
 	}
 	installCore(t, s, "snes9x", "2026-12-01")
 	installCore(t, s, "mesen-s", "2026-12-02")
@@ -56,9 +56,9 @@ func TestCoresAreInstalledOneVersionEachInRetroArchsDataFolder(t *testing.T) {
 	if want := []string{"mesen-s 2026-12-02", "snes9x 2026-12-04"}; !slices.Equal(got, want) {
 		t.Errorf("installed %v, want %v", got, want)
 	}
-	path, err := s.Path("snes9x")
+	path, ok, err := s.Path("snes9x")
 	want := filepath.Join(filepath.Dir(s.Dir), "cores", "snes9x-2026-12-04-"+string(s.Arch), "snes9x_libretro.so")
-	if err != nil || path != want || filepath.Base(filepath.Dir(s.Dir)) != "retroarch" {
+	if err != nil || !ok || path != want || filepath.Base(filepath.Dir(s.Dir)) != "retroarch" {
 		t.Errorf("snes9x: got %s, %v; want %s", path, err, want)
 	}
 	if entries, _ := os.ReadDir(s.Dir); len(entries) != 2 {
@@ -213,7 +213,7 @@ func TestACoreOfItsOwnProjectInstallsFromItsTarWithItsInfoAtItsReleasesVersion(t
 		t.Fatalf("installed %+v, %v", c, err)
 	}
 	dir := filepath.Join(s.Dir, "hakux-lr-0.39.1-"+string(s.Arch))
-	if path, err := s.Path("hakux-lr"); err != nil || path != filepath.Join(dir, "hakux-lr_libretro.so") {
+	if path, _, err := s.Path("hakux-lr"); err != nil || path != filepath.Join(dir, "hakux-lr_libretro.so") {
 		t.Errorf("its file: %s, %v", path, err)
 	}
 	entries, _ := os.ReadDir(dir)

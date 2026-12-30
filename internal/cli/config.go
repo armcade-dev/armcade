@@ -20,38 +20,47 @@ func newConfigCmd(env *Env) *cobra.Command {
 }
 
 // targetFlag adds the required --emulator and the optional --system, --core and --game to cmd and returns a
-// function resolving where the setting is: the config of the build --emulator names (Env.target), and its level
-// there: the emulator's own; one of its systems (--system) or, for a frontend (RetroArch), one of its cores
-// (--core); or a game's, over its system's or the core's it runs on.
-func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, emulators.Home, error) {
+// function resolving where the setting is: the build --emulator names (Env.target), whose config holds the
+// setting, and the setting's level there: the emulator's own; one of its systems (--system) or, for a frontend
+// (RetroArch), one of its cores (--core); or a game's, over its system's or the core's it runs on.
+func targetFlag(cmd *cobra.Command, env *Env) func() (config.Target, emulators.Build, error) {
 	var emulator, system, core, game string
 	cmd.Flags().StringVar(&emulator, "emulator", "", "a build, for its own config, or an emulator, for its active build's")
 	cmd.Flags().StringVar(&system, "system", "", "one of the emulator's systems: its own settings, over the emulator's")
 	cmd.Flags().StringVar(&core, "core", "", "a core of a frontend (RetroArch): its own settings, over the frontend's")
 	cmd.Flags().StringVar(&game, "game", "", "a game file: the game's own settings, over its system's or core's")
 	_ = cmd.MarkFlagRequired("emulator") // the flag exists: cannot fail
-	return func() (config.Target, emulators.Home, error) {
+	return func() (config.Target, emulators.Build, error) {
 		var f systems.File
 		if game != "" {
 			var err error
 			if f, err = gameToChoose(env, game); err != nil {
-				return config.Target{}, emulators.Home{}, err
+				return config.Target{}, emulators.Build{}, err
 			}
 		}
 		b, runsOn, err := env.target(cmd.Context(), emulator, f)
 		if err != nil {
-			return config.Target{}, emulators.Home{}, err
+			return config.Target{}, emulators.Build{}, err
 		}
 		if runsOn != "" {
 			if core != "" && core != runsOn {
-				return config.Target{}, emulators.Home{}, errs.UsageOf(
+				return config.Target{}, emulators.Build{}, errs.UsageOf(
 					fmt.Sprintf("--core %s, but the game runs on %s", core, runsOn))
 			}
 			core = runsOn
 		}
 		t, err := placeOf(b.Emulator, system, core, f)
-		return t, env.homeOf(b), err
+		return t, b, err
 	}
+}
+
+// ofBuild returns err naming b when it is core_missing: the adapter that gives it knows only the home it writes to,
+// not which build's that is.
+func ofBuild(err error, b emulators.Build, core string) error {
+	if errs.CodeOf(err) == errs.CodeCoreMissing {
+		return emulators.CoreMissing(b, core)
+	}
+	return err
 }
 
 // placeOf returns where a setting of e is: one of its systems, one of its cores and game's (when its Path is set).
@@ -155,7 +164,7 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 	}
 	target := targetFlag(cmd, env)
 	cmd.RunE = func(*cobra.Command, []string) error {
-		t, home, err := target()
+		t, b, err := target()
 		if err != nil {
 			return err
 		}
@@ -163,7 +172,7 @@ func newConfigSpecsCmd(env *Env) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		values, err := settings.All(home, t) // one per offered entry, in order
+		values, err := settings.All(env.homeOf(b), t) // one per offered entry, in order
 		if err != nil {
 			return err
 		}
@@ -188,11 +197,11 @@ func newConfigOptionsCmd(env *Env) *cobra.Command {
 	}
 	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
-		t, home, err := target()
+		t, b, err := target()
 		if err != nil {
 			return err
 		}
-		options, err := settings.Options(home, t, args[0])
+		options, err := settings.Options(env.homeOf(b), t, args[0])
 		if err != nil {
 			return err
 		}
@@ -227,11 +236,11 @@ func newConfigGetCmd(env *Env) *cobra.Command {
 	}
 	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
-		t, home, err := target()
+		t, b, err := target()
 		if err != nil {
 			return err
 		}
-		v, err := settings.Get(home, t, args[0])
+		v, err := settings.Get(env.homeOf(b), t, args[0])
 		if err != nil {
 			return err
 		}
@@ -248,13 +257,13 @@ func newConfigSetCmd(env *Env) *cobra.Command {
 	}
 	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
-		t, home, err := target()
+		t, b, err := target()
 		if err != nil {
 			return err
 		}
-		v, err := settings.Set(home, t, args[0], args[1])
+		v, err := settings.Set(env.homeOf(b), t, args[0], args[1])
 		if err != nil {
-			return err
+			return ofBuild(err, b, t.Core)
 		}
 		return env.Print(valueOutput(v))
 	}
@@ -269,12 +278,13 @@ func newConfigUnsetCmd(env *Env) *cobra.Command {
 	}
 	target := targetFlag(cmd, env)
 	cmd.RunE = func(_ *cobra.Command, args []string) error {
-		t, home, err := target()
+		t, b, err := target()
 		if err != nil {
 			return err
 		}
+		home := env.homeOf(b)
 		if err := settings.Unset(home, t, args[0]); err != nil {
-			return err
+			return ofBuild(err, b, t.Core)
 		}
 		v, err := settings.Get(home, t, args[0]) // what applies now
 		if err != nil {

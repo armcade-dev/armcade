@@ -140,10 +140,10 @@ func (s CoreStore) Statuses() ([]CoreStatus, error) {
 	return out, nil
 }
 
-// CoreMissing is the core_missing error of f's core.
-func CoreMissing(f Frontend, core string) *errs.Error {
-	return errs.New(errs.CodeCoreMissing, errs.Params{"emulator": f.ID(), "core": core},
-		f.Name()+"'s core "+core+" is not installed")
+// CoreMissing is the core_missing error of core, which b's frontend loads.
+func CoreMissing(b Build, core string) *errs.Error {
+	return problemOf(b, errs.CodeCoreMissing, errs.Params{"emulator": b.Emulator.ID(), "core": core},
+		b.Emulator.Name()+"'s core "+core+" is not installed")
 }
 
 // CoreStore holds the cores of a frontend built for Arch: the program's, whichever of its builds loads them.
@@ -207,16 +207,13 @@ func (s CoreStore) Find(core string) (InstalledCore, bool, error) {
 	return cores[i], true, nil
 }
 
-// Path returns the file of the installed core; core_missing when there is none.
-func (s CoreStore) Path(core string) (string, error) {
+// Path returns the file of the installed core (found=false when none).
+func (s CoreStore) Path(core string) (string, bool, error) {
 	c, ok, err := s.Find(core)
-	if err != nil {
-		return "", err
+	if err != nil || !ok {
+		return "", false, err
 	}
-	if !ok {
-		return "", CoreMissing(s.Frontend, core)
-	}
-	return filepath.Join(s.dir(core, c.Version), CoreFile(core)), nil
+	return filepath.Join(s.dir(core, c.Version), CoreFile(core)), true, nil
 }
 
 // Install unpacks the archive read from r as core's version, replacing the one installed: the buildbot's zip, or a

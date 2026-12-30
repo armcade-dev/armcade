@@ -25,6 +25,7 @@
       {
         "code": "emulator_missing",
         "params": {
+          "build": "banana-native",
           "emulator": "banana-native"
         },
         "message": "Banana Native is not installed"

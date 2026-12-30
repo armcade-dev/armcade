@@ -17,6 +17,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "dolphin",
               "emulator": "dolphin"
             },
             "message": "Dolphin is not installed"
@@ -38,6 +39,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "dolphin-dev",
               "emulator": "dolphin-dev"
             },
             "message": "Dolphin (development) is not installed"
@@ -58,6 +60,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "duckstation",
               "emulator": "duckstation"
             },
             "message": "DuckStation is not installed"
@@ -65,6 +68,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "duckstation",
               "emulator": "duckstation",
               "keys": [
                 "bios"
@@ -88,6 +92,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "duckstation-preview",
               "emulator": "duckstation-preview"
             },
             "message": "DuckStation preview is not installed"
@@ -95,6 +100,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "duckstation-preview",
               "emulator": "duckstation",
               "keys": [
                 "bios"
@@ -118,6 +124,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "eden",
               "emulator": "eden"
             },
             "message": "Eden is not installed"
@@ -125,6 +132,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "eden",
               "emulator": "eden",
               "keys": [
                 "prod_keys",
@@ -149,6 +157,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "eden-gcc",
               "emulator": "eden-gcc"
             },
             "message": "Eden (GCC) is not installed"
@@ -156,6 +165,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "eden-gcc",
               "emulator": "eden",
               "keys": [
                 "prod_keys",
@@ -180,6 +190,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "eden-nightly",
               "emulator": "eden-nightly"
             },
             "message": "Eden nightly is not installed"
@@ -187,6 +198,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "eden-nightly",
               "emulator": "eden",
               "keys": [
                 "prod_keys",
@@ -211,6 +223,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "eden-nightly-gcc",
               "emulator": "eden-nightly-gcc"
             },
             "message": "Eden nightly (GCC) is not installed"
@@ -218,6 +231,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "eden-nightly-gcc",
               "emulator": "eden",
               "keys": [
                 "prod_keys",
@@ -242,6 +256,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "pcsx2",
               "emulator": "pcsx2"
             },
             "message": "PCSX2 is not installed"
@@ -249,6 +264,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "pcsx2",
               "emulator": "pcsx2",
               "keys": [
                 "bios"
@@ -272,6 +288,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "pcsx2-nightly",
               "emulator": "pcsx2-nightly"
             },
             "message": "PCSX2 nightly is not installed"
@@ -279,6 +296,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "pcsx2-nightly",
               "emulator": "pcsx2",
               "keys": [
                 "bios"
@@ -302,6 +320,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "ppsspp",
               "emulator": "ppsspp"
             },
             "message": "PPSSPP is not installed"
@@ -888,6 +907,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -908,6 +928,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "rpcs3",
               "emulator": "rpcs3"
             },
             "message": "RPCS3 is not installed"
@@ -915,6 +936,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "rpcs3",
               "emulator": "rpcs3",
               "keys": [
                 "firmware"
@@ -938,6 +960,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "xenia-edge",
               "emulator": "xenia-edge"
             },
             "message": "Xenia Edge is not installed"

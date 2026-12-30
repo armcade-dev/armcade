@@ -99,10 +99,11 @@ func TestRetroArchsCoresRequireTheirOwnFiles(t *testing.T) {
 			t.Errorf("%s required of RetroArch itself, whatever core it loads", f.Key)
 		}
 	}
-	if MissingSystemFiles(RetroArch{}, nil) != nil {
+	retroarch := Build{ID: "retroarch", Emulator: RetroArch{}}
+	if MissingSystemFiles(retroarch, nil) != nil {
 		t.Error("RetroArch alone needs no file")
 	}
-	missing := MissingCoreFiles(RetroArch{}, "swanstation", map[string]string{"dc_bios": "/x"})
+	missing := MissingCoreFiles(retroarch, "swanstation", map[string]string{"dc_bios": "/x"})
 	if missing == nil || missing.Code != errs.CodeSystemFilesMissing || missing.Params["core"] != "swanstation" ||
 		!slices.Equal(missing.Params["keys"].([]string), []string{"psx_bios"}) {
 		t.Errorf("swanstation without a BIOS: %+v", missing)
@@ -113,27 +114,27 @@ func TestRetroArchsCoresRequireTheirOwnFiles(t *testing.T) {
 		"flycast":      nil, // its own BIOS
 		"":             nil, // no core
 	} {
-		if missing := MissingCoreFiles(RetroArch{}, core, installed); missing != nil {
+		if missing := MissingCoreFiles(retroarch, core, installed); missing != nil {
 			t.Errorf("%q: %v", core, missing)
 		}
 	}
 	saturn := []string{"saturn_bios_jp", "saturn_bios_us_eu"}
 	for _, core := range []string{"mednafen_saturn", "yabasanshiro"} {
-		missing := MissingCoreFiles(RetroArch{}, core, map[string]string{"psx_bios": "/x"})
+		missing := MissingCoreFiles(retroarch, core, map[string]string{"psx_bios": "/x"})
 		if missing == nil || !slices.Equal(missing.Params["keys"].([]string), saturn) ||
 			!reflect.DeepEqual(missing.Params["one_of"], [][]string{saturn}) {
 			t.Errorf("%s without a BIOS: %+v", core, missing)
 		}
 		for _, key := range saturn { // either serves
-			if missing := MissingCoreFiles(RetroArch{}, core, map[string]string{key: "/x"}); missing != nil {
+			if missing := MissingCoreFiles(retroarch, core, map[string]string{key: "/x"}); missing != nil {
 				t.Errorf("%s with %s alone: %v", core, key, missing)
 			}
 		}
 	}
-	if missing := MissingCoreFiles(RetroArch{}, "swanstation", nil); missing.Params["one_of"] != nil {
+	if missing := MissingCoreFiles(retroarch, "swanstation", nil); missing.Params["one_of"] != nil {
 		t.Errorf("a file required on its own is one of none: %+v", missing)
 	}
-	if MissingCoreFiles(DuckStation{}, "swanstation", nil) != nil {
+	if MissingCoreFiles(Build{Emulator: DuckStation{}}, "swanstation", nil) != nil {
 		t.Error("DuckStation loads no core")
 	}
 }

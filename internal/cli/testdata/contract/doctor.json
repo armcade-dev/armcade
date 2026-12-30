@@ -11,6 +11,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "eden",
               "emulator": "eden"
             },
             "message": "Eden is not installed"
@@ -18,6 +19,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "eden",
               "emulator": "eden",
               "keys": [
                 "prod_keys",
@@ -49,6 +51,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "dolphin",
               "emulator": "dolphin"
             },
             "message": "Dolphin is not installed"
@@ -63,6 +66,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "dolphin",
               "emulator": "dolphin"
             },
             "message": "Dolphin is not installed"
@@ -77,6 +81,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "pcsx2",
               "emulator": "pcsx2"
             },
             "message": "PCSX2 is not installed"
@@ -84,6 +89,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "pcsx2",
               "emulator": "pcsx2",
               "keys": [
                 "bios"
@@ -101,6 +107,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "ppsspp",
               "emulator": "ppsspp"
             },
             "message": "PPSSPP is not installed"
@@ -115,6 +122,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "duckstation",
               "emulator": "duckstation"
             },
             "message": "DuckStation is not installed"
@@ -122,6 +130,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "duckstation",
               "emulator": "duckstation",
               "keys": [
                 "bios"
@@ -139,6 +148,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "rpcs3",
               "emulator": "rpcs3"
             },
             "message": "RPCS3 is not installed"
@@ -146,6 +156,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "rpcs3",
               "emulator": "rpcs3",
               "keys": [
                 "firmware"
@@ -189,6 +200,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "xenia-edge",
               "emulator": "xenia-edge"
             },
             "message": "Xenia Edge is not installed"
@@ -205,6 +217,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -212,6 +225,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "fceumm",
               "emulator": "retroarch"
             },
@@ -229,6 +243,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -236,6 +251,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "snes9x",
               "emulator": "retroarch"
             },
@@ -253,6 +269,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -260,6 +277,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "gambatte",
               "emulator": "retroarch"
             },
@@ -277,6 +295,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -284,6 +303,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "gambatte",
               "emulator": "retroarch"
             },
@@ -301,6 +321,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -308,6 +329,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mgba",
               "emulator": "retroarch"
             },
@@ -325,6 +347,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -332,6 +355,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mupen64plus_next",
               "emulator": "retroarch"
             },
@@ -349,6 +373,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -356,6 +381,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_vb",
               "emulator": "retroarch"
             },
@@ -373,6 +399,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -380,6 +407,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "genesis_plus_gx",
               "emulator": "retroarch"
             },
@@ -397,6 +425,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -404,6 +433,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "picodrive",
               "emulator": "retroarch"
             },
@@ -421,6 +451,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -428,6 +459,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "genesis_plus_gx",
               "emulator": "retroarch"
             },
@@ -445,6 +477,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -452,6 +485,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "genesis_plus_gx",
               "emulator": "retroarch"
             },
@@ -469,6 +503,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -476,6 +511,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "genesis_plus_gx",
               "emulator": "retroarch"
             },
@@ -493,6 +529,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -500,6 +537,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_pce_fast",
               "emulator": "retroarch"
             },
@@ -517,6 +555,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -524,6 +563,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "stella",
               "emulator": "retroarch"
             },
@@ -541,6 +581,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -548,6 +589,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "prosystem",
               "emulator": "retroarch"
             },
@@ -565,6 +607,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -572,6 +615,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "handy",
               "emulator": "retroarch"
             },
@@ -589,6 +633,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -596,6 +641,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_ngp",
               "emulator": "retroarch"
             },
@@ -613,6 +659,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -620,6 +667,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_ngp",
               "emulator": "retroarch"
             },
@@ -637,6 +685,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -644,6 +693,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_wswan",
               "emulator": "retroarch"
             },
@@ -661,6 +711,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -668,6 +719,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_wswan",
               "emulator": "retroarch"
             },
@@ -685,6 +737,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -692,6 +745,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "genesis_plus_gx",
               "emulator": "retroarch"
             },
@@ -709,6 +763,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -716,6 +771,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_saturn",
               "emulator": "retroarch"
             },
@@ -724,6 +780,7 @@
           {
             "code": "system_files_missing",
             "params": {
+              "build": "retroarch",
               "core": "mednafen_saturn",
               "emulator": "retroarch",
               "keys": [
@@ -751,6 +808,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -758,6 +816,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "flycast",
               "emulator": "retroarch"
             },
@@ -775,6 +834,7 @@
           {
             "code": "emulator_missing",
             "params": {
+              "build": "retroarch",
               "emulator": "retroarch"
             },
             "message": "RetroArch is not installed"
@@ -782,6 +842,7 @@
           {
             "code": "core_missing",
             "params": {
+              "build": "retroarch",
               "core": "hakux-lr",
               "emulator": "retroarch"
             },

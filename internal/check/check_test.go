@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -316,5 +317,39 @@ func TestCoreProblems(t *testing.T) {
 	}
 	if got := core(); len(got) != 0 {
 		t.Errorf("core and BIOS installed: %v", got)
+	}
+}
+
+// Every problem names the build the problem is about, also where its emulator param is the adapter, which other builds share.
+func TestPickProblemsNameTheirBuild(t *testing.T) {
+	f := newFixture(t)
+	c := New(emulators.NewInstallations(f.store), f.home)
+	for _, tt := range []struct {
+		build emulators.Build
+		core  string
+		want  []errs.Params // but keys, one_of
+	}{
+		{emulators.Build{ID: "eden-nightly", Name: "Eden nightly", Emulator: emulators.Eden{}}, "", []errs.Params{
+			{"emulator": "eden-nightly", "build": "eden-nightly"},
+			{"emulator": "eden", "build": "eden-nightly"},
+		}},
+		{emulators.Build{ID: "retroarch-system", Name: "RetroArch", Emulator: emulators.RetroArch{}}, "swanstation", []errs.Params{
+			{"emulator": "retroarch-system", "build": "retroarch-system"},
+			{"emulator": "retroarch", "build": "retroarch-system", "core": "swanstation"},
+			{"emulator": "retroarch", "build": "retroarch-system", "core": "swanstation"},
+		}},
+	} {
+		problems, err := c.Pick(tt.build, tt.core)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make([]errs.Params, len(problems))
+		for i, p := range problems {
+			got[i] = maps.Clone(p.Params)
+			delete(got[i], "keys")
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: got %v (%v), want %v", tt.build.ID, got, codesOf(problems), tt.want)
+		}
 	}
 }

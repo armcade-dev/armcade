@@ -401,33 +401,34 @@ func switchHeaderKey(home Home) (switchfs.HeaderKey, bool) {
 	return switchfs.HeaderKey{}, false
 }
 
-// MissingSystemFiles returns a system_files_missing problem when installed lacks a file e requires, else nil.
-func MissingSystemFiles(e Emulator, installed map[string]string) *errs.Error {
-	user, ok := e.(SystemFilesUser)
+// MissingSystemFiles returns a system_files_missing problem when installed lacks a file b requires, else nil.
+func MissingSystemFiles(b Build, installed map[string]string) *errs.Error {
+	user, ok := b.Emulator.(SystemFilesUser)
 	if !ok {
 		return nil
 	}
-	return systemFilesMissing(e, "", user.SystemFiles(), installed)
+	return systemFilesMissing(b, "", user.SystemFiles(), installed)
 }
 
 // MissingCoreFiles returns a system_files_missing problem, with the core in its params, when installed lacks a
-// file e's core requires, else nil.
-func MissingCoreFiles(e Emulator, core string, installed map[string]string) *errs.Error {
-	user, ok := e.(CoreFilesUser)
+// file b's core requires, else nil.
+func MissingCoreFiles(b Build, core string, installed map[string]string) *errs.Error {
+	user, ok := b.Emulator.(CoreFilesUser)
 	if !ok || core == "" {
 		return nil
 	}
-	return systemFilesMissing(e, core, user.CoreSystemFiles(core), installed)
+	return systemFilesMissing(b, core, user.CoreSystemFiles(core), installed)
 }
 
-// systemFilesMissing returns the system_files_missing problem of e, or of its core when one is given, for the
+// systemFilesMissing returns the system_files_missing problem of b, or of its core when one is given, for the
 // files of files that installed lacks; nil when it lacks none. Its keys are every file missing; one_of, the sets
 // among them, one file of each being enough.
-func systemFilesMissing(e Emulator, core string, files []SystemFile, installed map[string]string) *errs.Error {
+func systemFilesMissing(b Build, core string, files []SystemFile, installed map[string]string) *errs.Error {
 	keys, oneOf := missingFiles(files, installed)
 	if len(keys) == 0 {
 		return nil
 	}
+	e := b.Emulator
 	params, who := errs.Params{"emulator": e.ID(), "keys": keys}, e.Name()
 	if core != "" {
 		params["core"], who = core, e.Name()+"'s core "+core
@@ -435,7 +436,7 @@ func systemFilesMissing(e Emulator, core string, files []SystemFile, installed m
 	if len(oneOf) > 0 {
 		params["one_of"] = oneOf
 	}
-	return errs.New(errs.CodeSystemFilesMissing, params,
+	return problemOf(b, errs.CodeSystemFilesMissing, params,
 		fmt.Sprintf("%s needs system files: %s", who, missingText(keys, oneOf)))
 }
 

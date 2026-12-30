@@ -51,6 +51,7 @@
       {
         "code": "emulator_missing",
         "params": {
+          "build": "dolphin",
           "emulator": "dolphin"
         },
         "message": "Dolphin is not installed"

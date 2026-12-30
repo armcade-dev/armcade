@@ -34,6 +34,7 @@
       {
         "code": "emulator_missing",
         "params": {
+          "build": "ppsspp",
           "emulator": "ppsspp"
         },
         "message": "PPSSPP is not installed"
