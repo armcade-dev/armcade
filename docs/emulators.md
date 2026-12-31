@@ -259,7 +259,7 @@ them (`PresetLister`), for `config set` to check and [`config options`](cli.md#c
 | Setting | Levels |
 |---|---|
 | `updates.dir`, `controller`, `vsync`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's `upscaler`, `accurate_rounding`; `widescreen` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's and Xendroid+'s `upscaler`, `accurate_rounding`; `widescreen` | Emulator, game |
 | Dolphin's `language` and `wii_controller`; Banana Native's `console_mode`, `fps_limit` | System, game: what the emulator keeps per system |
 | RetroArch's `video_shader`, `aspect_ratio`, `integer_scale`, `smoothing`, `menu_language` | Emulator, core, game |
 | RetroArch's core options: `render_scale`, `widescreen`, `geometry_correction`, `color_correction`, `reduce_flicker`, `gb_colorization`; hakuX-lr's `language`, `region`, `screen_format` | Core, game |
@@ -291,9 +291,10 @@ Rules:
   `es-419`, `zh-CN`, …), `region` a name (`japan`, `usa`, `europe`, …), `render_scale` a multiple of the console's
   resolution (`0.25`–`12`): each emulator offers its own (Eden 0.25–1.5 and 2–8 whole, Dolphin 1–12 whole, PPSSPP
   1–10 whole, DuckStation, melonDS and Azahar 1–16 whole, ARMSX2
-  quarter steps to 3, 3.5, then whole to 8, PCSX2 1–12 whole, Xenia Edge 1–3 whole) and maps each to what it stores.
+  quarter steps to 3, 3.5, then whole to 8, PCSX2 1–12 whole, Xenia Edge and Xendroid+ 1–3 whole) and maps each to
+  what it stores.
   `aspect_ratio` is `auto` (the game's own), `4:3`, `16:9` or `stretch` (the screen's): Dolphin, ARMSX2, PCSX2 and
-  DuckStation; Xenia Edge
+  DuckStation; Xenia Edge and Xendroid+
   `4:3` and `16:9` only, the console's own switch; not Eden nor PPSSPP, whose consoles are 16:9 already.
   `widescreen` (`on`, `off`) draws a 4:3 game in 16:9 through each emulator's own hack or patches: Dolphin, ARMSX2,
   PCSX2, DuckStation. With `aspect_ratio` `16:9` (or ARMSX2's and PCSX2's `auto`), the picture fills the screen; some
@@ -304,11 +305,11 @@ Rules:
   its config.
 - Per-game overrides go into the emulator's own per-game files, named after the game's identity, read from its content
   (ARMSX2 and PCSX2 `gamesettings/<serial>_<ELF CRC>.ini`, Dolphin `GameSettings/<ID>.ini`, Eden `custom/<title ID>.ini`
-  and Azahar `custom/<program ID>.ini` with `key\use_global=false`, Xenia Edge `config/<title ID>.config.toml`): the
-  emulator's config stays as it is and starting the emulator by hand respects them. A game armcade cannot identify has
-  none (`game_unidentified`), but on RetroArch, which names them after the game's file. A setting the emulator
-  cannot store per game is passed as a launch argument when the emulator allows it (Dolphin `-C`); otherwise it is not
-  offered per game.
+  and Azahar `custom/<program ID>.ini` with `key\use_global=false`, Xenia Edge and Xendroid+
+  `config/<title ID>.config.toml`): the emulator's config stays as it is and starting the emulator by hand respects
+  them. A game armcade cannot identify has none (`game_unidentified`), but on RetroArch, which names them after the
+  game's file. A setting the emulator cannot store per game is passed as a launch argument when the emulator allows it
+  (Dolphin `-C`); otherwise it is not offered per game.
 - A game's value says where it comes from (`from`: `game`, its own; `emulator`, the emulator's it runs with).
   `unset --game` removes the override, so the emulator's value applies again (Eden: the key and its companions; the
   file stays, as Eden writes it too).
@@ -340,8 +341,8 @@ RetroArch without it paces unevenly: on the Retroid Nova (Super Mario World, Sne
 twice each) every frame came 16–18 ms after the last with VSync; without it, over a quarter took more than 25 ms.
 
 A PPSSPP game with a settings file of its own keeps the VSync it last ran with (see [PPSSPP](#ppsspp-psp)). Not
-offered: Xenia Edge, which already presents without waiting where the driver can, and Banana Native, which always
-waits (`FIFO`, with no option).
+offered: Xenia Edge and Xendroid+, which already present without waiting where the driver can, and Banana
+Native, which always waits (`FIFO`, with no option).
 
 ## System files (BIOS, keys, firmware)
 
@@ -1085,6 +1086,21 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
 - On an Adreno 8xx it runs with `TU_DEBUG=sysmem`, unless `TU_DEBUG` is already set: with Turnip's tiled drawing, on
   the Odin 3, Forza Horizon 2 hung the GPU ("Graphics device lost") in half the starts of one round and Blur in 2 of 2;
   without it, neither did (8 and 7 starts).
-- Games with defaults of their own (`xeniaGameDefaults`): Blur `async_shaders off` (noise over the picture for some
+- Games with defaults of their own (`xeniaProgram.games`): Blur `async_shaders off` (noise over the picture for some
   frames, its post-processing missing), Forza Horizon 2 `accurate_rounding off` (about 6 ms of GPU a frame on the
   Odin 3). A game is added once seen to work so.
+
+### Xendroid+ (Xbox 360)
+
+- Source: [Xendroid+](https://github.com/phforner0/Xendroid-Plus), an Android fork of Xenia Edge tuned for Adreno GPUs.
+  It publishes no Linux build: [`armcade-dev/xendroid-plus-linux`](https://github.com/armcade-dev/xendroid-plus-linux)
+  builds its core as an aarch64 AppImage. Xenia Edge stays the default; `systems use xbox360 xendroid-plus` picks it.
+- Why: on the Odin 3 it draws Forza Horizon 2 at 30 fps with the GPU at 42 % (Xenia Edge: 22.5 at 99 %), and Blur at the
+  same 30 with 42 % instead of 95 %.
+- As Xenia Edge (`xeniaProgram`) in its games, settings, launch and `TU_DEBUG=sysmem`, but for its storage
+  root, `~/.local/share/Xendroid-Plus`: its config has the same name, and each drops the settings it does not know
+  from the file. The profiles, saves and installed content are Edge's: before each run `[Storage] content_root` is
+  given Edge's content folder, unless set. Forza Horizon 2's save went Xendroid+ → Edge → Xendroid+ with nothing lost.
+- `accurate_rounding` reaches its vertex shaders alone.
+- Games with defaults of their own: Blur `async_shaders off`, as on Xenia Edge. Forza Horizon 2 needs none; Xendroid+
+  brings settings of its own for it and other games.

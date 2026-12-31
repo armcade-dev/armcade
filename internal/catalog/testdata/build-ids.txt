@@ -35,5 +35,6 @@ retroarch
 retroarch-system
 rpcs3
 rpcs3-system
+xendroid-plus
 xenia-edge
 xenia-edge-system

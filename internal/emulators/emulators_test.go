@@ -31,6 +31,7 @@ var aarch64Only = map[string]string{
 	"melonds":       "waits for an x86_64 build with the bottom-screen lease",
 	"azahar":        "waits for upstream Azahar's AppImage",
 	"banana-native": "aarch64 alone",
+	"xendroid-plus": "tuned for Adreno GPUs: Xenia Edge is the Xbox 360's on x86_64",
 }
 
 // builtFor tells whether adapter e is meant to have a build for arch.

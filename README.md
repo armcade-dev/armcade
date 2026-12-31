@@ -68,7 +68,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden); `.nup` files, [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) |
 | Nintendo Switch 2 | [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative), `.nup` files, the games its build supports |
 | Xbox | [hakuX-lr](https://github.com/portare-ch/hakuX-lr), a libretro core, in RetroArch |
-| Xbox 360 | [Xenia Edge](https://github.com/has207/xenia-edge) |
+| Xbox 360 | [Xenia Edge](https://github.com/has207/xenia-edge); on ARM also [Xendroid+](https://github.com/phforner0/Xendroid-Plus) |
 | NES, SNES, Game Boy (Color, Advance), N64, Virtual Boy, Mega Drive, Master System, Game Gear, SG-1000, Mega-CD, 32X, Saturn, Dreamcast, PC Engine, Atari 2600, 7800 and Lynx, Neo Geo Pocket (Color), WonderSwan (Color) | [RetroArch](https://www.retroarch.com/), with the libretro core you pick per system or per game |
 
 Dual-screen handhelds get the DS and 3DS bottom screen on their second panel, with touch. On x86_64, Armcade does not

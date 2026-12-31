@@ -18,6 +18,9 @@ All notable changes to this project are documented in this file. The format is b
 - `vsync`, per emulator (Eden, Azahar, PPSSPP, Dolphin, DuckStation, PCSX2, ARMSX2, melonDS, RPCS3, RetroArch). Off on
   a first install of Eden, Azahar and PPSSPP, which had it on: gamescope shows whole frames, so it only adds input lag.
   Emulators already installed keep theirs.
+- Xendroid+ (`xendroid-plus`), a fork of Xenia Edge tuned for Adreno GPUs, for Xbox 360 games on aarch64: Forza
+  Horizon 2 at 30 fps on the Odin 3, instead of 22.5. Xenia Edge stays the default. Both share
+  profiles and saves; each keeps its own settings.
 - `async_shaders` and `accurate_rounding` for Xenia Edge, or one of its games.
 - `emulators files list --core <c> --system <s>`: the system files a core reads for one of its systems, required when
   that system's games need them; `systems` in the other lists says which ones a file is for.

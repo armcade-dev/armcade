@@ -308,8 +308,13 @@ var (
 	_ Preparer         = RetroArch{}
 	_ SaveCarrier      = RetroArch{}
 	_ Configurable     = XeniaEdge{}
+	_ GameDefaulter    = XeniaEdge{}
 	_ Openable         = XeniaEdge{}
 	_ Preparer         = XeniaEdge{}
+	_ Configurable     = XendroidPlus{}
+	_ GameDefaulter    = XendroidPlus{}
+	_ Openable         = XendroidPlus{}
+	_ Preparer         = XendroidPlus{}
 	_ Configurable     = BananaNative{}
 	_ FormatReader     = BananaNative{}
 	_ GameChecker      = BananaNative{}
@@ -319,7 +324,7 @@ var (
 // All returns every adapter.
 func All() []Emulator {
 	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PCSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
-		XeniaEdge{}, BananaNative{}, RetroArch{}}
+		XeniaEdge{}, XendroidPlus{}, BananaNative{}, RetroArch{}}
 }
 
 // Find returns the adapter with id.

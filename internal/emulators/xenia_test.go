@@ -89,8 +89,8 @@ func TestXeniaPassesAGamesDefaultsUnlessItsConfigSetsThem(t *testing.T) {
 }
 
 func TestXeniaGameDefaultsAreValuesItOffers(t *testing.T) {
-	for game, defaults := range xeniaGameDefaults {
-		if _, err := xeniaFile(Home{}, game); err != nil {
+	for game, defaults := range xeniaEdge.games {
+		if _, err := xeniaEdge.file(Home{}, game); err != nil {
 			t.Error(err)
 		}
 		for key, value := range defaults {
@@ -105,7 +105,7 @@ func TestXeniaGameDefaultsAreValuesItOffers(t *testing.T) {
 // xeniaSignedIn returns the XUID Xenia's config signs in on player 1.
 func xeniaSignedIn(t *testing.T, home Home) string {
 	t.Helper()
-	data, _ := os.ReadFile(xeniaTOML(home))
+	data, _ := os.ReadFile(xeniaEdge.toml(home))
 	raw, _ := toml.Parse(data).Get("Profiles", "logged_profile_slot_0_xuid")
 	return toml.Unquote(raw)
 }
@@ -136,21 +136,21 @@ func TestXeniaPrepareSignsInAProfileItMakes(t *testing.T) {
 	if tag, ok := xeniaGamertagOf(data); !ok || tag != "Armcade" {
 		t.Errorf("account %q, decrypted %v", tag, ok)
 	}
-	config, _ := os.ReadFile(xeniaTOML(home))
+	config, _ := os.ReadFile(xeniaEdge.toml(home))
 	want := "[General]\ndiscord = false\ncheck_for_updates = false\n\n[Profiles]\nlogged_profile_slot_0_xuid = \"" + profiles[0] + "\"\n"
 	if string(config) != want {
 		t.Errorf("config %q, want %q", config, want)
 	}
 
 	old := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(xeniaTOML(home), old, old); err != nil {
+	if err := os.Chtimes(xeniaEdge.toml(home), old, old); err != nil {
 		t.Fatal(err)
 	}
 	if err := (XeniaEdge{}).Prepare(home); err != nil {
 		t.Fatal(err)
 	}
 	again, _ := os.ReadDir(content)
-	if info, _ := os.Stat(xeniaTOML(home)); len(again) != 1 || !info.ModTime().Equal(old) {
+	if info, _ := os.Stat(xeniaEdge.toml(home)); len(again) != 1 || !info.ModTime().Equal(old) {
 		t.Errorf("second Prepare made %v, config modified %v", again, info.ModTime())
 	}
 }
@@ -168,7 +168,7 @@ func TestXeniaPrepareSignsInTheUsersProfile(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(content, "0000000000000000", "4D5307E6"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		writeXeniaFile(t, xeniaTOML(home), "[Profiles]\nlogged_profile_slot_0_xuid = "+signed+
+		writeXeniaFile(t, xeniaEdge.toml(home), "[Profiles]\nlogged_profile_slot_0_xuid = "+signed+
 			"                    \t# XUID of the profile to load on boot in slot 0\n")
 		if err := (XeniaEdge{}).Prepare(home); err != nil {
 			t.Fatal(err)
@@ -201,7 +201,7 @@ func TestXeniaPrepareMakesAProfileWhenTheOnlyOneIsBroken(t *testing.T) {
 func TestXeniaPrepareFindsProfilesInTheContentRootItIsGiven(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
 	writeXeniaProfile(t, filepath.Join(home.Data, "Xenia", "elsewhere"), "E030000012345678", "Me")
-	writeXeniaFile(t, xeniaTOML(home), "[Storage]\ncontent_root = \"elsewhere\"\n")
+	writeXeniaFile(t, xeniaEdge.toml(home), "[Storage]\ncontent_root = \"elsewhere\"\n")
 	if err := (XeniaEdge{}).Prepare(home); err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ const xeniaConfig = "[Console]\n" +
 
 func TestXeniaReadsWhatItWrote(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
-	writeXeniaFile(t, xeniaTOML(home), xeniaConfig)
+	writeXeniaFile(t, xeniaEdge.toml(home), xeniaConfig)
 	got, err := XeniaEdge{}.ReadSettings(home, Place{})
 	want := map[string]string{
 		config.RenderScale: "1", config.Language: "en-US", config.AspectRatio: "16:9", xeniaUpscaler: "bilinear",
@@ -265,7 +265,7 @@ func TestXeniaReadsWhatItWrote(t *testing.T) {
 
 func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
-	writeXeniaFile(t, xeniaTOML(home), xeniaConfig)
+	writeXeniaFile(t, xeniaEdge.toml(home), xeniaConfig)
 	set := map[string]string{
 		config.RenderScale: "2", config.Language: "es-ES", config.AspectRatio: "4:3", xeniaUpscaler: "fsr",
 		config.AsyncShaders: "off", xeniaRounding: "off",
@@ -277,7 +277,7 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 	if err != nil || !maps.Equal(got, set) {
 		t.Errorf("read %v, %v; want %v", got, err, set)
 	}
-	data, _ := os.ReadFile(xeniaTOML(home))
+	data, _ := os.ReadFile(xeniaEdge.toml(home))
 	want := strings.NewReplacer( // each value changed in place: its description stays
 		"user_language = 1 ", "user_language = 5 ",
 		"widescreen = true ", "widescreen = false ",
@@ -303,7 +303,7 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 
 func TestXeniaReadsAScaleItDoesNotOfferAsStored(t *testing.T) {
 	home := Home{Config: t.TempDir(), Data: t.TempDir()}
-	writeXeniaFile(t, xeniaTOML(home), "[GPU]\ndraw_resolution_scale_x = 4\ndraw_resolution_scale_y = 4\n")
+	writeXeniaFile(t, xeniaEdge.toml(home), "[GPU]\ndraw_resolution_scale_x = 4\ndraw_resolution_scale_y = 4\n")
 	got, err := XeniaEdge{}.ReadSettings(home, Place{})
 	if want := map[string]string{config.StoredKey(config.RenderScale): "4"}; err != nil || !maps.Equal(got, want) {
 		t.Errorf("read %v, %v; want %v", got, err, want)
@@ -320,7 +320,7 @@ func TestXeniaKeepsAGamesSettingsInItsOwnConfig(t *testing.T) {
 	if want := "[GPU]\ndraw_resolution_scale_x = 3\ndraw_resolution_scale_y = 3\n"; string(data) != want {
 		t.Errorf("game config %q, want %q", data, want)
 	}
-	if _, err := os.Stat(xeniaTOML(home)); !os.IsNotExist(err) {
+	if _, err := os.Stat(xeniaEdge.toml(home)); !os.IsNotExist(err) {
 		t.Errorf("Xenia's own config was written: %v", err)
 	}
 	if got, err := (XeniaEdge{}).ReadSettings(home, game); err != nil || got[config.RenderScale] != "3" || len(got) != 1 {

@@ -261,6 +261,14 @@
         {"type": "github", "repo": "has207/xenia-edge", "files": {"x86_64": "^xenia_edge_[0-9.]+_linux\\.AppImage$"}}
       ]}
     },
+    "xendroid-plus": {
+      "adapter": "xendroid-plus",
+      "name": "Xendroid+",
+      "install": {"type": "appimage", "origins": [
+        {"type": "github", "repo": "armcade-dev/xendroid-plus-linux",
+         "files": {"aarch64": "^xendroid_plus_[0-9.]+_linux_aarch64\\.AppImage$"}}
+      ]}
+    },
     "banana-native": {
       "adapter": "banana-native",
       "name": "Banana Native",

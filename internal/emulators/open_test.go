@@ -81,7 +81,7 @@ func TestDolphinOpensWithoutAskingForUsageStatistics(t *testing.T) {
 func TestXeniaOpensOnItsGamesStorageRoot(t *testing.T) {
 	home := Home{Data: "/home/armada/.local/share"}
 	open := XeniaEdge{}.OpenCommand(LaunchRequest{Executable: "/e/AppRun", Home: home})
-	if want := []string{"/e/AppRun", "--storage_root=" + xeniaRoot(home)}; !slices.Equal(open.Args, want) {
+	if want := []string{"/e/AppRun", "--storage_root=" + xeniaEdge.root(home)}; !slices.Equal(open.Args, want) {
 		t.Errorf("command %q, want %q", open.Args, want)
 	}
 }
