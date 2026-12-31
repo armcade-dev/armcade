@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Xbox 360 games run with Xendroid+ on aarch64 unless another emulator is chosen: Forza Horizon 2 and Blur run faster
+  or with less than half the GPU's work on the Odin 3. It is downloaded with the first game started; profiles and saves
+  are shared with Xenia Edge, but the settings changed in Edge are to be set again. To go back to Edge: `systems use
+  xbox360 xenia-edge`, or `games use <path> xenia-edge` for one game. On x86_64, Xenia Edge stays the default.
+
 ## [0.11.0] - 2026-12-31
 
 ### Added

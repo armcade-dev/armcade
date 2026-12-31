@@ -146,6 +146,18 @@ func TestEmbeddedBuildsHaveOneOriginPerArch(t *testing.T) {
 	}
 }
 
+func TestXbox360DefaultsToXendroidPlusOnARMOnly(t *testing.T) {
+	c, err := Embedded{}.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for arch, want := range map[platform.Arch]string{platform.ARM64: "xendroid-plus", platform.AMD64: "xenia-edge"} {
+		if got := c.Defaults["xbox360"][arch]; got != want {
+			t.Errorf("%s: %s, want %s", arch, got, want)
+		}
+	}
+}
+
 func TestMelonDSRunsDSGamesOnARMOnly(t *testing.T) {
 	c, err := Embedded{}.Load(t.Context())
 	if err != nil {
