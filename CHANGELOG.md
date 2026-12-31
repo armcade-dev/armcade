@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-31
+
 ### Added
 
 - Sega Saturn games (`saturn`), as `.chd` or `.cue`, through RetroArch with Beetle Saturn (the default) or
