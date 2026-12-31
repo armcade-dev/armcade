@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-31
+
 ### Changed
 
 - Xbox 360 games run with Xendroid+ on aarch64 unless another emulator is chosen: Forza Horizon 2 and Blur run faster
