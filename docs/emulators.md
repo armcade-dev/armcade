@@ -1097,7 +1097,8 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
 
 - Source: [Xendroid+](https://github.com/phforner0/Xendroid-Plus), an Android fork of Xenia Edge tuned for Adreno GPUs.
   It publishes no Linux build: [`armcade-dev/xendroid-plus-linux`](https://github.com/armcade-dev/xendroid-plus-linux)
-  builds its core as an aarch64 AppImage. Xenia Edge stays the default; `systems use xbox360 xendroid-plus` picks it.
+  builds its core as an aarch64 AppImage. `xbox360` defaults to it there, and to Xenia Edge on x86_64;
+  `systems use xbox360 xenia-edge` goes back to Edge, `games use` for one game.
 - Why: on the Odin 3 it draws Forza Horizon 2 at 30 fps with the GPU at 42 % (Xenia Edge: 22.5 at 99 %), and Blur at the
   same 30 with 42 % instead of 95 %.
 - As Xenia Edge (`xeniaProgram`) in its games, settings, launch and `TU_DEBUG=sysmem`, but for its storage
