@@ -199,9 +199,9 @@ snes9x`), or for a game (`--game <path>`: over its system's, or the core's it ru
 level asked for, and any other command at a level the setting lacks is `setting_scope`.
 
 `value` is what applies there, and `from` the level it comes from, absent for the emulator's own; unset at every level,
-`value` is `""` and `from` the widest. `systems` or `cores` name the ones that have the setting. Unsetting one lets the
-next wider level's apply. RetroArch keeps a game's by its file, so a game without identity (a SNES cartridge) takes
-them too.
+`value` is `""` and `from` the widest. `systems` or `cores` name the ones that have the setting. A game's lists only
+what it can have: `frame_rate` is of a few games. Unsetting one lets the next wider level's apply. RetroArch keeps a
+game's by its file, so a game without identity (a SNES cartridge) takes them too.
 
 ### `games list`
 

@@ -260,6 +260,7 @@ them (`PresetLister`), for `config set` to check and [`config options`](cli.md#c
 |---|---|
 | `updates.dir`, `controller`, `vsync`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
 | `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's and Xendroid+'s `upscaler`, `antialiasing`, `anisotropic_filtering`, `accurate_rounding`; `widescreen` | Emulator, game |
+| Xendroid+'s `frame_rate` | Game, of those it has a patch of |
 | Dolphin's `language` and `wii_controller`; Banana Native's `console_mode`, `fps_limit` | System, game: what the emulator keeps per system |
 | RetroArch's `video_shader`, `aspect_ratio`, `integer_scale`, `smoothing`, `menu_language` | Emulator, core, game |
 | RetroArch's core options: `render_scale`, `widescreen`, `geometry_correction`, `color_correction`, `reduce_flicker`, `gb_colorization`; hakuX-lr's `language`, `region`, `screen_format` | Core, game |
@@ -1106,5 +1107,9 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
 - `accurate_rounding` reaches its vertex shaders alone.
 - `anisotropic_filtering 16` with `antialiasing fxaa` costs little on the Odin 3: Forza Horizon 2 stays at 30 fps and
   Blur at 60, the GPU 1 to 4 points busier.
+- `frame_rate` (`30`, `60`), of some games alone (`fps60`: Blur) → a patch of the game's code in `patches/`, one file
+  for each of its versions, which Xendroid+ applies when the hash of the game's default.xex is the file's. Blur runs at
+  60 fps on the Odin 3, the GPU at 72 %. A game is added once seen to keep 60. The addresses come from
+  [game-patches](https://github.com/xenia-canary/game-patches), whose files have no license, so armcade ships none.
 - Games with defaults of their own: Blur `async_shaders off`, as on Xenia Edge. Forza Horizon 2 needs none; Xendroid+
   brings settings of its own for it and other games.

@@ -146,3 +146,21 @@ func TestASettingOfAnotherSystemIsUnsupported(t *testing.T) {
 		}
 	}
 }
+
+func TestASettingOfSomeGamesIsOfferedToThemAlone(t *testing.T) {
+	home := emulators.Home{Config: t.TempDir(), Data: t.TempDir()}
+	for _, test := range []struct {
+		at   config.Target
+		want errs.Code
+	}{
+		{config.GameTarget("xendroid-plus", "xbox360:41560845"), ""},                          // Blur
+		{config.GameTarget("xendroid-plus", "xbox360:4D530AA4"), errs.CodeSettingUnsupported}, // Forza Horizon 2
+		{config.GameTarget("xenia-edge", "xbox360:41560845"), errs.CodeSettingUnsupported},    // too slow there
+		{config.EmulatorTarget("xendroid-plus"), errs.CodeSettingScope},
+	} {
+		_, err := Set(home, test.at, "frame_rate", "60")
+		if (test.want == "") != (err == nil) || err != nil && errs.CodeOf(err) != test.want {
+			t.Errorf("%s %s: %v, want %q", test.at.ID, test.at.Game, err, test.want)
+		}
+	}
+}

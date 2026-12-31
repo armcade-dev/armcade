@@ -24,10 +24,11 @@ func Offered(t config.Target) ([]config.Setting, error) {
 	}), nil
 }
 
-// covers tells whether s is about t's system and core: a setting that names none is about them all.
+// covers tells whether s is about t's system, core and game: a setting that names none is about them all.
 func covers(s config.Setting, t config.Target) bool {
 	return (t.System == "" || len(s.Systems) == 0 || slices.Contains(s.Systems, t.System)) &&
-		(len(s.Cores) == 0 || slices.Contains(s.Cores, t.Core))
+		(len(s.Cores) == 0 || slices.Contains(s.Cores, t.Core)) &&
+		(t.Scope != config.ScopeGame || len(s.Games) == 0 || slices.Contains(s.Games, t.Game))
 }
 
 // Supported returns every setting e takes, whatever the layer it is set at.

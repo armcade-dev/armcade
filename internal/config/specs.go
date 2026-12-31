@@ -54,6 +54,7 @@ type Setting struct {
 	Spec
 	Systems []systems.ID `json:"systems,omitempty"`
 	Cores   []string     `json:"cores,omitempty"`
+	Games   []string     `json:"-"`                // identities of the only games that have it; all when empty
 	Native  string       `json:"native,omitempty"` // for people: "qt-config.ini [System] language_index"
 }
 

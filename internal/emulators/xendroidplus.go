@@ -15,6 +15,12 @@ type XendroidPlus struct{}
 var xendroidPlus = xeniaProgram{id: "xendroid-plus", name: "Xendroid+", folder: "Xendroid-Plus", contentOf: &xeniaEdge,
 	games: map[string]map[string]string{
 		"xbox360:41560845": {config.AsyncShaders: "off"}, // Blur: noise over the picture, as on Xenia Edge
+	},
+	fps60: map[string][]xeniaBytePatch{
+		"xbox360:41560845": { // Blur: 60 fps on the Odin 3, the GPU at 72 %
+			{hash: "47FCF886E8A8AFE8", address: 0x822544c7, value: 1},
+			{hash: "A9C00C97C7BFE65F", address: 0x82254447, value: 1}, // with title update 2: not tried
+		},
 	}}
 
 func (XendroidPlus) ID() string                          { return xendroidPlus.ID() }

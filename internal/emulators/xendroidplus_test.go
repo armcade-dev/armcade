@@ -74,3 +74,44 @@ func TestXendroidPlusUsesXeniaEdgesSaves(t *testing.T) {
 		}
 	}
 }
+
+func TestXendroidPlusFreesAGamesFrameRateWithItsPatches(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	blur := Place{Scope: config.ScopeGame, Game: "xbox360:41560845"}
+	patches := filepath.Join(home.Data, "Xendroid-Plus", "patches")
+	for _, rate := range []string{"60", "30", ""} {
+		if err := (XendroidPlus{}).ApplySettings(home, blur, map[string]string{xeniaFrameRate: rate}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := (XendroidPlus{}).ReadSettings(home, blur); err != nil || got[xeniaFrameRate] != rate {
+			t.Errorf("read %v, %v; want %q", got, err, rate)
+		}
+		files, _ := os.ReadDir(patches)
+		if want := len(xendroidPlus.fps60[blur.Game]); rate != "" && len(files) != want || rate == "" && len(files) != 0 {
+			t.Errorf("%q: patches %v", rate, files)
+		}
+		if rate != "60" {
+			continue
+		}
+		data, _ := os.ReadFile(filepath.Join(patches, "41560845 armcade 60 FPS 47FCF886E8A8AFE8.patch.toml"))
+		want := `title_name = "41560845"
+title_id = "41560845"
+hash = "47FCF886E8A8AFE8"
+
+[[patch]]
+    name = "60 FPS"
+    author = "armcade"
+    is_enabled = true
+
+    [[patch.be8]]
+        address = 0x822544c7
+        value = 0x01
+`
+		if string(data) != want {
+			t.Errorf("patch:\n%s\nwant\n%s", data, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home.Data, "Xendroid-Plus", "config")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a config was written for the patch: %v", err)
+	}
+}

@@ -21,6 +21,9 @@ type xeniaProgram struct {
 	folder   string // its storage root, in ~/.local/share
 	// games are the settings some games need other than the program's: only what was seen to work in the game.
 	games map[string]map[string]string
+	// fps60 are the games whose frame rate can go from 30 to 60, with the patch of each version: only those seen to
+	// keep it in one of them.
+	fps60 map[string][]xeniaBytePatch
 	// contentOf is the program whose content folder (profiles, saves, installed content) this one uses; nil for its own.
 	contentOf *xeniaProgram
 }
@@ -211,7 +214,7 @@ var xeniaScales = []string{"1", "2", "3"}
 
 // Settings: the resolution, the console's language and picture shape, the upscaler, antialiasing and texture filtering,
 // how shaders are built and whether they round as the console, for Xenia or a game. No controller: Xenia gives player 1 the first SDL pad, Steam's virtual one in the games Steam launches.
-func (xeniaProgram) Settings() []config.Setting {
+func (x xeniaProgram) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
 	scale.Options = xeniaScales
 	scale.Default = "1"
@@ -238,7 +241,7 @@ func (xeniaProgram) Settings() []config.Setting {
 	rounding := own(xeniaRounding,
 		"round shader results as the console does: off is faster on some GPUs, but breaks some games' geometry",
 		"on", "on", "off")
-	return []config.Setting{
+	settings := []config.Setting{
 		{Spec: scale, Native: "xenia-edge.config.toml [GPU] draw_resolution_scale_x, draw_resolution_scale_y"},
 		{Spec: only(config.Language, "en-US", xeniaLanguages), Native: "xenia-edge.config.toml [Console] user_language"},
 		{Spec: only(config.AspectRatio, "16:9", xeniaAspectRatios),
@@ -249,6 +252,10 @@ func (xeniaProgram) Settings() []config.Setting {
 		{Spec: only(config.AsyncShaders, "on", onOff), Native: "xenia-edge.config.toml [GPU] async_shader_compilation"},
 		{Spec: rounding, Native: "xenia-edge.config.toml [GPU] alu_round_toward_zero"},
 	}
+	if s, ok := x.frameRate(); ok {
+		settings = append(settings, s)
+	}
+	return settings
 }
 
 // keepOptions returns the options values has, in their order.
@@ -305,6 +312,13 @@ func (x xeniaProgram) ReadSettings(home Home, at Place) (map[string]string, erro
 			readOption(values, e.key, raw, e.values)
 		}
 	}
+	rate, err := x.readFrameRate(home, at.Game)
+	if err != nil {
+		return nil, err
+	}
+	if rate != "" {
+		values[xeniaFrameRate] = rate
+	}
 	return values, nil
 }
 
@@ -314,6 +328,14 @@ func (x xeniaProgram) ApplySettings(home Home, at Place, values map[string]strin
 	path, err := x.file(home, at.Game)
 	if err != nil {
 		return err
+	}
+	if rate, ok := values[xeniaFrameRate]; ok {
+		if err := x.applyFrameRate(home, at.Game, rate); err != nil {
+			return err
+		}
+		if len(values) == 1 {
+			return nil // nothing for the config
+		}
 	}
 	f, err := toml.Load(path)
 	if err != nil {
