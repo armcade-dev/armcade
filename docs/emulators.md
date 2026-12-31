@@ -259,7 +259,7 @@ them (`PresetLister`), for `config set` to check and [`config options`](cli.md#c
 | Setting | Levels |
 |---|---|
 | `updates.dir`, `controller`, `vsync`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's and Xendroid+'s `upscaler`, `accurate_rounding`; `widescreen` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's and Xendroid+'s `upscaler`, `antialiasing`, `anisotropic_filtering`, `accurate_rounding`; `widescreen` | Emulator, game |
 | Dolphin's `language` and `wii_controller`; Banana Native's `console_mode`, `fps_limit` | System, game: what the emulator keeps per system |
 | RetroArch's `video_shader`, `aspect_ratio`, `integer_scale`, `smoothing`, `menu_language` | Emulator, core, game |
 | RetroArch's core options: `render_scale`, `widescreen`, `geometry_correction`, `color_correction`, `reduce_flicker`, `gb_colorization`; hakuX-lr's `language`, `region`, `screen_format` | Core, game |
@@ -1075,10 +1075,12 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   up to 7; past 3 no handheld GPU keeps a game playable); `language` → `[Console] user_language` (13 languages:
   `pt-PT` is its one Portuguese, `zh-TW` and `zh-CN` its two Chinese); `aspect_ratio` (`4:3`, `16:9`) →
   `[Console] widescreen`, the console's own switch, which games follow. Own: `upscaler` (`bilinear`, `cas`, `fsr`)
-  → `[Display] postprocess_scaling_and_sharpening`, empty being its default, bilinear. `async_shaders` → `[GPU]
-  async_shader_compilation`: while it builds a shader Xenia goes on drawing without it, which may show garbage; `off`
-  stops the game instead. Own: `accurate_rounding` → `[GPU] alu_round_toward_zero`, the console's rounding, which
-  Turnip has no mode for and Xenia then emulates; `off` breaks the geometry of some games.
+  → `[Display] postprocess_scaling_and_sharpening`, empty being its default, bilinear; `antialiasing` (`off`, `fxaa`,
+  `fxaa_extreme`) → `[Display] postprocess_antialiasing`, empty or `none` being off; `anisotropic_filtering` (`auto`,
+  `off`, `2`–`16`) → `[GPU] anisotropic_override`, whose values are steps (`-1` the game's own, `5` 16x).
+  `async_shaders` → `[GPU] async_shader_compilation`: while it builds a shader Xenia goes on drawing without it, which
+  may show garbage; `off` stops the game instead. Own: `accurate_rounding` → `[GPU] alu_round_toward_zero`, the
+  console's rounding, which Turnip has no mode for and Xenia then emulates; `off` breaks the geometry of some games.
 - Controller: none to set. Xenia gives player 1 the first SDL pad, which in a game Steam launched is its virtual
   one; its in-game menu opens on Guide, which Steam keeps.
 - Launch: `--storage_root=<root> --fullscreen=true <game>`. When the game exits, Xenia goes back to its game list
@@ -1102,5 +1104,7 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   from the file. The profiles, saves and installed content are Edge's: before each run `[Storage] content_root` is
   given Edge's content folder, unless set. Forza Horizon 2's save went Xendroid+ → Edge → Xendroid+ with nothing lost.
 - `accurate_rounding` reaches its vertex shaders alone.
+- `anisotropic_filtering 16` with `antialiasing fxaa` costs little on the Odin 3: Forza Horizon 2 stays at 30 fps and
+  Blur at 60, the GPU 1 to 4 points busier.
 - Games with defaults of their own: Blur `async_shaders off`, as on Xenia Edge. Forza Horizon 2 needs none; Xendroid+
   brings settings of its own for it and other games.
