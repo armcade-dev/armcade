@@ -21,6 +21,9 @@ type xeniaProgram struct {
 	folder   string // its storage root, in ~/.local/share
 	// games are the settings some games need other than the program's: only what was seen to work in the game.
 	games map[string]map[string]string
+	// fps60 are the games whose frame rate can go from 30 to 60, with the patch of each version: only those seen to
+	// keep it in one of them.
+	fps60 map[string][]xeniaBytePatch
 	// contentOf is the program whose content folder (profiles, saves, installed content) this one uses; nil for its own.
 	contentOf *xeniaProgram
 }
@@ -175,6 +178,7 @@ func (x xeniaProgram) content(home Home, f *toml.File) string {
 type xeniaEnum struct {
 	key, table, name string
 	values           map[string]string // option -> stored
+	empty            string            // the option an empty string stands for, where Xenia takes one
 }
 
 var xeniaLanguages = map[string]string{ // [Console] user_language: XLanguage (xbox.h)
@@ -185,27 +189,32 @@ var xeniaLanguages = map[string]string{ // [Console] user_language: XLanguage (x
 var xeniaAspectRatios = map[string]string{"4:3": "false", "16:9": "true"} // [Console] widescreen
 
 var xeniaEnums = []xeniaEnum{
-	{config.Language, "Console", "user_language", xeniaLanguages},
-	{config.AspectRatio, "Console", "widescreen", xeniaAspectRatios},
-	{config.AsyncShaders, "GPU", "async_shader_compilation", onOff},
-	{xeniaRounding, "GPU", "alu_round_toward_zero", onOff},
-	{xeniaUpscaler, "Display", "postprocess_scaling_and_sharpening",
-		map[string]string{"bilinear": `"bilinear"`, "cas": `"cas"`, "fsr": `"fsr"`}},
+	{key: config.Language, table: "Console", name: "user_language", values: xeniaLanguages},
+	{key: config.AspectRatio, table: "Console", name: "widescreen", values: xeniaAspectRatios},
+	{key: config.AsyncShaders, table: "GPU", name: "async_shader_compilation", values: onOff},
+	{key: xeniaRounding, table: "GPU", name: "alu_round_toward_zero", values: onOff},
+	{key: xeniaUpscaler, table: "Display", name: "postprocess_scaling_and_sharpening", empty: "bilinear",
+		values: map[string]string{"bilinear": `"bilinear"`, "cas": `"cas"`, "fsr": `"fsr"`}},
+	{key: xeniaAntialiasing, table: "Display", name: "postprocess_antialiasing", empty: "off",
+		values: map[string]string{"off": `"none"`, "fxaa": `"fxaa"`, "fxaa_extreme": `"fxaa_extreme"`}},
+	{key: xeniaAnisotropic, table: "GPU", name: "anisotropic_override",
+		values: map[string]string{"auto": "-1", "off": "0", "2": "2", "4": "3", "8": "4", "16": "5"}},
 }
 
 const (
-	xeniaUpscaler = "upscaler"
-	xeniaRounding = "accurate_rounding"
+	xeniaUpscaler     = "upscaler"
+	xeniaRounding     = "accurate_rounding"
+	xeniaAntialiasing = "antialiasing"
+	xeniaAnisotropic  = "anisotropic_filtering"
 )
 
 // xeniaScales are the render scales offered, both axes alike: Xenia goes to 7, but past 3 no handheld's GPU keeps a
 // game playable.
 var xeniaScales = []string{"1", "2", "3"}
 
-// Settings: the resolution, the console's language and picture shape, the upscaler, how shaders are built and whether
-// they round as the console, for Xenia or a game. No
-// controller: Xenia gives player 1 the first SDL pad, Steam's virtual one in the games Steam launches.
-func (xeniaProgram) Settings() []config.Setting {
+// Settings: the resolution, the console's language and picture shape, the upscaler, antialiasing and texture filtering,
+// how shaders are built and whether they round as the console, for Xenia or a game. No controller: Xenia gives player 1 the first SDL pad, Steam's virtual one in the games Steam launches.
+func (x xeniaProgram) Settings() []config.Setting {
 	scale := vocabulary(config.RenderScale)
 	scale.Options = xeniaScales
 	scale.Default = "1"
@@ -215,22 +224,38 @@ func (xeniaProgram) Settings() []config.Setting {
 		spec.Options = keepOptions(spec.Options, values)
 		return spec
 	}
-	upscaler := config.Spec{Key: xeniaUpscaler, Kind: config.KindEnum,
-		Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}, Options: []string{"bilinear", "cas", "fsr"},
-		Default: "bilinear",
-		Help:    "how the picture is scaled to the screen: bilinear, or sharpened by AMD's CAS or upscaled by its FSR"}
-	rounding := config.Spec{Key: xeniaRounding, Kind: config.KindEnum,
-		Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}, Options: []string{"on", "off"}, Default: "on",
-		Help: "round shader results as the console does: off is faster on some GPUs, but breaks some games' geometry"}
-	return []config.Setting{
+	own := func(key, help, def string, options ...string) config.Spec { // of Xenia alone; def is one of options
+		return config.Spec{Key: key, Kind: config.KindEnum, Options: options, Default: def, Help: help,
+			Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame}}
+	}
+	upscaler := own(xeniaUpscaler,
+		"how the picture is scaled to the screen: bilinear, or sharpened by AMD's CAS or upscaled by its FSR",
+		"bilinear", "bilinear", "cas", "fsr")
+	antialiasing := own(xeniaAntialiasing,
+		"smooth jagged edges in the finished picture (FXAA), softening it a little: extreme smooths more",
+		"off", "off", "fxaa", "fxaa_extreme")
+	anisotropic := own(xeniaAnisotropic,
+		"keep textures seen at an angle sharp, as a road's: up to 16 samples, or as each game asks (auto); a few "+
+			"games glitch",
+		"auto", "auto", "off", "2", "4", "8", "16")
+	rounding := own(xeniaRounding,
+		"round shader results as the console does: off is faster on some GPUs, but breaks some games' geometry",
+		"on", "on", "off")
+	settings := []config.Setting{
 		{Spec: scale, Native: "xenia-edge.config.toml [GPU] draw_resolution_scale_x, draw_resolution_scale_y"},
 		{Spec: only(config.Language, "en-US", xeniaLanguages), Native: "xenia-edge.config.toml [Console] user_language"},
 		{Spec: only(config.AspectRatio, "16:9", xeniaAspectRatios),
 			Native: "xenia-edge.config.toml [Console] widescreen"},
 		{Spec: upscaler, Native: "xenia-edge.config.toml [Display] postprocess_scaling_and_sharpening"},
+		{Spec: antialiasing, Native: "xenia-edge.config.toml [Display] postprocess_antialiasing"},
+		{Spec: anisotropic, Native: "xenia-edge.config.toml [GPU] anisotropic_override"},
 		{Spec: only(config.AsyncShaders, "on", onOff), Native: "xenia-edge.config.toml [GPU] async_shader_compilation"},
 		{Spec: rounding, Native: "xenia-edge.config.toml [GPU] alu_round_toward_zero"},
 	}
+	if s, ok := x.frameRate(); ok {
+		settings = append(settings, s)
+	}
+	return settings
 }
 
 // keepOptions returns the options values has, in their order.
@@ -260,7 +285,7 @@ func (x xeniaProgram) file(home Home, game string) (string, error) {
 }
 
 // ReadSettings reads Xenia's config, or a game's. Xenia writes every setting into its own, its defaults included:
-// an empty upscaler is its default, bilinear.
+// an empty string is a setting's default.
 func (x xeniaProgram) ReadSettings(home Home, at Place) (map[string]string, error) {
 	path, err := x.file(home, at.Game)
 	if err != nil {
@@ -281,11 +306,18 @@ func (x xeniaProgram) ReadSettings(home Home, at Place) (map[string]string, erro
 	}
 	for _, e := range xeniaEnums {
 		if raw, ok := f.Get(e.table, e.name); ok {
-			if e.key == xeniaUpscaler && raw == `""` {
-				raw = e.values["bilinear"]
+			if raw == `""` && e.empty != "" {
+				raw = e.values[e.empty]
 			}
 			readOption(values, e.key, raw, e.values)
 		}
+	}
+	rate, err := x.readFrameRate(home, at.Game)
+	if err != nil {
+		return nil, err
+	}
+	if rate != "" {
+		values[xeniaFrameRate] = rate
 	}
 	return values, nil
 }
@@ -296,6 +328,14 @@ func (x xeniaProgram) ApplySettings(home Home, at Place, values map[string]strin
 	path, err := x.file(home, at.Game)
 	if err != nil {
 		return err
+	}
+	if rate, ok := values[xeniaFrameRate]; ok {
+		if err := x.applyFrameRate(home, at.Game, rate); err != nil {
+			return err
+		}
+		if len(values) == 1 {
+			return nil // nothing for the config
+		}
 	}
 	f, err := toml.Load(path)
 	if err != nil {

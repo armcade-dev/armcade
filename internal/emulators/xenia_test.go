@@ -243,8 +243,10 @@ const xeniaConfig = "[Console]\n" +
 	"\n" +
 	"[Display]\n" +
 	"postprocess_scaling_and_sharpening = \"\"           \t# Post-processing effect to use.\n" +
+	"postprocess_antialiasing = \"\"                     \t# Post-processing anti-aliasing effect.\n" +
 	"\n" +
 	"[GPU]\n" +
+	"anisotropic_override = -1                         \t# Forces anisotropic filtering.\n" +
 	"draw_resolution_scale_x = 1                       \t# Integer pixel width scale.\n" +
 	"draw_resolution_scale_y = 1                       \t# Integer pixel height scale.\n" +
 	"async_shader_compilation = true                   \t# Compile shaders in background threads.\n" +
@@ -256,7 +258,7 @@ func TestXeniaReadsWhatItWrote(t *testing.T) {
 	got, err := XeniaEdge{}.ReadSettings(home, Place{})
 	want := map[string]string{
 		config.RenderScale: "1", config.Language: "en-US", config.AspectRatio: "16:9", xeniaUpscaler: "bilinear",
-		config.AsyncShaders: "on", xeniaRounding: "on",
+		config.AsyncShaders: "on", xeniaRounding: "on", xeniaAnisotropic: "auto", xeniaAntialiasing: "off",
 	}
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("read %v, %v; want %v", got, err, want)
@@ -268,7 +270,7 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 	writeXeniaFile(t, xeniaEdge.toml(home), xeniaConfig)
 	set := map[string]string{
 		config.RenderScale: "2", config.Language: "es-ES", config.AspectRatio: "4:3", xeniaUpscaler: "fsr",
-		config.AsyncShaders: "off", xeniaRounding: "off",
+		config.AsyncShaders: "off", xeniaRounding: "off", xeniaAnisotropic: "16", xeniaAntialiasing: "fxaa",
 	}
 	if err := (XeniaEdge{}).ApplySettings(home, Place{}, set); err != nil {
 		t.Fatal(err)
@@ -282,6 +284,8 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 		"user_language = 1 ", "user_language = 5 ",
 		"widescreen = true ", "widescreen = false ",
 		`postprocess_scaling_and_sharpening = "" `, `postprocess_scaling_and_sharpening = "fsr" `,
+		`postprocess_antialiasing = "" `, `postprocess_antialiasing = "fxaa" `,
+		"anisotropic_override = -1 ", "anisotropic_override = 5 ",
 		"async_shader_compilation = true ", "async_shader_compilation = false ",
 		"alu_round_toward_zero = true ", "alu_round_toward_zero = false ",
 		"draw_resolution_scale_x = 1 ", "draw_resolution_scale_x = 2 ",
@@ -292,12 +296,23 @@ func TestXeniaAppliesAndResetsSettings(t *testing.T) {
 	}
 
 	reset := map[string]string{config.RenderScale: "", config.Language: "", config.AspectRatio: "", xeniaUpscaler: "",
-		config.AsyncShaders: "", xeniaRounding: ""}
+		config.AsyncShaders: "", xeniaRounding: "", xeniaAnisotropic: "", xeniaAntialiasing: ""}
 	if err := (XeniaEdge{}).ApplySettings(home, Place{}, reset); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := (XeniaEdge{}).ReadSettings(home, Place{}); err != nil || len(got) != 0 {
 		t.Errorf("after reset: %v, %v", got, err)
+	}
+}
+
+// Xendroid+ writes its defaults by name where Xenia Edge leaves them empty.
+func TestXeniaReadsADefaultWrittenByName(t *testing.T) {
+	home := Home{Config: t.TempDir(), Data: t.TempDir()}
+	writeXeniaFile(t, xendroidPlus.toml(home),
+		"[Display]\npostprocess_antialiasing = \"none\"\npostprocess_scaling_and_sharpening = \"bilinear\"\n")
+	got, err := XendroidPlus{}.ReadSettings(home, Place{})
+	if want := map[string]string{xeniaAntialiasing: "off", xeniaUpscaler: "bilinear"}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("read %v, %v; want %v", got, err, want)
 	}
 }
 
