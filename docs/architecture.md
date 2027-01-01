@@ -228,7 +228,8 @@ emulator:
 1. File exists? → else `game_missing`.
 2. Recognise the system by content → else `game_unknown`.
 3. Pick the emulator, among those that read the file's [format](#formats): the one chosen for the game, else its
-   system's, else the default on the device's arch → none: `format_unsupported` or `emulator_unsupported`.
+   system's, else the default on the device's arch; these two skip one that does not run this game (`GameSupporter`)
+   → none: `format_unsupported` or `emulator_unsupported`.
 4. Ask what stops the game (`check.Checker.Game`, the one question `run` and `games show` share): the emulator's and
    its core's problems (`system_files_missing`), the dump's own (`disc_key_missing`), and what the adapter needs of
    this game (`GameChecker`: Banana Native's `game_not_prepared`). A game of an emulator that is

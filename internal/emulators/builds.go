@@ -194,8 +194,14 @@ func (b Builds) Default(system systems.ID, arch platform.Arch, installed map[str
 // DefaultFor is Default for the game file game: among the builds that read its format (Build.Reads), so a file the
 // system's default does not read goes to the first that does.
 func (b Builds) DefaultFor(game systems.File, arch platform.Arch, installed map[string]bool) (Build, bool) {
+	return b.DefaultAmong(game, arch, installed, func(Build) bool { return true })
+}
+
+// DefaultAmong is DefaultFor among the builds that fit too.
+func (b Builds) DefaultAmong(game systems.File, arch platform.Arch, installed map[string]bool,
+	fits func(Build) bool) (Build, bool) {
 	return b.defaultAmong(game.System, arch, installed, func(x Build) bool {
-		return x.RunsOn(arch) && x.Runs(game.System) && x.Reads(game.Format)
+		return x.RunsOn(arch) && x.Runs(game.System) && x.Reads(game.Format) && fits(x)
 	})
 }
 
@@ -203,7 +209,7 @@ func (b Builds) DefaultFor(game systems.File, arch platform.Arch, installed map[
 func (b Builds) defaultAmong(system systems.ID, arch platform.Arch, installed map[string]bool,
 	fits func(Build) bool) (Build, bool) {
 	if d, ok := b.Find(b.defaults[string(system)][arch]); ok && fits(d) {
-		if x, ok := b.Active(d.Emulator.ID(), installed); ok {
+		if x, ok := b.Active(d.Emulator.ID(), installed); ok && fits(x) {
 			return x, true
 		}
 		return d, true

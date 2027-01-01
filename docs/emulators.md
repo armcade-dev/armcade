@@ -145,6 +145,15 @@ device reads is `format_unsupported`. A system's choice must read every format i
 refuses it otherwise, and one kept from before is ignored): it stands for the whole system, as `run --bios` and
 `systems list` take it.
 
+An emulator that knows it does not run a game (`GameSupporter`: Banana Native and Peanuts Native, once installed, by
+the hosts their build has) is passed over the same way, as its system's choice or default, and `unsupported_by` names
+it: the game goes to the default among those that run it. Not when it is the game's own choice, or when nothing else
+runs the game: then it is `game_unsupported`. Nor for a version it does not run (`game_version_unsupported`), which
+another update fixes. An emulator that could only tell once installed is not downloaded to ask it. The others say
+nothing of the games they run, so nothing is passed over for a game that fails in them. It is asked at each run: a
+game moves to another emulator, where its saves are not, when an update of a build adds or drops it. And what takes
+the game over may itself have to be installed.
+
 A program's active build: one armcade installed (a catalog default first, then by ID), else its system build, else
 its Flatpak. Installing armcade's build makes it the active one from then on; what was installed outside armcade
 runs only until then, nothing downloaded.

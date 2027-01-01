@@ -256,7 +256,8 @@ updates of a base it lacks, is no game yet.
 A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
 see `games use` and `systems use`): its file's format can take it to another emulator than its system's (a Switch
 `.nup` to Banana Native, not Eden; see [emulators](emulators.md#emulators-installed-outside-armcade)). Both are left
-out of an update or DLC, and of a game nothing runs. `extras_from` (`["eden"]`) says whose `updates.dir` a game
+out of an update or DLC, and of a game nothing runs. `unsupported_by` is the emulator that would run it, had it not
+known it does not run this game. `extras_from` (`["eden"]`) says whose `updates.dir` a game
 takes its updates and DLC from when that is not its emulator's: a package Peanuts Native prepares. Absent otherwise.
 
 Each `--long` item also has `problems`, empty when none: those of the game alone, the file's whatever runs it

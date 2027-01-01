@@ -226,6 +226,9 @@ func contractNUP(t *testing.T) {
 		"010015100B514000\t65536\t1.0.1\tSuper Mario Bros. Wonder\n")
 	run("", "games", "use", wonder, "peanuts-native")
 	run("error-game-version-unsupported", "games", "prepare", wonder)
+	// Chosen for the whole system, it has no host for this game: the system's default runs it.
+	run("", "systems", "use", "switch", "peanuts-native")
+	run("games-show-passed-over", "games", "show", mk8)
 
 	// On a device no emulator reads NUP files for: the catalog without Banana Native and its fork.
 	without, err := catalog.Embedded{}.Load(t.Context())

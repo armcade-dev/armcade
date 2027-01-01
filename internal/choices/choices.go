@@ -3,7 +3,8 @@
 // games/<path>.json, named after the game's path (dashes doubled, slashes made dashes), and systems/<system>.json.
 // Without either, the default build runs the game (emulators.Builds.DefaultFor). A build that does not read the
 // game's file format (emulators.Build.Reads) is passed over at each step, and a system's choice never is one that
-// would leave to another emulator a format its default reads (emulators.Builds.Stranded).
+// would leave to another emulator a format its default reads (emulators.Builds.Stranded). Nor does a build that knows
+// it does not run a game (Store.Supports) take it without the game's own choice: the next that runs it does.
 package choices
 
 import (
@@ -46,7 +47,20 @@ type Pick struct {
 	// Core is the core a frontend loads to run the game, CoreSource saying why; "" for a build that loads none.
 	Core       string
 	CoreSource Source
+	// PassedOver is the ID of the build that would run the game by its system's choice or default, had it not been
+	// for the game: it does not run it. "" when none was passed over.
+	PassedOver string
 }
+
+// Support is what a build tells of whether it runs a game.
+type Support int
+
+// The answers: a build is taken to run what it says nothing of.
+const (
+	Supported      Support = iota
+	Unsupported            // it does not run this game
+	SupportUnknown         // it runs some games only, and tells which once installed
+)
 
 // Store reads and writes the choices, for builds that run on Arch.
 type Store struct {
@@ -55,6 +69,8 @@ type Store struct {
 	Builds    emulators.Builds
 	Arch      platform.Arch
 	Installed map[string]bool // the IDs of the managed builds installed, which the defaults prefer
+	// Supports tells whether a build runs a game (emulators.GameSupporter); nil: every build runs every game.
+	Supports func(emulators.Build, systems.File) Support
 }
 
 // gameFile returns where the choice of the game at path (absolute) is kept, named by paths.GameFileName.
@@ -68,14 +84,14 @@ func (s Store) systemFile(system systems.ID) string {
 
 // Pick returns what runs game: its own choice, else its system's, else the default: the first whose build reads the
 // file's format. A choice that no longer fits (its emulator is gone, not built for the device, or does not run the
-// system) is skipped. A frontend's core is the game's own, else its system's when the system runs on the same
-// frontend, else the system's default core.
+// system) is skipped; the system's and the default, also when it does not run the game (supporting). A frontend's
+// core is the game's own, else its system's when the system runs on the same frontend, else the system's default core.
 func (s Store) Pick(game systems.File) (Pick, bool, error) {
 	sys, sysOK, err := s.systemPick(game)
 	if err != nil {
 		return Pick{}, false, err
 	}
-	return s.ownOr(game, sys, sysOK)
+	return s.ownOr(game, s.supporting(game, sys, sysOK), sysOK)
 }
 
 // ownOr returns game's own choice, else sys (sysOK: there is one), what runs it without one.
@@ -96,7 +112,7 @@ func (s Store) ownOr(game systems.File, sys Pick, sysOK bool) (Pick, bool, error
 
 // Picker returns Pick as a function for a listing, which asks for every file it walks: the folder of the games'
 // choices is read once, a game's choice only when it has one, and what runs the rest once per system and format, all
-// it depends on. The function may be called from several goroutines.
+// it depends on but for the games a build does not run. The function may be called from several goroutines.
 func (s Store) Picker() (func(game systems.File) (Pick, bool, error), error) {
 	entries, err := os.ReadDir(s.Games)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -135,10 +151,11 @@ func (s Store) Picker() (func(game systems.File) (Pick, bool, error), error) {
 		if err != nil {
 			return Pick{}, false, err
 		}
+		pick := s.supporting(game, sys.pick, sys.ok)
 		if !chosen[filepath.Base(s.gameFile(game.Path))] {
-			return sys.pick, sys.ok, nil
+			return pick, sys.ok, nil
 		}
-		return s.ownOr(game, sys.pick, sys.ok)
+		return s.ownOr(game, pick, sys.ok)
 	}, nil
 }
 
@@ -169,6 +186,22 @@ func (s Store) systemPick(game systems.File) (Pick, bool, error) {
 		p.Build, ok = s.Builds.DefaultFor(game, s.Arch, s.Installed)
 	}
 	return withCore(p, ok, game.System), ok, nil
+}
+
+// supporting returns p (ok: there is one), what runs game by its system's choice or default, or when that build does
+// not run the game the default among those that do. With none, p stays: what it says of the game is the problem shown.
+// A build that cannot tell yet is not taken: it would be downloaded to find out.
+func (s Store) supporting(game systems.File, p Pick, ok bool) Pick {
+	if !ok || s.Supports == nil || s.Supports(p.Build, game) != Unsupported {
+		return p
+	}
+	next, found := s.Builds.DefaultAmong(game, s.Arch, s.Installed, func(b emulators.Build) bool {
+		return s.Supports(b, game) == Supported
+	})
+	if !found {
+		return p
+	}
+	return withCore(Pick{Build: next, Source: SourceDefault, PassedOver: p.Build.ID}, true, game.System)
 }
 
 // systemChoice returns the choice kept for system when it still fits it and, for a system whose files come in
