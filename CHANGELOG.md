@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file. The format is b
   Banana Native's, into packs of their own. It also takes `.nsp`, `.nsz`, `.xci` and `.xcz` files, with the updates and
   DLC beside them or in `updates.dir`, and the `prod.keys` Eden has (or `emulators files add peanuts-native
   prod_keys=<file>`): a `.nup` about as large as the game is made and kept.
+- Peanuts Native's settings: Banana Native's, `async_shaders`, and its own `fix_flashing` for a game whose picture
+  flashes.
 - `extras_from` in `games list --long`: the emulators in whose `updates.dir` such a game finds its updates and DLC.
 - `games prepare` has a step `import`, the making of that file.
 - `game_version_unsupported`: the emulator runs the game, but not in the version the file holds; `versions` are the ones
