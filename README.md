@@ -65,7 +65,7 @@ only stick with Steam closed. Armcade turns that knowledge into defaults.
 | GameCube, Wii | [Dolphin](https://dolphin-emu.org/) |
 | Nintendo DS | [melonDS](https://melonds.kuribo64.net/) |
 | Nintendo 3DS | [Azahar RF](https://github.com/rfandango/azahar-rf), the Adreno-tuned build of [Azahar](https://azahar-emu.org/) |
-| Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden); `.nup` files, [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) |
+| Nintendo Switch | [Eden](https://git.eden-emu.dev/eden-emu/eden); `.nup` files, [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative); on aarch64, chosen per game, [Peanuts Native](https://github.com/armcade-dev/peanuts-native-linux) (experimental) |
 | Nintendo Switch 2 | [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative), `.nup` files, the games its build supports |
 | Xbox | [hakuX-lr](https://github.com/portare-ch/hakuX-lr), a libretro core, in RetroArch |
 | Xbox 360 | [Xendroid+](https://github.com/phforner0/Xendroid-Plus) (ARM), [Xenia Edge](https://github.com/has207/xenia-edge) |

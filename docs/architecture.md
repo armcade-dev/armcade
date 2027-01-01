@@ -272,7 +272,7 @@ runs from its AppImage (DuckStation): `run` stays as its parent until it exits, 
    lock's file are tidied. Where the group cannot be asked about or stopped, nothing is removed, as it may still
    be written, and nothing is prepared (`exec_failed`).
 4. Install the emulator when missing, ask the adapter for the `Preparation` (its refusals of the game come here)
-   and execute it in the group `armcade-prepare-<adapter>`: progress by step (`tools`, `code`, `extract`,
+   and execute it in the group `armcade-prepare-<adapter>`: progress by step (`tools`, `import`, `code`, `extract`,
    `shaders`).
 5. However it ends (done, failed, SIGTERM: `cancelled`, while the tool starts too), the group is stopped; unless
    the game is prepared, what the tool was writing is removed, and a pack it had moved aside to replace is put

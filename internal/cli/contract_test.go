@@ -220,12 +220,20 @@ func contractNUP(t *testing.T) {
 	}
 	contractPrepare(t, device, bananza, roms, run)
 
-	// On a device no emulator reads NUP files for: the catalog without Banana Native.
+	// Peanuts Native lists the versions of each game it runs: this one is another.
+	app := device.installBuild("peanuts-native", "010015100B514000")
+	write(t, filepath.Join(app, "usr", "share", "peanutsnative", "games.tsv"),
+		"010015100B514000\t65536\t1.0.1\tSuper Mario Bros. Wonder\n")
+	run("", "games", "use", wonder, "peanuts-native")
+	run("error-game-version-unsupported", "games", "prepare", wonder)
+
+	// On a device no emulator reads NUP files for: the catalog without Banana Native and its fork.
 	without, err := catalog.Embedded{}.Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	delete(without.Emulators, "banana-native")
+	delete(without.Emulators, "peanuts-native")
 	env = testEnv(testDirs(t))
 	env.Catalog = fixedCatalog(without)
 	args := []string{"games", "show", wonder}

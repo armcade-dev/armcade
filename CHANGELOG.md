@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Peanuts Native (`peanuts-native`), a fork of Banana Native with more Switch games, for aarch64. Experimental: chosen
+  per game (`games use <path> peanuts-native`), Eden and Banana Native stay the defaults. Its games are prepared as
+  Banana Native's, into packs of their own. It also takes `.nsp`, `.nsz`, `.xci` and `.xcz` files, with the updates and
+  DLC beside them or in `updates.dir`, and the `prod.keys` Eden has (or `emulators files add peanuts-native
+  prod_keys=<file>`): a `.nup` about as large as the game is made and kept.
+- `extras_from` in `games list --long`: the emulators in whose `updates.dir` such a game finds its updates and DLC.
+- `games prepare` has a step `import`, the making of that file.
+- `game_version_unsupported`: the emulator runs the game, but not in the version the file holds; `versions` are the ones
+  it runs.
+
 ## [0.11.1] - 2026-12-31
 
 ### Changed

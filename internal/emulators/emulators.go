@@ -96,12 +96,22 @@ type GamePreparer interface {
 	Rival(args []string) bool
 }
 
+// ExtrasImporter is an emulator with no updates folder of its own that prepares some games with the updates and DLC
+// found for them (PrepareRequest.Extras): those beside the game and in the updates folders of its system's other
+// emulators.
+type ExtrasImporter interface {
+	ImportsExtras(game systems.File) bool
+}
+
 // PrepareRequest is everything an adapter may need to describe a game's preparation.
 type PrepareRequest struct {
 	Executable string       // what runs the installed build (LaunchRequest.Executable)
 	Game       systems.File // the game, recognised
 	Home       Home         // where the emulator keeps its files
 	Environ    []string     // the environment the adapter's tool starts from
+	// Extras finds the game's updates and DLC in other files, each with its Version when its content or its name tells
+	// it: looked for only when an adapter asks, as it opens the files beside the game. Nil for none.
+	Extras func() ([]systems.File, error)
 }
 
 // Preparation is one run of an emulator's own tool that prepares a game, for run.Executor to execute.
@@ -166,13 +176,14 @@ type PrepareStep string
 // The steps of preparing a game, in order.
 const (
 	PrepareStepTools   PrepareStep = "tools"   // getting what preparing needs, on first use; no fraction
+	PrepareStepImport  PrepareStep = "import"  // making the file the tool reads from a package or a card
 	PrepareStepCode    PrepareStep = "code"    // rewriting the game's code
 	PrepareStepExtract PrepareStep = "extract" // finding the shaders among the game's files
 	PrepareStepShaders PrepareStep = "shaders" // translating them: most of the time
 )
 
 // prepareSteps are the steps in the order they happen.
-var prepareSteps = []PrepareStep{PrepareStepTools, PrepareStepCode, PrepareStepExtract, PrepareStepShaders}
+var prepareSteps = []PrepareStep{PrepareStepTools, PrepareStepImport, PrepareStepCode, PrepareStepExtract, PrepareStepShaders}
 
 // Before reports whether s comes before other.
 func (s PrepareStep) Before(other PrepareStep) bool {
@@ -227,9 +238,10 @@ type GameDefaulter interface {
 // LaunchRequest is everything an adapter may need to build its command; new needs (settings, device info) are
 // new fields, not new parameters.
 type LaunchRequest struct {
-	Executable string // the emulator's AppImage; for a Flatpak build the flatpak command, which Build.Wrap replaces
-	Game       string // absolute path of the game file
-	Identity   string // the game's identity (systems.File): "switch:0100152000022000"; "" when unreadable
+	Executable string         // the emulator's AppImage; for a Flatpak build the flatpak command, which Build.Wrap replaces
+	Game       string         // absolute path of the game file
+	Format     systems.Format // the game file's (systems.File); "" for a system that gives none
+	Identity   string         // the game's identity (systems.File): "switch:0100152000022000"; "" when unreadable
 	Arch       platform.Arch
 	Core       string // a frontend's: the file of the libretro core it loads
 	Marker     string // a folder game's: the file in it that says what it is, as named on disk (systems.File)
@@ -319,12 +331,19 @@ var (
 	_ FormatReader     = BananaNative{}
 	_ GameChecker      = BananaNative{}
 	_ GamePreparer     = BananaNative{}
+	_ Configurable     = PeanutsNative{}
+	_ ExtrasImporter   = PeanutsNative{}
+	_ FileGenerator    = PeanutsNative{}
+	_ FormatReader     = PeanutsNative{}
+	_ GameChecker      = PeanutsNative{}
+	_ GamePreparer     = PeanutsNative{}
+	_ SystemFilesUser  = PeanutsNative{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
 	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PCSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
-		XeniaEdge{}, XendroidPlus{}, BananaNative{}, RetroArch{}}
+		XeniaEdge{}, XendroidPlus{}, BananaNative{}, PeanutsNative{}, RetroArch{}}
 }
 
 // Find returns the adapter with id.

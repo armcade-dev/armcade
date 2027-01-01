@@ -19,11 +19,12 @@ func openable() []Emulator {
 	return out
 }
 
-// Every emulator but Banana Native has an interface a controller drives: its launcher asks with dialogs none answers.
-func TestEveryEmulatorButBananaNativeIsOpenable(t *testing.T) {
+// Every emulator has an interface a controller drives but Banana Native and its fork: their launcher asks with dialogs
+// none answers.
+func TestEveryEmulatorButBananaNativeAndItsForkIsOpenable(t *testing.T) {
 	for _, e := range All() {
 		b := Build{ID: e.ID(), Emulator: e}
-		if got, want := b.Openable(), e.ID() != "banana-native"; got != want {
+		if got, want := b.Openable(), e.ID() != "banana-native" && e.ID() != "peanuts-native"; got != want {
 			t.Errorf("%s: openable %v, want %v", e.ID(), got, want)
 		}
 	}

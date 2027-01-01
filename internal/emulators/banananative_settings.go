@@ -13,10 +13,10 @@ import (
 	"github.com/armcade-dev/armcade/internal/systems"
 )
 
-// bananaSettingsFile is the launcher's settings of every game, in ~/.config/banananative: lines NAME=VALUE the
+// bananaSettingsFile is the launcher's settings of every game, in ~/.config/<folder>: lines NAME=VALUE the
 // launcher exports to the host when it starts a game, the first line of a name winning. A game's own are in
 // <TITLE ID>.env beside it, read first, and a console's in <system>.env (switch.env, switch2.env), read between the
-// two. A line starting with '#' is switched off.
+// two by a program with consoleFiles. A line starting with '#' is switched off.
 const bananaSettingsFile = "settings.env"
 
 // bananaOption is a setting Banana Native takes as an environment variable of its host.
@@ -58,12 +58,12 @@ func (o bananaOption) spec() config.Spec {
 }
 
 // Settings: the games' language, and for each console its mode and a frame rate limit; each also for one game.
-func (b BananaNative) Settings() []config.Setting {
+func (b bananaProgram) Settings() []config.Setting {
 	out := make([]config.Setting, 0, 2*len(bananaOptions))
 	for _, o := range bananaOptions {
 		spec := o.spec()
 		spec.Default = o.def
-		if !o.perSystem {
+		if !o.perSystem || !b.consoleFiles {
 			out = append(out, config.Setting{Spec: spec, Native: bananaSettingsFile + " " + o.name})
 			continue
 		}
@@ -76,10 +76,10 @@ func (b BananaNative) Settings() []config.Setting {
 	return out
 }
 
-// bananaFile returns the settings file of game (its identity), or with no game the one of system's games, or of
+// file returns the settings file of game (its identity), or with no game the one of system's games, or of
 // every game when system is "" too.
-func bananaFile(userConfig, game string, system systems.ID) (string, error) {
-	dir := filepath.Join(userConfig, "banananative")
+func (b bananaProgram) file(userConfig, game string, system systems.ID) (string, error) {
+	dir := filepath.Join(userConfig, b.folder)
 	if game == "" && system != "" {
 		return filepath.Join(dir, string(system)+".env"), nil
 	}
@@ -88,7 +88,7 @@ func bananaFile(userConfig, game string, system systems.ID) (string, error) {
 	}
 	_, titleID, _ := systems.SplitIdentity(game)
 	if len(titleID) != 16 {
-		return "", fmt.Errorf("banana native: %q is not a Switch title", game)
+		return "", fmt.Errorf("%s: %q is not a Switch title", b.name, game)
 	}
 	return filepath.Join(dir, strings.ToUpper(titleID)+".env"), nil
 }
@@ -141,8 +141,8 @@ func bananaStored(path string) (map[string]string, error) {
 
 // ReadSettings reads a game's file, or the one of every game with, over it, the one of at's system for what a
 // system sets apart: a line of settings.env written by hand applies to a system that sets none.
-func (BananaNative) ReadSettings(home Home, at Place) (map[string]string, error) {
-	path, err := bananaFile(home.Config, at.Game, "")
+func (b bananaProgram) ReadSettings(home Home, at Place) (map[string]string, error) {
+	path, err := b.file(home.Config, at.Game, "")
 	if err != nil {
 		return nil, err
 	}
@@ -151,8 +151,8 @@ func (BananaNative) ReadSettings(home Home, at Place) (map[string]string, error)
 		return nil, err
 	}
 	system := map[string]string{}
-	if at.Game == "" && at.System != "" {
-		path, _ := bananaFile(home.Config, "", at.System)
+	if b.consoleFiles && at.Game == "" && at.System != "" {
+		path, _ := b.file(home.Config, "", at.System)
 		if system, err = bananaStored(path); err != nil {
 			return nil, err
 		}
@@ -179,8 +179,8 @@ func (BananaNative) ReadSettings(home Home, at Place) (map[string]string, error)
 // the launcher's default, or for a game the value of every game, applies. Other lines stay as they are. What a
 // system sets apart goes to the system's own file; there an empty value is written as the default when settings.env
 // has one, which would apply otherwise.
-func (BananaNative) ApplySettings(home Home, at Place, values map[string]string) error {
-	common, err := bananaFile(home.Config, "", "")
+func (b bananaProgram) ApplySettings(home Home, at Place, values map[string]string) error {
+	common, err := b.file(home.Config, "", "")
 	if err != nil {
 		return err
 	}
@@ -193,7 +193,7 @@ func (BananaNative) ApplySettings(home Home, at Place, values map[string]string)
 		value, ok := values[o.setting]
 		switch {
 		case !ok:
-		case o.perSystem && at.Game == "" && at.System != "":
+		case b.consoleFiles && o.perSystem && at.Game == "" && at.System != "":
 			if value == "" && all[o.name] != "" {
 				value = o.def
 			}
@@ -202,14 +202,14 @@ func (BananaNative) ApplySettings(home Home, at Place, values map[string]string)
 			shared[o.name] = o.values[value]
 		}
 	}
-	path, err := bananaFile(home.Config, at.Game, "")
+	path, err := b.file(home.Config, at.Game, "")
 	if err != nil {
 		return err
 	}
 	if err := bananaWrite(path, shared); err != nil {
 		return err
 	}
-	path, _ = bananaFile(home.Config, "", at.System)
+	path, _ = b.file(home.Config, "", at.System)
 	return bananaWrite(path, system)
 }
 

@@ -1045,6 +1045,36 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   stopped. That packer writes the same log: armcade removes nothing while one runs, on any way out, and takes a log for its own run's only once it changes. One that starts in between is read from the
   launcher's words.
 
+### Peanuts Native (Switch)
+
+- A [fork of Banana Native](https://github.com/igawa6/peanuts-native) with more Switch games and none of the Switch 2,
+  aarch64 only. Upstream publishes an Android app alone:
+  [`armcade-dev/peanuts-native-linux`](https://github.com/armcade-dev/peanuts-native-linux) builds the AppImage, with
+  Banana Native's launcher, so its adapter is that one's (`bananaProgram`) and what
+  [Banana Native](#banana-native-switch-switch-2) says holds, but for what follows.
+- Its folders are its own (`~/.config/peanutsnative`, `~/.local/share/peanutsnative`, `~/Games/PeanutsNative/packs`):
+  neither plays the packs of the other.
+- Experimental, so it is no default: a game runs with it once chosen (`games use <path> peanuts-native`). But for a
+  `.nup`, which has no default of its own: with Peanuts Native installed and Banana Native not, it goes to the one there.
+- Versions: a game's code is rewritten by rules made for each version of it, and most games have them for one alone. The
+  AppImage lists them, `usr/share/peanutsnative/games.tsv` (title ID, version numbers, the names the game shows them
+  by), and a file of another version is `game_version_unsupported`. Without the list, or the game in it, nothing is
+  said and preparing tells.
+- Settings: as Banana Native's, all in `settings.env` or the game's file: with one console, there is no `switch.env`.
+- All that preparing needs comes in the AppImage: no `tools` step and no download.
+- Packages and cards (`.nsp`, `.nsz`, `.xci`, `.xcz`), which Banana Native does not take: preparing first makes a `.nup`
+  of them (the `import` step), `~/Games/PeanutsNative/<name> [<TITLE ID>][v<version>].nup`, about as large as the game,
+  and the game is then played from it, so it stays, among the game's `generated`. The launcher notes its path in
+  `~/.config/peanutsnative/<TITLE ID>.nup`; gone, the game is `game_not_prepared`. The title ID is read from the
+  content: the name needs none.
+- Updates and DLC are given to that import: those [`games show`](cli.md) lists as `extras`. The launcher takes the
+  newest update, so one of a version the build does not run is left out. They are packages too: a `.nup` is prepared alone.
+- The version of a package is known only with its updates, so a listing does not tell it: `games prepare` does, in
+  seconds, as the launcher looks before it imports (`has no build for update v<number>` in its log).
+- `prod_keys` is not required: only an import needs it, and a game waiting for one says `system_files_missing`. Armcade
+  gives the launcher (`NX_KEYS`) the one added for Peanuts Native (`~/.local/share/peanutsnative/keys/`), else Eden's,
+  else `~/.switch/prod.keys`.
+
 ### Xenia Edge (Xbox 360)
 
 - Source: [Xenia Edge](https://github.com/has207/xenia-edge), a Xenia Canary fork with an ARM64 JIT. Upstream

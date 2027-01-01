@@ -14,6 +14,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/proc"
 	"github.com/armcade-dev/armcade/internal/run"
+	"github.com/armcade-dev/armcade/internal/systems"
 	"github.com/spf13/cobra"
 )
 
@@ -98,7 +99,7 @@ func newGamesPrepareCmd(env *Env) *cobra.Command {
 				at.at(int64(p.Fraction * prepareUnits))
 			}
 			p, err := preparer.Preparation(emulators.PrepareRequest{Executable: exe, Game: game, Home: home,
-				Environ: os.Environ()})
+				Environ: os.Environ(), Extras: func() ([]systems.File, error) { return extraFiles(env, game, builds) }})
 			if err != nil {
 				return ofEmulator(err, b)
 			}

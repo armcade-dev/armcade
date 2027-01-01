@@ -256,7 +256,8 @@ updates of a base it lacks, is no game yet.
 A game also says what runs it on this device, `emulator`, and why, `emulator_choice` (`game`, `system` or `default`,
 see `games use` and `systems use`): its file's format can take it to another emulator than its system's (a Switch
 `.nup` to Banana Native, not Eden; see [emulators](emulators.md#emulators-installed-outside-armcade)). Both are left
-out of an update or DLC, and of a game nothing runs.
+out of an update or DLC, and of a game nothing runs. `extras_from` (`["eden"]`) says whose `updates.dir` a game
+takes its updates and DLC from when that is not its emulator's: a package Peanuts Native prepares. Absent otherwise.
 
 Each `--long` item also has `problems`, empty when none: those of the game alone, the file's whatever runs it
 (`disc_key_missing`, `game_encrypted`) and what its emulator needs of this game (`game_not_prepared`,
@@ -311,7 +312,7 @@ with the same codes and params as the errors, so the user sees them before playi
 `emulators list` reports each emulator's problems, who put it on the device in `install`: `appimage` (armcade, from its
 releases), `system` (the system's package manager) or `flatpak` (found by its deploy; see
 [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)), and `openable`: false for
-one whose own interface no controller drives (Banana Native), which `emulators open` refuses (`open_unsupported`).
+one whose own interface no controller drives (Banana Native, Peanuts Native), which `emulators open` refuses (`open_unsupported`).
 
 `games use` refuses an emulator that does not read the game's format, and `systems use` one that does not read a
 format the system's default reads (Banana Native for `switch`: Eden's packages and cards would not follow the
@@ -449,7 +450,7 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 ### `games prepare`
 
 Some emulators run a game only once it is prepared for them on the device (`game_not_prepared` until then): Banana
-Native, which rewrites the game's code and translates its shaders into a pack (see
+Native and Peanuts Native, which rewrite the game's code and translate its shaders into a pack (see
 [Banana Native](emulators.md#banana-native-switch-switch-2)). `games prepare <path>` does it, with the emulator that
 runs the game, installed first when missing, as `run` does. It takes minutes; once done, the game stays prepared.
 
@@ -458,6 +459,7 @@ Progress, JSON-lines with `item` the game's path, one step after another:
 | Step | What | `progress` |
 |---|---|---|
 | `tools` | The emulator fetching what preparing needs, on its first use only (a download) | Stays 0 |
+| `import` | Making the `.nup` the emulator reads from a package or a card (Peanuts Native) | 0 to 1 |
 | `code` | Rewriting the game's code | 0 to 1, or stays 0 |
 | `extract` | Finding the shaders among the game's files | 0 to 1; may start over once (a second reading) |
 | `shaders` | Translating them: most of the time | 0 to 1 |
@@ -472,8 +474,10 @@ Progress, JSON-lines with `item` the game's path, one step after another:
   or a `run` of one of its games, fails with `prepare_busy`, and a prepare while one of its games runs with
   `game_running`. Other emulators' games run.
 - Refused before the emulator's tools start: `prepare_unsupported` (the game's emulator runs it as it is, checked
-  before installing anything), `game_unidentified`, `game_name_invalid`, `game_unsupported`, `disk_low` (less than
-  8 GiB free where packs go).
+  before installing anything), `game_unidentified`, `game_name_invalid`, `game_unsupported`, `game_version_unsupported`,
+  `disk_low` (less than
+  8 GiB free where packs go, and the size of the game for an import), `system_files_missing` (an import without
+  `prod_keys`).
 - SIGTERM stops it (`cancelled`) with everything it started, and removes the pack it was writing; the game's
   previous pack, if any, stays. An armcade killed outright (SIGKILL) leaves the emulator's tools going: the next
   prepare for that emulator, or the next `run` of one of its games, stops them and removes what they were writing
@@ -601,7 +605,7 @@ core; a game's path for `copy` and for [`games prepare`](#games-prepare)'s steps
   and sequence when relaying them to the frontend (one process per job).
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
   `run` that installs a missing emulator shows it too. Steps today: `download`, `copy`, `scan` (`--json` only),
-  and a prepare's `tools`, `code`, `extract`, `shaders`.
+  and a prepare's `tools`, `import`, `code`, `extract`, `shaders`.
 
 Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 
@@ -639,6 +643,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete, up to date pack of its own in `pack`, the folder its emulator runs it from: `games prepare` makes it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_unsupported` | `path`, `title_id`, `emulator` | The installed build of the emulator runs no game with that title ID (a problem of `games list --long` and `games show`; fails `run` and `games prepare`) |
+| `game_version_unsupported` | `path`, `title_id`, `version`, `versions`, `emulator` | The installed build runs the game, but not in the version the file holds: `version` is that one's number (0 without an update), `versions` the ones it runs, as the game shows them (`["2.1.0"]`; `v<number>` for one not known). A problem of `games list --long` and `games show`; fails `run` and `games prepare` |
 | `game_name_invalid` | `path`, `title_id`, `emulator` | `games prepare` of a file without its title ID in its name (`[<title_id>]`), which the emulator names the pack by |
 | `game_running` | `emulator` | `games prepare` while a game of the emulator runs: close it first |
 | `prepare_unsupported` | `path`, `emulator` | `games prepare` of a game whose emulator runs it as it is |

@@ -363,7 +363,8 @@ type logTail struct {
 	rest   string // a last line still without its end
 }
 
-// next returns the whole lines written since the last call, and whether the file is there.
+// next returns the whole lines written since the last call, and whether the file is there. A line written over itself
+// (a count that ends in a carriage return) is one each time.
 func (t *logTail) next() (lines []string, there bool) {
 	f, err := os.Open(t.path)
 	if err != nil {
@@ -389,10 +390,10 @@ func (t *logTail) next() (lines []string, there bool) {
 	}
 	t.offset += int64(len(data))
 	text := t.rest + string(data)
-	end := strings.LastIndexByte(text, '\n') + 1
+	end := strings.LastIndexAny(text, "\r\n") + 1
 	t.rest = text[end:]
 	if end == 0 {
 		return nil, true
 	}
-	return strings.Split(strings.TrimSuffix(text[:end], "\n"), "\n"), true
+	return strings.FieldsFunc(text[:end], func(r rune) bool { return r == '\r' || r == '\n' }), true
 }

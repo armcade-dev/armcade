@@ -56,11 +56,9 @@ Each one is an adapter plus its builds in the catalog, and a system that recogni
   - [ ] Check what Eden's adapter covers: config files, keys and firmware, dialogs off, the Steam pad.
   - [ ] `switch2` defaults to it on x86_64; Banana Native stays the default on aarch64.
   - [ ] Validate on an x86_64 device (Steam Deck): it is early and demanding.
-- **Peanuts Native** (Switch, aarch64): a fork of Banana Native with more Switch games, read from NSP and XCI, and a
-  second screen for some. Waits for a Linux release
-  ([PR 130](https://github.com/igawa6/peanuts-native/pull/130), an AppImage based on Banana Native's).
-  - [ ] Its adapter from Banana Native's: `games prepare`, its own packs folder, the user's keys and firmware.
-  - [ ] A choice per game; Eden stays the Switch's default.
+- **Peanuts Native** (Switch, aarch64): chosen per game, experimental.
+  - [ ] More games tried on a device: Metroid Dread and Mario Kart 8 Deluxe so far.
+  - [ ] Say a package's version before preparing it, from its update files.
   - [ ] The second screen on the Thor ([PR 2164](https://github.com/igawa6/peanuts-native/pull/2164)).
 - **Eden**: drop Super Mario Bros. Wonder's nightly choice once a release runs it (v0.2.1 aborts it at boot).
 - **Dolphin**: RetroAchievements over HTTPS, once its AppImage verifies it (an upstream fix in
