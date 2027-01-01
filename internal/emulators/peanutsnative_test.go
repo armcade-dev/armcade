@@ -133,6 +133,16 @@ func TestPeanutsNativeTellsItsPackerFromBananaNatives(t *testing.T) {
 }
 
 // Its launcher reads no file of the console: console_mode is the emulator's.
+// With one console every setting is the emulator's, and a game's: one without a level is never shown.
+func TestPeanutsNativeSettingsHaveLevels(t *testing.T) {
+	want := []config.Scope{config.ScopeEmulator, config.ScopeGame}
+	for _, s := range (PeanutsNative{}).Settings() {
+		if !slices.Equal(s.Scopes, want) {
+			t.Errorf("%s: scopes %v, want %v", s.Key, s.Scopes, want)
+		}
+	}
+}
+
 func TestPeanutsNativeKeepsItsSettingsInOneFile(t *testing.T) {
 	f := peanutsFixture(t)
 	at := Place{System: systems.SwitchID}

@@ -41,7 +41,7 @@ var bananaOptions = []bananaOption{
 	{"fps_limit", "NX_FPS_CAP", map[string]string{"auto": "0", "30": "30", "40": "40", "45": "45", "60": "60"}, "auto",
 		true,
 		&config.Spec{
-			Key: "fps_limit", Kind: config.KindEnum,
+			Key: "fps_limit", Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
 			Options: []string{"auto", "30", "40", "45", "60"},
 			Help:    "the most frames a second a game may run at; auto leaves it to the game",
 		}},
