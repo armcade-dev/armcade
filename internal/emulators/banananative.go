@@ -27,6 +27,9 @@ type bananaProgram struct {
 	folder   string // its settings, its data and its files in the AppImage: ~/.config, ~/.local/share, usr/share
 	games    string // in ~/Games, where its packs are
 	systems  []systems.ID
+	// formats are the files it takes. One that is not a NUP file is a package or a card, which its AppImage imports: it
+	// makes a NUP file of it, with the user's prod.keys, when it prepares the game (packages).
+	formats []systems.Format
 	// consoleFiles: the launcher also reads a settings file of each console (<system>.env).
 	consoleFiles bool
 	// carriesPacker: the AppImage has all that preparing needs, and lists the versions of each game it takes
@@ -37,7 +40,8 @@ type bananaProgram struct {
 }
 
 var bananaNative = bananaProgram{id: "banana-native", name: "Banana Native", folder: "banananative",
-	games: "BananaNative", systems: []systems.ID{systems.SwitchID, systems.Switch2ID}, consoleFiles: true,
+	games: "BananaNative", systems: []systems.ID{systems.SwitchID, systems.Switch2ID},
+	formats: []systems.Format{systems.FormatNUP}, consoleFiles: true,
 	// as its launcher looks for one running (pgrep -f) before it starts another
 	packerMark: "scripts/pack_android.py"}
 
@@ -73,8 +77,7 @@ func (b bananaProgram) Name() string { return b.name }
 
 func (b bananaProgram) Systems() []systems.ID { return slices.Clone(b.systems) }
 
-// Formats: NUP files alone.
-func (bananaProgram) Formats() []systems.Format { return []systems.Format{systems.FormatNUP} }
+func (b bananaProgram) Formats() []systems.Format { return slices.Clone(b.formats) }
 
 // pack is the pack of the game with identity ("switch2:0400…"), and the game's title ID: the folder the
 // AppImage prepares it into, ~/Games/<games>/packs/<TITLE ID>. It is the only place armcade looks for a pack:
@@ -93,10 +96,15 @@ func bananaEnv(r LaunchRequest) []string {
 }
 
 // Command starts the game on its pack, with the game file: the AppImage picks the host by the title ID the pack
-// names, and reads its settings itself. GameProblems stops a game without a pack before.
+// names, and reads its settings itself. A package or a card is not given: the AppImage knows the NUP file it made of it
+// (importedFile). GameProblems stops a game without either before.
 func (b bananaProgram) Command(r LaunchRequest) Command {
 	pack, _ := b.pack(r.Home, r.Identity)
-	return Command{Args: []string{r.Executable, pack, r.Game}, Env: bananaEnv(r)}
+	args := []string{r.Executable, pack}
+	if !b.imports(r.Format) {
+		args = append(args, r.Game)
+	}
+	return Command{Args: args, Env: bananaEnv(r)}
 }
 
 // Banana Native is not Openable: with no game its launcher asks for one, and for the folders of its packs, with
@@ -126,6 +134,13 @@ func (b bananaProgram) GameProblems(_ context.Context, game systems.File, home H
 		id = packed // as the pack writes it: the host's name is taken from there
 		if stale := b.stale(rows, game, exe); stale != "" {
 			problems = append(problems, notPrepared("the pack in "+pack+" is out of date ("+stale+")"))
+		} else if b.imports(game.Format) && !isFile(b.importedFile(home, id)) {
+			problems = append(problems, notPrepared("the game file made with the pack in "+pack+" is not there"))
+		}
+	}
+	if len(problems) > 0 { // preparing it is what needs the keys
+		if missing := b.keysMissing(game, home); missing != nil {
+			problems = append([]*errs.Error{missing}, problems...)
 		}
 	}
 	if exe == "" || id == "" {

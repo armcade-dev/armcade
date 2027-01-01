@@ -21,6 +21,7 @@ type PeanutsNative struct{}
 
 var peanutsNative = bananaProgram{id: "peanuts-native", name: "Peanuts Native", folder: "peanutsnative",
 	games: "PeanutsNative", systems: []systems.ID{systems.SwitchID}, carriesPacker: true,
+	formats:    []systems.Format{systems.FormatNUP, systems.FormatNSP, systems.FormatNSZ, systems.FormatXCI, systems.FormatXCZ},
 	packerMark: "/peanutsnative/packer/src/scripts/"}
 
 func (PeanutsNative) ID() string                      { return peanutsNative.ID() }
@@ -44,6 +45,13 @@ func (PeanutsNative) Preparation(r PrepareRequest) (Preparation, error) {
 }
 func (PeanutsNative) ReadSettings(home Home, at Place) (map[string]string, error) {
 	return peanutsNative.ReadSettings(home, at)
+}
+func (PeanutsNative) SystemFiles() []SystemFile { return peanutsNative.SystemFiles() }
+func (PeanutsNative) InstalledSystemFiles(home Home) (map[string]string, error) {
+	return peanutsNative.InstalledSystemFiles(home)
+}
+func (PeanutsNative) InstallSystemFile(home Home, key, path string) error {
+	return peanutsNative.InstallSystemFile(home, key, path)
 }
 func (PeanutsNative) ApplySettings(home Home, at Place, values map[string]string) error {
 	return peanutsNative.ApplySettings(home, at, values)
@@ -80,25 +88,30 @@ func (b bananaProgram) gameVersions(exe, id string) []gameVersion {
 }
 
 // versionUnsupported is the error of a game file whose version the build exe belongs to does not take; nil when it
-// takes it, or cannot tell: the code of a game is rewritten by rules made for each version.
+// takes it, or cannot tell: the code of a game is rewritten by rules made for each version. A package does not tell its
+// own: preparing does (bananaLogVersion).
 func (b bananaProgram) versionUnsupported(game systems.File, exe, id string) *errs.Error {
 	if !b.carriesPacker || game.Version == nil {
 		return nil
 	}
-	versions := b.gameVersions(exe, id)
-	if len(versions) == 0 {
+	versions, held := b.gameVersions(exe, id), bananaVersion(game)
+	if len(versions) == 0 || runsVersion(versions, held) {
 		return nil
 	}
-	held := bananaVersion(game)
+	return b.versionError(game.Path, id, held, versions)
+}
+
+func runsVersion(versions []gameVersion, number int) bool {
+	return slices.ContainsFunc(versions, func(v gameVersion) bool { return v.number == number })
+}
+
+func (b bananaProgram) versionError(path, id string, held int, versions []gameVersion) *errs.Error {
 	names := make([]string, len(versions))
 	for i, v := range versions {
 		names[i] = v.name
 	}
-	if slices.ContainsFunc(versions, func(v gameVersion) bool { return v.number == held }) {
-		return nil
-	}
 	return errs.New(errs.CodeGameVersionUnsupported,
-		errs.Params{"path": game.Path, "title_id": id, "version": held, "versions": names},
-		fmt.Sprintf("the installed %s runs version %s of this game, the file holds v%d: %s", b.name,
-			strings.Join(names, " or "), held, game.Path))
+		errs.Params{"path": path, "title_id": id, "version": held, "versions": names},
+		fmt.Sprintf("the installed %s runs version %s of this game, not v%d: %s", b.name, strings.Join(names, " or "),
+			held, path))
 }

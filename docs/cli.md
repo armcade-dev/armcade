@@ -449,7 +449,7 @@ a DLC is copied or deleted, with every file of it (`files`, as `games list --lon
 ### `games prepare`
 
 Some emulators run a game only once it is prepared for them on the device (`game_not_prepared` until then): Banana
-Native, which rewrites the game's code and translates its shaders into a pack (see
+Native and Peanuts Native, which rewrite the game's code and translate its shaders into a pack (see
 [Banana Native](emulators.md#banana-native-switch-switch-2)). `games prepare <path>` does it, with the emulator that
 runs the game, installed first when missing, as `run` does. It takes minutes; once done, the game stays prepared.
 
@@ -458,6 +458,7 @@ Progress, JSON-lines with `item` the game's path, one step after another:
 | Step | What | `progress` |
 |---|---|---|
 | `tools` | The emulator fetching what preparing needs, on its first use only (a download) | Stays 0 |
+| `import` | Making the `.nup` the emulator reads from a package or a card (Peanuts Native) | 0 to 1 |
 | `code` | Rewriting the game's code | 0 to 1, or stays 0 |
 | `extract` | Finding the shaders among the game's files | 0 to 1; may start over once (a second reading) |
 | `shaders` | Translating them: most of the time | 0 to 1 |
@@ -474,7 +475,8 @@ Progress, JSON-lines with `item` the game's path, one step after another:
 - Refused before the emulator's tools start: `prepare_unsupported` (the game's emulator runs it as it is, checked
   before installing anything), `game_unidentified`, `game_name_invalid`, `game_unsupported`, `game_version_unsupported`,
   `disk_low` (less than
-  8 GiB free where packs go).
+  8 GiB free where packs go, and the size of the game for an import), `system_files_missing` (an import without
+  `prod_keys`).
 - SIGTERM stops it (`cancelled`) with everything it started, and removes the pack it was writing; the game's
   previous pack, if any, stays. An armcade killed outright (SIGKILL) leaves the emulator's tools going: the next
   prepare for that emulator, or the next `run` of one of its games, stops them and removes what they were writing
@@ -602,7 +604,7 @@ core; a game's path for `copy` and for [`games prepare`](#games-prepare)'s steps
   and sequence when relaying them to the frontend (one process per job).
 - Without `--json`, progress goes to stderr as text every ten percent (`downloading Eden v0.2.1: 30%`), so a
   `run` that installs a missing emulator shows it too. Steps today: `download`, `copy`, `scan` (`--json` only),
-  and a prepare's `tools`, `code`, `extract`, `shaders`.
+  and a prepare's `tools`, `import`, `code`, `extract`, `shaders`.
 
 Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 

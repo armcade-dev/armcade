@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "code": "game_version_unsupported",
+    "params": {
+      "emulator": "peanuts-native",
+      "path": "$SWITCH/Super Mario Bros. Wonder [010015100B514000][v0].nup",
+      "title_id": "010015100B514000",
+      "version": 0,
+      "versions": [
+        "1.0.1"
+      ]
+    },
+    "message": "the installed Peanuts Native runs version 1.0.1 of this game, not v0: $SWITCH/Super Mario Bros. Wonder [010015100B514000][v0].nup"
+  }
+}

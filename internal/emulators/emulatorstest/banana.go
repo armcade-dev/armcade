@@ -27,3 +27,15 @@ const BananaStage = `mkdir -p "$ST/pack"; : > "$ST/lock"
 // BananaPacked is a BananaLauncher body that writes the pack, as the launcher does when its packer ended well.
 const BananaPacked = `mkdir -p "$OUT"; printf 'format\t1\ntitle_id\t%s\nname\tGame\n' "$i" > "$OUT/pack.tsv"
 `
+
+// PeanutsLauncher is a shell script standing in for Peanuts Native's AppRun asked to --prepare a package: with the
+// keys, it writes the .nup named in its log, the pack, and the note of where the .nup is.
+const PeanutsLauncher = `#!/bin/sh
+[ "$1" = --prepare ] && [ -f "$NX_KEYS" ] || { echo "unexpected arguments or no keys: $*" >&2; exit 64; }
+i=010093801237C000; PE="$XDG_DATA_HOME/peanutsnative/packer"; C="$XDG_CONFIG_HOME/peanutsnative"
+mkdir -p "$PE" "$C" "$PN_PACKS/$i"
+printf '  [   0.1s] romfs   1 / 2 MiB  \r  [   0.2s] romfs   2 / 2 MiB  \n  main: rewriting /x/main\nprogress 1 1 translate\n' > "$PE/prepare-$i.log"
+shift; for f in "$@"; do echo "$f"; done > "$PE/$i.inputs"
+: > "$PN_NUP_DIR/Dread [$i][v327680].nup"; echo "$PN_NUP_DIR/Dread [$i][v327680].nup" > "$C/$i.nup"
+printf 'title_id\t%s\nversion\t327680\n' "$i" > "$PN_PACKS/$i/pack.tsv"
+`

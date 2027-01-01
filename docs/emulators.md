@@ -1062,6 +1062,18 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   said and preparing tells.
 - Settings: as Banana Native's, all in `settings.env` or the game's file: with one console, there is no `switch.env`.
 - All that preparing needs comes in the AppImage: no `tools` step and no download.
+- Packages and cards (`.nsp`, `.nsz`, `.xci`, `.xcz`), which Banana Native does not take: preparing first makes a `.nup`
+  of them (the `import` step), `~/Games/PeanutsNative/<name> [<TITLE ID>][v<version>].nup`, about as large as the game,
+  and the game is then played from it, so it stays, among the game's `generated`. The launcher notes its path in
+  `~/.config/peanutsnative/<TITLE ID>.nup`; gone, the game is `game_not_prepared`. The title ID is read from the
+  content: the name needs none.
+- Updates and DLC are given to that import: those [`games show`](cli.md) lists as `extras`. The launcher takes the
+  newest update, so one of a version the build does not run is left out. They are packages too: a `.nup` is prepared alone.
+- The version of a package is known only with its updates, so a listing does not tell it: `games prepare` does, in
+  seconds, as the launcher looks before it imports (`has no build for update v<number>` in its log).
+- `prod_keys` is not required: only an import needs it, and a game waiting for one says `system_files_missing`. Armcade
+  gives the launcher (`NX_KEYS`) the one added for Peanuts Native (`~/.local/share/peanutsnative/keys/`), else Eden's,
+  else `~/.switch/prod.keys`.
 
 ### Xenia Edge (Xbox 360)
 

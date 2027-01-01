@@ -24,7 +24,7 @@ import (
 	"github.com/armcade-dev/armcade/internal/systems/systemstest"
 )
 
-// bananaDevice is a device Banana Native is built for, whatever the test's arch, so the build can be installed from
+// bananaDevice is a device Banana Native and its fork are built for, whatever the test's arch, so a build can be installed from
 // the test binary; its launcher is then a script of the test's.
 type bananaDevice struct {
 	t   *testing.T
@@ -38,10 +38,12 @@ func newBananaDevice(t *testing.T, dirs paths.Dirs) bananaDevice {
 	if err != nil {
 		t.Fatal(err)
 	}
-	banana := c.Emulators["banana-native"]
-	banana.Install.Origins = []catalog.Origin{{Type: catalog.OriginTypeForgejo, URL: "https://git.example", Repo: "x/y",
-		Files: map[platform.Arch]*regexp.Regexp{env.Arch: regexp.MustCompile("x")}}}
-	c.Emulators["banana-native"] = banana
+	for _, id := range []string{"banana-native", "peanuts-native"} {
+		build := c.Emulators[id]
+		build.Install.Origins = []catalog.Origin{{Type: catalog.OriginTypeForgejo, URL: "https://git.example", Repo: "x/y",
+			Files: map[platform.Arch]*regexp.Regexp{env.Arch: regexp.MustCompile("x")}}}
+		c.Emulators[id] = build
+	}
 	c.Defaults[string(systems.Switch2ID)] = map[platform.Arch]string{env.Arch: "banana-native"}
 	env.Catalog = fixedCatalog(c)
 	return bananaDevice{t, env}
@@ -57,18 +59,24 @@ func (d bananaDevice) run(args ...string) (result, decoded) {
 // install installs Banana Native with hosts for the title IDs, and returns its folder.
 func (d bananaDevice) install(hosts ...string) string {
 	d.t.Helper()
+	return d.installBuild("banana-native", hosts...)
+}
+
+// installBuild installs build with hosts for the title IDs, and returns its folder.
+func (d bananaDevice) installBuild(build string, hosts ...string) string {
+	d.t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	if r, out := d.run("emulators", "install", "banana-native", "--from", self, "--version", "v1"); !out.OK {
+	if r, out := d.run("emulators", "install", build, "--from", self, "--version", "v1"); !out.OK {
 		d.t.Fatalf("install: %s", r.stdout)
 	}
 	builds, err := d.env.builds(d.t.Context())
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	b, _ := builds.Find("banana-native")
+	b, _ := builds.Find(build)
 	exe, err := d.env.installations().CurrentExecutable(b)
 	if err != nil {
 		d.t.Fatal(err)
@@ -143,6 +151,54 @@ func TestGamesPrepareMakesTheGameReady(t *testing.T) {
 	}
 	if len(g.Problems) != 0 {
 		t.Errorf("games show still gives %v", codesOf(g.Problems))
+	}
+}
+
+// A package is prepared from its file, its update and Eden's keys, and is then ready; what was made of it goes with it.
+func TestGamesPreparePackageWithPeanutsNative(t *testing.T) {
+	const dread = "010093801237C000"
+	dirs := testDirs(t)
+	dirs.Home = filepath.Join(t.TempDir(), "home")
+	d := newBananaDevice(t, dirs)
+	app := d.installBuild("peanuts-native", dread)
+	if runtime.GOOS != "linux" {
+		t.Skip("the launcher is a Linux AppImage's")
+	}
+	if err := os.WriteFile(filepath.Join(app, "AppRun"), []byte(emulatorstest.PeanutsLauncher), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	roms := t.TempDir()
+	game, update := filepath.Join(roms, "Metroid Dread.nsp"), filepath.Join(roms, "Metroid Dread 2.1.0.nsp")
+	write(t, game, string(systemstest.NSPOf(systemstest.ContentMeta(dread))))
+	write(t, update, string(systemstest.NSPOf(systemstest.ContentMetaOf("010093801237C800", 327680))))
+	if r, out := d.run("games", "use", game, "peanuts-native"); !out.OK {
+		t.Fatalf("games use: %s", r.stdout)
+	}
+	if r, out := d.run("games", "prepare", game); out.OK || out.Error.Code != errs.CodeSystemFilesMissing {
+		t.Fatalf("no keys: %s, want system_files_missing", r.stdout)
+	}
+	write(t, filepath.Join(dirs.UserData, "eden", "keys", "prod.keys"), "")
+
+	r, out := d.run("games", "prepare", game)
+	if !out.OK {
+		t.Fatalf("prepare: %s", r.stdout)
+	}
+	if !strings.Contains(r.stdout, `"step":"import","item":"`+game+`","progress":0.5`) {
+		t.Errorf("no progress of the import in %s", r.stdout)
+	}
+	given, err := os.ReadFile(filepath.Join(dirs.UserData, "peanutsnative", "packer", dread+".inputs"))
+	if want := game + "\n" + update + "\n"; err != nil || string(given) != want {
+		t.Errorf("prepared from %q, %v; want %q", given, err, want)
+	}
+	_, shown := d.run("games", "show", game)
+	var g gameShowOutput
+	if err := json.Unmarshal(shown.Data, &g); err != nil {
+		t.Fatal(err)
+	}
+	made := filepath.Join(dirs.Home, "Games", "PeanutsNative", "Dread ["+dread+"][v327680].nup")
+	if len(g.Problems) != 0 || g.Generated == nil ||
+		!slices.ContainsFunc(g.Generated.Files, func(f generatedFile) bool { return f.Path == made }) {
+		t.Errorf("problems %v, generated %+v; want none and %s", codesOf(g.Problems), g.Generated, made)
 	}
 }
 
@@ -379,7 +435,7 @@ func TestEmulatorsListSaysWhichEmulatorsOpen(t *testing.T) {
 	}
 	seen := false
 	for _, e := range list.Emulators {
-		want := e.ID != "banana-native"
+		want := e.ID != "banana-native" && e.ID != "peanuts-native"
 		seen = seen || !want
 		if e.Openable == nil || *e.Openable != want {
 			t.Errorf("%s: openable %v, want %v", e.ID, e.Openable, want)
@@ -431,11 +487,12 @@ func TestGamesShowGivesTheEmulatorsThatCanRunTheGame(t *testing.T) {
 		}
 		return g.Emulators
 	}
-	if got := shown(game); !slices.Equal(got, []string{"banana-native"}) {
-		t.Errorf("a NUP file: got %v, want banana-native alone", got)
+	if got := shown(game); !slices.Equal(got, []string{"banana-native", "peanuts-native"}) {
+		t.Errorf("a NUP file: got %v, want banana-native and peanuts-native alone", got)
 	}
-	if got := shown(nsp); len(got) == 0 || slices.Contains(got, "banana-native") || !slices.Contains(got, "eden") {
-		t.Errorf("a package: got %v, want Eden's builds and no banana-native", got)
+	if got := shown(nsp); len(got) == 0 || slices.Contains(got, "banana-native") || !slices.Contains(got, "eden") ||
+		!slices.Contains(got, "peanuts-native") {
+		t.Errorf("a package: got %v, want Eden's builds and peanuts-native, and no banana-native", got)
 	}
 }
 

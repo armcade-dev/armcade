@@ -505,6 +505,18 @@ func extras(env *Env, g games.Game, builds emulators.Builds) ([]games.Game, erro
 	return found, nil
 }
 
+// extraFiles returns the updates and DLC of game as files, each with the version its name tells when its content does
+// not.
+func extraFiles(env *Env, game systems.File, builds emulators.Builds) ([]systems.File, error) {
+	found, err := extras(env, games.Game{Path: game.Path, System: game.System, Identity: game.Identity}, builds)
+	files := make([]systems.File, len(found))
+	for i, x := range found {
+		files[i] = x.File
+		files[i].Version = x.Version
+	}
+	return files, err
+}
+
 // updatesDirs returns the updates folders set in the emulators of system, each once: most builds share a config.
 func updatesDirs(env *Env, system systems.ID, builds emulators.Builds) ([]string, error) {
 	var dirs []string

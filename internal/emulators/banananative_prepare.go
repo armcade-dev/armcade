@@ -32,16 +32,19 @@ func (b bananaProgram) Prepared(home Home, game systems.File) string {
 	return pack
 }
 
-// GeneratedFiles are a NUP game's pack, the packer's work folder beside it, which the next prepare of the game
+// GeneratedFiles are a game's pack, the packer's work folder beside it, which the next prepare of the game
 // starts from, the packer's log and the stages killed prepares left. A game without a title ID has none: its pack would be the folder of them all.
 func (b bananaProgram) GeneratedFiles(home Home, game systems.File) []string {
 	pack, id := b.pack(home, game.Identity)
-	if id == "" || game.Format != systems.FormatNUP {
+	if id == "" || !slices.Contains(b.formats, game.Format) {
 		return nil
 	}
 	stages := PrepareFiles{Final: pack, Stages: bananaStages(pack)}.StageDirs()
-	return append([]string{pack, pack + "-work",
-		filepath.Join(b.packer(home), "prepare-"+strings.ToUpper(id)+".log")}, stages...)
+	files := []string{pack, pack + "-work", filepath.Join(b.packer(home), "prepare-"+strings.ToUpper(id)+".log")}
+	if b.imports(game.Format) {
+		files = append(files, b.imported(home, id)...)
+	}
+	return append(files, stages...)
 }
 
 // bananaStages is what the paths of the stages of pack start with: the folders the launcher makes a new one in
@@ -65,7 +68,9 @@ func (b bananaProgram) Preparation(r PrepareRequest) (Preparation, error) {
 			"cannot tell which game this is, so it cannot be prepared: "+game.Path)
 	}
 	// The AppImage names the pack by the ID in the file's name: another one there would be another game's pack.
-	if m := bananaNameID.FindStringSubmatch(filepath.Base(game.Path)); m == nil || !strings.EqualFold(m[1], id) {
+	// It reads it in a package itself.
+	if m := bananaNameID.FindStringSubmatch(filepath.Base(game.Path)); !b.imports(game.Format) &&
+		(m == nil || !strings.EqualFold(m[1], id)) {
 		return Preparation{}, errs.New(errs.CodeGameNameInvalid, errs.Params{"path": game.Path, "title_id": id},
 			fmt.Sprintf("%s prepares a game from a file with its title ID in its name ([%s]): %s", b.name, id, game.Path))
 	}
@@ -79,33 +84,48 @@ func (b bananaProgram) Preparation(r PrepareRequest) (Preparation, error) {
 	if b.carriesPacker {
 		unlogged = ""
 	}
-	run := bananaRun{program: b, game: game.Path, id: id, pack: pack, packer: b.packer(r.Home)}
+	logged, room, files := PrepareStepCode, int64(bananaPrepareRoom), []string{game.Path} // the packer starts by rewriting
+	if b.imports(game.Format) {
+		if missing := b.keysMissing(game, r.Home); missing != nil {
+			return Preparation{}, missing
+		}
+		extras, err := b.importedWith(r, id)
+		if err != nil {
+			return Preparation{}, err
+		}
+		logged, files = PrepareStepImport, append(files, extras...)
+		room += importRoom(files)
+	}
+	run := bananaRun{program: b, exe: r.Executable, game: game.Path, id: id, pack: pack, packer: b.packer(r.Home)}
 	run.setup, _ = os.Stat(run.setupLog())
 	run.log = filepath.Join(run.packer, "prepare-"+strings.ToUpper(id)+".log")
 	return Preparation{
-		Args:      []string{r.Executable, "--prepare", game.Path},
-		Env:       bananaPrepareEnv(r),
+		Args:      append([]string{r.Executable, "--prepare"}, files...),
+		Env:       bananaPrepareEnv(r, b.importEnv(r.Home)),
 		Name:      b.name,
 		Log:       run.log,
-		Logged:    PrepareStepCode, // the packer starts by rewriting the code
+		Logged:    logged,
 		Unlogged:  unlogged,
 		Final:     pack,
 		Stages:    bananaStages(pack),
-		Room:      bananaPrepareRoom,
+		Room:      room,
 		Home:      r.Home.User,
 		Conflicts: bananaGame,
 		Rival:     b.Rival,
-		Progress:  func() func(string) (PrepareProgress, bool) { return new(bananaLog).line },
-		Result:    run.result,
+		Progress: func() func(string) (PrepareProgress, bool) {
+			return (&bananaLog{importing: logged == PrepareStepImport}).line
+		},
+		Result: run.result,
 	}, nil
 }
 
 // bananaPrepareEnv is the launcher's environment: the caller's, with what a launch gives it (bananaEnv), the
-// folders armcade looks in (the AppImage reads them from here), and no display, which is what keeps it from showing
+// folders armcade looks in (the AppImage reads them from here), the program's own, and no display, which is what keeps it from showing
 // dialogs.
-func bananaPrepareEnv(r PrepareRequest) []string {
+func bananaPrepareEnv(r PrepareRequest, own []string) []string {
 	set := append(bananaEnv(LaunchRequest{Executable: r.Executable}),
 		"HOME="+r.Home.User, "XDG_CONFIG_HOME="+r.Home.Config, "XDG_DATA_HOME="+r.Home.Data)
+	set = append(set, own...)
 	drop := make([]string, 0, 2+len(set))
 	drop = append(drop, "DISPLAY", "WAYLAND_DISPLAY")
 	for _, kv := range set {
@@ -159,8 +179,9 @@ var bananaLogReading = regexp.MustCompile(`^stage: reading (the [0-9,.]+ files t
 
 // bananaLog reads the lines of one run's packer log.
 type bananaLog struct {
-	reading bool    // it reads the game's files for their shaders
-	extract float64 // how far this reading is: it does not go back, as the packer's workers tell out of order
+	importing bool    // it makes a NUP file of a package, before anything else
+	reading   bool    // it reads the game's files for their shaders
+	extract   float64 // how far this reading is: it does not go back, as the packer's workers tell out of order
 }
 
 // line returns the progress a line of the packer's log tells. Its code is rewritten until bananaLogShaders
@@ -168,6 +189,15 @@ type bananaLog struct {
 // "progress: <done>/<total>" lines (a percent after them, at times) while it reads the game's files; then
 // translated, "progress <done> <total> <what>" lines, but for the ones that count something else (bananaLogKept).
 func (l *bananaLog) line(line string) (PrepareProgress, bool) {
+	if l.importing {
+		if m := bananaLogImport.FindStringSubmatch(line); m != nil {
+			return prepareProgress(PrepareStepImport, m[1], m[2])
+		}
+		if strings.Contains(line, bananaLogRewriting) {
+			l.importing = false
+			return PrepareProgress{Step: PrepareStepCode}, true
+		}
+	}
 	if strings.HasPrefix(line, bananaLogStage) {
 		l.reading = bananaLogReading.MatchString(line)
 		if l.reading {
@@ -193,22 +223,28 @@ func (l *bananaLog) line(line string) (PrepareProgress, bool) {
 	default:
 		return PrepareProgress{}, false
 	}
+	p, ok := prepareProgress(step, done, total)
+	if ok && step == PrepareStepExtract {
+		p.Fraction = max(p.Fraction, l.extract)
+		l.extract = p.Fraction
+	}
+	return p, ok
+}
+
+// prepareProgress is step with done of total done, as a log writes them; none when they are no numbers.
+func prepareProgress(step PrepareStep, done, total string) (PrepareProgress, bool) {
 	d, err1 := strconv.ParseFloat(done, 64)
 	t, err2 := strconv.ParseFloat(total, 64)
 	if err1 != nil || err2 != nil || t <= 0 {
 		return PrepareProgress{}, false
 	}
-	fraction := min(max(d/t, 0), 1)
-	if step == PrepareStepExtract {
-		fraction = max(fraction, l.extract)
-		l.extract = fraction
-	}
-	return PrepareProgress{Step: step, Fraction: fraction}, true
+	return PrepareProgress{Step: step, Fraction: min(max(d/t, 0), 1)}, true
 }
 
 // bananaRun is one run of the AppImage's --prepare, for telling how it ended.
 type bananaRun struct {
 	program bananaProgram
+	exe     string
 	game    string      // the game file
 	id      string      // its title ID
 	pack    string      // the pack's folder
@@ -259,6 +295,11 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 	}
 	if o.Logged {
 		if detail := bananaLastLines(r.log, bananaFailureLines); detail != "" {
+			if m := bananaLogVersion.FindStringSubmatch(detail); m != nil {
+				if held, err := strconv.Atoi(m[1]); err == nil {
+					return r.program.versionError(r.game, r.id, held, r.program.gameVersions(r.exe, r.id))
+				}
+			}
 			return r.failed(o, detail)
 		}
 	}
