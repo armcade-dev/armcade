@@ -1068,7 +1068,8 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   `~/.config/peanutsnative/<TITLE ID>.nup`; gone, the game is `game_not_prepared`. The title ID is read from the
   content: the name needs none.
 - Updates and DLC are given to that import: those [`games show`](cli.md) lists as `extras`. The launcher takes the
-  newest update, so one of a version the build does not run is left out. They are packages too: a `.nup` is prepared alone.
+  newest update, so one of a version the build does not run is left out. They are packages too: a `.nup` takes none of
+  them, only the DLC in `.nup` files beside it, which the packer finds itself.
 - The version of a package is known only with its updates, so a listing does not tell it: `games prepare` does, in
   seconds, as the launcher looks before it imports (`has no build for update v<number>` in its log).
 - `prod_keys` is not required: only an import needs it, and a game waiting for one says `system_files_missing`. Armcade
