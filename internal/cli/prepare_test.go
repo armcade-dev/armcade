@@ -178,6 +178,18 @@ func TestGamesPreparePackageWithPeanutsNative(t *testing.T) {
 		t.Fatalf("no keys: %s, want system_files_missing", r.stdout)
 	}
 	write(t, filepath.Join(dirs.UserData, "eden", "keys", "prod.keys"), "")
+	nup := filepath.Join(roms, wonderName) // Banana Native's, which takes no update from elsewhere
+	write(t, nup, string(systemstest.NUP(systemstest.NUPPackage{TitleID: wonderID})))
+	items, _ := streamed(t, runEnv(t, d.env, nil, "--json", "games", "list", "--long", "--kind", "game", roms).stdout)
+	from := map[string]string{}
+	for _, it := range items {
+		var path string
+		_ = json.Unmarshal(it["path"], &path)
+		from[path] = string(it["extras_from"])
+	}
+	if len(items) != 2 || from[game] != `["eden"]` || from[nup] != "" {
+		t.Errorf("extras_from %v, want Eden's for the package and none for the NUP file", from)
+	}
 
 	r, out := d.run("games", "prepare", game)
 	if !out.OK {

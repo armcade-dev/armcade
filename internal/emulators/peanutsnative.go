@@ -46,7 +46,10 @@ func (PeanutsNative) Preparation(r PrepareRequest) (Preparation, error) {
 func (PeanutsNative) ReadSettings(home Home, at Place) (map[string]string, error) {
 	return peanutsNative.ReadSettings(home, at)
 }
-func (PeanutsNative) SystemFiles() []SystemFile { return peanutsNative.SystemFiles() }
+
+// ImportsExtras: of a package or a card. A NUP file is played as it is.
+func (PeanutsNative) ImportsExtras(game systems.File) bool { return peanutsNative.imports(game.Format) }
+func (PeanutsNative) SystemFiles() []SystemFile            { return peanutsNative.SystemFiles() }
 func (PeanutsNative) InstalledSystemFiles(home Home) (map[string]string, error) {
 	return peanutsNative.InstalledSystemFiles(home)
 }

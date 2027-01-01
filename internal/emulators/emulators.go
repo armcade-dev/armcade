@@ -96,6 +96,13 @@ type GamePreparer interface {
 	Rival(args []string) bool
 }
 
+// ExtrasImporter is an emulator with no updates folder of its own that prepares some games with the updates and DLC
+// found for them (PrepareRequest.Extras): those beside the game and in the updates folders of its system's other
+// emulators.
+type ExtrasImporter interface {
+	ImportsExtras(game systems.File) bool
+}
+
 // PrepareRequest is everything an adapter may need to describe a game's preparation.
 type PrepareRequest struct {
 	Executable string       // what runs the installed build (LaunchRequest.Executable)
@@ -325,6 +332,7 @@ var (
 	_ GameChecker      = BananaNative{}
 	_ GamePreparer     = BananaNative{}
 	_ Configurable     = PeanutsNative{}
+	_ ExtrasImporter   = PeanutsNative{}
 	_ FileGenerator    = PeanutsNative{}
 	_ FormatReader     = PeanutsNative{}
 	_ GameChecker      = PeanutsNative{}

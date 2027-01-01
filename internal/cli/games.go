@@ -122,8 +122,11 @@ type gameItem struct {
 	games.Game
 	Emulator       string         `json:"emulator,omitempty"`
 	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
-	Problems       []*errs.Error  `json:"problems"`
-	Own            bool           `json:"own,omitempty"`
+	// ExtrasFrom are the emulators (adapters) from whose updates.dir the game takes its updates and DLC, though another
+	// runs it (emulators.ExtrasImporter); absent when it takes them from its own emulator's, or from none.
+	ExtrasFrom []string      `json:"extras_from,omitempty"`
+	Problems   []*errs.Error `json:"problems"`
+	Own        bool          `json:"own,omitempty"`
 }
 
 // gameItems are the items of games list --long, of system alone when one is given; a file not recognised (--all)
@@ -166,6 +169,7 @@ func gameItems(ctx context.Context, listed iter.Seq[games.Listed[games.Game]], s
 // listing tells of each game of a listing what stops it alone and whether it has its own emulator choice or
 // settings, from what is read once per listing. Its games are asked for from several goroutines.
 type listing struct {
+	builds  emulators.Builds
 	homeOf  func(emulators.Build) emulators.Home
 	pick    func(systems.File) (choices.Pick, bool, error)
 	checker *check.Checker
@@ -181,7 +185,7 @@ func newListing(ctx context.Context, env *Env) (listing, error) {
 	if err != nil {
 		return listing{}, err
 	}
-	l := listing{homeOf: env.homeOf, checker: env.checker()}
+	l := listing{builds: builds, homeOf: env.homeOf, checker: env.checker()}
 	if l.pick, err = chosen.Picker(); err != nil {
 		return listing{}, err
 	}
@@ -209,6 +213,9 @@ func (l listing) of(ctx context.Context, g games.Game) (gameItem, error) {
 		return it, nil
 	}
 	it.Emulator, it.EmulatorChoice = p.Build.ID, p.Source
+	if importer, ok := p.Build.Emulator.(emulators.ExtrasImporter); ok && importer.ImportsExtras(g.File) {
+		it.ExtrasFrom = updatesDirAdapters(l.builds, g.System)
+	}
 	switch {
 	case p.Source == choices.SourceGame:
 		it.Own = true
@@ -515,6 +522,17 @@ func extraFiles(env *Env, game systems.File, builds emulators.Builds) ([]systems
 		files[i].Version = x.Version
 	}
 	return files, err
+}
+
+// updatesDirAdapters returns the adapters of system's emulators that have an updates folder, each once.
+func updatesDirAdapters(builds emulators.Builds, system systems.ID) []string {
+	var ids []string
+	for _, b := range builds.All() {
+		if b.Runs(system) && b.HasUpdatesDir() && !slices.Contains(ids, b.Emulator.ID()) {
+			ids = append(ids, b.Emulator.ID())
+		}
+	}
+	return ids
 }
 
 // updatesDirs returns the updates folders set in the emulators of system, each once: most builds share a config.
