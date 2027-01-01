@@ -2,6 +2,7 @@ package emulators
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -133,6 +134,46 @@ func TestPeanutsNativeTellsItsPackerFromBananaNatives(t *testing.T) {
 }
 
 // Its launcher reads no file of the console: console_mode is the emulator's.
+func TestPeanutsNativeSetsItsOwnOptions(t *testing.T) {
+	home := Home{Config: t.TempDir()}
+	dir := filepath.Join(home.Config, "peanutsnative")
+	set := map[string]string{config.AsyncShaders: "off", peanutsFixFlashing: "on"}
+	for _, c := range []struct {
+		at   Place
+		file string
+	}{{Place{}, "settings.env"}, {Place{Game: "switch:" + dreadID}, dreadID + ".env"}} {
+		if err := (PeanutsNative{}).ApplySettings(home, c.at, set); err != nil {
+			t.Fatal(err)
+		}
+		if data, _ := os.ReadFile(filepath.Join(dir, c.file)); string(data) != "DM_VK_PSO_ASYNC=0\nDM_VK_TU_FLUSHALL=1\n" {
+			t.Errorf("%s:\n%s", c.file, data)
+		}
+		if got, _ := (PeanutsNative{}).ReadSettings(home, c.at); !maps.Equal(got, set) {
+			t.Errorf("%s read back as %v, want %v", c.file, got, set)
+		}
+	}
+	// Banana Native's launcher does not read the one and was not tried with the other
+	for _, s := range (BananaNative{}).Settings() {
+		if _, ok := set[s.Key]; ok {
+			t.Errorf("Banana Native offers %s", s.Key)
+		}
+	}
+}
+
+func TestPeanutsNativeGameDefaultsAreValuesItOffers(t *testing.T) {
+	for game, defaults := range peanutsGames {
+		if _, err := peanutsNative.file(t.TempDir(), game, ""); err != nil {
+			t.Error(err)
+		}
+		for key, value := range defaults {
+			i := slices.IndexFunc(peanutsNative.options(), func(o bananaOption) bool { return o.setting == key })
+			if i < 0 || peanutsNative.options()[i].values[value] == "" {
+				t.Errorf("%s: %s=%s is not offered", game, key, value)
+			}
+		}
+	}
+}
+
 // With one console every setting is the emulator's, and a game's: one without a level is never shown.
 func TestPeanutsNativeSettingsHaveLevels(t *testing.T) {
 	want := []config.Scope{config.ScopeEmulator, config.ScopeGame}

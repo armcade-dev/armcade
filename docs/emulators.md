@@ -259,7 +259,7 @@ them (`PresetLister`), for `config set` to check and [`config options`](cli.md#c
 | Setting | Levels |
 |---|---|
 | `updates.dir`, `controller`, `vsync`; Azahar's `graphics_api`; melonDS's `renderer`, `screen_layout` (and all its settings: it has no per-game config) | Emulator |
-| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's and Xendroid+'s `upscaler`, `antialiasing`, `anisotropic_filtering`, `accurate_rounding`; `widescreen` | Emulator, game |
+| `language`, `region`, `render_scale`, `async_shaders`, `aspect_ratio`, `console_mode`; Eden's `cpu_backend`, `gpu_accuracy`; Dolphin's `precompile_shaders`; Azahar's `screen_layout`; Xenia Edge's and Xendroid+'s `upscaler`, `antialiasing`, `anisotropic_filtering`, `accurate_rounding`; `widescreen`; Peanuts Native's `console_mode`, `fps_limit`, `fix_flashing` | Emulator, game |
 | Xendroid+'s `frame_rate` | Game, of those it has a patch of |
 | Dolphin's `language` and `wii_controller`; Banana Native's `console_mode`, `fps_limit` | System, game: what the emulator keeps per system |
 | RetroArch's `video_shader`, `aspect_ratio`, `integer_scale`, `smoothing`, `menu_language` | Emulator, core, game |
@@ -1061,6 +1061,10 @@ SDL binding names, aspect ratio names, per-game files and `secrets.ini`.
   by), and a file of another version is `game_version_unsupported`. Without the list, or the game in it, nothing is
   said and preparing tells.
 - Settings: as Banana Native's, all in `settings.env` or the game's file: with one console, there is no `switch.env`.
+  Also `async_shaders` → `DM_VK_PSO_ASYNC` (`2`, `0`) and own `fix_flashing` (`on`, `off`) → `DM_VK_TU_FLUSHALL`, which
+  has Turnip empty the GPU's caches after every draw (slower). Banana Native's launcher does not read the second.
+- Games with defaults of their own (`peanutsGames`): five whose profile turns `async_shaders` off, as they draw wrong
+  with it. The launcher applies it, from `v0.2.3-1-r4` also over `settings.env`.
 - All that preparing needs comes in the AppImage: no `tools` step and no download.
 - Packages and cards (`.nsp`, `.nsz`, `.xci`, `.xcz`), which Banana Native does not take: preparing first makes a `.nup`
   of them (the `import` step), `~/Games/PeanutsNative/<name> [<TITLE ID>][v<version>].nup`, about as large as the game,

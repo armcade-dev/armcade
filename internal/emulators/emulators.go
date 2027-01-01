@@ -230,7 +230,8 @@ type BIOSBooter interface {
 }
 
 // GameDefaulter is an emulator some games run on with settings other than the emulator's, unless the game's own config
-// sets them: Command passes them on the command line, as they are not the user's to find in it.
+// sets them: Command passes them on the command line, as they are not the user's to find in it, unless its launcher
+// knows them itself.
 type GameDefaulter interface {
 	GameDefaults(game string) map[string]string // game is its identity
 }
@@ -325,6 +326,7 @@ var (
 	_ Preparer         = XeniaEdge{}
 	_ Configurable     = XendroidPlus{}
 	_ GameDefaulter    = XendroidPlus{}
+	_ GameDefaulter    = PeanutsNative{}
 	_ Openable         = XendroidPlus{}
 	_ Preparer         = XendroidPlus{}
 	_ Configurable     = BananaNative{}

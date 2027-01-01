@@ -22,7 +22,31 @@ type PeanutsNative struct{}
 var peanutsNative = bananaProgram{id: "peanuts-native", name: "Peanuts Native", folder: "peanutsnative",
 	games: "PeanutsNative", systems: []systems.ID{systems.SwitchID}, carriesPacker: true,
 	formats:    []systems.Format{systems.FormatNUP, systems.FormatNSP, systems.FormatNSZ, systems.FormatXCI, systems.FormatXCZ},
-	packerMark: "/peanutsnative/packer/src/scripts/"}
+	packerMark: "/peanutsnative/packer/src/scripts/", more: peanutsOptions}
+
+// peanutsFixFlashing is the Android app's "Fix flashing": its launcher has Turnip empty the GPU's caches after every draw.
+const peanutsFixFlashing = "fix_flashing"
+
+// peanutsOptions: 2 is the Android app's value of its "Background pipelines", two threads.
+var peanutsOptions = []bananaOption{
+	{setting: config.AsyncShaders, name: "DM_VK_PSO_ASYNC", values: map[string]string{"on": "2", "off": "0"}, def: "on"},
+	{setting: peanutsFixFlashing, name: "DM_VK_TU_FLUSHALL", values: map[string]string{"on": "1", "off": "0"}, def: "off",
+		own: &config.Spec{
+			Key: peanutsFixFlashing, Kind: config.KindEnum, Scopes: []config.Scope{config.ScopeEmulator, config.ScopeGame},
+			Options: []string{"on", "off"},
+			Help:    "for a game whose picture flashes white, black or green; slower, so best set for that game alone",
+		}},
+}
+
+// peanutsGames are the games whose profile in the AppImage (game.tsv, recommend pso_async=off) turns background
+// shaders off, as they draw wrong with them: its launcher does so unless the game's own file says otherwise.
+var peanutsGames = map[string]map[string]string{
+	"switch:0100149019460000": {config.AsyncShaders: "off"}, // Master Detective Archives: RAIN CODE
+	"switch:01003DC0144B6000": {config.AsyncShaders: "off"}, // Outer Wilds
+	"switch:01007C600EB42000": {config.AsyncShaders: "off"}, // No More Heroes 3
+	"switch:0100C8E01DD16000": {config.AsyncShaders: "off"}, // Europa
+	"switch:0100CC80140F8000": {config.AsyncShaders: "off"}, // TRIANGLE STRATEGY
+}
 
 func (PeanutsNative) ID() string                      { return peanutsNative.ID() }
 func (PeanutsNative) Name() string                    { return peanutsNative.Name() }
@@ -31,6 +55,9 @@ func (PeanutsNative) Formats() []systems.Format       { return peanutsNative.For
 func (PeanutsNative) Command(r LaunchRequest) Command { return peanutsNative.Command(r) }
 func (PeanutsNative) Rival(args []string) bool        { return peanutsNative.Rival(args) }
 func (PeanutsNative) Settings() []config.Setting      { return peanutsNative.Settings() }
+
+// GameDefaults are applied by the launcher, not by Command.
+func (PeanutsNative) GameDefaults(game string) map[string]string { return peanutsGames[game] }
 func (PeanutsNative) GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
 	return peanutsNative.GameProblems(ctx, game, home, exe)
 }

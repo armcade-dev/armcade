@@ -37,6 +37,7 @@ type bananaProgram struct {
 	carriesPacker bool
 	// packerMark is what the command line of its packer, of any build, has in it (Rival).
 	packerMark string
+	more       []bananaOption // its settings besides bananaOptions
 }
 
 var bananaNative = bananaProgram{id: "banana-native", name: "Banana Native", folder: "banananative",

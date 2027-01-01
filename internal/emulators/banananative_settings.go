@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/armcade-dev/armcade/internal/config"
@@ -19,16 +20,16 @@ import (
 // two by a program with consoleFiles. A line starting with '#' is switched off.
 const bananaSettingsFile = "settings.env"
 
-// bananaOption is a setting Banana Native takes as an environment variable of its host.
+// bananaOption is a setting Banana Native or its fork takes as an environment variable of its host.
 type bananaOption struct {
 	setting, name string
 	values        map[string]string // armcade's values to the variable's
 	def           string            // what applies with no line, in armcade's values
 	perSystem     bool              // set for each console apart: the Switch and the Switch 2 differ in what they can run
-	own           *config.Spec      // for a setting only Banana Native has; nil for one of the vocabulary
+	own           *config.Spec      // for a setting no other emulator has; nil for one of the vocabulary
 }
 
-// bananaOptions: the host reads DM_LANG as a console language code (hle_oe.c dm_lang_code) and gives the game the
+// bananaOptions are those of both: the host reads DM_LANG as a console language code (hle_oe.c dm_lang_code) and gives the game the
 // nearest one it has; DM_OPMODE as a mode's name, or its number (bananaModes); NX_FPS_CAP is the launcher's, which
 // limits the frame rate the way the game's profile says.
 var bananaOptions = []bananaOption{
@@ -57,10 +58,13 @@ func (o bananaOption) spec() config.Spec {
 	return vocabulary(o.setting)
 }
 
+// options are the settings b takes, in the order they are shown and written.
+func (b bananaProgram) options() []bananaOption { return slices.Concat(bananaOptions, b.more) }
+
 // Settings: the games' language, and for each console its mode and a frame rate limit; each also for one game.
 func (b bananaProgram) Settings() []config.Setting {
-	out := make([]config.Setting, 0, 2*len(bananaOptions))
-	for _, o := range bananaOptions {
+	out := make([]config.Setting, 0, 2*len(b.options()))
+	for _, o := range b.options() {
 		spec := o.spec()
 		spec.Default = o.def
 		if !o.perSystem || !b.consoleFiles {
@@ -158,7 +162,7 @@ func (b bananaProgram) ReadSettings(home Home, at Place) (map[string]string, err
 		}
 	}
 	values := map[string]string{}
-	for _, o := range bananaOptions {
+	for _, o := range b.options() {
 		raw, ok := stored[o.name]
 		if own, set := system[o.name]; set && o.perSystem {
 			raw, ok = own, true
@@ -189,7 +193,7 @@ func (b bananaProgram) ApplySettings(home Home, at Place, values map[string]stri
 		return err
 	}
 	shared, system := map[string]string{}, map[string]string{}
-	for _, o := range bananaOptions {
+	for _, o := range b.options() {
 		value, ok := values[o.setting]
 		switch {
 		case !ok:
@@ -206,15 +210,15 @@ func (b bananaProgram) ApplySettings(home Home, at Place, values map[string]stri
 	if err != nil {
 		return err
 	}
-	if err := bananaWrite(path, shared); err != nil {
+	if err := b.write(path, shared); err != nil {
 		return err
 	}
 	path, _ = b.file(home.Config, "", at.System)
-	return bananaWrite(path, system)
+	return b.write(path, system)
 }
 
-// bananaWrite gives each variable of values its value in the file at path, or with "" switches it off.
-func bananaWrite(path string, values map[string]string) error {
+// write gives each variable of values its value in the file at path, or with "" switches it off.
+func (b bananaProgram) write(path string, values map[string]string) error {
 	if len(values) == 0 {
 		return nil
 	}
@@ -222,7 +226,7 @@ func bananaWrite(path string, values map[string]string) error {
 	if err != nil {
 		return err
 	}
-	for _, o := range bananaOptions { // in their order, so what is added reads the same each time
+	for _, o := range b.options() { // in their order, so what is added reads the same each time
 		if value, ok := values[o.name]; ok {
 			lines = bananaSet(lines, o.name, value)
 		}
