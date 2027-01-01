@@ -122,6 +122,8 @@ type gameItem struct {
 	games.Game
 	Emulator       string         `json:"emulator,omitempty"`
 	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
+	// UnsupportedBy is the build passed over as it does not run this game (choices.Pick.PassedOver).
+	UnsupportedBy string `json:"unsupported_by,omitempty"`
 	// ExtrasFrom are the emulators (adapters) from whose updates.dir the game takes its updates and DLC, though another
 	// runs it (emulators.ExtrasImporter); absent when it takes them from its own emulator's, or from none.
 	ExtrasFrom []string      `json:"extras_from,omitempty"`
@@ -212,7 +214,7 @@ func (l listing) of(ctx context.Context, g games.Game) (gameItem, error) {
 	if g.Kind != systems.KindGame {
 		return it, nil
 	}
-	it.Emulator, it.EmulatorChoice = p.Build.ID, p.Source
+	it.Emulator, it.EmulatorChoice, it.UnsupportedBy = p.Build.ID, p.Source, p.PassedOver
 	if importer, ok := p.Build.Emulator.(emulators.ExtrasImporter); ok && importer.ImportsExtras(g.File) {
 		it.ExtrasFrom = updatesDirAdapters(l.builds, g.System)
 	}
@@ -265,7 +267,7 @@ func annotate(ctx context.Context, game games.Game, checker *check.Checker, chos
 	if out.Problems, err = checker.Game(ctx, pick.Build, pick.Core, game.File); err != nil {
 		return gameShowOutput{}, err
 	}
-	out.Emulator, out.EmulatorChoice = pick.Build.ID, pick.Source
+	out.Emulator, out.EmulatorChoice, out.UnsupportedBy = pick.Build.ID, pick.Source, pick.PassedOver
 	out.Core, out.CoreChoice = pick.Core, pick.CoreSource
 	return out, nil
 }
@@ -401,8 +403,10 @@ type gameShowOutput struct {
 	games.Game
 	Emulator       string         `json:"emulator,omitempty"`
 	EmulatorChoice choices.Source `json:"emulator_choice,omitempty"` // game, system or default
-	Core           string         `json:"core,omitempty"`            // the core a frontend loads
-	CoreChoice     choices.Source `json:"core_choice,omitempty"`     // game, system or default
+	// UnsupportedBy is the build passed over as it does not run this game (choices.Pick.PassedOver).
+	UnsupportedBy string         `json:"unsupported_by,omitempty"`
+	Core          string         `json:"core,omitempty"`        // the core a frontend loads
+	CoreChoice    choices.Source `json:"core_choice,omitempty"` // game, system or default
 	// Emulators are the builds that can run the game on this device: those games use takes for it.
 	Emulators []string `json:"emulators"`
 	Extras    []string `json:"extras"` // its updates and DLC, in its folder and in its emulators' updates.dir

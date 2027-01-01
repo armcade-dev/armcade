@@ -607,3 +607,61 @@ func TestRunGoesOnWhereGroupsCannotBeAskedAbout(t *testing.T) {
 		t.Error("the note is gone")
 	}
 }
+
+// Peanuts Native, chosen for the Switch, leaves a game to another emulator only when it knows it does not run it: not
+// for the version the file holds, which another update changes, nor before it is installed, when it cannot tell.
+func TestAChosenEmulatorIsPassedOverOnlyForAGameItDoesNotRun(t *testing.T) {
+	for _, c := range []struct {
+		name             string
+		peanuts          []string // its hosts; nil: not installed
+		emulator, passed string
+		problem          errs.Code
+	}{
+		{"another version", []string{wonderHost}, "peanuts-native", "", errs.CodeGameVersionUnsupported},
+		{"not installed", nil, "peanuts-native", "", errs.CodeGameNotPrepared},
+		{"another game", []string{"0100152000022000"}, "banana-native", "peanuts-native", errs.CodeGameNotPrepared},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dirs := testDirs(t)
+			dirs.Home = filepath.Join(t.TempDir(), "home")
+			d := newBananaDevice(t, dirs)
+			d.install(wonderHost)
+			if c.peanuts != nil {
+				app := d.installBuild("peanuts-native", c.peanuts...)
+				write(t, filepath.Join(app, "usr", "share", "peanutsnative", "games.tsv"), wonderHost+"\t65536\t1.0.1\tWonder\n")
+			}
+			if r, out := d.run("systems", "use", "switch", "peanuts-native"); !out.OK {
+				t.Fatal(r.stdout)
+			}
+			folder := t.TempDir()
+			game := filepath.Join(folder, wonderName)
+			write(t, game, string(systemstest.NUP(systemstest.NUPPackage{TitleID: wonderID})))
+			type runner struct {
+				Emulator      string        `json:"emulator"`
+				UnsupportedBy string        `json:"unsupported_by"`
+				Problems      []*errs.Error `json:"problems"`
+			}
+			var shown struct {
+				Data runner `json:"data"`
+			}
+			var listed runner
+			show := runEnv(t, d.env, nil, "--json", "games", "show", game)
+			list := runEnv(t, d.env, nil, "--json", "games", "list", folder, "--long")
+			if err := json.Unmarshal([]byte(show.stdout), &shown); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal([]byte(strings.SplitN(list.stdout, "\n", 2)[0]), &listed); err != nil {
+				t.Fatal(err)
+			}
+			for command, got := range map[string]runner{"show": shown.Data, "list": listed} {
+				if got.Emulator != c.emulator || got.UnsupportedBy != c.passed ||
+					!slices.ContainsFunc(got.Problems, func(p *errs.Error) bool { return p.Code == c.problem }) {
+					t.Errorf("%s: got %+v, want %s with %s, passing over %q", command, got, c.emulator, c.problem, c.passed)
+				}
+			}
+			if _, out := d.run("run", game); out.Error == nil || out.Error.Params["emulator"] != c.emulator {
+				t.Errorf("run: got %+v, want what stops %s", out.Error, c.emulator)
+			}
+		})
+	}
+}

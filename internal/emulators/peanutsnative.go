@@ -58,6 +58,9 @@ func (PeanutsNative) Settings() []config.Setting      { return peanutsNative.Set
 
 // GameDefaults are applied by the launcher, not by Command.
 func (PeanutsNative) GameDefaults(game string) map[string]string { return peanutsGames[game] }
+func (PeanutsNative) SupportsGame(game systems.File, exe string) bool {
+	return peanutsNative.SupportsGame(game, exe)
+}
 func (PeanutsNative) GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
 	return peanutsNative.GameProblems(ctx, game, home, exe)
 }

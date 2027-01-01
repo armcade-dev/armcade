@@ -57,6 +57,14 @@ type GameChecker interface {
 	GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error)
 }
 
+// GameSupporter is an emulator that runs some games only and knows which (Banana Native: those it has a host for): a
+// game it does not run goes to another emulator (choices.Store), unless it was chosen for that game.
+type GameSupporter interface {
+	// SupportsGame reports whether the installed build exe is of runs game. In doubt (a game not identified) it
+	// does: GameProblems tells. It only reads, and little: a listing asks it of every game.
+	SupportsGame(game systems.File, exe string) bool
+}
+
 // SaveCarrier is an emulator that names a game's save after the file it is given, so a multi-disc game's has one
 // name played as its playlist and another as its first disc alone. CarrySave copies the save of other (the first
 // disc of the set game is, or the set of the first disc it is: systems.SetTwin) to game's name when game has none,
@@ -332,12 +340,14 @@ var (
 	_ Configurable     = BananaNative{}
 	_ FormatReader     = BananaNative{}
 	_ GameChecker      = BananaNative{}
+	_ GameSupporter    = BananaNative{}
 	_ GamePreparer     = BananaNative{}
 	_ Configurable     = PeanutsNative{}
 	_ ExtrasImporter   = PeanutsNative{}
 	_ FileGenerator    = PeanutsNative{}
 	_ FormatReader     = PeanutsNative{}
 	_ GameChecker      = PeanutsNative{}
+	_ GameSupporter    = PeanutsNative{}
 	_ GamePreparer     = PeanutsNative{}
 	_ SystemFilesUser  = PeanutsNative{}
 )

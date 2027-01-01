@@ -1,0 +1,87 @@
+{
+  "ok": true,
+  "data": {
+    "path": "$SWITCH/Mario Kart 8 Deluxe (Europe).nsp",
+    "system": "switch",
+    "systems": [
+      "switch"
+    ],
+    "title": "Mario Kart 8 Deluxe",
+    "kind": "game",
+    "identity": "switch:0100152000022000",
+    "files": [
+      "$SWITCH/Mario Kart 8 Deluxe (Europe).nsp"
+    ],
+    "size": 113,
+    "emulator": "eden",
+    "emulator_choice": "default",
+    "unsupported_by": "peanuts-native",
+    "emulators": [
+      "eden",
+      "eden-gcc",
+      "eden-nightly",
+      "eden-nightly-gcc",
+      "peanuts-native"
+    ],
+    "extras": [],
+    "problems": [
+      {
+        "code": "emulator_missing",
+        "params": {
+          "build": "eden",
+          "emulator": "eden"
+        },
+        "message": "Eden is not installed"
+      },
+      {
+        "code": "system_files_missing",
+        "params": {
+          "build": "eden",
+          "emulator": "eden",
+          "keys": [
+            "prod_keys",
+            "firmware"
+          ]
+        },
+        "message": "Eden needs system files: prod_keys, firmware"
+      }
+    ],
+    "settings": [
+      {
+        "key": "language",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "region",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "render_scale",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "console_mode",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "async_shaders",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "cpu_backend",
+        "value": "",
+        "from": "emulator"
+      },
+      {
+        "key": "gpu_accuracy",
+        "value": "",
+        "from": "emulator"
+      }
+    ]
+  }
+}

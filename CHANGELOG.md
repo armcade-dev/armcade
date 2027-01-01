@@ -20,6 +20,11 @@ All notable changes to this project are documented in this file. The format is b
 - `game_version_unsupported`: the emulator runs the game, but not in the version the file holds; `versions` are the ones
   it runs.
 
+### Changed
+
+- A game its system's emulator, chosen or default, knows it does not run goes to the next that runs it, instead of
+  failing with `game_unsupported`; `unsupported_by` in `games list --long` and `games show` names the one passed over.
+
 ## [0.11.1] - 2026-12-31
 
 ### Changed

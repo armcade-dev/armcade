@@ -53,6 +53,9 @@ func (BananaNative) Formats() []systems.Format       { return bananaNative.Forma
 func (BananaNative) Command(r LaunchRequest) Command { return bananaNative.Command(r) }
 func (BananaNative) Rival(args []string) bool        { return bananaNative.Rival(args) }
 func (BananaNative) Settings() []config.Setting      { return bananaNative.Settings() }
+func (BananaNative) SupportsGame(game systems.File, exe string) bool {
+	return bananaNative.SupportsGame(game, exe)
+}
 func (BananaNative) GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
 	return bananaNative.GameProblems(ctx, game, home, exe)
 }

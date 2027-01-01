@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -128,7 +129,34 @@ func (e *Env) choices(builds emulators.Builds) (choices.Store, error) {
 		}
 	}
 	return choices.Store{Games: e.Dirs.Games(), Systems: e.Dirs.Systems(), Builds: builds, Arch: e.Arch,
-		Installed: installed}, nil
+		Installed: installed, Supports: supports(installations)}, nil
+}
+
+// supports answers choices.Store.Supports, looking for each build's installed version once: a listing asks of every
+// game, from several goroutines.
+func supports(installations emulators.Installations) func(emulators.Build, systems.File) choices.Support {
+	var mu sync.Mutex
+	executables := map[string]string{}
+	return func(b emulators.Build, game systems.File) choices.Support {
+		supporter, ok := b.Emulator.(emulators.GameSupporter)
+		if !ok {
+			return choices.Supported
+		}
+		mu.Lock()
+		exe, known := executables[b.ID]
+		if !known {
+			exe, _ = installations.CurrentExecutable(b) // "" for one not installed, or not readable: a run says so
+			executables[b.ID] = exe
+		}
+		mu.Unlock()
+		switch {
+		case exe == "":
+			return choices.SupportUnknown
+		case supporter.SupportsGame(game, exe):
+			return choices.Supported
+		}
+		return choices.Unsupported
+	}
 }
 
 // target returns the build whose config and system files emulator names (docs/cli.md): a build's ID names that

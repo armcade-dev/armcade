@@ -146,6 +146,11 @@ func bananaHost(exe, id string) bool {
 	return err == nil && host.Mode()&0o111 != 0
 }
 
+func (b bananaProgram) SupportsGame(game systems.File, exe string) bool {
+	_, id, _ := systems.SplitIdentity(game.Identity)
+	return id == "" || bananaHost(exe, id)
+}
+
 func (b bananaProgram) unsupported(path, id string) *errs.Error {
 	return errs.New(errs.CodeGameUnsupported, errs.Params{"path": path, "title_id": id},
 		"the installed "+b.name+" runs no game "+id+": "+path)

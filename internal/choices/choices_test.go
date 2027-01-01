@@ -306,3 +306,69 @@ func TestPickerAnswersAsPick(t *testing.T) {
 	wantPick(t, pick, nsp("/roms/Hades.nsp"), "eden-nightly", SourceSystem)
 	wantPick(t, pick, nup(wonder), "banana-native", SourceDefault)
 }
+
+// An emulator that knows it does not run a game leaves it to the next one that does; the game's own choice stays.
+func TestPickPassesOverAnEmulatorThatDoesNotRunTheGame(t *testing.T) {
+	const other = "/run/media/armada/SD/ROMs/switch/Other.nsp"
+	runs := map[string]map[string]Support{celeste: {"eden-nightly": Unsupported}, other: {"eden-nightly": Supported}}
+	all := map[string]Support{"eden-nightly": Unsupported, "eden": Unsupported}
+	for _, c := range []struct {
+		name             string
+		support          map[string]Support // of celeste
+		own              string
+		emulator, passed string
+		source           Source
+	}{
+		{"the system's choice", runs[celeste], "", "eden", "eden-nightly", SourceDefault},
+		{"the game's own choice", runs[celeste], "eden-nightly", "eden-nightly", "", SourceGame},
+		{"none runs it", all, "", "eden-nightly", "", SourceSystem},
+		{"the next cannot tell until installed", map[string]Support{"eden-nightly": Unsupported, "eden": SupportUnknown}, "",
+			"eden-nightly", "", SourceSystem},
+	} {
+		s := testStore(t)
+		s.Supports = func(b emulators.Build, game systems.File) Support {
+			if game.Path == celeste {
+				return c.support[b.ID]
+			}
+			return runs[other][b.ID]
+		}
+		if err := s.UseForSystem(systems.SwitchID, Choice{Emulator: "eden-nightly"}); err != nil {
+			t.Fatal(err)
+		}
+		if c.own != "" {
+			if err := s.UseForGame(celeste, Choice{Emulator: c.own}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		listed, err := s.Picker()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, pick := range map[string]func(systems.File) (Pick, bool, error){"Pick": s.Pick, "Picker": listed} {
+			if p, ok, err := pick(nsp(other)); err != nil || !ok || p.Build.ID != "eden-nightly" || p.PassedOver != "" {
+				t.Errorf("%s, %s: the other game got %+v, %v, %v", c.name, name, p, ok, err)
+			}
+			p, ok, err := pick(nsp(celeste))
+			if err != nil || !ok || p.Build.ID != c.emulator || p.PassedOver != c.passed || p.Source != c.source {
+				t.Errorf("%s, %s: got %+v, %v, %v; want %s (%s), passing over %q", c.name, name, p, ok, err, c.emulator,
+					c.source, c.passed)
+			}
+		}
+	}
+}
+
+// Support is each build's: when the default's emulator is active in a build that does not run the game, the default
+// itself does.
+func TestPickTakesTheBuildThatRunsTheGame(t *testing.T) {
+	s := testStore(t)
+	s.Installed = map[string]bool{"eden-nightly": true}
+	s.Supports = func(b emulators.Build, _ systems.File) Support {
+		if b.ID == "eden-nightly" {
+			return Unsupported
+		}
+		return Supported
+	}
+	if p, ok, err := s.Pick(nsp(celeste)); err != nil || !ok || p.Build.ID != "eden" || p.PassedOver != "eden-nightly" {
+		t.Errorf("got %+v, %v, %v; want eden, passing over eden-nightly", p, ok, err)
+	}
+}
