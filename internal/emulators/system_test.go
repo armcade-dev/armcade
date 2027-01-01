@@ -262,8 +262,9 @@ func TestSystemWithoutADefaultTakesArmcadesInstalledBuild(t *testing.T) {
 
 // appImageOnly are the adapters no distribution packages, and why: they have no system build.
 var appImageOnly = map[string]string{
-	"banana-native": "its AppImage is the only way it is published",
-	"xendroid-plus": "an Android app upstream: only armcade builds it for Linux",
+	"banana-native":  "its AppImage is the only way it is published",
+	"peanuts-native": "an Android app upstream: only armcade builds it for Linux",
+	"xendroid-plus":  "an Android app upstream: only armcade builds it for Linux",
 }
 
 // Whatever program the system installed can be used: every adapter a distribution packages has a system build.

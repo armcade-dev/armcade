@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Peanuts Native (`peanuts-native`), a fork of Banana Native with more Switch games, for aarch64. Experimental: chosen
+  per game (`games use <path> peanuts-native`), Eden and Banana Native stay the defaults. Its games are prepared as
+  Banana Native's, into packs of their own.
+- `game_version_unsupported`: the emulator runs the game, but not in the version the file holds; `versions` are the ones
+  it runs.
+
 ## [0.11.1] - 2026-12-31
 
 ### Changed

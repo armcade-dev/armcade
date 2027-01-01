@@ -278,6 +278,14 @@
         }}
       ]}
     },
+    "peanuts-native": {
+      "adapter": "peanuts-native",
+      "name": "Peanuts Native",
+      "install": {"type": "appimage", "origins": [
+        {"type": "github", "repo": "armcade-dev/peanuts-native-linux",
+         "files": {"aarch64": "^PeanutsNative-.+-aarch64\\.AppImage$"}}
+      ]}
+    },
     "xenia-edge-system": {
       "adapter": "xenia-edge",
       "name": "Xenia Edge (system)",

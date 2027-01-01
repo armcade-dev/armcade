@@ -72,6 +72,13 @@ func (b bananaProgram) Preparation(r PrepareRequest) (Preparation, error) {
 	if !bananaHost(r.Executable, id) {
 		return Preparation{}, b.unsupported(game.Path, id)
 	}
+	if wrong := b.versionUnsupported(game, r.Executable, id); wrong != nil {
+		return Preparation{}, wrong
+	}
+	unlogged := PrepareStepTools // before the packer, only the launcher's first-use setup prints
+	if b.carriesPacker {
+		unlogged = ""
+	}
 	run := bananaRun{program: b, game: game.Path, id: id, pack: pack, packer: b.packer(r.Home)}
 	run.setup, _ = os.Stat(run.setupLog())
 	run.log = filepath.Join(run.packer, "prepare-"+strings.ToUpper(id)+".log")
@@ -80,8 +87,8 @@ func (b bananaProgram) Preparation(r PrepareRequest) (Preparation, error) {
 		Env:       bananaPrepareEnv(r),
 		Name:      b.name,
 		Log:       run.log,
-		Logged:    PrepareStepCode,  // the packer starts by rewriting the code
-		Unlogged:  PrepareStepTools, // before the packer, only the launcher's first-use setup prints
+		Logged:    PrepareStepCode, // the packer starts by rewriting the code
+		Unlogged:  unlogged,
 		Final:     pack,
 		Stages:    bananaStages(pack),
 		Room:      bananaPrepareRoom,
@@ -134,12 +141,9 @@ func bananaGame(exe string) bool {
 		strings.HasSuffix(filepath.Dir(exe), filepath.Join("usr", "bin"))
 }
 
-// bananaPackerScript is the packer, as the launcher looks for one running (pgrep -f) before it starts another.
-const bananaPackerScript = "scripts/pack_android.py"
-
 // Rival reports whether a command line is a packer's, of any build.
-func (bananaProgram) Rival(args []string) bool {
-	return slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(arg, bananaPackerScript) })
+func (b bananaProgram) Rival(args []string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(arg, b.packerMark) })
 }
 
 // The packer's log lines that tell its steps apart.

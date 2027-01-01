@@ -1,0 +1,104 @@
+package emulators
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/armcade-dev/armcade/internal/config"
+	"github.com/armcade-dev/armcade/internal/errs"
+	"github.com/armcade-dev/armcade/internal/systems"
+)
+
+// PeanutsNative is the Nintendo Switch host Peanuts Native (https://github.com/igawa6/peanuts-native), a fork of
+// Banana Native with more Switch games and none of the Switch 2, as the AppImage of
+// https://github.com/armcade-dev/peanuts-native-linux: Banana Native's launcher (bananaProgram), with folders of its
+// own, as neither plays the packs of the other.
+type PeanutsNative struct{}
+
+var peanutsNative = bananaProgram{id: "peanuts-native", name: "Peanuts Native", folder: "peanutsnative",
+	games: "PeanutsNative", systems: []systems.ID{systems.SwitchID}, carriesPacker: true,
+	packerMark: "/peanutsnative/packer/src/scripts/"}
+
+func (PeanutsNative) ID() string                      { return peanutsNative.ID() }
+func (PeanutsNative) Name() string                    { return peanutsNative.Name() }
+func (PeanutsNative) Systems() []systems.ID           { return peanutsNative.Systems() }
+func (PeanutsNative) Formats() []systems.Format       { return peanutsNative.Formats() }
+func (PeanutsNative) Command(r LaunchRequest) Command { return peanutsNative.Command(r) }
+func (PeanutsNative) Rival(args []string) bool        { return peanutsNative.Rival(args) }
+func (PeanutsNative) Settings() []config.Setting      { return peanutsNative.Settings() }
+func (PeanutsNative) GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
+	return peanutsNative.GameProblems(ctx, game, home, exe)
+}
+func (PeanutsNative) Prepared(home Home, game systems.File) string {
+	return peanutsNative.Prepared(home, game)
+}
+func (PeanutsNative) GeneratedFiles(home Home, game systems.File) []string {
+	return peanutsNative.GeneratedFiles(home, game)
+}
+func (PeanutsNative) Preparation(r PrepareRequest) (Preparation, error) {
+	return peanutsNative.Preparation(r)
+}
+func (PeanutsNative) ReadSettings(home Home, at Place) (map[string]string, error) {
+	return peanutsNative.ReadSettings(home, at)
+}
+func (PeanutsNative) ApplySettings(home Home, at Place, values map[string]string) error {
+	return peanutsNative.ApplySettings(home, at, values)
+}
+
+// gameVersion is a version of a game a build takes: its number, that of the update a file holds (0 without one),
+// and the one the game shows ("2.1.0"), "v<number>" when it is not known.
+type gameVersion struct {
+	number int
+	name   string
+}
+
+// gameVersions are the versions of the title id that the build exe belongs to takes, from its games.tsv: title ID,
+// version numbers and the names of each, both by commas, and the game's name. None when the file or the title is not
+// there, or its row does not read: then the version is not judged, and preparing tells.
+func (b bananaProgram) gameVersions(exe, id string) []gameVersion {
+	rows, _ := bananaRows(filepath.Join(filepath.Dir(exe), "usr", "share", b.folder, "games.tsv"), "\t")
+	numbers, rest, _ := strings.Cut(rows[id], "\t")
+	names, _, _ := strings.Cut(rest, "\t")
+	shown := strings.Split(names, ",")
+	var versions []gameVersion
+	for i, text := range strings.Split(numbers, ",") {
+		number, err := strconv.Atoi(text)
+		if err != nil {
+			return nil
+		}
+		v := gameVersion{number, "v" + text}
+		if i < len(shown) && shown[i] != "" && shown[i] != "?" {
+			v.name = shown[i]
+		}
+		versions = append(versions, v)
+	}
+	return versions
+}
+
+// versionUnsupported is the error of a game file whose version the build exe belongs to does not take; nil when it
+// takes it, or cannot tell: the code of a game is rewritten by rules made for each version.
+func (b bananaProgram) versionUnsupported(game systems.File, exe, id string) *errs.Error {
+	if !b.carriesPacker || game.Version == nil {
+		return nil
+	}
+	versions := b.gameVersions(exe, id)
+	if len(versions) == 0 {
+		return nil
+	}
+	held := bananaVersion(game)
+	names := make([]string, len(versions))
+	for i, v := range versions {
+		names[i] = v.name
+	}
+	if slices.ContainsFunc(versions, func(v gameVersion) bool { return v.number == held }) {
+		return nil
+	}
+	return errs.New(errs.CodeGameVersionUnsupported,
+		errs.Params{"path": game.Path, "title_id": id, "version": held, "versions": names},
+		fmt.Sprintf("the installed %s runs version %s of this game, the file holds v%d: %s", b.name,
+			strings.Join(names, " or "), held, game.Path))
+}

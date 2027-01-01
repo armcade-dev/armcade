@@ -151,7 +151,7 @@ func (b bananaProgram) ReadSettings(home Home, at Place) (map[string]string, err
 		return nil, err
 	}
 	system := map[string]string{}
-	if at.Game == "" && at.System != "" {
+	if b.consoleFiles && at.Game == "" && at.System != "" {
 		path, _ := b.file(home.Config, "", at.System)
 		if system, err = bananaStored(path); err != nil {
 			return nil, err
@@ -193,7 +193,7 @@ func (b bananaProgram) ApplySettings(home Home, at Place, values map[string]stri
 		value, ok := values[o.setting]
 		switch {
 		case !ok:
-		case o.perSystem && at.Game == "" && at.System != "":
+		case b.consoleFiles && o.perSystem && at.Game == "" && at.System != "":
 			if value == "" && all[o.name] != "" {
 				value = o.def
 			}

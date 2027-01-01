@@ -311,7 +311,7 @@ with the same codes and params as the errors, so the user sees them before playi
 `emulators list` reports each emulator's problems, who put it on the device in `install`: `appimage` (armcade, from its
 releases), `system` (the system's package manager) or `flatpak` (found by its deploy; see
 [emulators installed outside armcade](emulators.md#emulators-installed-outside-armcade)), and `openable`: false for
-one whose own interface no controller drives (Banana Native), which `emulators open` refuses (`open_unsupported`).
+one whose own interface no controller drives (Banana Native, Peanuts Native), which `emulators open` refuses (`open_unsupported`).
 
 `games use` refuses an emulator that does not read the game's format, and `systems use` one that does not read a
 format the system's default reads (Banana Native for `switch`: Eden's packages and cards would not follow the
@@ -472,7 +472,8 @@ Progress, JSON-lines with `item` the game's path, one step after another:
   or a `run` of one of its games, fails with `prepare_busy`, and a prepare while one of its games runs with
   `game_running`. Other emulators' games run.
 - Refused before the emulator's tools start: `prepare_unsupported` (the game's emulator runs it as it is, checked
-  before installing anything), `game_unidentified`, `game_name_invalid`, `game_unsupported`, `disk_low` (less than
+  before installing anything), `game_unidentified`, `game_name_invalid`, `game_unsupported`, `game_version_unsupported`,
+  `disk_low` (less than
   8 GiB free where packs go).
 - SIGTERM stops it (`cancelled`) with everything it started, and removes the pack it was writing; the game's
   previous pack, if any, stays. An armcade killed outright (SIGKILL) leaves the emulator's tools going: the next
@@ -639,6 +640,7 @@ Jobs stop cleanly on SIGTERM (partial downloads removed, `cancelled`).
 | `format_unsupported` | `system`, `format`, `arch`; `emulator` | The emulator does not read games in that file format (`nsp`, `nsz`, `xci`, `xcz`, `nup`): `games use`, and `systems use` for a format the system's default reads; without `emulator`, none on the device reads it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_not_prepared` | `path`, `pack`, `emulator` | The game has no complete, up to date pack of its own in `pack`, the folder its emulator runs it from: `games prepare` makes it (a problem of `games list --long` and `games show`; fails `run`) |
 | `game_unsupported` | `path`, `title_id`, `emulator` | The installed build of the emulator runs no game with that title ID (a problem of `games list --long` and `games show`; fails `run` and `games prepare`) |
+| `game_version_unsupported` | `path`, `title_id`, `version`, `versions`, `emulator` | The installed build runs the game, but not in the version the file holds: `version` is that one's number (0 without an update), `versions` the ones it runs, as the game shows them (`["2.1.0"]`; `v<number>` for one not known). A problem of `games list --long` and `games show`; fails `run` and `games prepare` |
 | `game_name_invalid` | `path`, `title_id`, `emulator` | `games prepare` of a file without its title ID in its name (`[<title_id>]`), which the emulator names the pack by |
 | `game_running` | `emulator` | `games prepare` while a game of the emulator runs: close it first |
 | `prepare_unsupported` | `path`, `emulator` | `games prepare` of a game whose emulator runs it as it is |

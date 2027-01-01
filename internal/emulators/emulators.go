@@ -319,12 +319,17 @@ var (
 	_ FormatReader     = BananaNative{}
 	_ GameChecker      = BananaNative{}
 	_ GamePreparer     = BananaNative{}
+	_ Configurable     = PeanutsNative{}
+	_ FileGenerator    = PeanutsNative{}
+	_ FormatReader     = PeanutsNative{}
+	_ GameChecker      = PeanutsNative{}
+	_ GamePreparer     = PeanutsNative{}
 )
 
 // All returns every adapter.
 func All() []Emulator {
 	return []Emulator{Eden{}, Dolphin{}, ARMSX2{}, PCSX2{}, PPSSPP{}, DuckStation{}, RPCS3{}, MelonDS{}, Azahar{},
-		XeniaEdge{}, XendroidPlus{}, BananaNative{}, RetroArch{}}
+		XeniaEdge{}, XendroidPlus{}, BananaNative{}, PeanutsNative{}, RetroArch{}}
 }
 
 // Find returns the adapter with id.

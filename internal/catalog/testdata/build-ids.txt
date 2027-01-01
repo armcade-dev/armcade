@@ -28,6 +28,7 @@ pcsx2
 pcsx2-flatpak
 pcsx2-nightly
 pcsx2-system
+peanuts-native
 ppsspp
 ppsspp-flatpak
 ppsspp-system

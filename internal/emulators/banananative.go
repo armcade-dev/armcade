@@ -29,10 +29,17 @@ type bananaProgram struct {
 	systems  []systems.ID
 	// consoleFiles: the launcher also reads a settings file of each console (<system>.env).
 	consoleFiles bool
+	// carriesPacker: the AppImage has all that preparing needs, and lists the versions of each game it takes
+	// (gameVersions). Otherwise its first prepare downloads tools, and a game's version is not told.
+	carriesPacker bool
+	// packerMark is what the command line of its packer, of any build, has in it (Rival).
+	packerMark string
 }
 
 var bananaNative = bananaProgram{id: "banana-native", name: "Banana Native", folder: "banananative",
-	games: "BananaNative", systems: []systems.ID{systems.SwitchID, systems.Switch2ID}, consoleFiles: true}
+	games: "BananaNative", systems: []systems.ID{systems.SwitchID, systems.Switch2ID}, consoleFiles: true,
+	// as its launcher looks for one running (pgrep -f) before it starts another
+	packerMark: "scripts/pack_android.py"}
 
 func (BananaNative) ID() string                      { return bananaNative.ID() }
 func (BananaNative) Name() string                    { return bananaNative.Name() }
@@ -123,6 +130,9 @@ func (b bananaProgram) GameProblems(_ context.Context, game systems.File, home H
 	}
 	if exe == "" || id == "" {
 		return problems, nil
+	}
+	if wrong := b.versionUnsupported(game, exe, id); wrong != nil {
+		return []*errs.Error{wrong}, nil // preparing it is no use
 	}
 	if !bananaHost(exe, id) {
 		problems = append(problems, b.unsupported(game.Path, id))

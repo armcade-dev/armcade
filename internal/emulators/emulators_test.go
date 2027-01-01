@@ -27,11 +27,12 @@ func TestEveryEmulatorHasAUniqueIDAndASystem(t *testing.T) {
 // aarch64Only are the adapters with no x86_64 build yet, and why. A system, or a file format, all of whose adapters
 // are here has no emulator on x86_64: nothing else is exempt.
 var aarch64Only = map[string]string{
-	"armsx2":        "ARM alone: PCSX2 is PS2's on x86_64",
-	"melonds":       "waits for an x86_64 build with the bottom-screen lease",
-	"azahar":        "waits for upstream Azahar's AppImage",
-	"banana-native": "aarch64 alone",
-	"xendroid-plus": "tuned for Adreno GPUs: Xenia Edge is the Xbox 360's on x86_64",
+	"armsx2":         "ARM alone: PCSX2 is PS2's on x86_64",
+	"melonds":        "waits for an x86_64 build with the bottom-screen lease",
+	"azahar":         "waits for upstream Azahar's AppImage",
+	"banana-native":  "aarch64 alone",
+	"peanuts-native": "aarch64 alone",
+	"xendroid-plus":  "tuned for Adreno GPUs: Xenia Edge is the Xbox 360's on x86_64",
 }
 
 // builtFor tells whether adapter e is meant to have a build for arch.
