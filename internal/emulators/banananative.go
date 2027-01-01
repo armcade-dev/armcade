@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/armcade-dev/armcade/internal/config"
 	"github.com/armcade-dev/armcade/internal/errs"
 	"github.com/armcade-dev/armcade/internal/nup"
 	"github.com/armcade-dev/armcade/internal/systems"
@@ -19,22 +21,61 @@ import (
 // device, into a pack (rewritten code and translated shaders), and a build runs only the games it has a host for.
 type BananaNative struct{}
 
-func (BananaNative) ID() string { return "banana-native" }
+// bananaProgram is a program this package runs as Banana Native: itself, or a fork whose AppImage has its launcher.
+type bananaProgram struct {
+	id, name string
+	folder   string // its settings, its data and its files in the AppImage: ~/.config, ~/.local/share, usr/share
+	games    string // in ~/Games, where its packs are
+	systems  []systems.ID
+	// consoleFiles: the launcher also reads a settings file of each console (<system>.env).
+	consoleFiles bool
+}
 
-func (BananaNative) Name() string { return "Banana Native" }
+var bananaNative = bananaProgram{id: "banana-native", name: "Banana Native", folder: "banananative",
+	games: "BananaNative", systems: []systems.ID{systems.SwitchID, systems.Switch2ID}, consoleFiles: true}
 
-func (BananaNative) Systems() []systems.ID { return []systems.ID{systems.SwitchID, systems.Switch2ID} }
+func (BananaNative) ID() string                      { return bananaNative.ID() }
+func (BananaNative) Name() string                    { return bananaNative.Name() }
+func (BananaNative) Systems() []systems.ID           { return bananaNative.Systems() }
+func (BananaNative) Formats() []systems.Format       { return bananaNative.Formats() }
+func (BananaNative) Command(r LaunchRequest) Command { return bananaNative.Command(r) }
+func (BananaNative) Rival(args []string) bool        { return bananaNative.Rival(args) }
+func (BananaNative) Settings() []config.Setting      { return bananaNative.Settings() }
+func (BananaNative) GameProblems(ctx context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
+	return bananaNative.GameProblems(ctx, game, home, exe)
+}
+func (BananaNative) Prepared(home Home, game systems.File) string {
+	return bananaNative.Prepared(home, game)
+}
+func (BananaNative) GeneratedFiles(home Home, game systems.File) []string {
+	return bananaNative.GeneratedFiles(home, game)
+}
+func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
+	return bananaNative.Preparation(r)
+}
+func (BananaNative) ReadSettings(home Home, at Place) (map[string]string, error) {
+	return bananaNative.ReadSettings(home, at)
+}
+func (BananaNative) ApplySettings(home Home, at Place, values map[string]string) error {
+	return bananaNative.ApplySettings(home, at, values)
+}
+
+func (b bananaProgram) ID() string { return b.id }
+
+func (b bananaProgram) Name() string { return b.name }
+
+func (b bananaProgram) Systems() []systems.ID { return slices.Clone(b.systems) }
 
 // Formats: NUP files alone.
-func (BananaNative) Formats() []systems.Format { return []systems.Format{systems.FormatNUP} }
+func (bananaProgram) Formats() []systems.Format { return []systems.Format{systems.FormatNUP} }
 
-// bananaPack is the pack of the game with identity ("switch2:0400…"), and the game's title ID: the folder the
-// AppImage prepares it into, ~/Games/BananaNative/packs/<TITLE ID>. It is the only place armcade looks for a pack:
+// pack is the pack of the game with identity ("switch2:0400…"), and the game's title ID: the folder the
+// AppImage prepares it into, ~/Games/<games>/packs/<TITLE ID>. It is the only place armcade looks for a pack:
 // one the AppImage's own picker finds elsewhere (removable media, a folder added by hand) is not seen. A game
 // without identity has none: the title ID is then "".
-func bananaPack(home Home, identity string) (pack, titleID string) {
+func (b bananaProgram) pack(home Home, identity string) (pack, titleID string) {
 	_, titleID, _ = systems.SplitIdentity(identity)
-	return filepath.Join(home.User, "Games", "BananaNative", "packs", titleID), titleID
+	return filepath.Join(home.User, "Games", b.games, "packs", titleID), titleID
 }
 
 // bananaEnv is what the AppImage's AppRun reads of the AppImage runtime, which does not start it when it runs
@@ -46,22 +87,22 @@ func bananaEnv(r LaunchRequest) []string {
 
 // Command starts the game on its pack, with the game file: the AppImage picks the host by the title ID the pack
 // names, and reads its settings itself. GameProblems stops a game without a pack before.
-func (BananaNative) Command(r LaunchRequest) Command {
-	pack, _ := bananaPack(r.Home, r.Identity)
+func (b bananaProgram) Command(r LaunchRequest) Command {
+	pack, _ := b.pack(r.Home, r.Identity)
 	return Command{Args: []string{r.Executable, pack, r.Game}, Env: bananaEnv(r)}
 }
 
 // Banana Native is not Openable: with no game its launcher asks for one, and for the folders of its packs, with
 // zenity dialogs no pad answers.
 
-// GameProblems: game_not_prepared for a game whose pack (bananaPack) is not complete (pack.tsv is written last), is
+// GameProblems: game_not_prepared for a game whose pack (pack) is not complete (pack.tsv is written last), is
 // not this game's (its title_id is missing or another's), was made from an older version of the game than the file's
-// newest update, or holds shaders of another version than the installed build plays (bananaStale); game_unsupported
+// newest update, or holds shaders of another version than the installed build plays (stale); game_unsupported
 // when the installed build has no host it can run for the title the pack names, which is how the AppImage picks one,
 // not by the folder's name. Without a pack of its own, the host asked for is the game's: preparing it for a build
 // that cannot run it is no use.
-func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
-	pack, id := bananaPack(home, game.Identity)
+func (b bananaProgram) GameProblems(_ context.Context, game systems.File, home Home, exe string) ([]*errs.Error, error) {
+	pack, id := b.pack(home, game.Identity)
 	rows, found := bananaRows(filepath.Join(pack, "pack.tsv"), "\t")
 	notPrepared := func(why string) *errs.Error {
 		return errs.New(errs.CodeGameNotPrepared, errs.Params{"path": game.Path, "pack": pack}, why+": "+game.Path)
@@ -70,13 +111,13 @@ func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home
 	packed := rows["title_id"]
 	switch {
 	case !found:
-		problems = append(problems, notPrepared("the game is not prepared for Banana Native (no pack.tsv in "+pack+")"))
+		problems = append(problems, notPrepared("the game is not prepared for "+b.name+" (no pack.tsv in "+pack+")"))
 	case id == "" || !strings.EqualFold(packed, id):
 		problems = append(problems,
 			notPrepared(fmt.Sprintf("the pack in %s is not this game's (its pack.tsv names title_id %q)", pack, packed)))
 	default:
 		id = packed // as the pack writes it: the host's name is taken from there
-		if stale := bananaStale(rows, game, exe); stale != "" {
+		if stale := b.stale(rows, game, exe); stale != "" {
 			problems = append(problems, notPrepared("the pack in "+pack+" is out of date ("+stale+")"))
 		}
 	}
@@ -84,7 +125,7 @@ func (BananaNative) GameProblems(_ context.Context, game systems.File, home Home
 		return problems, nil
 	}
 	if !bananaHost(exe, id) {
-		problems = append(problems, bananaUnsupported(game.Path, id))
+		problems = append(problems, b.unsupported(game.Path, id))
 	}
 	return problems, nil
 }
@@ -118,14 +159,14 @@ func bananaVersion(game systems.File) int {
 	return int(version)
 }
 
-// bananaStale says why a pack, by its pack.tsv's rows, is out of date for the game and for the build installed at
+// stale says why a pack, by its pack.tsv's rows, is out of date for the game and for the build installed at
 // exe ("" for none, which is not judged), or "" when it is not. A pack is made from one version of the game (its
 // version row, as bananaVersion reads it from a file) and with the shaders of one version of the translator (its
-// shaders row), which a build plays only when it is its own (the chain row of its usr/share/banananative/source).
+// shaders row), which a build plays only when it is its own (the chain row of its usr/share/<folder>/source).
 // Only what both sides name is compared, and a pack of a newer version than that is none out of date: the packer
 // also takes the updates in the files beside the game's. The AppImage's launcher also keeps a library of an older
 // version it knows to look the same; armcade asks to prepare again instead, which costs minutes and is always right.
-func bananaStale(pack map[string]string, game systems.File, exe string) string {
+func (b bananaProgram) stale(pack map[string]string, game systems.File, exe string) string {
 	if made, err := strconv.Atoi(pack["version"]); err == nil && game.Version != nil && made < *game.Version {
 		if held := bananaVersion(game); made < held {
 			return fmt.Sprintf("made from version %d of the game, the file holds %d", made, held)
@@ -135,9 +176,9 @@ func bananaStale(pack map[string]string, game systems.File, exe string) string {
 	if exe == "" || shaders == nil {
 		return ""
 	}
-	source, _ := bananaRows(filepath.Join(filepath.Dir(exe), "usr", "share", "banananative", "source"), " ")
+	source, _ := bananaRows(filepath.Join(filepath.Dir(exe), "usr", "share", b.folder, "source"), " ")
 	if chain := source["chain"]; chain != "" && chain != shaders[1] {
-		return "its shaders are version " + shaders[1] + ", the installed Banana Native plays " + chain
+		return "its shaders are version " + shaders[1] + ", the installed " + b.name + " plays " + chain
 	}
 	return ""
 }

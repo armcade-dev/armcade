@@ -27,21 +27,21 @@ const bananaFailureLines = 6
 var bananaNameID = regexp.MustCompile(`.*\[([0-9A-Fa-f]{16})\]`)
 
 // Prepared returns the game's pack folder.
-func (BananaNative) Prepared(home Home, game systems.File) string {
-	pack, _ := bananaPack(home, game.Identity)
+func (b bananaProgram) Prepared(home Home, game systems.File) string {
+	pack, _ := b.pack(home, game.Identity)
 	return pack
 }
 
 // GeneratedFiles are a NUP game's pack, the packer's work folder beside it, which the next prepare of the game
 // starts from, the packer's log and the stages killed prepares left. A game without a title ID has none: its pack would be the folder of them all.
-func (BananaNative) GeneratedFiles(home Home, game systems.File) []string {
-	pack, id := bananaPack(home, game.Identity)
+func (b bananaProgram) GeneratedFiles(home Home, game systems.File) []string {
+	pack, id := b.pack(home, game.Identity)
 	if id == "" || game.Format != systems.FormatNUP {
 		return nil
 	}
 	stages := PrepareFiles{Final: pack, Stages: bananaStages(pack)}.StageDirs()
 	return append([]string{pack, pack + "-work",
-		filepath.Join(bananaPacker(home), "prepare-"+strings.ToUpper(id)+".log")}, stages...)
+		filepath.Join(b.packer(home), "prepare-"+strings.ToUpper(id)+".log")}, stages...)
 }
 
 // bananaStages is what the paths of the stages of pack start with: the folders the launcher makes a new one in
@@ -50,16 +50,16 @@ func bananaStages(pack string) string {
 	return filepath.Join(filepath.Dir(pack), "."+filepath.Base(pack)+"-prepare-")
 }
 
-// bananaPacker is where the AppImage keeps its pack tools and the logs of its packer.
-func bananaPacker(home Home) string { return filepath.Join(home.Data, "banananative", "packer") }
+// packer is where the AppImage keeps its pack tools and the logs of its packer.
+func (b bananaProgram) packer(home Home) string { return filepath.Join(home.Data, b.folder, "packer") }
 
 // Preparation is the AppImage's own `--prepare <file>`, without a display so that it shows no dialog and answers
 // its own questions. It refuses what the AppImage would of the game (a name without the title ID, no host for it),
 // checked here so that each has its code. The launcher starts a packer, whose log tells the progress, and swaps
 // the pack it made in a stage (bananaStages) for the one there was.
-func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
+func (b bananaProgram) Preparation(r PrepareRequest) (Preparation, error) {
 	game := r.Game
-	pack, id := bananaPack(r.Home, game.Identity)
+	pack, id := b.pack(r.Home, game.Identity)
 	if id == "" {
 		return Preparation{}, errs.New(errs.CodeGameUnidentified, errs.Params{"path": game.Path},
 			"cannot tell which game this is, so it cannot be prepared: "+game.Path)
@@ -67,18 +67,18 @@ func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 	// The AppImage names the pack by the ID in the file's name: another one there would be another game's pack.
 	if m := bananaNameID.FindStringSubmatch(filepath.Base(game.Path)); m == nil || !strings.EqualFold(m[1], id) {
 		return Preparation{}, errs.New(errs.CodeGameNameInvalid, errs.Params{"path": game.Path, "title_id": id},
-			fmt.Sprintf("Banana Native prepares a game from a file with its title ID in its name ([%s]): %s", id, game.Path))
+			fmt.Sprintf("%s prepares a game from a file with its title ID in its name ([%s]): %s", b.name, id, game.Path))
 	}
 	if !bananaHost(r.Executable, id) {
-		return Preparation{}, bananaUnsupported(game.Path, id)
+		return Preparation{}, b.unsupported(game.Path, id)
 	}
-	run := bananaRun{game: game.Path, id: id, pack: pack, packer: bananaPacker(r.Home)}
+	run := bananaRun{program: b, game: game.Path, id: id, pack: pack, packer: b.packer(r.Home)}
 	run.setup, _ = os.Stat(run.setupLog())
 	run.log = filepath.Join(run.packer, "prepare-"+strings.ToUpper(id)+".log")
 	return Preparation{
 		Args:      []string{r.Executable, "--prepare", game.Path},
 		Env:       bananaPrepareEnv(r),
-		Name:      BananaNative{}.Name(),
+		Name:      b.name,
 		Log:       run.log,
 		Logged:    PrepareStepCode,  // the packer starts by rewriting the code
 		Unlogged:  PrepareStepTools, // before the packer, only the launcher's first-use setup prints
@@ -87,7 +87,7 @@ func (BananaNative) Preparation(r PrepareRequest) (Preparation, error) {
 		Room:      bananaPrepareRoom,
 		Home:      r.Home.User,
 		Conflicts: bananaGame,
-		Rival:     BananaNative{}.Rival,
+		Rival:     b.Rival,
 		Progress:  func() func(string) (PrepareProgress, bool) { return new(bananaLog).line },
 		Result:    run.result,
 	}, nil
@@ -119,12 +119,12 @@ func bananaHost(exe, id string) bool {
 	return err == nil && host.Mode()&0o111 != 0
 }
 
-func bananaUnsupported(path, id string) *errs.Error {
+func (b bananaProgram) unsupported(path, id string) *errs.Error {
 	return errs.New(errs.CodeGameUnsupported, errs.Params{"path": path, "title_id": id},
-		"the installed Banana Native runs no game "+id+": "+path)
+		"the installed "+b.name+" runs no game "+id+": "+path)
 }
 
-// bananaGame reports whether exe, the file a process runs, is a Banana Native game, of any build (the AppImage
+// bananaGame reports whether exe, the file a process runs, is a game of a bananaProgram, of any build (the AppImage
 // refuses to prepare beside one: both would not fit in memory): a host, usr/bin/nxhost_<title ID>, or usr/bin/nxhost,
 // the one program the AppImage's hosts are links to, which is the file a game is then seen to run.
 func bananaGame(exe string) bool {
@@ -138,7 +138,7 @@ func bananaGame(exe string) bool {
 const bananaPackerScript = "scripts/pack_android.py"
 
 // Rival reports whether a command line is a packer's, of any build.
-func (BananaNative) Rival(args []string) bool {
+func (bananaProgram) Rival(args []string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(arg, bananaPackerScript) })
 }
 
@@ -204,12 +204,13 @@ func (l *bananaLog) line(line string) (PrepareProgress, bool) {
 
 // bananaRun is one run of the AppImage's --prepare, for telling how it ended.
 type bananaRun struct {
-	game   string      // the game file
-	id     string      // its title ID
-	pack   string      // the pack's folder
-	packer string      // bananaPacker
-	log    string      // the packer's log
-	setup  fs.FileInfo // the first-use setup's log as it was before the run, nil for none
+	program bananaProgram
+	game    string      // the game file
+	id      string      // its title ID
+	pack    string      // the pack's folder
+	packer  string      // its packer folder
+	log     string      // the packer's log
+	setup   fs.FileInfo // the first-use setup's log as it was before the run, nil for none
 }
 
 func (r bananaRun) setupLog() string { return filepath.Join(r.packer, "setup.log") }
@@ -248,9 +249,9 @@ func (r bananaRun) result(o PrepareOutcome) *errs.Error {
 	case !o.Logged && o.Printed && (notEmpty(filepath.Join(r.packer, "download.err")) ||
 		r.setupSays(bananaSaysDownload)):
 		return errs.New(errs.CodeDownloadFailed, errs.Params{"path": r.game},
-			"cannot download Banana Native's pack tools: "+text)
+			"cannot download "+r.program.name+"'s pack tools: "+text)
 	case strings.Contains(text, bananaSaysBusy): // whatever log there is then is the other packer's
-		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared for Banana Native")
+		return errs.New(errs.CodePrepareBusy, nil, "a game is already being prepared for "+r.program.name)
 	}
 	if o.Logged {
 		if detail := bananaLastLines(r.log, bananaFailureLines); detail != "" {
